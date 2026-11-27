@@ -2019,7 +2019,7 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F142 · Editor: bloco Fonte no modo Múltiplo**
 - dep: F141
 - modelo: opus
-- arquivos: `packages/react/src/editor/sources/source-block/`, `packages/react/src/editor/canvas/NewSourceDialog.tsx`, e (só se ainda faltar) a exportação em `packages/react/src/editor/sources/index.ts`
+- arquivos: `packages/react/src/editor/sources/source-block/`, `packages/react/src/editor/canvas/NewSourceDialog.tsx`, `packages/react/src/editor/canvas/NewSourceDialog.test.tsx` (novo), `packages/react/src/editor/canvas/WorkflowCanvas.tsx` (só para o bloco nascer no modo escolhido no diálogo, D50), e (só se ainda faltar) a exportação em `packages/react/src/editor/sources/index.ts`
 - Fazer (E8-18): o modo Múltiplo nas propriedades do bloco Fonte, com os campos, a ordem e os textos da E8-18; o Registro atual só com o dataset da fonte do lote; a confirmação ao trocar de modo; o diálogo de fonte nova com os três modos; os problemas no campo pelo `path`; o só leitura.
 - Aceite: testes de criar um Múltiplo pelo diálogo; de cada campo gravando no rascunho no formato do contrato (`list_name`, `no_items`, `row_limit`, `current_record`); do limite fora de 1 a 10.000 recusado no front; do Registro atual escondido em outro dataset e visível no da fonte do lote; da troca Linear → Múltiplo com a confirmação; de cada problema no campo; e do só leitura. Os testes da F64 seguem verdes.
 
@@ -2040,8 +2040,9 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F145 · Canvas e camadas: o bloco Múltiplo**
 - dep: F141
 - modelo: opus
-- arquivos: `packages/react/src/editor/canvas/` (menos o `NewSourceDialog.tsx`, da F142), `packages/react/src/editor/layers/`
+- arquivos: `packages/react/src/editor/canvas/` (menos o `NewSourceDialog.tsx`, da F142), `packages/react/src/editor/layers/`, `packages/react/src/editor/definition/nodes.ts` (D50)
 - Fazer (E8-19): o bloco Múltiplo com a categoria `cat-multi` e o tipo "Múltiplo"; as portas com `[]`; **Fonte Múltiplo** na barra de ferramentas; as camadas e o painel Variáveis com os campos da lista; "2 itens" no bloco depois do Calcular.
+  - (D50, pendência da F142) o `editor/definition/nodes.ts` passa a contar o nome da lista e os campos do Múltiplo, para o aviso de nome repetido e a contagem do Delete no canvas; com teste de cada um.
 - Aceite: testes do bloco (cor, tipo e portas), da barra de ferramentas criando um Múltiplo, das camadas com o ícone e os campos `[]`, e do "N itens" depois de um Calcular (some na próxima edição, E5-21); a ligação desenhada vem da referência, como sempre (E4-9). Os testes da F65 e da F68 seguem verdes.
 
 **F146 · Prévia: média e máximo de itens**
