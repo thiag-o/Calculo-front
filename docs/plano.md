@@ -2057,7 +2057,7 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 - dep: F141
 - modelo: sonnet
 - arquivos: `packages/react/src/editor/unit-run/`
-- Fazer (E8-23): o nó Múltiplo no resultado do Calcular, com a contagem, a tabela dos itens (até 100, com a nota do corte), o nulo como "vazio" e os erros `no_items` e `item_limit_exceeded` no nó. O componente da tabela de itens fica exportável para a F148 pelo `editor/unit-run/index.ts`.
+- Fazer (E8-23): o nó Múltiplo no resultado do Calcular, com a contagem, a tabela dos itens (até 100, com a nota do corte), o nulo como "vazio" e os erros `no_items` e `item_limit_exceeded` no nó. A tabela de itens chega às Execuções pela render prop do `UnitRunResult`, porque `executions` não importa `editor` (ADR 0062); foi o que a F148 fez.
 - Aceite: testes com o registro (1, 1) do exemplo do contrato (2 itens, "200,00" e "100,00", na ordem da API); com 101 itens (a nota "Mostrando 100 de 101 itens."); com `item_limit_exceeded`; com `no_items`; e o teclado da tabela. Os testes da F67 seguem verdes.
 
 **F148 · Execuções: o Múltiplo em Fontes e no trace do registro**
