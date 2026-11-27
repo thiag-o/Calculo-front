@@ -572,9 +572,9 @@ describe('Painel da execução (épico 7): aborto por chave repetida', () => {
 
 describe('Painel da execução (épico 7): Fontes', () => {
   const COUNTS: Schemas['SourceCount'][] = [
-    { node_id: 'produto', node_name: 'Produto do item', mode: 'linear', found: 1100, no_match: 80, multiple_rows: 1, kept: null, filtered: null },
-    { node_id: 'meta', node_name: 'Meta do vendedor', mode: 'linear', found: 1180, no_match: 0, multiple_rows: 3, kept: null, filtered: null },
-    { node_id: 'ativos', node_name: 'Só ativos', mode: 'filter', found: null, no_match: null, multiple_rows: null, kept: 1, filtered: 1179 },
+    { node_id: 'produto', node_name: 'Produto do item', mode: 'linear', found: 1100, no_match: 80, multiple_rows: 1, kept: null, filtered: null, no_items: null, item_limit_exceeded: null, items: null, max_items: null, avg_items: null },
+    { node_id: 'meta', node_name: 'Meta do vendedor', mode: 'linear', found: 1180, no_match: 0, multiple_rows: 3, kept: null, filtered: null, no_items: null, item_limit_exceeded: null, items: null, max_items: null, avg_items: null },
+    { node_id: 'ativos', node_name: 'Só ativos', mode: 'filter', found: null, no_match: null, multiple_rows: null, kept: 1, filtered: 1179, no_items: null, item_limit_exceeded: null, items: null, max_items: null, avg_items: null },
   ];
 
   function linear(id: string, noMatch: Schemas['NoMatchPolicy'], multipleRows: Schemas['MultipleRowsPolicy']): Schemas['LinearSourceNode'] {

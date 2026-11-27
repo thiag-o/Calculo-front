@@ -40,7 +40,7 @@ describe('filtros da fonte', () => {
     await screen.findByRole('group', { name: 'Filtros' });
 
     await user.click(screen.getByRole('button', { name: 'Incluir filtro' }));
-    expect(filters()).toEqual([{ variable_id: variableId(PRODUTOS, 'codigo'), operator: '=', values: [''] }]);
+    expect(filters()).toEqual([{ variable_id: variableId(PRODUTOS, 'codigo'), operator: '=', values: [''], anchor: null }]);
     expect(screen.getByRole('combobox', { name: 'Variável (filtro 1)' })).toHaveTextContent('codigo · Texto');
 
     await user.click(screen.getByRole('button', { name: 'Remover filtro (filtro 1)' }));
@@ -49,7 +49,7 @@ describe('filtros da fonte', () => {
 
   it('oferece o operador pelo tipo da variável: num texto, só =, ≠, EM e os de nulo', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'], anchor: null }]) });
     await screen.findByRole('combobox', { name: 'Variável (filtro 1)' });
 
     expect(await operatorsOf(user, 'Operador (filtro 1)')).toEqual(['=', '≠', 'EM (lista)', 'É NULO', 'NÃO É NULO']);
@@ -57,7 +57,7 @@ describe('filtros da fonte', () => {
     await choose(user, 'Variável (filtro 1)', 'preco · Decimal');
     expect(await operatorsOf(user, 'Operador (filtro 1)')).toEqual(['=', '≠', '>', '>=', '<', '<=', 'ENTRE', 'EM (lista)', 'É NULO', 'NÃO É NULO']);
     // The text literal does not serve a number: the value is emptied.
-    expect(filters()).toEqual([{ variable_id: variableId(PRODUTOS, 'preco'), operator: '=', values: [''] }]);
+    expect(filters()).toEqual([{ variable_id: variableId(PRODUTOS, 'preco'), operator: '=', values: [''], anchor: null }]);
 
     await choose(user, 'Operador (filtro 1)', '>=');
     await choose(user, 'Variável (filtro 1)', 'ativo · Booleano');
@@ -68,7 +68,7 @@ describe('filtros da fonte', () => {
 
   it('lê o número no padrão brasileiro e guarda o literal com ponto; o mal escrito fica só no campo', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'preco'), operator: '>', values: [''] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'preco'), operator: '>', values: [''], anchor: null }]) });
     const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
 
     await user.type(value, '1.500,50');
@@ -88,7 +88,7 @@ describe('filtros da fonte', () => {
 
   it('guarda o texto entre aspas e mostra sem elas', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'], anchor: null }]) });
     const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
     expect(value).toHaveValue('A');
     await user.type(value, 'B');
@@ -97,7 +97,7 @@ describe('filtros da fonte', () => {
 
   it('no ENTRE, mostra dois campos, De e Até', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'estoque'), operator: '=', values: ['5'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'estoque'), operator: '=', values: ['5'], anchor: null }]) });
     await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
 
     await choose(user, 'Operador (filtro 1)', 'ENTRE');
@@ -110,7 +110,7 @@ describe('filtros da fonte', () => {
 
   it('no EM, mostra a lista de valores, com Incluir valor e sem tirar o último', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'], anchor: null }]) });
     await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
 
     await choose(user, 'Operador (filtro 1)', 'EM (lista)');
@@ -128,7 +128,7 @@ describe('filtros da fonte', () => {
 
   it('nos de nulo, não pede valor', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'], anchor: null }]) });
     await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
 
     await choose(user, 'Operador (filtro 1)', 'NÃO É NULO');
@@ -138,7 +138,7 @@ describe('filtros da fonte', () => {
 
   it('com @, guarda o parâmetro como digitado, sem o aviso do épico 6 (FilterList.parameters.test.tsx tem o resto)', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'preco'), operator: '>', values: [''] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'preco'), operator: '>', values: [''], anchor: null }]) });
     const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
 
     await user.type(value, '@preco_minimo');
@@ -148,7 +148,7 @@ describe('filtros da fonte', () => {
 
   it('usa o calendário na data e guarda DATA(a, m, d)', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'vigencia_inicio'), operator: '>=', values: ['DATA(2026, 1, 15)'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'vigencia_inicio'), operator: '>=', values: ['DATA(2026, 1, 15)'], anchor: null }]) });
     const value = await screen.findByLabelText('Valor (filtro 1)');
     expect(value).toHaveAttribute('type', 'date');
     expect(value).toHaveValue('2026-01-15');
@@ -159,7 +159,7 @@ describe('filtros da fonte', () => {
 
   it('na data e hora, só aceita ISO 8601 com fuso e avisa no próprio campo', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'atualizado_em'), operator: '>=', values: [''] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'atualizado_em'), operator: '>=', values: [''], anchor: null }]) });
     const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
 
     await user.type(value, '2026-10-01T08:00:00');
@@ -173,7 +173,7 @@ describe('filtros da fonte', () => {
 
   it('escolhe Verdadeiro ou Falso no booleano', async () => {
     simulateApi();
-    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }]) });
+    const { user } = renderSource({ draft: withFilters([{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'], anchor: null }]) });
     await screen.findByRole('combobox', { name: 'Valor (filtro 1)' });
     await choose(user, 'Valor (filtro 1)', 'Falso');
     expect(filters()[0]?.values).toEqual(['falso']);
@@ -183,7 +183,7 @@ describe('filtros da fonte', () => {
     simulateApi();
     renderSource({
       draft: withFilters(
-        [{ variable_id: variableId(PRODUTOS, 'preco'), operator: 'between', values: ['@periodo', '10'] }],
+        [{ variable_id: variableId(PRODUTOS, 'preco'), operator: 'between', values: ['@periodo', '10'], anchor: null }],
         [
           problem('parameter_not_available', 'Parâmetros de execução chegam no épico 6.', 'root.nodes[0].filters[0].values[0]', 'produto'),
           problem('filter_type_mismatch', 'O operador não serve ao tipo da variável.', 'root.nodes[0].filters[0].operator', 'produto'),
@@ -199,7 +199,7 @@ describe('filtros da fonte', () => {
 
   it('em só leitura, os campos do filtro ficam desabilitados', async () => {
     simulateApi();
-    renderSource({ readOnly: true, draft: withFilters([{ variable_id: variableId(PRODUTOS, 'preco'), operator: 'in', values: ['10', '20'] }]) });
+    renderSource({ readOnly: true, draft: withFilters([{ variable_id: variableId(PRODUTOS, 'preco'), operator: 'in', values: ['10', '20'], anchor: null }]) });
     expect(await screen.findByRole('textbox', { name: 'Valor 1 (filtro 1)' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Operador (filtro 1)' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Incluir valor (filtro 1)' })).toHaveAttribute('aria-disabled', 'true');

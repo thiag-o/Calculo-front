@@ -63,7 +63,7 @@ describe('valores do último cálculo por nó', () => {
         ...TRACE,
         nodes: [
           { type: 'decision_table', node_id: 'td_elegibilidade', status: 'not_run', values: {}, matched_rule: null, warnings: [], error: null },
-          { type: 'source', node_id: 'produto', status: 'ok', values: { limite: '10.00' }, rows_found: 1, warnings: [], error: null },
+          { type: 'source', node_id: 'produto', status: 'ok', values: { limite: '10.00' }, rows_found: 1, mode: 'linear', items_count: null, items_hash: null, items_truncated: null, items: null, warnings: [], error: null },
         ],
       }),
     );

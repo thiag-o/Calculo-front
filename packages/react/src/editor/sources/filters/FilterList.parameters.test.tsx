@@ -35,6 +35,7 @@ const filter = (name: string, operator: SourceFilter['operator'], values: string
   variable_id: variableId(PRODUTOS, name),
   operator,
   values,
+  anchor: null,
 });
 
 const values = () => currentSource().filters[0]?.values;

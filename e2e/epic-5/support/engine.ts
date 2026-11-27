@@ -36,6 +36,11 @@ type Definition = Schemas['WorkflowDefinition'];
 type WorkflowNode = Definition['root']['nodes'][number];
 type GroupNode = Extract<WorkflowNode, { type: 'group' }>;
 type SourceNode = Extract<WorkflowNode, { type: 'source' }>;
+/** The Fonte block the simulation runs: Linear or Filtro. The Múltiplo (epic 8) is not simulated here. */
+type RunnableSourceNode = Extract<SourceNode, { mode: 'linear' | 'filter' }>;
+
+/** The fields of a source trace node that only the Múltiplo fills (epic 8): the other modes send them null. */
+const NO_ITEMS_TRACE = { items_count: null, items_hash: null, items_truncated: null, items: null } as const;
 type FormulaNode = Extract<WorkflowNode, { type: 'calculation' | 'decision_table' }>;
 type Symbol = Schemas['Symbol'];
 type Problem = Schemas['WorkflowProblem'];
@@ -478,7 +483,7 @@ function notRun(node: WorkflowNode): TraceNode {
     case 'group':
       return { type: 'group', node_id: node.id, status: 'not_run', inputs: {}, outputs: {}, nodes: [] };
     case 'source':
-      return { type: 'source', node_id: node.id, status: 'not_run', values: {}, rows_found: 0, warnings: [], error: null };
+      return { type: 'source', node_id: node.id, status: 'not_run', values: {}, rows_found: 0, mode: node.mode, ...NO_ITEMS_TRACE, warnings: [], error: null };
     default:
       return { type: node.type, node_id: node.id, status: 'not_run', values: {}, matched_rule: null, warnings: [], error: null };
   }
@@ -497,13 +502,16 @@ function setValue(run: Run, name: string, value: Value): void {
   run.runtime.set(name, typeof value === 'string' ? (parseDecimal(value) ?? value) : Array.isArray(value) ? null : (value as RuntimeValue));
 }
 
-function runSource(run: Run, node: SourceNode): TraceNode {
+function runSource(run: Run, source: SourceNode): TraceNode {
+  if (source.mode === 'multiple') throw new Error(`O bloco Fonte Múltiplo ("${source.name}") não é simulado aqui: ele é do e2e do épico 8.`);
+  const node: RunnableSourceNode = source;
   const dataset = catalogDataset(node.dataset_id);
   const linked = Object.fromEntries(node.links.map((link) => [link.variable, run.api.get(link.variable) ?? null]));
   const linkText = node.links.map((link) => `${link.variable} ${keyTextOf(linked[link.variable] ?? null)}`).join(', ');
   const rows = (dataset?.rows ?? []).filter((row) => {
     const filtered = node.filters.every((filter) => {
       const column = dataset && columnOf(dataset, filter.variable_id);
+      if (filter.operator === 'last_days') throw new Error('O filtro "últimos dias" (épico 8) não é simulado aqui.');
       return column ? passes(runtimeOf(row[column.name] ?? null, column.type), filter.operator, filter.values) : false;
     });
     return (
@@ -520,7 +528,7 @@ function runSource(run: Run, node: SourceNode): TraceNode {
     const passed = node.exists ? rows.length > 0 : rows.length === 0;
     run.observe?.({ node, rows: rows.length, brought: linked, passed });
     if (!passed) run.end = { status: 'filtered', error: null };
-    return { type: 'source', node_id: node.id, status: 'ok', values: {}, rows_found: rows.length, warnings: [], error: null };
+    return { type: 'source', node_id: node.id, status: 'ok', values: {}, rows_found: rows.length, mode: 'filter', ...NO_ITEMS_TRACE, warnings: [], error: null };
   }
 
   const outputs = node.outputs.map((output) => ({ output, column: dataset && columnOf(dataset, output.variable_id) }));
@@ -543,6 +551,8 @@ function runSource(run: Run, node: SourceNode): TraceNode {
     status,
     values,
     rows_found: rows.length,
+    mode: 'linear',
+    ...NO_ITEMS_TRACE,
     warnings,
     error,
   });
@@ -813,9 +823,17 @@ export function preview(definition: Definition, analysis: Analysis, sampleSize: 
         max_rows: linear ? count.maxRows : null,
         no_match_keys: linear ? count.noMatchKeys : [],
         multiple_rows_keys: linear ? count.multipleKeys : [],
-        kept: linear ? null : count.kept,
-        filtered: linear ? null : count.filtered,
+        kept: node.mode === 'filter' ? count.kept : null,
+        filtered: node.mode === 'filter' ? count.filtered : null,
         rows: count.rows,
+        // The Múltiplo counts (epic 8) are not simulated here.
+        no_items: null,
+        item_limit_exceeded: null,
+        items: null,
+        max_items: null,
+        max_items_keys: [],
+        avg_items: null,
+        item_rows: [],
       };
     }),
     groups,

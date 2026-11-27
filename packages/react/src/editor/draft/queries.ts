@@ -116,8 +116,8 @@ export function prefetchDraft(queryClient: QueryClient, client: ApiClient, workf
   });
 }
 
-/** The only version of the schema the editor writes: it reads 1 to 4, and the API refuses an older one that has what a newer one added. */
-export const DEFINITION_SCHEMA_VERSION = 4;
+/** The only version of the schema the editor writes: it reads 1 to 5, and the API refuses an older one that has what a newer one added. */
+export const DEFINITION_SCHEMA_VERSION = 5;
 
 /** The settings added by the versions 3 and 4, with the defaults of the contract. */
 const DEFAULT_ERROR_LIMIT_PERCENT = '5';
@@ -141,7 +141,7 @@ export function toWrittenDefinition(definition: WorkflowDefinition): WorkflowDef
 }
 
 /**
- * Saves the draft over `revision` (`PUT /v1/workflows/{id}/draft`), always in the version 4 of the definition. It is not a `useMutation`: the editor saves by itself,
+ * Saves the draft over `revision` (`PUT /v1/workflows/{id}/draft`), always in the version 5 of the definition. It is not a `useMutation`: the editor saves by itself,
  * one save at a time, and also when it closes, after the screen is gone. On success the draft goes to the cache, the
  * workflow (its draft summary) and the lists are fetched again when someone shows them. Errors are `ApiError`, such as
  * `409 draft_conflict` (with `current_revision`), `422 invalid_data` and `413 definition_too_large`. A save that answers

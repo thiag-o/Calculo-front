@@ -260,9 +260,9 @@ export const MULTIPLIER_RULES = [
   { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
 ] as const;
 
-/** The workflow of the campaign (docs/campanha-de-referencia.md, "As regras"), in the contract's shape (schema 3). */
+/** The workflow of the campaign (docs/campanha-de-referencia.md, "As regras"), in the contract's shape (schema 5). */
 export const CAMPAIGN_DEFINITION: Definition = {
-  schema_version: 4,
+  schema_version: 5,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   // The API always sends `parameters` (the drafts of versions 1 and 2 are read as 3): the filter values read them (F99).
@@ -305,7 +305,7 @@ export const CAMPAIGN_DEFINITION: Definition = {
         mode: 'linear',
         dataset_id: STORES.id,
         links: [{ variable: 'loja_id', column_variable_id: variableId(STORES, 'id') }],
-        filters: [{ variable_id: variableId(STORES, 'participa'), operator: '=', values: ['verdadeiro'] }],
+        filters: [{ variable_id: variableId(STORES, 'participa'), operator: '=', values: ['verdadeiro'], anchor: null }],
         order_by: [{ variable_id: variableId(STORES, 'id'), direction: 'asc' }],
         no_match: 'discard',
         multiple_rows: 'error',
@@ -333,7 +333,7 @@ export const CAMPAIGN_DEFINITION: Definition = {
         mode: 'linear',
         dataset_id: PRODUCTS.id,
         links: [{ variable: 'cod_produto', column_variable_id: variableId(PRODUCTS, 'codigo') }],
-        filters: [{ variable_id: variableId(PRODUCTS, 'situacao'), operator: '=', values: ['"A"'] }],
+        filters: [{ variable_id: variableId(PRODUCTS, 'situacao'), operator: '=', values: ['"A"'], anchor: null }],
         order_by: [{ variable_id: variableId(PRODUCTS, 'vigencia_inicio'), direction: 'desc' }],
         no_match: 'error',
         multiple_rows: 'accept_first',

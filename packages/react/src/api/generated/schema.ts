@@ -1746,7 +1746,8 @@ export interface paths {
          * Apaga um agendamento
          * @description Apaga o agendamento. As execuções já disparadas por ele ficam, com o
          *     `schedule` mostrando o nome guardado. Auditado como
-         *     `schedule_deleted`.
+         *     `schedule_deleted`. Um disparo do agendador que segura o agendamento
+         *     por mais de 5 s: `409 workflow_busy`, sem apagar nada.
          */
         delete: operations["delete_schedule"];
         options?: never;
@@ -1802,8 +1803,11 @@ export interface paths {
          *       ecoar o valor. As chaves de `fields` deste erro são texto para
          *       pessoas, em pt-BR.
          *     - Até 20 MB, conferido antes de ler tudo: `413 file_too_large`. Até 20
-         *       arquivos por workflow: `409 too_many_reference_files`. Rascunho sem
-         *       fonte do lote: `409 no_batch_source`.
+         *       arquivos por workflow: `409 too_many_reference_files`. Rascunho com
+         *       problemas (a forma do arquivo não pode ser calculada):
+         *       `409 draft_has_problems`, como o disparo. Rascunho sem fonte do lote:
+         *       `409 no_batch_source`. Workflow travado por outra operação por mais
+         *       de 5 s: `409 workflow_busy`; basta tentar de novo.
          *     - Corpo sem o campo `file`, ou nome do arquivo vazio, com mais de 255
          *       caracteres ou com caractere de controle: `422 invalid_data`, com
          *       `fields.file`.
@@ -1865,6 +1869,8 @@ export interface paths {
          *       `409 workflow_busy`, `422 missing_parameter`, `422 invalid_parameter`.
          *     - Uma variável da chave ou um campo do arquivo que sumiu do rascunho
          *       ou mudou de tipo: `409 reference_file_mismatch`.
+         *     - Arquivo guardado que não pode ser lido (falha do armazenamento, da
+         *       cifra ou do SHA-256): `409 reference_file_unreadable`.
          *     - Arquivo que não existe: `404 not_found`.
          */
         post: operations["trigger_simulation"];
@@ -1954,7 +1960,11 @@ export interface paths {
          * @description Marca como lidos, para a pessoa que pede, os alertas de `ids` (de 1 a
          *     100) ou, com `{"all": true}`, todos os do tenant atual. Ids de outro
          *     tenant ou que não existem são ignorados. Responde `204` sem corpo.
-         *     Outro `Content-Type`: `415`.
+         *     Outro `Content-Type`: `415`. Corpo acima de 1 MB: `413
+         *     definition_too_large`, sem ler o corpo inteiro e sem marcar nada. Se um
+         *     alerta fica travado por mais de 5 s (a limpeza dos alertas antigos o
+         *     apaga ou outra leitura o grava), responde `409 notifications_busy`, sem
+         *     marcar nada; basta tentar de novo.
          */
         post: operations["mark_notifications_read"];
         delete?: never;
@@ -2657,9 +2667,22 @@ export interface components {
          *     consulta também valem `unknown_dataset`, `unknown_catalog_variable`,
          *     `variable_not_from_dataset` e `filter_type_mismatch`, com o caminho
          *     `parameters[i].allowed_values...`.
+         *
+         *     Do épico 8 (Contratos, "Fonte Múltipla e agregações"), no fim da lista:
+         *     `where_outside_aggregation` ("onde só vale dentro de uma agregação, como SOMA(valor_compra[] onde campanha_id = 1).",
+         *     com a posição do `onde` na fórmula) e `multiple_in_link` (um campo de
+         *     lista, de um bloco Fonte `multiple`, numa ligação ou no valor de um
+         *     filtro de outro bloco Fonte). No `onde` também valem
+         *     `more_than_one_list` (campo de outra lista), `type_mismatch`,
+         *     `operator_not_allowed`, `unknown_variable`, `unknown_parameter`,
+         *     `list_outside_in` e `syntax_error`, com a posição no texto. No filtro
+         *     com variável do registro valem `link_to_calculated`, `not_visible`,
+         *     `unknown_variable` e `filter_type_mismatch`; na âncora da data
+         *     relativa, `parameter_type_mismatch`, `period_without_part` e
+         *     `unknown_parameter`.
          * @enum {string}
          */
-        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values";
+        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link";
         /**
          * @description Falhas de dado de um registro (Contratos, "Execução unitária"). O aviso de
          *     uma política tem o mesmo código da falha. `multiple_rules_matched` é
@@ -2673,9 +2696,23 @@ export interface components {
          *     - da leitura: `schema_drift` (coluna ausente ou de tipo incompatível na
          *       origem), `source_read_denied` (o usuário da conexão não tem SELECT) e
          *       `parameter_table_rows` (tabela de parâmetros sem exatamente uma linha).
+         *
+         *     Do épico 8 (Contratos, "Leitura do Múltiplo"), no fim da lista, os dois
+         *     do bloco Fonte `multiple`, que nunca passam pela política de erro dos
+         *     nós:
+         *     - `no_items`: o bloco não trouxe item para o registro. Com
+         *       `no_items: error`, é o erro do registro "<bloco> não trouxe nenhum
+         *       item para este registro."; com `no_items: discard`, é o motivo do
+         *       registro `ignored`, nos `warnings`: "<bloco> não trouxe nenhum item, e
+         *       o bloco descarta o registro.". Com `empty_list`, não há falha;
+         *     - `item_limit_exceeded`: sempre erro do registro, quando o bloco trouxe
+         *       mais itens que o `row_limit` (depois do registro atual): "<bloco>
+         *       trouxe mais de <row_limit> itens para este registro. Aumente o limite
+         *       do bloco ou filtre mais.", com o `items_count` lido nos `values` do
+         *       erro (até `row_limit + 1`).
          * @enum {string}
          */
-        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows";
+        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded";
         /**
          * @description Status do registro. `ignored`: um bloco Fonte com `no_match: discard`
          *     não achou linha (o motivo vem nos `warnings`); `filtered`: o registro
@@ -2711,6 +2748,25 @@ export interface components {
             functions: components["schemas"]["FormulaFunction"][];
             /** @description Palavras reservadas, sem diferenciar maiúsculas; nenhuma pode ser nome de variável. */
             keywords: string[];
+            operators: string[];
+            where: components["schemas"]["FormulaWhere"];
+        };
+        /**
+         * @description O `onde` das agregações (épico 8, E8-7): `AGREGAÇÃO(expressão_do_item
+         *     onde condição)`, dentro do parêntese de `SOMA`, `CONTAR`, `MÉDIA`,
+         *     `MÍN`, `MÁX` e `EXISTE`, no Cálculo e na Tabela de Decisão. A condição
+         *     é uma ou mais comparações (campo, operador e valor) ligadas pelo
+         *     `connector` (sem `ou` e sem parênteses): o campo é da mesma lista
+         *     (com ou sem `[]`), e o valor, um literal, uma variável linear visível
+         *     ou um `@parametro`. Fora de uma agregação, é o problema
+         *     `where_outside_aggregation`.
+         */
+        FormulaWhere: {
+            /** @description A palavra que abre a condição (`onde`). */
+            keyword: string;
+            /** @description A palavra que liga as comparações (`e`). */
+            connector: string;
+            /** @description Os operadores da comparação, como nas células de condição da Tabela (E4-8). */
             operators: string[];
         };
         /** @description Quem fez a ação. */
@@ -2782,7 +2838,7 @@ export interface components {
          *     forma: voltam em `problems`, e o rascunho é salvo mesmo assim. O corpo
          *     que a leva tem até 1 MB (`413 definition_too_large`).
          *
-         *     O workflow novo é `{"schema_version": 4, "kind": "batch", "settings":
+         *     O workflow novo é `{"schema_version": 5, "kind": "batch", "settings":
          *     {"error_policy": "error", "rounding": {"scale": 2, "mode": "half_up"}},
          *     "root": {"inputs": [], "nodes": [], "output": {"fields": []}}}`.
          *
@@ -2798,13 +2854,20 @@ export interface components {
          *     `allowed_values` também como consulta a um dataset
          *     (`AllowedValuesQuery`). Definições nas versões 1 a 3 são aceitas e
          *     lidas como 4, sem mudar nada; a gravação sai sempre na 4.
+         *
+         *     Versão 5 (E8-1): o bloco Fonte no modo `multiple` (`MultipleSourceNode`)
+         *     e, nos filtros do bloco Fonte (`SourceFilter`), o operador `last_days`
+         *     com a âncora (`anchor`) e a variável do registro nos `values`. O filtro
+         *     da fonte do lote (`BatchSourceFilter`) não muda. Definições nas versões
+         *     1 a 4 são aceitas e lidas como 5, sem mudar nada; a gravação sai sempre
+         *     na 5.
          */
         WorkflowDefinition: {
             /**
-             * @description `4` é a versão atual; `1`, `2` e `3` são lidas como 4.
+             * @description `5` é a versão atual; `1` a `4` são lidas como 5.
              * @enum {integer}
              */
-            schema_version: 1 | 2 | 3 | 4;
+            schema_version: 1 | 2 | 3 | 4 | 5;
             kind: components["schemas"]["WorkflowKind"];
             settings: components["schemas"]["WorkflowSettings"];
             /**
@@ -3215,11 +3278,11 @@ export interface components {
         };
         /**
          * @description Modo do bloco Fonte: `linear` (traz uma linha por registro, pelas
-         *     ligações) ou `filter` (só confere se a linha existe). O `multiple` entra
-         *     no épico 8 e, por ora, é erro de forma.
+         *     ligações), `filter` (só confere se a linha existe) ou `multiple` (traz
+         *     os itens do registro numa lista, épico 8).
          * @enum {string}
          */
-        SourceMode: "linear" | "filter";
+        SourceMode: "linear" | "filter" | "multiple";
         /**
          * @description O que fazer quando o bloco Fonte não acha linha para o registro:
          *     `error` (o erro do registro `no_match`), `keep_null` (as saídas ficam
@@ -3237,6 +3300,24 @@ export interface components {
          */
         MultipleRowsPolicy: "error" | "accept_first";
         /**
+         * @description O que fazer quando o bloco Fonte `multiple` não traz item para o
+         *     registro (design §7, "Sem itens"): `empty_list` (a lista fica vazia; o
+         *     padrão), `error` (o erro do registro `no_items`) ou `discard` (o
+         *     registro fica `ignored`, com o motivo `no_items`). Nenhuma das duas
+         *     falhas passa pela política de erro dos nós.
+         * @enum {string}
+         */
+        NoItemsPolicy: "empty_list" | "error" | "discard";
+        /**
+         * @description O registro atual no bloco Fonte `multiple` (design §7): `exclude` (o
+         *     padrão) tira da lista a linha cuja chave do registro é a do registro
+         *     corrente, antes do limite de linhas; `include` a mantém. Só tem efeito
+         *     quando o dataset do bloco é o da fonte do lote; em outro dataset, o
+         *     campo não muda nada (e o editor o esconde).
+         * @enum {string}
+         */
+        CurrentRecordPolicy: "exclude" | "include";
+        /**
          * @description `asc` (crescente) ou `desc` (decrescente).
          * @enum {string}
          */
@@ -3250,6 +3331,29 @@ export interface components {
          * @enum {string}
          */
         FilterOperator: "=" | "<>" | ">" | ">=" | "<" | "<=" | "between" | "in" | "is_null" | "is_not_null";
+        /**
+         * @description Operador de um filtro do bloco Fonte (`SourceFilter`): os de
+         *     `FilterOperator`, com as mesmas regras, e, desde o épico 8, a data
+         *     relativa `last_days` ("últimos n dias"), que não vale na fonte do lote.
+         *     - `last_days`: `values` é um literal inteiro `n` de 1 a 3.650 e o
+         *       `anchor` é obrigatório (sem ele, ou com o `anchor` em outro operador:
+         *       erro de forma). Só em variável `date` ou `datetime` (senão, o
+         *       problema `filter_type_mismatch`).
+         *     - A âncora (`anchor`) é `now` (o "agora" injetado: o congelado da
+         *       execução, ou o do pedido na prévia e no Calcular) ou um parâmetro
+         *       `@p` do tipo `date`, ou `@p.inicio` / `@p.fim` de um `period`. Um
+         *       parâmetro de outro tipo é o problema `parameter_type_mismatch`; um
+         *       `period` sem a parte, `period_without_part`; um parâmetro que não
+         *       existe, `unknown_parameter`. A variável do registro não vale como
+         *       âncora.
+         *     - A janela, com a data `A` da âncora (no `now`, a data local no fuso
+         *       `FLUXO_BUSINESS_TIMEZONE`): a linha entra quando `A − n ≤ data ≤ A − 1
+         *       dia`, de `A − n` até a véspera da âncora. Numa variável `datetime`, a
+         *       janela é `[A − n às 00:00, A às 00:00)` no fuso do negócio, em UTC. A
+         *       janela é constante no lote e vai para o `WHERE` por bind.
+         * @enum {string}
+         */
+        SourceFilterOperator: "=" | "<>" | ">" | ">=" | "<" | "<=" | "between" | "in" | "is_null" | "is_not_null" | "last_days";
         /**
          * @description A fonte do lote (E5-2): o dataset cujas linhas são os registros do
          *     workflow, com a chave do registro, os filtros, a ordenação e as
@@ -3310,13 +3414,37 @@ export interface components {
              */
             column_variable_id: string;
         };
-        /** @description Um filtro do bloco Fonte, pela variável do catálogo do próprio dataset. */
+        /**
+         * @description Um filtro do bloco Fonte, pela variável do catálogo do próprio dataset,
+         *     nos três modos. Desde o épico 8 (D-E8-7): se um filtro do bloco usa uma
+         *     variável do registro, o bloco é lido por registro (e o limite de linhas
+         *     do `multiple` é contado por registro); sem isso, a leitura é por chave.
+         */
         SourceFilter: {
             /** Format: uuid */
             variable_id: string;
-            operator: components["schemas"]["FilterOperator"];
-            /** @description Literais da linguagem de fórmula, como em `BatchSourceFilter`. */
+            operator: components["schemas"]["SourceFilterOperator"];
+            /**
+             * @description Literais da linguagem de fórmula, como em `BatchSourceFilter`. Desde
+             *     o épico 8, um item também pode ser o nome de uma variável do
+             *     registro (`"emissao"`): um nome solto é referência; texto vem entre
+             *     aspas. A variável é linear, lida (não calculada) e visível naquele
+             *     ponto, do tipo da variável do filtro (`integer` e `decimal` se
+             *     misturam), e vale nos de comparação e nos dois valores do
+             *     `between`, não no `in` nem nos de nulo. Problemas:
+             *     `link_to_calculated`, `not_visible`, `unknown_variable`,
+             *     `filter_type_mismatch` e `multiple_in_link` (campo de lista). No
+             *     `last_days`, um literal inteiro de 1 a 3.650.
+             */
             values: string[];
+            /**
+             * @description A âncora do `last_days` (épico 8): `now` ou um parâmetro (`@p`,
+             *     `@p.inicio`, `@p.fim`). Obrigatória no `last_days` e nula nos outros
+             *     operadores (erro de forma). Opcional: um filtro nas versões 1 a 4 não
+             *     a tem.
+             * @default null
+             */
+            anchor: string | null;
         };
         /** @description Um item da ordenação do bloco Fonte, pela variável do catálogo do próprio dataset. */
         SourceOrder: {
@@ -3326,7 +3454,7 @@ export interface components {
         };
         /**
          * @description Um bloco Fonte: lê um dataset do catálogo pelas ligações com o registro.
-         *     É um dos dois modos, escolhido por `mode`:
+         *     É um dos três modos, escolhido por `mode`:
          *     - `linear` (`LinearSourceNode`): traz uma linha por registro. `order_by`
          *       (de 1 a 10 itens), `outputs` (de 1 a 100), `no_match` e
          *       `multiple_rows` são obrigatórios, e `exists` vem `null`. Sem ligações,
@@ -3337,10 +3465,16 @@ export interface components {
          *       passa fica `filtered`. `order_by`, `outputs`, `no_match` e
          *       `multiple_rows` não existem no `filter`, que só vale no grupo raiz
          *       (`filter_outside_root`) e precisa de pelo menos uma ligação.
-         *     - O `multiple` (`mode: multiple`, épico 8), `exists` num `linear` ou
-         *       `outputs` num `filter`: erro de forma (`422 invalid_data`).
+         *     - `multiple` (`MultipleSourceNode`): desde o épico 8, traz os itens do
+         *       registro numa lista (`list_name`), reduzida nas agregações. `order_by` (de 1 a
+         *       10 itens), `outputs` (de 1 a 100), `list_name`, `no_items`,
+         *       `row_limit` e `current_record` são obrigatórios; precisa de pelo
+         *       menos uma ligação e vale em qualquer grupo.
+         *     - `exists` num `linear` ou num `multiple`, `outputs` num `filter`,
+         *       `no_match` ou `multiple_rows` num `multiple`: erro de forma
+         *       (`422 invalid_data`).
          */
-        SourceNode: components["schemas"]["LinearSourceNode"] | components["schemas"]["FilterSourceNode"];
+        SourceNode: components["schemas"]["LinearSourceNode"] | components["schemas"]["FilterSourceNode"] | components["schemas"]["MultipleSourceNode"];
         /**
          * @description O bloco Fonte no modo `linear`: uma linha por registro. `order_by`,
          *     `outputs`, `no_match` e `multiple_rows` são obrigatórios; só este modo
@@ -3407,6 +3541,68 @@ export interface components {
             filters: components["schemas"]["SourceFilter"][];
             /** @description `true` = EXISTE; `false` = NÃO EXISTE. */
             exists: boolean;
+        };
+        /**
+         * @description O bloco Fonte no modo `multiple` (épico 8, E8-2): traz, para cada
+         *     registro, as linhas do dataset que casam com as ligações e os filtros,
+         *     como itens de uma lista, na ordem do `order_by` (com o desempate pelas
+         *     colunas trazidas, na ordem de `outputs`). O registro não muda: a lista
+         *     só vale dentro de uma agregação (`SOMA(valor_compra[] onde
+         *     campanha_id = 1)`).
+         *     - `list_name`: o nome da lista na fórmula (`pontuacoes[]`); segue a
+         *       regra de nome de variável e entra na unicidade dos nomes (E4-10),
+         *       junto com os nomes de `outputs`. O editor sugere o `id` do nó.
+         *     - Na análise, a lista é um `Symbol` com o `list_name`, `type: null`,
+         *       `cardinality: multiple` e `origin: source`; cada saída é um `Symbol`
+         *       com `cardinality: multiple`, `list` igual ao `list_name` e
+         *       `origin: source`. Um campo da lista numa ligação ou num filtro de
+         *       outro bloco é o problema `multiple_in_link`; no Output de um grupo,
+         *       `multiple_in_output`.
+         *     - `current_record` só tem efeito quando o `dataset_id` é o da fonte do
+         *       lote: com `exclude`, a linha com a chave do registro corrente sai da
+         *       lista antes do limite.
+         *     - Mais itens que o `row_limit` (depois do registro atual): o erro do
+         *       registro `item_limit_exceeded`. Nenhum item: `no_items` decide
+         *       (`empty_list`, o erro `no_items` ou o registro `ignored`).
+         *     - Leitura: uma consulta por chunk, com `IN` das chaves de ligação (ou,
+         *       com filtro de variável, por registro), trazendo no máximo
+         *       `row_limit + 1` linhas por chave ou por registro.
+         */
+        MultipleSourceNode: {
+            id: string;
+            /** @constant */
+            type: "source";
+            name: string;
+            description: string | null;
+            position: components["schemas"]["NodePosition"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "multiple";
+            /**
+             * Format: uuid
+             * @description O dataset do catálogo do tenant.
+             */
+            dataset_id: string;
+            /** @description O nome da lista na fórmula (`pontuacoes[]`). */
+            list_name: string;
+            /** @description De 1 a 10, só por variáveis lidas e visíveis, como no `linear`. */
+            links: components["schemas"]["SourceLink"][];
+            filters: components["schemas"]["SourceFilter"][];
+            /** @description A ordem dos itens na lista. */
+            order_by: components["schemas"]["SourceOrder"][];
+            /** @default empty_list */
+            no_items: components["schemas"]["NoItemsPolicy"];
+            /**
+             * @description O limite de itens por registro (design §7, "Limite de linhas").
+             * @default 10000
+             */
+            row_limit: number;
+            /** @default exclude */
+            current_record: components["schemas"]["CurrentRecordPolicy"];
+            /** @description Cada saída vira um campo da lista (`valor_compra[]`). */
+            outputs: components["schemas"]["SourceOutput"][];
         };
         /**
          * @description Um grupo de nós, com Input e Output (E5-5). O Input não é guardado: o
@@ -3486,6 +3682,17 @@ export interface components {
          * @description As contagens de um bloco Fonte sobre os registros contados. No `linear`,
          *     `found`, `no_match`, `multiple_rows` e `max_rows` vêm preenchidos e
          *     `kept` e `filtered`, nulos; no `filter`, o contrário.
+         *
+         *     No `multiple` (épico 8, E8-9), contados sobre os registros da prévia
+         *     que chegaram ao bloco (a regra da D113): `found` (registros com pelo
+         *     menos um item), `no_items`, `item_limit_exceeded`, `items`,
+         *     `max_items` (com até 5 chaves em `max_items_keys`) e `avg_items`
+         *     (`items / (found + no_items)`, com 2 casas, `half_up`, nulo quando
+         *     nenhum registro chegou ao bloco); as amostras vêm em `item_rows`, cada
+         *     item com a chave do registro, e `rows` vem vazia. `no_match`,
+         *     `multiple_rows`, `max_rows`, `kept` e `filtered` vêm nulos no
+         *     `multiple`; nos outros modos, os campos do `multiple` vêm nulos (e as
+         *     listas, vazias).
          */
         PreviewSource: {
             node_id: string;
@@ -3513,6 +3720,36 @@ export interface components {
             rows: {
                 [key: string]: components["schemas"]["Value"];
             }[];
+            /** @description Registros sem nenhum item (`multiple`). */
+            no_items: number | null;
+            /** @description Registros com mais itens que o `row_limit` (`multiple`). */
+            item_limit_exceeded: number | null;
+            /** @description O total de itens dos registros que chegaram ao bloco (`multiple`). */
+            items: number | null;
+            /** @description O maior número de itens de um registro (`multiple`). */
+            max_items: number | null;
+            /** @description Até 5 chaves dos registros com `max_items` itens (vazia fora do `multiple`). */
+            max_items_keys: components["schemas"]["RecordKey"][];
+            /**
+             * @description A média de itens por registro, `items / (found + no_items)`, como
+             *     texto com 2 casas (`"0.98"`), arredondada `half_up`; nula quando
+             *     nenhum registro chegou ao bloco e fora do `multiple`.
+             */
+            avg_items: string | null;
+            /**
+             * @description Os primeiros `sample_size` itens trazidos, na ordem dos registros e,
+             *     dentro de cada um, na do `order_by`, cada um com a chave do registro
+             *     (vazia fora do `multiple`).
+             */
+            item_rows: components["schemas"]["PreviewItem"][];
+        };
+        /** @description Um item de exemplo de um bloco Fonte `multiple`, com o registro a que ele pertence. */
+        PreviewItem: {
+            record_key: components["schemas"]["RecordKey"];
+            /** @description Os valores do item, por nome de saída. */
+            values: {
+                [key: string]: components["schemas"]["Value"];
+            };
         };
         /** @description Os registros de exemplo de um grupo, com os valores de Input e de Output. */
         PreviewGroup: {
@@ -3637,7 +3874,27 @@ export interface components {
             warnings: components["schemas"]["Message"][];
             error: components["schemas"]["Message"] | null;
         };
-        /** @description Um bloco Fonte no trace, com as linhas achadas para o registro. */
+        /**
+         * @description Um bloco Fonte no trace, com as linhas achadas para o registro.
+         *
+         *     No `multiple` (épico 8, E8-11), `values` vem vazio, `rows_found` é o
+         *     `items_count`, e a lista vem nos campos dos itens: `items_count` (os
+         *     itens da lista; no `item_limit_exceeded`, os lidos, `row_limit + 1`),
+         *     `items_hash` (SHA-256 do JSON canônico da lista, na ordem do
+         *     `order_by`, com os números como texto, como o `input_hash`) e `items`
+         *     (cada item com os valores por nome de saída). No Calcular, `items`
+         *     traz até 100 itens, com `items_truncated` verdadeiro acima disso. No
+         *     trace guardado, pelo nível: `minimal` não guarda o trace; `standard`
+         *     guarda `items_count` e `items_hash`, com `items` e `items_truncated`
+         *     nulos; `full` guarda também os `items`, todos (até o `row_limit`), com
+         *     `items_truncated` falso. Nos outros modos, e num `multiple` que não
+         *     rodou (`not_run`), os quatro campos dos itens vêm nulos.
+         *
+         *     O `input_hash` do registro (`UnitRunTrace`) passa a incluir os itens:
+         *     cada `multiple` que rodou entra no JSON canônico das entradas com o
+         *     `list_name` como chave e o `items_hash` como valor (os itens não vão
+         *     para `inputs`).
+         */
         TraceSourceNode: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -3646,11 +3903,18 @@ export interface components {
             type: "source";
             node_id: string;
             status: components["schemas"]["NodeRunStatus"];
-            /** @description As saídas do bloco, por nome (vazio no `filter`). */
+            /** @description As saídas do bloco, por nome (vazio no `filter` e no `multiple`). */
             values: {
                 [key: string]: components["schemas"]["Value"];
             };
             rows_found: number;
+            mode: components["schemas"]["SourceMode"];
+            items_count: number | null;
+            items_hash: string | null;
+            items_truncated: boolean | null;
+            items: {
+                [key: string]: string | boolean | null;
+            }[] | null;
             warnings: components["schemas"]["Message"][];
             error: components["schemas"]["Message"] | null;
         };
@@ -4085,15 +4349,18 @@ export interface components {
             /**
              * @description O `result_key` do registro (o mesmo do CSV), que abre o trace em
              *     `GET /v1/executions/{id}/records/{result_key}`. Nulo só nos erros de
-             *     chave (`null_record_key` e `duplicate_record_key`), que não foram
-             *     calculados e não têm trace.
+             *     chave (`null_record_key` e `duplicate_record_key`) e na linha vazia
+             *     (`empty_row`, épico 7), que não foram calculados e não têm trace.
              */
             result_key: string | null;
             record_key: components["schemas"]["ExecutionRecordKey"];
             status: components["schemas"]["UnitRunStatus"];
             /** @description O nó do erro; nulo sem erro, na fonte do lote e nos erros de chave. */
             error_node_id: string | null;
-            /** @description O código do erro; nulo sem erro. */
+            /**
+             * @description O código do erro, ou o motivo `empty_row` do registro `ignored` que
+             *     não foi calculado (épico 7); nulo nos outros registros.
+             */
             error_code: components["schemas"]["RecordFailureCode"] | null;
         };
         ExecutionRecordList: {
@@ -4133,7 +4400,7 @@ export interface components {
          *     - `variable_id` é uma variável do próprio dataset
          *       (`variable_not_from_dataset`), do tipo do parâmetro
          *       (`allowed_values_type_mismatch`);
-         *     - os filtros, na forma dos filtros do bloco Fonte, só com literais: um
+         *     - os filtros (`AllowedValuesFilter`), só com literais: um
          *       `@parametro` num filtro da consulta é `parameter_in_allowed_values`;
          *     - também valem `unknown_dataset`, `unknown_catalog_variable` e
          *       `filter_type_mismatch`, com o caminho
@@ -4152,7 +4419,25 @@ export interface components {
              */
             variable_id: string;
             /** @description De 0 a 20 filtros, sobre variáveis do próprio dataset. */
-            filters: components["schemas"]["SourceFilter"][];
+            filters: components["schemas"]["AllowedValuesFilter"][];
+        };
+        /**
+         * @description Um filtro da consulta dos valores permitidos, pela variável do catálogo
+         *     do próprio dataset. Tem a forma do filtro do bloco Fonte da versão 4 e
+         *     não muda no épico 8 (D122-global): sem `last_days`, sem `anchor` e sem
+         *     variável do registro nos `values`, como o filtro da fonte do lote.
+         */
+        AllowedValuesFilter: {
+            /** Format: uuid */
+            variable_id: string;
+            operator: components["schemas"]["FilterOperator"];
+            /**
+             * @description Aceita só literais da linguagem de fórmula, como `BatchSourceFilter`. Um
+             *     nome solto (a variável do registro do épico 8) é erro de forma
+             *     (`422 invalid_data`); um `@parametro` é o problema
+             *     `parameter_in_allowed_values`.
+             */
+            values: string[];
         };
         /**
          * @description Os valores permitidos lidos pela consulta, sem nulos, em ordem
@@ -4289,7 +4574,12 @@ export interface components {
         /**
          * @description As contagens de um bloco Fonte no cálculo (E7-1), como as da prévia: no
          *     `linear`, `found`, `no_match` e `multiple_rows`; no `filter`, `kept` e
-         *     `filtered`. Os campos que não servem ao modo vêm nulos.
+         *     `filtered`; no `multiple` (épico 8, E8-10), `found` (registros com
+         *     pelo menos um item), `no_items`, `item_limit_exceeded`, `items`,
+         *     `max_items` e `avg_items`, a mesma conta da prévia refeita sobre as
+         *     somas dos chunks (o `max_items` pelo máximo; o `avg_items` sobre as
+         *     somas, nunca a média das médias). Os campos que não servem ao modo vêm
+         *     nulos.
          */
         SourceCount: {
             node_id: string;
@@ -4301,6 +4591,12 @@ export interface components {
             multiple_rows: number | null;
             kept: number | null;
             filtered: number | null;
+            no_items: number | null;
+            item_limit_exceeded: number | null;
+            items: number | null;
+            max_items: number | null;
+            /** @description `items / (found + no_items)`, com 2 casas, `half_up`; nulo sem registros no bloco. */
+            avg_items: string | null;
         };
         /**
          * @description O resumo da comparação com o arquivo de referência (E7-11). `compared`
@@ -4548,6 +4844,7 @@ export interface components {
         };
         /** @description Corpo do envio do arquivo de referência (`multipart/form-data`). */
         ReferenceFileUpload: {
+            /** Format: binary */
             file: string;
         };
         /** @description A última simulação feita com o arquivo. */
@@ -8011,6 +8308,18 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
+            /**
+             * @description - `workflow_busy`: um disparo do agendador segura o agendamento por
+             *       mais de 5 s; nada foi apagado, tente de novo.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["InvalidId"];
         };
     };
@@ -8070,15 +8379,18 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `no_batch_source`: o rascunho salvo não tem fonte do lote;
-             *     - `too_many_reference_files`: o workflow já tem 20 arquivos de referência.
+             * @description - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
+             *     - `no_batch_source`: o rascunho salvo não tem fonte do lote;
+             *     - `too_many_reference_files`: o workflow já tem 20 arquivos de referência;
+             *     - `workflow_busy`: o workflow ficou travado por outra operação por mais de
+             *       5 s; nada foi guardado, tente de novo em instantes.
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
                 };
             };
             /** @description `file_too_large`: o arquivo passa de 20 MB. */
@@ -8174,7 +8486,8 @@ export interface operations {
              *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
              *     - `no_batch_source`: o workflow não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
-             *     - `reference_file_mismatch`: as colunas do arquivo não batem mais com o rascunho.
+             *     - `reference_file_mismatch`: as colunas do arquivo não batem mais com o rascunho;
+             *     - `reference_file_unreadable`: o arquivo guardado não pode ser lido.
              */
             409: {
                 headers: {
@@ -8324,6 +8637,20 @@ export interface operations {
             };
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
+            /**
+             * @description - `notifications_busy`: um alerta ficou travado por mais de 5 s (a
+             *       limpeza o apaga ou outra leitura o grava); nada foi marcado, tente
+             *       de novo em instantes.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["InvalidData"];
         };

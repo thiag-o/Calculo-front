@@ -26,6 +26,7 @@ export const LANGUAGE: FormulaLanguage = {
   ],
   keywords: ['verdadeiro', 'falso', 'nulo', 'e', 'em', 'entre'],
   operators: ['+', '-', '*', '/', '^'],
+  where: { keyword: 'onde', connector: 'e', operators: ['=', '<>', '>', '>=', '<', '<=', 'entre', 'em'] },
 };
 
 /** The symbols of the contract example draft: linear inputs, a multiple input with its fields, a Calculation and a Decision Table. */

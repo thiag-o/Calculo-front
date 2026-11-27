@@ -513,7 +513,7 @@ export const TRACE_OK: Schemas['UnitRunTrace'] = {
     { variable: 'cotacao', value: '5.10', origin: origin('cotacao', null, 'Cotações.xlsx', null) },
   ],
   nodes: [
-    { type: 'source', node_id: 'produto', status: 'ok', values: { categoria: 'A' }, rows_found: 1, warnings: [], error: null },
+    { type: 'source', node_id: 'produto', status: 'ok', values: { categoria: 'A' }, rows_found: 1, mode: 'linear', items_count: null, items_hash: null, items_truncated: null, items: null, warnings: [], error: null },
     {
       type: 'group',
       node_id: 'grp_pontuacao',
@@ -539,7 +539,7 @@ const NOT_RUN_GROUP: Schemas['TraceGroupNode'] = { type: 'group', node_id: 'grp_
 export const TRACE_FILTERED: Schemas['UnitRunTrace'] = {
   ...TRACE_OK,
   status: 'filtered',
-  nodes: [{ type: 'source', node_id: 'produto', status: 'ok', values: { categoria: 'B' }, rows_found: 1, warnings: [], error: null }, NOT_RUN_GROUP],
+  nodes: [{ type: 'source', node_id: 'produto', status: 'ok', values: { categoria: 'B' }, rows_found: 1, mode: 'linear', items_count: null, items_hash: null, items_truncated: null, items: null, warnings: [], error: null }, NOT_RUN_GROUP],
   outputs: {},
   output_hash: null,
 };
@@ -557,6 +557,7 @@ export const TRACE_IGNORED: Schemas['UnitRunTrace'] = {
       status: 'warning',
       values: { categoria: null },
       rows_found: 0,
+      mode: 'linear', items_count: null, items_hash: null, items_truncated: null, items: null,
       warnings: [{ code: 'no_match', message: NO_MATCH_MESSAGE }],
       error: null,
     },
@@ -589,6 +590,7 @@ export const TRACE_WARNINGS: Schemas['UnitRunTrace'] = {
       status: 'warning',
       values: { categoria: 'A' },
       rows_found: 3,
+      mode: 'linear', items_count: null, items_hash: null, items_truncated: null, items: null,
       warnings: [{ code: 'multiple_rows', message: 'Produto achou 3 linhas; valeu a primeira pela ordenação.' }],
       error: null,
     },

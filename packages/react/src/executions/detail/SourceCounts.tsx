@@ -11,7 +11,7 @@ type SourceCount = Schemas['SourceCount'];
 type LinearSourceNode = Schemas['LinearSourceNode'];
 type DefinitionNode = ExecutionDefinition['definition']['root']['nodes'][number];
 
-const MODE_LABELS: Readonly<Record<Schemas['SourceMode'], string>> = { linear: 'Linear', filter: 'Filtro' };
+const MODE_LABELS: Readonly<Record<Schemas['SourceMode'], string>> = { linear: 'Linear', filter: 'Filtro', multiple: 'Múltiplo' };
 
 function counted(count: number, one: string, many: string): string {
   return `${countText(count)} ${count === 1 ? one : many}`;

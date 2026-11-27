@@ -6,6 +6,16 @@ import { formatApiNumber, readBrazilianNumber } from '../../../design-system';
 
 export type DataType = Schemas['DataType'];
 export type FilterOperator = Schemas['FilterOperator'];
+/** The operators of a Source block filter: the ones above and the relative date `last_days` (epic 8). */
+export type SourceFilterOperator = Schemas['SourceFilterOperator'];
+
+/**
+ * The operator the list shows for a Source block filter. `last_days` has no row in the list yet (the interface of the epic 8
+ * brings it): until then no filter has it, and the row falls back to `=`.
+ */
+export function listedOperator(operator: SourceFilterOperator): FilterOperator {
+  return operator === 'last_days' ? '=' : operator;
+}
 
 /** The most values an `in` takes (the contract's `maxItems`). */
 export const IN_VALUES_MAX = 100;

@@ -68,15 +68,15 @@ describe('o bloco Fonte na definição', () => {
   it('ao trocar o dataset, usa as variáveis de mesmo nome e diz o que sai', () => {
     const node = produto({
       filters: [
-        { variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'] },
-        { variable_id: variableId(PRODUTOS, 'preco'), operator: '>', values: ['10'] },
+        { variable_id: variableId(PRODUTOS, 'categoria'), operator: '=', values: ['"A"'], anchor: null },
+        { variable_id: variableId(PRODUTOS, 'preco'), operator: '>', values: ['10'], anchor: null },
       ],
     });
     const change = withDataset(node, PRODUTOS_2024, VARIABLES[PRODUTOS]!, VARIABLES[PRODUTOS_2024]!);
     expect(change.node).toMatchObject({
       dataset_id: PRODUTOS_2024,
       links: [{ variable: 'cod_prod', column_variable_id: variableId(PRODUTOS_2024, 'codigo') }],
-      filters: [{ variable_id: variableId(PRODUTOS_2024, 'categoria'), operator: '=', values: ['"A"'] }],
+      filters: [{ variable_id: variableId(PRODUTOS_2024, 'categoria'), operator: '=', values: ['"A"'], anchor: null }],
       // `vigencia_inicio` is not there: the ordering gets the default.
       order_by: [{ variable_id: variableId(PRODUTOS_2024, 'codigo'), direction: 'asc' }],
       outputs: [{ variable_id: variableId(PRODUTOS_2024, 'categoria'), name: 'categoria' }],
@@ -88,7 +88,7 @@ describe('o bloco Fonte na definição', () => {
 
   it('ao trocar o dataset, a variável de mesmo nome mas de outro tipo ou outras casas sai do bloco', () => {
     const node = produto({
-      filters: [{ variable_id: variableId(PRODUTOS, 'estoque'), operator: '>', values: ['0'] }],
+      filters: [{ variable_id: variableId(PRODUTOS, 'estoque'), operator: '>', values: ['0'], anchor: null }],
       outputs: [
         { variable_id: variableId(PRODUTOS, 'categoria'), name: 'categoria' },
         { variable_id: variableId(PRODUTOS, 'preco'), name: 'preco' },

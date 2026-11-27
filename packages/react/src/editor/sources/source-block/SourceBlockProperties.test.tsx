@@ -94,7 +94,7 @@ describe('propriedades do bloco Fonte', () => {
     const { user } = renderSource({
       draft: sourceDraft([
         produto({
-          filters: [{ variable_id: variableId(PRODUTOS, 'estoque'), operator: '>', values: ['0'] }],
+          filters: [{ variable_id: variableId(PRODUTOS, 'estoque'), operator: '>', values: ['0'], anchor: null }],
           outputs: [
             { variable_id: variableId(PRODUTOS, 'categoria'), name: 'categoria' },
             { variable_id: variableId(PRODUTOS, 'preco'), name: 'preco' },
@@ -160,7 +160,8 @@ describe('propriedades do bloco Fonte', () => {
 
     expect(screen.getByRole('radio', { name: 'EXISTE' })).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('radio', { name: 'NÃO EXISTE' }));
-    expect(currentSource().exists).toBe(false);
+    const source = currentSource();
+    expect(source.mode === 'filter' ? source.exists : undefined).toBe(false);
     // The Filtro needs its link: the last one cannot be removed.
     expect(screen.getByRole('button', { name: 'Remover ligação (ligação 1)' })).toHaveAttribute('aria-disabled', 'true');
   });

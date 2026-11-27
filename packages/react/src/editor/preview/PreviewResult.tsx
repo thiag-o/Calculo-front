@@ -19,7 +19,7 @@ const recordStatus: Record<Schemas['UnitRunStatus'], { tone: StatusTone; word: s
   filtered: { tone: 'multi', word: 'filtrado' },
 };
 
-const MODE_LABELS: Record<Schemas['SourceMode'], string> = { linear: 'Linear', filter: 'Filtro' };
+const MODE_LABELS: Record<Schemas['SourceMode'], string> = { linear: 'Linear', filter: 'Filtro', multiple: 'Múltiplo' };
 
 /**
  * The dot of a count is the status those records get (estilos.md §7.5), by the policy of the block: no line with

@@ -142,7 +142,7 @@ export function campanha(): FilterSourceNode {
     mode: 'filter',
     dataset_id: CAMPANHA,
     links: [{ variable: 'cod_prod', column_variable_id: variableId(CAMPANHA, 'cod_prod') }],
-    filters: [{ variable_id: variableId(CAMPANHA, 'ativo'), operator: '=', values: ['verdadeiro'] }],
+    filters: [{ variable_id: variableId(CAMPANHA, 'ativo'), operator: '=', values: ['verdadeiro'], anchor: null }],
     exists: true,
   };
 }

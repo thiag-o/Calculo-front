@@ -4,6 +4,7 @@ import { Button, Dialog, DialogClose, FieldMessage, Loading, Notice, type Select
 import { useDraftEditor, type WorkflowDefinition } from '../../draft';
 import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, problemsAt, useFieldsState } from '../../properties';
 import { FilterList, type FilterEntry, type FilterVariable } from '../filters/FilterList';
+import { listedOperator } from '../filters/filterRules';
 import { fieldPath, isUnder } from '../filters/paths';
 import { DatasetChangeDialog } from './DatasetChangeDialog';
 import { indexOfItem, itemKey, removeItem, replaceItem } from './identity';
@@ -220,7 +221,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
             />
           </div>
         </>
-      ) : (
+      ) : node.mode === 'filter' ? (
         <SegmentedControl
           label="Condição"
           scope={node.name}
@@ -230,7 +231,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
           problems={fieldProblems('exists')}
           onChange={(value) => update((current) => (current.mode === 'filter' ? { ...current, exists: value === 'exists' } : current))}
         />
-      )}
+      ) : null}
 
 
       {node.mode === 'linear' && catalogVariables ? (
@@ -305,7 +306,7 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
   }
   const catalogVariables: readonly CatalogVariable[] = variables.data;
   const filters = node.filters;
-  const entries: FilterEntry[] = filters.map((filter) => ({ variable: filter.variable_id, operator: filter.operator, values: filter.values }));
+  const entries: FilterEntry[] = filters.map((filter) => ({ variable: filter.variable_id, operator: listedOperator(filter.operator), values: filter.values }));
   const filterPaths = filters.map((filter) => {
     const index = indexOfItem(analyzedNode?.filters, filter);
     return at === null || index < 0 ? null : `${at}.filters[${index}]`;
@@ -314,7 +315,7 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
   function setFilter(filter: SourceFilter, entry: FilterEntry) {
     return (current: SourceNode): SourceNode => ({
       ...current,
-      filters: replaceItem(current.filters, filter, (item) => ({ ...item, variable_id: entry.variable, operator: entry.operator, values: [...entry.values] })),
+      filters: replaceItem(current.filters, filter, (item) => ({ ...item, variable_id: entry.variable, operator: entry.operator, values: [...entry.values], anchor: null })),
     });
   }
 
@@ -333,7 +334,7 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
         problems={problems}
         mergeKeyPrefix={`source:${node.id}`}
         onAdd={(entry) =>
-          update((current) => ({ ...current, filters: [...current.filters, { variable_id: entry.variable, operator: entry.operator, values: [...entry.values] }] }))
+          update((current) => ({ ...current, filters: [...current.filters, { variable_id: entry.variable, operator: entry.operator, values: [...entry.values], anchor: null }] }))
         }
         onChange={(index, entry, mergeKey) => {
           const filter = filters[index];

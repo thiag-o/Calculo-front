@@ -4,7 +4,7 @@ import type { Dataset, MultipleRowsPolicy, NoMatchPolicy, SortDirection, SourceM
 
 export const SOURCE_TITLE = 'Fonte';
 
-export const MODE_LABELS: Readonly<Record<SourceMode, string>> = { linear: 'Linear', filter: 'Filtro' };
+export const MODE_LABELS: Readonly<Record<SourceMode, string>> = { linear: 'Linear', filter: 'Filtro', multiple: 'Múltiplo' };
 
 /** The Filtro checks whether the row exists: EXISTE (`exists: true`) or NÃO EXISTE (`false`). */
 export const EXISTS_LABELS = { exists: 'EXISTE', missing: 'NÃO EXISTE' } as const;

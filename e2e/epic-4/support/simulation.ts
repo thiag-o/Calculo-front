@@ -284,7 +284,7 @@ export class WorkflowSimulation {
       return problem({ ...ERRORS.DraftConflict, current_revision: workflow.draft.revision });
     }
     const now = this.now();
-    const saved = toVersion4(definition);
+    const saved = toVersion5(definition);
     workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: analyze(saved), updatedAt: now, updatedBy: caller.user };
     workflow.updatedAt = now;
     workflow.updatedBy = caller.user;
@@ -369,7 +369,7 @@ function isDefinition(value: unknown): value is Definition {
   if (value === null || typeof value !== 'object') return false;
   const definition = value as Partial<Definition>;
   return (
-    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4) &&
+    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -378,14 +378,14 @@ function isDefinition(value: unknown): value is Definition {
 }
 
 /**
- * What the backend stores: the drafts of versions 1 to 3 are read as 4, with `parameters` always present and the new
+ * What the backend stores: the drafts of versions 1 to 4 are read as 5, with `parameters` always present and the new
  * `settings` fields at their defaults (the error limit of 5 %, the standard trace and the 1 % pre-validation alert); what the draft already has is kept.
  */
-function toVersion4(definition: Definition): Definition {
+function toVersion5(definition: Definition): Definition {
   const stored: Partial<Definition['settings']> = definition.settings;
   return {
     ...definition,
-    schema_version: 4,
+    schema_version: 5,
     settings: {
       ...definition.settings,
       error_limit_percent: stored.error_limit_percent ?? '5',

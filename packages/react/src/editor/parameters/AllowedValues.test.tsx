@@ -150,7 +150,7 @@ describe('Valores permitidos: Nenhum | Lista | Consulta', () => {
 
   it('trocar Consulta por Lista pede confirmação e começa a lista com um valor vazio', async () => {
     simulateApi();
-    const filters = [{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }] satisfies Schemas['SourceFilter'][];
+    const filters = [{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }] satisfies Schemas['AllowedValuesFilter'][];
     const { user } = renderPanel({ draft: draftWith([parameter({ name: 'categoria', allowed_values: { ...QUERY, filters } })]) });
 
     await user.click(within(screen.getByRole('radiogroup', { name: 'Valores permitidos (categoria)' })).getByRole('radio', { name: 'Lista' }));
@@ -173,7 +173,7 @@ describe('Valores permitidos: Nenhum | Lista | Consulta', () => {
 
   it('trocar o dataset da consulta só grava com a variável nova, e os filtros do dataset anterior saem', async () => {
     simulateApi();
-    const filters = [{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }] satisfies Schemas['SourceFilter'][];
+    const filters = [{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }] satisfies Schemas['AllowedValuesFilter'][];
     const { user } = renderPanel({ draft: draftWith([parameter({ name: 'categoria', allowed_values: { ...QUERY, filters } })]) });
 
     await user.click(await screen.findByRole('button', { name: 'Trocar dataset (categoria)' }));
@@ -216,7 +216,7 @@ describe('filtros da consulta', () => {
 
   it('o limite de 20 filtros fala da consulta, não da fonte', async () => {
     simulateApi();
-    const filters = Array.from({ length: 20 }, () => ({ variable_id: variableId(PRODUTOS, 'codigo'), operator: '=', values: ['"A"'] })) satisfies Schemas['SourceFilter'][];
+    const filters = Array.from({ length: 20 }, () => ({ variable_id: variableId(PRODUTOS, 'codigo'), operator: '=', values: ['"A"'] })) satisfies Schemas['AllowedValuesFilter'][];
     renderPanel({ draft: draftWith([parameter({ name: 'categoria', allowed_values: { ...QUERY, filters } })]) });
 
     const group = await screen.findByRole('group', { name: 'Filtros' }, SLOW);
@@ -311,7 +311,7 @@ describe('problemas da consulta no campo certo', () => {
 describe('só leitura', () => {
   it('tudo desabilitado, com o motivo', async () => {
     simulateApi();
-    const filters = [{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }] satisfies Schemas['SourceFilter'][];
+    const filters = [{ variable_id: variableId(PRODUTOS, 'ativo'), operator: '=', values: ['verdadeiro'] }] satisfies Schemas['AllowedValuesFilter'][];
     renderPanel({ draft: draftWith([parameter({ name: 'categoria', allowed_values: { ...QUERY, filters } })]), readOnly: true });
 
     for (const radio of within(screen.getByRole('radiogroup', { name: 'Valores permitidos (categoria)' })).getAllByRole('radio')) {

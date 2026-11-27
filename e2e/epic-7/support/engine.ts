@@ -204,8 +204,14 @@ export function sourceCounts(definition: Definition, records: readonly BatchReco
       found: linear ? count('found') : null,
       no_match: linear ? count('no_match') : null,
       multiple_rows: linear ? count('multiple_rows') : null,
-      kept: linear ? null : count('kept'),
-      filtered: linear ? null : count('filtered'),
+      kept: node.mode === 'filter' ? count('kept') : null,
+      filtered: node.mode === 'filter' ? count('filtered') : null,
+      // The Múltiplo counts (epic 8) are not simulated here.
+      no_items: null,
+      item_limit_exceeded: null,
+      items: null,
+      max_items: null,
+      avg_items: null,
     };
   });
 }

@@ -3,7 +3,7 @@
 // React key, its problems (found in the analysed definition) and its merge key while the analysis is on the way.
 import type { Schemas } from '../../api';
 
-export type QueryFilter = Schemas['SourceFilter'];
+export type QueryFilter = Schemas['AllowedValuesFilter'];
 
 const keys = new WeakMap<object, number>();
 let lastKey = 0;
