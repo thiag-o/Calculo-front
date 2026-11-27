@@ -1,6 +1,6 @@
 # 0037. Monaco e React Flow no pacote, com o Monaco carregado sob demanda
 
-- **Status:** aceita, revisar no checkpoint (complementada por [0040](0040-monaco-environment-do-hospedeiro-tem-prioridade.md): `MonacoEnvironment` do hospedeiro tem prioridade; e por [0051](0051-plugin-troca-react-compiler-runtime-por-esm.md): `react-compiler-runtime` do React Flow trocado por ESM)
+- **Status:** aceita, revisar no checkpoint (complementada por [0040](0040-monaco-environment-do-hospedeiro-tem-prioridade.md): `MonacoEnvironment` do hospedeiro tem prioridade; e por [0051](0051-plugin-troca-react-compiler-runtime-por-esm.md): `react-compiler-runtime` do React Flow trocado por ESM; e por [0080](0080-contribuicoes-do-monaco-e-fonte-codicon-sob-demanda.md): só as contribuições que o campo de fórmula usa, com a fonte codicon no pedaço `monaco`)
 - **Data:** 2026-11-19
 - **Quem decidiu:** orquestração (tarefa F47)
 - **Relacionadas:** ADR 0002 (sem iframe, CSS próprio), ADR 0004 (build em modo biblioteca), E4-21

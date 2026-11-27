@@ -1,4 +1,5 @@
 // Vite in library mode (ADR 0004) and Vitest.
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -12,6 +13,27 @@ function scopeMonacoRoot(): Plugin {
       const file = id.split('?')[0].replaceAll('\\', '/');
       if (!file.endsWith('.css') || !file.includes('/monaco-editor/')) return null;
       return { code: code.replace(/:root(?![\w-])/g, '.fc-root'), map: null };
+    },
+  };
+}
+
+// ADR 0080 (complements 0037): the codicon font of Monaco's widgets goes in the on-demand `monaco` chunk, not in styles.css.
+// Library mode inlines every asset, so the `@font-face` of codicon.css would put the font (~204 kB in base64) in the CSS that
+// every host loads at start. The `@font-face` leaves the CSS, and `virtual:fc-codicon-font` gives loadMonaco the font URL
+// (a data URL inside the `monaco` chunk, since the font file sits in monaco-editor), registered with the FontFace API.
+const CODICON_FONT_ID = 'virtual:fc-codicon-font';
+function codiconFontOnDemand(): Plugin {
+  const resolved = `\0${CODICON_FONT_ID}`;
+  const font = fileURLToPath(new URL('base/browser/ui/codicons/codicon/codicon.ttf', import.meta.resolve('monaco-editor')));
+  return {
+    name: 'fc-codicon-font-on-demand',
+    enforce: 'pre',
+    resolveId: (source) => (source === CODICON_FONT_ID ? resolved : null),
+    load: (id) => (id === resolved ? `export { default } from ${JSON.stringify(`${font.replaceAll('\\', '/')}?url`)};` : null),
+    transform(code, id) {
+      const file = id.split('?')[0].replaceAll('\\', '/');
+      if (!file.endsWith('/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css')) return null;
+      return { code: code.replace(/@font-face\s*\{[^}]*\}/, ''), map: null };
     },
   };
 }
@@ -44,7 +66,7 @@ export const c = typeof React.__COMPILER_RUNTIME?.c === 'function'
 }
 
 export default defineConfig({
-  plugins: [scopeMonacoRoot(), reactCompilerRuntime(), react(), dts({ tsconfigPath: './tsconfig.json', include: ['src'], exclude: ['src/**/*.test.*', 'src/**/*.spec.*'] })],
+  plugins: [scopeMonacoRoot(), codiconFontOnDemand(), reactCompilerRuntime(), react(), dts({ tsconfigPath: './tsconfig.json', include: ['src'], exclude: ['src/**/*.test.*', 'src/**/*.spec.*'] })],
   build: {
     lib: {
       entry: 'src/index.ts',

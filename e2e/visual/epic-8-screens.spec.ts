@@ -6,9 +6,8 @@
 // Pixel comparison (F134, D45 option C): every screen is compared with the baseline. In the drawer, the dates and hours of
 // the simulated server and the ids vary from run to run, so `clockAreas` paints them over. No screen of this spec is
 // save-only.
-// Missing: the autocomplete of the `onde` (the suggestion list open). The formula field loads only Monaco's
-// `editor.api`, without the suggest contribution, so no list ever opens in the browser (defect reported by F150); the screen
-// enters with that fix.
+// The autocomplete of the `onde` (the suggestion list open right after `onde`, with Ctrl+Space) entered with F154 (ADR 0080):
+// the list opens without changing the formula, so the shared workflow stays as it is.
 import type { Locator, Page } from '@playwright/test';
 import { formulaOf, layers } from '../epic-4/support/screens';
 import { openBottomTab, openWorkflowEditor, previewCounts, previewPanel, runPreview, traceBlock } from '../epic-5/support/screens';
@@ -63,6 +62,19 @@ for (const theme of THEMES) {
         await blockLayer(page, HISTORY_BLOCKS.earnedPoints, 'Cálculo').click();
         await expect(formulaOf(page, HISTORY_BLOCKS.earnedPoints)).toBeVisible();
         await inspect(page, 'epic8-where-formula', theme, width);
+
+        // The autocomplete right after the `onde`: the fields of the list first, then the variables and the parameters.
+        const formula = formulaOf(page, HISTORY_BLOCKS.earnedPoints);
+        await formula.focus();
+        await page.keyboard.press('ControlOrMeta+End');
+        for (let index = 0; index < 'campanha_id = 1)'.length; index++) await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Control+Space');
+        const suggestions = page.getByRole('listbox');
+        await expect(suggestions.getByLabel(/^campanha_id /)).toBeVisible();
+        // The text cursor blinks (Monaco's own timer, not a CSS animation): painted over.
+        await inspect(page, 'epic8-where-autocomplete', theme, width, { mask: [page.locator('.fc-formula-monaco .cursors-layer .cursor')] });
+        await page.keyboard.press('Escape');
+        await expect(suggestions).toBeHidden();
 
         // The "Prévia" of February, scrolled to the counts of the Múltiplo.
         await layers(page).getByRole('treeitem', { name: /^Fonte do lote/ }).click();

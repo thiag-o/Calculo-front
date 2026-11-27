@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -168,6 +168,34 @@ describe('FormulaEditor com o Monaco de verdade', () => {
     expect(markers).toHaveLength(1);
     expect(markers[0]).toMatchObject({ startLineNumber: 1, startColumn: 11, endColumn: 21, severity: monaco.MarkerSeverity.Error });
     expect(model.getValueInRange(markers[0]!)).toBe('valor_iten');
+  }, LOAD_TIMEOUT);
+
+  it('abre a lista de sugestões do editor com os nomes do fluxo', async () => {
+    renderWithProviders(<Field initial="val" />);
+    await screen.findByRole('textbox', { name: 'Fórmula do Cálculo' }, { timeout: 30_000 });
+    const editor = monaco.editor.getEditors()[0]!;
+    act(() => {
+      editor.focus();
+      editor.setPosition({ lineNumber: 1, column: 4 });
+      editor.trigger('teste', 'editor.action.triggerSuggest', {});
+    });
+    // Without the suggest contribution (only `editor.api`), the command does not exist and no list ever opens (F150).
+    const list = await screen.findByRole('listbox', {}, { timeout: 10_000 });
+    // Each item is named by its aria-label (name, type, origin); Monaco gives it the role `option`, or `listitem` on Windows.
+    expect(await within(list).findByLabelText(/^valor_item /)).toBeInTheDocument();
+    expect(within(list).getByLabelText(/^valor_compra /)).toBeInTheDocument();
+    expect(within(list).queryByLabelText(/^categoria /)).not.toBeInTheDocument();
+  }, LOAD_TIMEOUT);
+
+  it('tem a correção rápida, o hover do problema e o snippet das funções', async () => {
+    renderWithProviders(<Field initial="valor_iten" problems={[unknownVariable('valor_iten', 0)]} />);
+    await screen.findByRole('textbox', { name: 'Fórmula do Cálculo' }, { timeout: 30_000 });
+    const editor = monaco.editor.getEditors()[0]!;
+    // The contributions behind Ctrl+. and the light bulb (quick fix on the marker) and the hover with the problem message.
+    expect(editor.getContribution('editor.contrib.codeActionController')).not.toBeNull();
+    expect(editor.getContribution('editor.contrib.contentHover')).not.toBeNull();
+    // The snippet of a function (`SOMA($0)`) leaves the cursor between the parentheses.
+    expect(editor.getContribution('snippetController2')).not.toBeNull();
   }, LOAD_TIMEOUT);
 
   it('Tab sai do editor sem escrever tabulação', async () => {

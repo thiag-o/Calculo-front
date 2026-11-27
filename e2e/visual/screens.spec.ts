@@ -65,6 +65,9 @@ for (const theme of THEMES) {
         await layers.getByRole('treeitem', { name: /^Pontos , Cálculo/ }).click();
         const properties = page.getByRole('complementary', { name: 'Propriedades' });
         await expect(properties.getByRole('region', { name: 'Cálculo' })).toBeVisible();
+        // The formula field shows a skeleton until the `monaco` chunk arrives (larger since F154, ADR 0080): the capture waits
+        // for the formula drawn by Monaco.
+        await expect(properties.locator('.fc-formula-monaco .view-lines')).toContainText('MÍN');
         await inspect(page, 'editor-properties', theme, width);
 
         // The Decision Table grid.

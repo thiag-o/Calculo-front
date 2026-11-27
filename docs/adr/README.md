@@ -56,7 +56,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0034](0034-dados-filhos-do-dataset-sob-a-chave-do-detalhe.md) | Dados filhos do dataset (variáveis) sob a chave do detalhe, gravados com `setQueryData` (complementa 0033) | aceita, revisar no checkpoint | 2026-11-17 |
 | [0035](0035-envio-com-progresso-por-xhr-no-cliente-da-api.md) | Envio de arquivo com progresso por `client.upload` (XMLHttpRequest) no cliente da API (complementa 0008) | aceita, revisar no checkpoint (complementada por 0078) | 2026-11-17 |
 | [0036](0036-e2e-serve-o-shell-compilado-com-aquecimento.md) | Testes e2e servem o shell compilado (`vite preview`) e aquecem a página antes dos testes (complementa 0030) | aceita, revisar no checkpoint (complementada por 0071) | 2026-11-18 |
-| [0037](0037-monaco-e-react-flow-no-pacote.md) | Monaco e React Flow no pacote, com o Monaco carregado sob demanda | aceita, revisar no checkpoint (complementada por 0040) | 2026-11-19 |
+| [0037](0037-monaco-e-react-flow-no-pacote.md) | Monaco e React Flow no pacote, com o Monaco carregado sob demanda | aceita, revisar no checkpoint (complementada por 0040, 0051 e 0080) | 2026-11-19 |
 | [0038](0038-chaves-de-cache-sob-workflows.md) | Chaves de cache dos Workflows sob `['workflows', …]`, com filtro em objeto e limpeza na exclusão (segue a 0033) | aceita, revisar no checkpoint | 2026-11-20 |
 | [0039](0039-recarga-de-conflito-rejeita-e-dialogo-espera.md) | Recarga depois de conflito rejeita quando falha (`throwOnError`), e o diálogo só fecha depois de recarregar | aceita, revisar no checkpoint | 2026-11-20 |
 | [0040](0040-monaco-environment-do-hospedeiro-tem-prioridade.md) | `MonacoEnvironment` do hospedeiro tem prioridade; o pacote só define o dele se faltar (complementa 0037) | aceita, revisar no checkpoint | 2026-11-20 |
@@ -99,6 +99,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0077](0077-sub-vertical-executions-schedules.md) | Sub-vertical `executions/schedules/`: lista única, chaves sob `['executions','schedules',…]`, datas no fuso do agendamento, paliativos do fuso e da declaração (complementa 0063) | aceita, revisar no checkpoint | 2026-11-25 |
 | [0078](0078-vertical-test-cases-e-path-params-no-upload.md) | Vertical `test-cases/` depende de `executions`, chaves sob `['test-cases', …]` e `pathParams` no `client.upload` (complementa 0035 e 0073) | aceita, revisar no checkpoint | 2026-11-25 |
 | [0079](0079-sino-do-incorporado-entra-na-barra-do-tabs-por-portal.md) | Sino do incorporado entra na barra do `Tabs` por portal e `querySelector('.fc-tabs-bar')`, como paliativo até haver slot de ações (complementa 0076) | aceita, revisar no checkpoint | 2026-11-25 |
+| [0080](0080-contribuicoes-do-monaco-e-fonte-codicon-sob-demanda.md) | Só as contribuições do Monaco que o campo de fórmula usa (sugestões, snippet, correção rápida, hover) e a fonte codicon no pedaço `monaco`, fora do `styles.css` (complementa 0037) | aceita, revisar no checkpoint | 2026-11-27 |
 
 ## Pendentes (sem ADR ainda)
 
