@@ -2078,7 +2078,7 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F150 · Testes ponta a ponta do épico 8**
 - dep: F149
 - modelo: opus
-- arquivos: `e2e/epic-8/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- arquivos: `e2e/epic-8/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, e (D53) `e2e/epic-7/support/simulation.ts`, só para um ponto de injeção opcional no construtor (motor, catálogo e workflows semeados); sem o parâmetro, o épico 7 não muda e os e2e dele seguem verdes
 - Fazer: **todos** os fluxos do épico 8 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - abrir a "Campanha de referência — histórico", ver o bloco "Pontuações anteriores" e a Prévia com fevereiro de 2026 (29 com itens, 19 sem itens, média 0,98, máximo 2);
   - Calcular (1, 1), (2, 2), (5, 1) e (17, 2), com os itens e os valores da tabela de Contratos;
