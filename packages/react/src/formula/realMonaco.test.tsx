@@ -139,6 +139,25 @@ describe('FormulaEditor com o Monaco de verdade', () => {
     ]);
   }, LOAD_TIMEOUT);
 
+  it('realça onde e e como palavras-chave dentro da agregação', async () => {
+    renderWithProviders(<Field initial="" />);
+    await screen.findByRole('textbox', { name: 'Fórmula do Cálculo' }, { timeout: 30_000 });
+    expect(tokens('SOMA(valor_compra[] ONDE campanha_id = 1 e taxa > @meta_minima)')).toEqual([
+      ['SOMA', 'function'],
+      ['(', 'delimiter.parenthesis'],
+      ['valor_compra[]', 'variable'],
+      ['ONDE', 'keyword'],
+      ['campanha_id', 'variable'],
+      ['=', 'operator'],
+      ['1', 'number'],
+      ['e', 'keyword'],
+      ['taxa', 'variable'],
+      ['>', 'operator'],
+      ['@meta_minima', 'parameter'],
+      [')', 'delimiter.parenthesis'],
+    ]);
+  }, LOAD_TIMEOUT);
+
   it('marca o problema na posição certa com acento antes do trecho', async () => {
     const text = '"preço" + valor_iten';
     const start = [...'"preço" + '].length;

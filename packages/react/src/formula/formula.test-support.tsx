@@ -24,7 +24,7 @@ export const LANGUAGE: FormulaLanguage = {
     { name: 'MÉDIA', aliases: ['MEDIA'], internal_name: 'avg', signature: 'MÉDIA(lista[])', description: 'A média da lista, ignorando os nulos.', kind: 'aggregation', contexts: ALL },
     { name: 'EXISTE', aliases: [], internal_name: 'exists', signature: 'EXISTE(lista[])', description: 'Verdadeiro se a lista tiver algum valor não nulo.', kind: 'aggregation', contexts: ['decision_condition'] },
   ],
-  keywords: ['verdadeiro', 'falso', 'nulo', 'e', 'em', 'entre'],
+  keywords: ['verdadeiro', 'falso', 'nulo', 'e', 'em', 'entre', 'onde'],
   operators: ['+', '-', '*', '/', '^'],
   where: { keyword: 'onde', connector: 'e', operators: ['=', '<>', '>', '>=', '<', '<=', 'entre', 'em'] },
 };
@@ -36,6 +36,21 @@ export const SYMBOLS: FormulaSymbol[] = [
   { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null },
   { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: null, group_id: null },
   { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: null },
+  { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null },
+];
+
+/**
+ * The symbols of an aggregation with `onde` (E8-21): the list `compras` of a Fonte Múltiplo with its fields, another list,
+ * linear inputs and a Calculation. `SOMA(valor_compra[] * taxa[] onde |)` aggregates `compras`.
+ */
+export const WHERE_SYMBOLS: FormulaSymbol[] = [
+  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
+  { name: 'compras', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'compras', group_id: null },
+  { name: 'campanha_id', type: 'integer', scale: null, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null },
+  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null },
+  { name: 'taxa', type: 'decimal', scale: 4, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null },
+  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'pontuacoes', group_id: null },
+  { name: 'pontos', type: 'integer', scale: null, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null },
   { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null },
 ];
 
@@ -282,7 +297,7 @@ class FakeRange implements RangeLike {
 }
 
 /** Monaco's numbers for the kinds the editor uses (`languages.CompletionItemKind`). */
-const COMPLETION_KIND = { Function: 1, Field: 3, Variable: 4, Value: 13, Constant: 14, EnumMember: 16 };
+const COMPLETION_KIND = { Function: 1, Field: 3, Variable: 4, Value: 13, Constant: 14, EnumMember: 16, Keyword: 17 };
 
 export interface CompletionProvider {
   triggerCharacters?: string[];
@@ -362,10 +377,14 @@ export function createFakeMonaco() {
      * character opened it (`@`, `.`), as Monaco says in the context.
      */
     complete(triggerCharacter?: string): Record<string, unknown>[] {
+      return this.completeAt(this.editor().model.getValue().length, triggerCharacter);
+    },
+    /** The autocomplete of the last editor with the cursor at the UTF-16 `offset` (`SOMA(x[] onde |)`). */
+    completeAt(offset: number, triggerCharacter?: string): Record<string, unknown>[] {
       const editor = this.editor();
-      const end = editor.model.getPositionAt(editor.model.getValue().length);
+      const position = editor.model.getPositionAt(offset);
       const context = triggerCharacter ? { triggerKind: 1, triggerCharacter } : { triggerKind: 0 };
-      return state.completionProviders[0]!.provideCompletionItems(editor.model, end, context).suggestions;
+      return state.completionProviders[0]!.provideCompletionItems(editor.model, position, context).suggestions;
     },
     /** The markers of the last editor's model. */
     markers() {

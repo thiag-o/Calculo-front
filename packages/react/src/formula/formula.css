@@ -98,6 +98,19 @@
   font-weight: 500;
 }
 
+/* Reserved words (with `onde` and `e`, E8-21) in `cat-decision`, as in Monaco (estilos.md §8); only the colour changes, so the
+   copy keeps the textarea's widths. */
+.fc-formula-keyword {
+  color: var(--fc-cat-decision);
+}
+
+/* The stretch of a problem: the wavy `red-700` underline of Monaco (estilos.md §8). */
+.fc-formula-problem {
+  text-decoration: underline wavy var(--fc-red-700);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
 .fc-formula-plain {
   box-sizing: border-box;
   position: relative;
@@ -234,8 +247,10 @@
   background-color: var(--fc-cat-decision);
 }
 
-/* A run parameter has no block category: its item (the `Value` kind, language.ts) has no square and no Monaco icon. */
-.fc-formula-widgets .suggest-widget .codicon-symbol-value::before {
+/* A run parameter has no block category: its item (the `Value` kind, language.ts) has no square and no Monaco icon. Neither
+   have the operators and the connector of the `onde` (the `Keyword` kind, E8-21). */
+.fc-formula-widgets .suggest-widget .codicon-symbol-value::before,
+.fc-formula-widgets .suggest-widget .codicon-symbol-keyword::before {
   content: '';
 }
 

@@ -62,19 +62,24 @@ function originLabelOf(symbol: FormulaSymbol): string {
   return symbol.list === null ? 'Entrada múltipla' : `Campo de ${symbol.list}`;
 }
 
-/**
- * The autocomplete items: the symbols (multiple ones complete with `[]`), then the functions allowed in `context`, one item
- * per name (the scalar and the aggregation of `MÍN` are the same name).
- */
-export function buildCompletions(symbols: readonly FormulaSymbol[], functions: readonly FormulaFunction[], context: FormulaContext): Completion[] {
-  const symbolItems: SymbolCompletion[] = symbols.map((symbol) => ({
+/** The autocomplete item of a symbol: name, type, origin and category; a multiple field or list completes with `[]`. */
+export function symbolCompletion(symbol: FormulaSymbol): SymbolCompletion {
+  return {
     type: 'symbol',
     label: symbol.name,
     insertText: symbol.cardinality === 'multiple' ? `${symbol.name}[]` : symbol.name,
     typeLabel: typeLabelOf(symbol),
     originLabel: originLabelOf(symbol),
     category: categoryOf(symbol),
-  }));
+  };
+}
+
+/**
+ * The autocomplete items: the symbols (multiple ones complete with `[]`), then the functions allowed in `context`, one item
+ * per name (the scalar and the aggregation of `MÍN` are the same name).
+ */
+export function buildCompletions(symbols: readonly FormulaSymbol[], functions: readonly FormulaFunction[], context: FormulaContext): Completion[] {
+  const symbolItems = symbols.map(symbolCompletion);
 
   const byName = new Map<string, FunctionCompletion>();
   for (const fn of functions) {

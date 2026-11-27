@@ -122,6 +122,9 @@ export function FormulaEditor({
           value={value}
           onChange={onChange}
           parameters={parameters}
+          language={language.data}
+          symbols={symbols}
+          problems={current ? problems : NO_PROBLEMS}
           readOnly={readOnly}
           ariaLabel={ariaLabel}
           describedBy={describedBy}

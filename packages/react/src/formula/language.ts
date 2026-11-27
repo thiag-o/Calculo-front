@@ -2,11 +2,20 @@
 // words come from `GET /v1/formula-language`; types and problems come from the API (`symbols`, `problems`); the run
 // parameters (`@nome`, E6-18) come from the draft. Nothing here re-implements the engine rules.
 import type * as MonacoApi from 'monaco-editor/editor/editor.api';
-import { buildCompletions, type SymbolCategory } from './completions';
+import { buildCompletions, type SymbolCategory, type SymbolCompletion } from './completions';
 import type { Monaco } from './loadMonaco';
-import { fixLabel, fixText, NAME_CHAR_CLASS, NAME_SOURCE, parameterCompletionAt, PARAMETER_PATTERN } from './parameters';
+import {
+  fixLabel,
+  fixText,
+  NAME_CHAR_CLASS,
+  NAME_SOURCE,
+  parameterCompletionAt,
+  PARAMETER_PATTERN,
+  type ParameterCompletion,
+} from './parameters';
 import { codePointToUtf16 } from './positions';
 import type { FormulaContext, FormulaLanguage, FormulaSymbol, WorkflowParameter, WorkflowProblem } from './queries';
+import { languageKeywords, whereCompletions, whereSlotAt } from './where';
 
 export const LANGUAGE_ID = 'fluxo-formula';
 
@@ -31,7 +40,7 @@ export function monarchLanguage(language: FormulaLanguage): MonacoApi.languages.
     ignoreCase: true,
     defaultToken: '',
     functions,
-    keywords: language.keywords,
+    keywords: languageKeywords(language),
     tokenizer: {
       root: [
         [/\s+/, 'white'],
@@ -105,32 +114,74 @@ export function parameterItems(
     startColumn: at.from - lineStart + 1,
     endColumn: position.column,
   };
-  return at.items.map((item, index) => ({
+  return at.items.map((item, index) => parameterItem(monaco, item, range, sortKey(index)));
+}
+
+/** The order of the items as given: Monaco sorts by `sortText` among the ones that match equally. */
+function sortKey(index: number): string {
+  return String(index).padStart(4, '0');
+}
+
+function parameterItem(monaco: Monaco, item: ParameterCompletion, range: MonacoApi.IRange, sortText: string): MonacoApi.languages.CompletionItem {
+  return {
     label: { label: item.label, detail: ` ${item.typeLabel}`, description: item.description },
     kind: monaco.languages.CompletionItemKind.Value,
     detail: `${item.typeLabel} · ${item.description}`,
     filterText: item.label,
     insertText: item.insertText,
     range,
-    sortText: String(index).padStart(4, '0'),
+    sortText,
     ...(item.reopens ? { command: { id: 'editor.action.triggerSuggest', title: 'Partes do período' } } : {}),
-  }));
+  };
+}
+
+function symbolItem(monaco: Monaco, item: Omit<SymbolCompletion, 'type'>, range: MonacoApi.IRange, sortText: string): MonacoApi.languages.CompletionItem {
+  return {
+    label: { label: item.label, detail: ` ${item.typeLabel}`, description: item.originLabel },
+    kind: completionKind(monaco, item.category),
+    detail: `${item.typeLabel} · ${item.originLabel}`,
+    insertText: item.insertText,
+    range,
+    sortText,
+  };
+}
+
+/**
+ * The autocomplete inside the condition of an `onde` (E8-21), or `null` outside one: the fields of the aggregated list
+ * without `[]`, the linear variables and the parameters; the operators of the `where` block after a field; the connector
+ * after a comparison. The operators and the connector have no block category: their icon (the `Keyword` kind) is left blank.
+ */
+export function whereItems(
+  monaco: Monaco,
+  state: ModelState,
+  textBefore: string,
+  model: MonacoApi.editor.ITextModel,
+  position: MonacoApi.IPosition,
+): MonacoApi.languages.CompletionItem[] | null {
+  const slot = whereSlotAt(textBefore, state.language, state.symbols);
+  if (!slot) return null;
+  const start = model.getPositionAt(slot.from);
+  const range = { startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: position.lineNumber, endColumn: position.column };
+  return whereCompletions(slot, state.symbols, state.parameters, state.language).map((item, index) => {
+    if (item.type === 'symbol') return symbolItem(monaco, item, range, sortKey(index));
+    if (item.type === 'parameter') return parameterItem(monaco, item, range, sortKey(index));
+    return {
+      label: { label: item.label, description: item.description },
+      kind: monaco.languages.CompletionItemKind.Keyword,
+      detail: item.description,
+      filterText: item.label,
+      insertText: item.insertText,
+      range,
+      sortText: sortKey(index),
+    };
+  });
 }
 
 /** The autocomplete items of a model at `range`: symbols (name, type, origin) and the functions of the context. */
 export function completionItems(monaco: Monaco, state: ModelState, range: MonacoApi.IRange): MonacoApi.languages.CompletionItem[] {
   return buildCompletions(state.symbols, state.language.functions, state.context).map((item, index) => {
-    const sortText = String(index).padStart(4, '0');
-    if (item.type === 'symbol') {
-      return {
-        label: { label: item.label, detail: ` ${item.typeLabel}`, description: item.originLabel },
-        kind: completionKind(monaco, item.category),
-        detail: `${item.typeLabel} · ${item.originLabel}`,
-        insertText: item.insertText,
-        range,
-        sortText,
-      };
-    }
+    const sortText = sortKey(index);
+    if (item.type === 'symbol') return symbolItem(monaco, item, range, sortText);
     return {
       label: { label: item.label, description: item.signatures.join(' · ') },
       kind: monaco.languages.CompletionItemKind.Function,
@@ -253,6 +304,8 @@ export function installLanguage(monaco: Monaco, language: FormulaLanguage): void
         if (parameters) return { suggestions: parameters };
         // A dot outside a reference (`1.5`) opens nothing.
         if (context?.triggerCharacter === '.' || context?.triggerCharacter === '@') return { suggestions: [] };
+        const where = whereItems(monaco, state, textBefore, model, position);
+        if (where) return { suggestions: where };
         const word = model.getWordUntilPosition(position);
         const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
         return { suggestions: completionItems(monaco, state, range) };
