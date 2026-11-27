@@ -5,7 +5,7 @@ import { PathSelect, problemsAt, useFieldsState } from '../../properties';
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';
 import { PlusIcon, TrashIcon } from '../filters/icons';
 import { indexOfItem, itemKey, removeItem, replaceItem } from './identity';
-import { ONE_LINK_IN_FILTER, OUTSIDE_DATASET, PARAMETER_TABLE_NOTE, PARAMETER_TABLE_TITLE } from './labels';
+import { ONE_LINK_IN_FILTER, ONE_LINK_IN_MULTIPLE, OUTSIDE_DATASET, PARAMETER_TABLE_NOTE, PARAMETER_TABLE_TITLE } from './labels';
 import { LINKS_MAX, linkableTypes, type CatalogVariable, type SourceLink, type SourceNode } from './sourceNode';
 
 export interface SourceLinksProps {
@@ -42,7 +42,7 @@ function newLink(node: SourceNode, candidates: readonly DraftSymbol[], variables
 
 /**
  * The links of the block (E5-18): "variável visível → variável do dataset", with the type of both and a warning while
- * the types do not link. Without links, a Linear is a parameter table; the Filtro needs at least one.
+ * the types do not link. Without links, a Linear is a parameter table; the Filtro and the Múltiplo need at least one.
  */
 export function SourceLinks({ node, analyzedNode, at, variables, candidates, update }: SourceLinksProps) {
   const { problems } = useDraftEditor();
@@ -58,7 +58,9 @@ export function SourceLinks({ node, analyzedNode, at, variables, candidates, upd
         : created === null
           ? 'Nenhuma variável lida está visível aqui. A ligação usa variáveis da fonte do lote ou de outro bloco Fonte.'
           : undefined;
-  const only = node.mode === 'filter' && node.links.length <= 1;
+  // The Filtro and the Múltiplo need a link: the last one cannot leave.
+  const only = node.mode !== 'linear' && node.links.length <= 1;
+  const onlyReason = node.mode === 'multiple' ? ONE_LINK_IN_MULTIPLE : ONE_LINK_IN_FILTER;
 
   return (
     <fieldset className="fc-properties-group fc-source-section">
@@ -87,7 +89,7 @@ export function SourceLinks({ node, analyzedNode, at, variables, candidates, upd
                 at={at === null || analyzedIndex < 0 ? null : `${at}.links[${analyzedIndex}]`}
                 variables={variables}
                 candidates={candidates}
-                removeReason={readOnly ? READ_ONLY_REASON : only ? ONE_LINK_IN_FILTER : undefined}
+                removeReason={readOnly ? READ_ONLY_REASON : only ? onlyReason : undefined}
                 onChange={(apply) => update((current) => ({ ...current, links: replaceItem(current.links, link, apply) }))}
                 onRemove={() => update((current) => ({ ...current, links: removeItem(current.links, link) }))}
               />

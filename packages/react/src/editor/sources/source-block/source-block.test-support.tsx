@@ -9,7 +9,7 @@ import { ApiProvider, createQueryClient, type Schemas } from '../../../api';
 import { FluxoRoot } from '../../../design-system';
 import { DraftEditorProvider, useDraftEditor, type WorkflowDefinition } from '../../draft';
 import { SourceBlockProperties } from './SourceBlockProperties';
-import { findSourceNode, type FilterSourceNode, type LinearSourceNode, type SourceNode } from './sourceNode';
+import { findSourceNode, type FilterSourceNode, type LinearSourceNode, type MultipleSourceNode, type SourceNode } from './sourceNode';
 
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {
@@ -45,6 +45,13 @@ function variable(id: string, dataset: string, name: string, type: Schemas['Data
 
 /** The variables of each dataset of the catalog. */
 export const VARIABLES: Record<string, Schemas['Variable'][]> = {
+  // The batch source's dataset (the same ids as the outputs of the batch source).
+  [ITENS]: [
+    variable('a0a1b2c3-d4e5-4f60-8a7b-9c0d1e2f3a41', ITENS, 'nf_id', 'text'),
+    variable('a0a1b2c3-d4e5-4f60-8a7b-9c0d1e2f3a42', ITENS, 'cod_prod', 'text'),
+    variable('a0a1b2c3-d4e5-4f60-8a7b-9c0d1e2f3a43', ITENS, 'loja_id', 'integer'),
+    variable('a0a1b2c3-d4e5-4f60-8a7b-9c0d1e2f3a44', ITENS, 'valor_item', 'decimal', 2),
+  ],
   [PRODUTOS]: [
     variable('9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11', PRODUTOS, 'codigo', 'text'),
     variable('9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12', PRODUTOS, 'vigencia_inicio', 'date'),
@@ -129,6 +136,45 @@ export function produto(changes: Partial<LinearSourceNode> = {}): LinearSourceNo
     outputs: [{ variable_id: variableId(PRODUTOS, 'categoria'), name: 'categoria' }],
     ...changes,
   };
+}
+
+/**
+ * The Múltiplo "Preços": the prices of the product (`precos[]`), linked by `cod_prod`, newest first, bringing `preco[]`,
+ * with the defaults of the contract.
+ */
+export function precos(changes: Partial<MultipleSourceNode> = {}): MultipleSourceNode {
+  return {
+    id: 'precos',
+    type: 'source',
+    name: 'Preços',
+    description: null,
+    position: { x: 0, y: 320 },
+    mode: 'multiple',
+    dataset_id: PRODUTOS,
+    list_name: 'precos',
+    links: [{ variable: 'cod_prod', column_variable_id: variableId(PRODUTOS, 'codigo') }],
+    filters: [],
+    order_by: [{ variable_id: variableId(PRODUTOS, 'vigencia_inicio'), direction: 'desc' }],
+    no_items: 'empty_list',
+    row_limit: 10_000,
+    current_record: 'exclude',
+    outputs: [{ variable_id: variableId(PRODUTOS, 'preco'), name: 'preco' }],
+    ...changes,
+  };
+}
+
+/** The Múltiplo "Histórico": the other items of the batch source's dataset (`historico[]`), by the store. */
+export function historico(changes: Partial<MultipleSourceNode> = {}): MultipleSourceNode {
+  return precos({
+    id: 'historico',
+    name: 'Histórico',
+    dataset_id: ITENS,
+    list_name: 'historico',
+    links: [{ variable: 'loja_id', column_variable_id: variableId(ITENS, 'loja_id') }],
+    order_by: [{ variable_id: variableId(ITENS, 'nf_id'), direction: 'asc' }],
+    outputs: [{ variable_id: variableId(ITENS, 'valor_item'), name: 'valor_historico' }],
+    ...changes,
+  });
 }
 
 /** The Filtro "Produtos da campanha", as the API sends it (without the fields only a Linear has). */

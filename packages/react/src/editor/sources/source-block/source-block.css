@@ -104,3 +104,8 @@
 .fc-source-dialog-text p {
   margin: 0;
 }
+
+/* The help under a group title (the ordering of a Múltiplo): label-12, as the help of a field (estilos §7.2). */
+.fc-source-help {
+  margin: 0;
+}

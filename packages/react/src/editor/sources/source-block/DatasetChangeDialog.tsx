@@ -36,7 +36,7 @@ export function DatasetChangeDialog({ node, datasetId, datasetName, before, onCo
     );
     reason = 'As variáveis do dataset não foram carregadas';
   } else if (change.node === null) {
-    body = <Notice type="error">O dataset {datasetName} não tem variáveis. Crie as variáveis no catálogo para usá-lo numa fonte linear.</Notice>;
+    body = <Notice type="error">O dataset {datasetName} não tem variáveis. Crie as variáveis no catálogo para usá-lo numa fonte {node.mode === 'multiple' ? 'múltipla' : 'linear'}.</Notice>;
     reason = 'O dataset não tem variáveis';
   } else {
     const { filters, order, outputs } = change.dropped;

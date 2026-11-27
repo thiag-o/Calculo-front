@@ -1,0 +1,100 @@
+import { useId } from 'react';
+import { DATA_TYPE_LABELS } from '../../../catalog';
+import { Notice, Select, textClasses } from '../../../design-system';
+import { SegmentedControl } from '../../properties';
+import { variableOptionLabel } from '../filters/FilterList';
+import { DIRECTION_OPTIONS, MODE_LABELS, ORDER_HELP_MULTIPLE } from './labels';
+import { NO_PAIR_MESSAGE, type LinkPair, type NewSourceChoices } from './newSource';
+import type { CatalogVariable, SourceMode } from './sourceNode';
+import './source-block.css';
+
+// Linear | Múltiplo | Filtro, the same order as in the properties (estilos §7.2; E8-18).
+const MODE_OPTIONS = (['linear', 'multiple', 'filter'] as const).map((value) => ({ value, label: MODE_LABELS[value] }));
+
+export interface SourceModeChoiceProps {
+  value: SourceMode;
+  onChange: (mode: SourceMode) => void;
+}
+
+/** The mode of a new Fonte block, in the "Incluir bloco Fonte" dialog. */
+export function SourceModeChoice({ value, onChange }: SourceModeChoiceProps) {
+  return <SegmentedControl label="Modo" options={MODE_OPTIONS} value={value} onChange={onChange} />;
+}
+
+export interface NewSourceLinkFieldsProps {
+  choices: NewSourceChoices;
+  /** The workflow variables that can link, each with the dataset variables of its type (`linkPairs`). */
+  pairs: readonly LinkPair[];
+  /** The variables of the chosen dataset. */
+  variables: readonly CatalogVariable[];
+  onChange: (choices: NewSourceChoices) => void;
+}
+
+/**
+ * What a new Filtro or Múltiplo needs besides the dataset (D49): the first link, only between variables of the same type,
+ * and, in the Múltiplo, the ordering of the items. Without any pair, it says so and there is nothing to choose.
+ */
+export function NewSourceLinkFields({ choices, pairs, variables, onChange }: NewSourceLinkFieldsProps) {
+  const helpId = `fc-source-new-order-help-${useId()}`;
+  if (choices.mode === 'linear') return null;
+  if (pairs.length === 0) return <Notice type="warning">{NO_PAIR_MESSAGE}</Notice>;
+
+  const pair = pairs.find((candidate) => candidate.symbol.name === choices.variable);
+  const symbolOptions = pairs.map(({ symbol }) => ({
+    value: symbol.name,
+    label: symbol.type === null ? symbol.name : `${symbol.name} · ${DATA_TYPE_LABELS[symbol.type]}`,
+  }));
+  const columnOptions = (pair?.columns ?? []).map((variable) => ({ value: variable.id, label: variableOptionLabel(variable) }));
+
+  return (
+    <>
+      <fieldset className="fc-properties-group fc-source-section">
+        <legend className="fc-properties-group-title">Ligação</legend>
+        <Select
+          label="Variável do workflow"
+          value={choices.variable}
+          options={symbolOptions}
+          className="fc-properties-mono"
+          onValueChange={(variable) => {
+            // The dataset variable of the same name, when it is of the type; otherwise the person chooses.
+            const columns = pairs.find((candidate) => candidate.symbol.name === variable)?.columns ?? [];
+            const namesake = columns.find((column) => column.name === variable) ?? (columns.length === 1 ? columns[0] : undefined);
+            onChange({ ...choices, variable, column: namesake?.id ?? '' });
+          }}
+        />
+        <Select
+          label="Variável do dataset"
+          value={choices.column}
+          options={columnOptions}
+          placeholder={pair ? 'Selecione' : 'Escolha antes a variável do workflow'}
+          disabled={!pair}
+          className="fc-properties-mono"
+          onValueChange={(column) => onChange({ ...choices, column })}
+        />
+      </fieldset>
+      {choices.mode === 'multiple' ? (
+        <fieldset className="fc-properties-group fc-source-section" aria-describedby={helpId}>
+          <legend className="fc-properties-group-title">Ordenação</legend>
+          <p id={helpId} className={`fc-source-help ${textClasses({ variant: 'label-12', emphasis: 'tertiary' })}`}>
+            {ORDER_HELP_MULTIPLE}
+          </p>
+          <div className="fc-source-order-row">
+            <Select
+              label="Variável"
+              value={choices.orderBy}
+              options={variables.map((variable) => ({ value: variable.id, label: variableOptionLabel(variable) }))}
+              className="fc-properties-mono"
+              onValueChange={(orderBy) => onChange({ ...choices, orderBy })}
+            />
+            <Select
+              label="Direção"
+              value={choices.direction}
+              options={DIRECTION_OPTIONS}
+              onValueChange={(direction) => onChange({ ...choices, direction: direction === 'desc' ? 'desc' : 'asc' })}
+            />
+          </div>
+        </fieldset>
+      ) : null}
+    </>
+  );
+}

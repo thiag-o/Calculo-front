@@ -1,6 +1,6 @@
 // Fixed texts of the Source block (E5-18; design §6, "Bloco Fonte"; estilos §10 and §13).
 import type { SelectOption } from '../../../design-system';
-import type { Dataset, MultipleRowsPolicy, NoMatchPolicy, SortDirection, SourceMode } from './sourceNode';
+import type { CurrentRecordPolicy, Dataset, MultipleRowsPolicy, NoItemsPolicy, NoMatchPolicy, SortDirection, SourceMode } from './sourceNode';
 
 export const SOURCE_TITLE = 'Fonte';
 
@@ -20,6 +20,32 @@ export const MULTIPLE_ROWS_LABELS: Readonly<Record<MultipleRowsPolicy, string>> 
   error: 'Gerar erro',
   accept_first: 'Aceitar a primeira linha',
 };
+
+/** "Sem itens" of the Múltiplo (design §7): Lista vazia (default), Gerar erro or Descartar o registro (`ignorado`). */
+export const NO_ITEMS_LABELS: Readonly<Record<NoItemsPolicy, string>> = {
+  empty_list: 'Lista vazia',
+  error: 'Gerar erro',
+  discard: 'Descartar o registro',
+};
+
+export const NO_ITEMS_POLICIES: readonly NoItemsPolicy[] = ['empty_list', 'error', 'discard'];
+
+export const NO_ITEMS_OPTIONS: readonly SelectOption[] = NO_ITEMS_POLICIES.map((value) => ({ value, label: NO_ITEMS_LABELS[value] }));
+
+/** "Registro atual" of the Múltiplo (design §7): Excluir (default) or Incluir. */
+export const CURRENT_RECORD_LABELS: Readonly<Record<CurrentRecordPolicy, string>> = { exclude: 'Excluir', include: 'Incluir' };
+
+/** The fields and the help of the Múltiplo (E8-18). */
+export const LIST_NAME_LABEL = 'Nome da lista';
+export const ORDER_HELP_MULTIPLE = 'Define a ordem dos itens da lista.';
+export const ROW_LIMIT_LABEL = 'Limite de itens por registro';
+export const ROW_LIMIT_HELP = 'Acima disso, o registro dá erro.';
+export const ROW_LIMIT_MESSAGE = 'Use um número inteiro de 1 a 10.000.';
+export const CURRENT_RECORD_HELP = 'Excluir evita contar o registro corrente duas vezes.';
+
+/** The confirmation of a mode change when other blocks read the outputs (E8-18). */
+export const MODE_CHANGE_TITLE = 'Trocar o modo';
+export const MODE_CHANGE_MESSAGE = 'As fórmulas que usam as saídas deste bloco vão mostrar problemas até você ajustá-las.';
 
 export const DIRECTION_LABELS: Readonly<Record<SortDirection, string>> = { asc: 'Crescente', desc: 'Decrescente' };
 
@@ -53,9 +79,14 @@ export const DUPLICATE_VARIABLE_MESSAGE = 'Já existe uma variável com este nom
 
 export const FILTER_NEEDS_LINK = 'Inclua uma ligação antes de usar o modo Filtro: ele confere a linha pelas ligações.';
 export const LINEAR_NEEDS_VARIABLES = 'O dataset não tem variáveis. Crie as variáveis no catálogo para usar o modo Linear.';
+export const MULTIPLE_NEEDS_LINK = 'Inclua uma ligação antes de usar o modo Múltiplo: ele traz os itens de cada registro pelas ligações.';
+export const MULTIPLE_NEEDS_VARIABLES = 'O dataset não tem variáveis. Crie as variáveis no catálogo para usar o modo Múltiplo.';
 export const ONE_LINK_IN_FILTER = 'O modo Filtro precisa de pelo menos uma ligação';
+export const ONE_LINK_IN_MULTIPLE = 'O modo Múltiplo precisa de pelo menos uma ligação';
 export const ONE_ORDER = 'A fonte linear precisa de pelo menos um critério de ordenação';
+export const ONE_ORDER_MULTIPLE = 'A fonte múltipla precisa de pelo menos um critério de ordenação';
 export const ONE_OUTPUT = 'A fonte linear precisa de pelo menos uma variável de saída';
+export const ONE_OUTPUT_MULTIPLE = 'A fonte múltipla precisa de pelo menos um campo na lista';
 export const OUTSIDE_DATASET = 'Variável fora do dataset';
 
 /** "1 filtro", "2 filtros". */

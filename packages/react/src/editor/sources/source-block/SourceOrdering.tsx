@@ -1,15 +1,16 @@
-import { Button, FieldMessage, type SelectOption } from '../../../design-system';
+import { useId } from 'react';
+import { Button, FieldMessage, textClasses, type SelectOption } from '../../../design-system';
 import { READ_ONLY_REASON, useDraftEditor } from '../../draft';
 import { PathSelect, problemsAt, useFieldsState } from '../../properties';
 import { variableOptionLabel } from '../filters/FilterList';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '../filters/icons';
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';
 import { indexOfItem, itemKey, moveItem, removeItem, replaceItem } from './identity';
-import { DIRECTION_OPTIONS, ONE_ORDER, OUTSIDE_DATASET } from './labels';
-import { ORDER_MAX, type CatalogVariable, type SortDirection, type LinearSourceNode, type SourceNode, type SourceOrder } from './sourceNode';
+import { DIRECTION_OPTIONS, ONE_ORDER, ONE_ORDER_MULTIPLE, ORDER_HELP_MULTIPLE, OUTSIDE_DATASET } from './labels';
+import { ORDER_MAX, withRows, type CatalogVariable, type RowsSourceNode, type SortDirection, type SourceNode, type SourceOrder } from './sourceNode';
 
 export interface SourceOrderingProps {
-  node: LinearSourceNode;
+  node: RowsSourceNode;
   analyzedNode: SourceNode | null;
   at: string | null;
   variables: readonly CatalogVariable[];
@@ -17,12 +18,14 @@ export interface SourceOrderingProps {
 }
 
 /**
- * The ordering of a Linear (E5-18; required): variable and direction per item, moved up and down. It decides which row is
- * worth with "Aceitar a primeira linha".
+ * The ordering of a Linear or a Múltiplo (E5-18, E8-18; required): variable and direction per item, moved up and down. In
+ * the Linear it decides which row is worth with "Aceitar a primeira linha"; in the Múltiplo, the order of the items.
  */
 export function SourceOrdering({ node, analyzedNode, at, variables, update }: SourceOrderingProps) {
   const { problems } = useDraftEditor();
   const { readOnly } = useFieldsState();
+  const helpId = `fc-source-order-help-${useId()}`;
+  const multiple = node.mode === 'multiple';
   const order = node.order_by;
   const listPath = fieldPath(at, 'order_by');
   const used = new Set(order.map((item) => item.variable_id));
@@ -36,12 +39,20 @@ export function SourceOrdering({ node, analyzedNode, at, variables, update }: So
         : undefined;
 
   function setOrder(apply: (order: readonly SourceOrder[]) => SourceOrder[]) {
-    update((current) => (current.mode === 'linear' ? { ...current, order_by: apply(current.order_by) } : current));
+    update((current) => {
+      const rows = withRows(current);
+      return rows ? { ...rows, order_by: apply(rows.order_by) } : current;
+    });
   }
 
   return (
-    <fieldset className="fc-properties-group fc-source-section">
+    <fieldset className="fc-properties-group fc-source-section" aria-describedby={multiple ? helpId : undefined}>
       <legend className="fc-properties-group-title">Ordenação</legend>
+      {multiple ? (
+        <p id={helpId} className={`fc-source-help ${textClasses({ variant: 'label-12', emphasis: 'tertiary' })}`}>
+          {ORDER_HELP_MULTIPLE}
+        </p>
+      ) : null}
       {problemsAt(problems, listPath).map((problem, index) => (
         <FieldMessage key={`${problem.code}-${index}`} type="error">
           {problem.message}
@@ -49,7 +60,7 @@ export function SourceOrdering({ node, analyzedNode, at, variables, update }: So
       ))}
       <ol className="fc-source-list" aria-label="Ordenação">
         {order.map((item, index) => {
-          const analyzedIndex = indexOfItem(analyzedNode?.mode === 'linear' ? analyzedNode.order_by : undefined, item);
+          const analyzedIndex = indexOfItem(withRows(analyzedNode)?.order_by, item);
           const itemAt = at === null || analyzedIndex < 0 ? null : `${at}.order_by[${analyzedIndex}]`;
           const scope = `critério ${index + 1}`;
           const variablePath = fieldPath(itemAt, 'variable_id');
@@ -114,7 +125,7 @@ export function SourceOrdering({ node, analyzedNode, at, variables, update }: So
                     size="small"
                     label={scopedName('Remover critério', scope)}
                     icon={<TrashIcon size={14} />}
-                    disabledReason={reason(order.length <= 1 ? ONE_ORDER : undefined)}
+                    disabledReason={reason(order.length <= 1 ? (multiple ? ONE_ORDER_MULTIPLE : ONE_ORDER) : undefined)}
                     onClick={() => setOrder((all) => removeItem(all, item))}
                   />
                 </div>

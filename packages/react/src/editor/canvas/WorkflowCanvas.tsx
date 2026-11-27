@@ -51,6 +51,7 @@ import {
 import { usePanelWidths } from '../layout';
 import { useProblemCounts } from '../problems';
 import { BATCH_SOURCE_PATH, isBatchSourceCode } from '../sources/batch-source';
+import { withNewSourceSetup, type NewSourceSetup } from '../sources';
 import { addBlock, freePosition, moveBlocks, newBlock, newSourceBlock, type Position } from './blocks';
 import { useBlockRemoval } from './BlockRemoval';
 import { useAnnouncement } from './announcement';
@@ -726,12 +727,14 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   };
 
   /** The dataset is chosen in the "Fonte" dialog: the block is included over its variables, at the center of the view. */
-  const addSource = (datasetId: string, variables: readonly { id: string; name: string }[]) => {
+  const addSource = (datasetId: string, variables: readonly { id: string; name: string }[], setup: NewSourceSetup) => {
     const box = frame.current?.getBoundingClientRect();
     const center = flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
     let added: Block | null = null;
     change((current) => {
-      const block = newSourceBlock(current, datasetId, variables, freePosition(current, center));
+      const linear = newSourceBlock(current, datasetId, variables, freePosition(current, center));
+      // The mode chosen in the dialog, with its first link and ordering (D49).
+      const block = linear?.type === 'source' ? withNewSourceSetup(linear, setup, variables, current) : linear;
       if (!block) return current;
       added = block;
       return addBlock(current, block);
@@ -859,7 +862,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         {removal.dialog}
         {addingSource && !readOnly ? (
           <NewSourceDialog
-            onCreate={(dataset, variables) => addSource(dataset.id, variables)}
+            onCreate={(dataset, variables, setup) => addSource(dataset.id, variables, setup)}
             onClose={() => setAddingSource(false)}
             focusOnClose={() => sourceButton.current ?? frame.current}
           />
