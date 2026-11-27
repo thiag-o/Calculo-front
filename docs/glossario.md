@@ -258,6 +258,31 @@ Nomes nascidos já em inglês no épico 7, pelo vocabulário do back (`backend/d
 | destinos dos links do sino | `executionPath`, `schedulesPath` (`module/screens.tsx`): a execução (`/executions/:id`) e a aba Agendamentos |
 | barra do conteúdo do casca (56 px, só com o sino neste épico) | `.fc-shell-body`, `.fc-content-bar` (`module/shell/shell.css`) |
 
+## Fonte Múltiplo e agregações (épico 8, F141 a F149)
+
+Nomes nascidos já em inglês no épico 8, pelo vocabulário do back (`backend/docs/glossario.md`). A coluna da esquerda é o conceito. Nenhuma vertical nova: tudo fica em `editor`, `formula` e `executions`, nas sub-verticais do épico 5 (E8-17).
+
+| Conceito | Nome no código |
+|---|---|
+| Fonte Múltiplo (bloco Fonte que traz vários itens por registro) | `SourceNode` com `mode: 'multiple'`; rótulo "Fonte Múltiplo" (`blockKindLabel`, `MULTIPLE_SOURCE_TOOL_LABEL`), categoria `--fc-cat-multi` (`data-kind="multiple"`) |
+| lista (o nome do múltiplo, mostrado com `[]`: `pontuacoes[]`) | `list_name`; os campos da lista têm `cardinality: 'multiple'` e `list` nos `symbols`; `suggestListName` |
+| item (uma linha da lista, para um registro) | `items`, `items_count`, `items_hash`, `items_truncated` (`TraceSourceNode`); `item_rows` e `max_items_keys` na prévia; `<RecordItemsTable>` (`editor/unit-run`) |
+| quando a lista vem vazia | `no_items`: `empty_list` (Lista vazia), `error` (Gerar erro), `discard` (Descartar o registro) |
+| limite de itens por registro (1 a 10.000, padrão 10.000) | `row_limit`; contagem `item_limit_exceeded` |
+| registro atual (o próprio registro da fonte do lote, só quando o dataset é o dela) | `current_record`: `exclude` (Excluir, padrão) ou `include` (Incluir) |
+| `onde` (filtro dentro de uma agregação) e `e` | palavras-chave da fórmula, em `cat-decision`; bloco `where` do `GET /v1/formula-language`; `where_outside_aggregation` (`formula/`) |
+| filtro com variável do registro | valor do filtro igual ao nome de uma variável (`values: ['loja_id']`); problemas `filter_type_mismatch` e `not_visible` |
+| data relativa ("Nos últimos 30 dias antes de Hoje") | operador `last_days`, `values: ['30']` (1 a 3.650) |
+| âncora da data relativa | `anchor`: `null` (Hoje) ou `@periodo.inicio` / `@periodo.fim` (`FilterEntry`, `editor/sources/filters`) |
+| escolha do valor do filtro | seletor "Comparar com": Valor \| Variável \| Data relativa (`SourceFilterList`) |
+| diálogo de fonte nova com os três modos | `<NewSourceDialog>` (`initialMode`, `onCreate(chosen, variables, setup)`), `SourceModeChoice`, `NewSourceLinkFields`, `withNewSourceSetup` |
+| contagens do múltiplo na prévia | `found`, `no_items`, `item_limit_exceeded`, `items`, `max_items`, `avg_items` (`Preview['sources']`) |
+| contagens do múltiplo no painel da execução | seção Fontes (`source_counts`, `<SourceCounts>`), com a cor de aviso quando sem itens ou acima do limite passa de 0 |
+| nota dos níveis do trace sem os itens | `ITEMS_ONLY_IN_FULL_NOTE` ("Os itens só ficam guardados no nível de trace completo.") |
+| campanha de referência com o histórico | workflow "Campanha de referência — histórico": bloco `Pontuações anteriores` (lista `pontuacoes[]`) no grupo "Pontuação", `EXISTE(pontuacoes[] onde campanha_id = 1)` na Tabela "Recorrência" |
+| API simulada do histórico (e2e) | `HistorySimulation`, `historyPreview`, `historyUnitRun`, `analyze` (`e2e/support/history-*.ts`); fixture `history` |
+| versão do esquema do rascunho | `schema_version: 5` (constante única do editor; lê de 1 a 5) |
+
 ## Chaves de cache (TanStack Query)
 
 | Português | Inglês |

@@ -43,6 +43,7 @@ frontend/
 - **Testes** (`/workflows/:id/tests`): o arquivo de referência. Enviar e remover pedem `test_cases.edit`; **Simular** pede `simulations.run` e abre o painel da simulação, com a comparação com o arquivo.
 - **Sino de alertas**, com `executions.view`: na barra do conteúdo do casca (56 px, à direita) e, no modo incorporado, no fim da linha das abas. Abrir um alerta leva à execução ou à aba Agendamentos do workflow. Sem `executions.view`, não há sino nem barra.
 - O trace de um registro, no painel da execução (com `traces.view`), é o mesmo componente do "Calcular" do editor; o módulo o entrega ao painel (as verticais `executions` e `editor` não se importam).
+- **Fonte Múltiplo** (épico 8): a barra de ferramentas do editor ganha "Fonte Múltiplo" e o diálogo de fonte nova escolhe o modo (Linear, Múltiplo ou Filtro). O bloco Múltiplo traz uma lista de itens por registro, que a fórmula lê com `[]` e filtra com `onde` (`EXISTE(pontuacoes[] onde campanha_id = 1)`); os filtros aceitam variável do registro e data relativa. A Prévia e o Calcular mostram os itens, e o painel da execução mostra as contagens e, no trace completo, os itens guardados. Tudo respeita os papéis: o Auditor vê o bloco e o trace só para leitura.
 - A prop `screen` aceita `'executions'`. Avulsas, cada uma funcionando sozinha: `<Executions>` (lista e painel, pede `executions.view`) e `<Workflows>` (lista, Visão geral, editor e execuções, com "Executar lote" e "Ver execuções" pelas permissões do papel).
 
 ## Ferramentas
@@ -84,7 +85,7 @@ pnpm dev
 | `pnpm test` | Testes (Vitest) |
 | `pnpm changeset` | Registra uma mudança do pacote para a próxima versão |
 | `pnpm generate:api` | Gera os tipos da API a partir do OpenAPI do backend (ADR 0005), em `packages/react/src/api/generated/` |
-| `pnpm e2e` | Testes ponta a ponta (Playwright) contra a API **simulada** (no épico 5, com a campanha de referência: catálogo, prévia e Calcular por registro, em `e2e/epic-5/support/`; no épico 6, com os parâmetros e as execuções em lote, em `e2e/epic-6/support/`; no épico 7, com a pré-validação, a sobreposição, os agendamentos, o arquivo de referência e o sino, em `e2e/epic-7/support/`) |
+| `pnpm e2e` | Testes ponta a ponta (Playwright) contra a API **simulada** (no épico 5, com a campanha de referência: catálogo, prévia e Calcular por registro, em `e2e/epic-5/support/`; no épico 6, com os parâmetros e as execuções em lote, em `e2e/epic-6/support/`; no épico 7, com a pré-validação, a sobreposição, os agendamentos, o arquivo de referência e o sino, em `e2e/epic-7/support/`; no épico 8, com a "Campanha de referência — histórico" (a análise, a prévia e o Calcular do Múltiplo, com os exemplos do contrato), em `e2e/support/history-*.ts`) |
 | `pnpm e2e:real` | Os mesmos testes contra o back de verdade (veja abaixo) |
 | `pnpm e2e:visual` | Prova visual das telas dos épicos 1 a 7, nos dois temas e em 1440, 1180 e 900 px, contra a API simulada, comparando pixels com os baselines (veja abaixo) |
 
