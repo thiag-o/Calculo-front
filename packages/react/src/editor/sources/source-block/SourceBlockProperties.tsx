@@ -3,8 +3,7 @@ import { useDatasetList, useDatasetVariables } from '../../../catalog';
 import { Button, Dialog, DialogClose, FieldMessage, Loading, Notice, type SelectOption } from '../../../design-system';
 import { useDraftEditor, type WorkflowDefinition } from '../../draft';
 import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, problemsAt, useFieldsState } from '../../properties';
-import { FilterList, type FilterEntry, type FilterVariable } from '../filters/FilterList';
-import { listedOperator } from '../filters/filterRules';
+import { SourceFilterList, type FilterVariable, type SourceFilterEntry } from '../filters/FilterList';
 import { fieldPath, isUnder } from '../filters/paths';
 import { DatasetChangeDialog } from './DatasetChangeDialog';
 import { indexOfItem, itemKey, removeItem, replaceItem } from './identity';
@@ -444,16 +443,16 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
   }
   const catalogVariables: readonly CatalogVariable[] = variables.data;
   const filters = node.filters;
-  const entries: FilterEntry[] = filters.map((filter) => ({ variable: filter.variable_id, operator: listedOperator(filter.operator), values: filter.values }));
+  const entries: SourceFilterEntry[] = filters.map((filter) => ({ variable: filter.variable_id, operator: filter.operator, values: filter.values, anchor: filter.anchor }));
   const filterPaths = filters.map((filter) => {
     const index = indexOfItem(analyzedNode?.filters, filter);
     return at === null || index < 0 ? null : `${at}.filters[${index}]`;
   });
 
-  function setFilter(filter: SourceFilter, entry: FilterEntry) {
+  function setFilter(filter: SourceFilter, entry: SourceFilterEntry) {
     return (current: SourceNode): SourceNode => ({
       ...current,
-      filters: replaceItem(current.filters, filter, (item) => ({ ...item, variable_id: entry.variable, operator: entry.operator, values: [...entry.values], anchor: null })),
+      filters: replaceItem(current.filters, filter, (item) => ({ ...item, variable_id: entry.variable, operator: entry.operator, values: [...entry.values], anchor: entry.anchor })),
     });
   }
 
@@ -463,16 +462,17 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
         <Notice type="warning">O dataset não tem variáveis. Crie as variáveis no catálogo para ligar, filtrar e trazer colunas.</Notice>
       ) : null}
       <SourceLinks node={node} analyzedNode={analyzedNode} at={at} variables={catalogVariables} candidates={candidates} update={update} />
-      <FilterList
+      <SourceFilterList
         filters={entries}
         keys={filters.map((filter) => itemKey(filter))}
         paths={filterPaths}
         variableField="variable_id"
         variables={filterVariables}
+        recordVariables={candidates}
         problems={problems}
         mergeKeyPrefix={`source:${node.id}`}
         onAdd={(entry) =>
-          update((current) => ({ ...current, filters: [...current.filters, { variable_id: entry.variable, operator: entry.operator, values: [...entry.values], anchor: null }] }))
+          update((current) => ({ ...current, filters: [...current.filters, { variable_id: entry.variable, operator: entry.operator, values: [...entry.values], anchor: entry.anchor }] }))
         }
         onChange={(index, entry, mergeKey) => {
           const filter = filters[index];

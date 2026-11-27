@@ -315,7 +315,7 @@ describe('bloco Fonte no modo Múltiplo', () => {
     expect(screen.getByRole('combobox', { name: 'Variável do workflow (ligação 1)' })).toHaveAccessibleDescription(/valor_compra é um campo de lista/);
     expect(screen.getByRole('combobox', { name: 'Variável do workflow (ligação 2)' })).toHaveAccessibleDescription(/meta existe, mas não é visível aqui/);
     expect(screen.getByRole('combobox', { name: 'Variável do workflow (ligação 3)' })).toHaveAccessibleDescription(/pontos é calculada/);
-    expect(screen.getByRole('textbox', { name: 'Valor (filtro 1)' })).toHaveAccessibleDescription(/categoria é texto e loja_id é inteiro\./);
+    expect(screen.getByRole('combobox', { name: 'Valor (filtro 1)' })).toHaveAccessibleDescription(/categoria é texto e loja_id é inteiro\./);
     const listName = screen.getByRole('textbox', { name: scoped('Nome da lista') });
     expect(listName).toHaveAccessibleDescription(/precos já é uma variável do workflow\./);
     expect(listName).toHaveAttribute('aria-invalid', 'true');

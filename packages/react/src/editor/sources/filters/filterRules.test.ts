@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { fromLiteral, operatorsFor, toLiteral, valuesFor, withVariableType } from './filterRules';
+import {
+  fromLiteral,
+  isRecordVariable,
+  operatorsFor,
+  readLastDays,
+  relativeWindowText,
+  toLiteral,
+  valueKindOf,
+  valuesFor,
+  withSourceVariableType,
+  withValueKind,
+  withVariableType,
+} from './filterRules';
 
 describe('regras do filtro', () => {
   it('oferece a um texto só =, <>, em e os de nulo; a um booleano só =, <> e os de nulo; aos demais, todos', () => {
@@ -67,5 +79,49 @@ describe('regras do filtro', () => {
     expect(fromLiteral('date', 'DATA(2026, 10, 1)')).toBe('2026-10-01');
     expect(fromLiteral('decimal', '@periodo')).toBe('@periodo');
     expect(fromLiteral('text', 'sem_aspas')).toBe('sem_aspas');
+  });
+});
+
+describe('regras do filtro do bloco Fonte (épico 8)', () => {
+  it('lê um nome solto como variável do registro, e não os literais', () => {
+    for (const name of ['emissao', 'cliente_id', 'v2']) expect(isRecordVariable(name)).toBe(true);
+    for (const literal of ['"A"', '1500.00', 'DATA(2026, 1, 1)', 'verdadeiro', 'falso', '@periodo.inicio', 'Emissao', '', '2026-10-01T08:00:00Z']) {
+      expect(isRecordVariable(literal)).toBe(false);
+    }
+  });
+
+  it('diz o que é o valor: data relativa, variável ou valor fixo', () => {
+    expect(valueKindOf({ operator: 'last_days', values: ['30'], anchor: 'now' })).toBe('relative');
+    expect(valueKindOf({ operator: '>=', values: ['emissao'], anchor: null })).toBe('variable');
+    expect(valueKindOf({ operator: 'between', values: ['DATA(2026, 1, 1)', 'emissao'], anchor: null })).toBe('variable');
+    expect(valueKindOf({ operator: '=', values: [''], anchor: null })).toBe('value');
+    expect(valueKindOf({ operator: '=', values: [''], anchor: null }, 'variable')).toBe('variable');
+    // EM and the null ones never take a variable of the record.
+    expect(valueKindOf({ operator: 'in', values: ['emissao'], anchor: null }, 'variable')).toBe('value');
+  });
+
+  it('troca o tipo do valor no formato do contrato', () => {
+    const fixed = { operator: '<' as const, values: ['5'], anchor: null };
+    expect(withValueKind(fixed, 'relative')).toEqual({ operator: 'last_days', values: ['30'], anchor: 'now' });
+    expect(withValueKind(fixed, 'variable')).toEqual({ operator: '<', values: [''], anchor: null });
+    expect(withValueKind({ operator: 'in', values: ['1', '2'], anchor: null }, 'variable')).toEqual({ operator: '=', values: [''], anchor: null });
+    expect(withValueKind({ operator: 'last_days', values: ['30'], anchor: 'now' }, 'value')).toEqual({ operator: '=', values: [''], anchor: null });
+  });
+
+  it('mantém a data relativa em outra data e a tira nos outros tipos', () => {
+    const relative = { operator: 'last_days' as const, values: ['30'], anchor: '@periodo.inicio' };
+    expect(withSourceVariableType(relative, 'date', 'datetime')).toEqual(relative);
+    expect(withSourceVariableType(relative, 'date', 'integer')).toEqual({ operator: '=', values: [''], anchor: null });
+    expect(withSourceVariableType({ operator: '>', values: ['loja_id'], anchor: null }, 'integer', 'decimal')).toEqual({ operator: '>', values: ['loja_id'], anchor: null });
+  });
+
+  it('aceita de 1 a 3.650 dias, inteiros, e explica a janela', () => {
+    expect(readLastDays('1')).toEqual({ ok: true, value: '1' });
+    expect(readLastDays('3.650')).toEqual({ ok: true, value: '3650' });
+    expect(readLastDays('')).toEqual({ ok: true, value: '' });
+    for (const typed of ['0', '3651', '1,5', '-1', 'abc']) expect(readLastDays(typed).ok).toBe(false);
+    expect(relativeWindowText('30')).toBe('Da data − 30 dias até a véspera.');
+    expect(relativeWindowText('1')).toBe('Da data − 1 dia até a véspera.');
+    expect(relativeWindowText('')).toBeNull();
   });
 });

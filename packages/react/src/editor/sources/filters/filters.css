@@ -100,3 +100,11 @@
 .fc-filters-in-remove {
   margin-bottom: var(--fc-space-2);
 }
+
+/* "Nos últimos [30] dias antes de [Hoje]" (E8-20): the days, narrow, and the anchor beside them, both with their labels above. */
+.fc-filters-relative {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--fc-space-8);
+  align-items: start;
+}

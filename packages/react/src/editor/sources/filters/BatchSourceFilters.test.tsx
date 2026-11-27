@@ -86,4 +86,16 @@ describe('filtros da fonte do lote no editor', () => {
     expect(await within(editor).findByRole('textbox', { name: 'Valor (filtro 2)' }, SLOW)).toHaveValue('@periodo.inicio');
     expect(within(editor).getByRole('textbox', { name: 'Valor (filtro 3)' })).toHaveValue('@periodo.fim');
   });
+
+  it('não oferece variável do registro nem data relativa, nem numa coluna de data (D-E8-6)', async () => {
+    renderScreen(<Editor workflowId={DRAFT.workflow_id} onBack={vi.fn()} />);
+    const editor = await screen.findByRole('region', { name: /^Editor de/ }, SLOW);
+    fireEvent.click(await screen.findByRole('group', { name: 'Fonte do lote' }, SLOW));
+    // Filter 2 is on `emissao`, a date: still only the fixed value (a literal or a parameter) and the operators of epic 5.
+    expect(await within(editor).findByRole('textbox', { name: 'Valor (filtro 2)' }, SLOW)).toBeInTheDocument();
+    expect(within(editor).queryByRole('radiogroup', { name: /^Comparar com/ })).not.toBeInTheDocument();
+    expect(within(editor).queryByText('Data relativa')).not.toBeInTheDocument();
+    expect(within(editor).queryByRole('textbox', { name: /^Nos últimos/ })).not.toBeInTheDocument();
+    expect(within(editor).getByRole('combobox', { name: 'Operador (filtro 2)' })).toHaveTextContent('>=');
+  });
 });

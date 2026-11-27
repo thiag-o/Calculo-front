@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Button, FieldMessage, type SelectOption } from '../../../design-system';
 import type { ParameterReference } from '../../../formula';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import { PathSelect, problemsAt, useFieldsState } from '../../properties';
+import { PathSelect, SegmentedControl, problemsAt, useFieldsState, type SegmentedOption } from '../../properties';
 import {
   BOOLEAN_LITERALS,
   FILTERS_MAX,
@@ -10,16 +11,24 @@ import {
   IN_VALUES_MAX,
   OPERATOR_LABELS,
   operatorsFor,
+  takesRelativeDate,
+  takesVariable,
+  valueKindOf,
   valuesFor,
-  withVariableType,
+  withSourceVariableType,
+  withValueKind,
   type DataType,
   type FilterOperator,
+  type FilterValueKind,
+  type SourceFilterOperator,
 } from './filterRules';
 import { PlusIcon, TrashIcon } from './icons';
 import { LiteralField } from './LiteralField';
 import { ParameterButton } from './ParameterButton';
 import { servingReferences } from './parameterHints';
 import { fieldPath, rowProblems, scopedName } from './paths';
+import { RecordVariableField, type RecordVariable } from './RecordVariableField';
+import { RelativeDateFields } from './RelativeDateFields';
 import './filters.css';
 
 /** A variable a filter can use: `key` is what the filter keeps (the catalog variable id, or the variable name). */
@@ -38,8 +47,19 @@ export interface FilterEntry {
   values: readonly string[];
 }
 
-export interface FilterListProps {
-  filters: readonly FilterEntry[];
+/** A Source block filter (E8-20): also the relative date `last_days`, with its `anchor` (null in the other operators). */
+export interface SourceFilterEntry {
+  /** The `key` of a `FilterVariable`. */
+  variable: string;
+  operator: SourceFilterOperator;
+  /** Literals, parameters or the name of a variable of the record; in `last_days`, the days. */
+  values: readonly string[];
+  anchor: string | null;
+}
+
+export type { RecordVariable };
+
+interface CommonProps {
   /** A stable key per filter (the same while the same filter is edited, ADR 0044), aligned with `filters`. */
   keys: readonly (string | number)[];
   /** The `path` of each filter in the analysed definition (`root.nodes[2].filters[0]`), or `null`; aligned with `filters`. */
@@ -51,16 +71,28 @@ export interface FilterListProps {
   problems: readonly WorkflowProblem[];
   /** Where the merge keys of the typed values start (`source:produto`): one undo step per value being typed. */
   mergeKeyPrefix: string;
-  onAdd: (filter: FilterEntry) => void;
-  onChange: (index: number, filter: FilterEntry, mergeKey?: string) => void;
   onRemove: (index: number) => void;
   /** The most filters (20 in the contract). */
   max?: number;
+}
+
+export interface FilterListProps extends CommonProps {
+  filters: readonly FilterEntry[];
+  onAdd: (filter: FilterEntry) => void;
+  onChange: (index: number, filter: FilterEntry, mergeKey?: string) => void;
   /**
    * Where run parameters cannot be used (the query of the allowed values, E7-23): why. With it, no parameter is offered and
    * a typed `@` stays only in the field, with this message (ADR 0046).
    */
   refuseParameters?: string;
+}
+
+export interface SourceFilterListProps extends CommonProps {
+  filters: readonly SourceFilterEntry[];
+  /** The variables of the record read and visible where the block is (the link candidates): the ones "Variável" offers. */
+  recordVariables: readonly RecordVariable[];
+  onAdd: (filter: SourceFilterEntry) => void;
+  onChange: (index: number, filter: SourceFilterEntry, mergeKey?: string) => void;
 }
 
 /** "categoria · Texto": the variable and its type, in the options. */
@@ -74,13 +106,58 @@ export function newFilter(variables: readonly FilterVariable[]): FilterEntry | n
   return first ? { variable: first.key, operator: '=', values: [''] } : null;
 }
 
+/** The filter of a list without the relative date: `last_days` never comes from it (no row offers it there). */
+function withoutRelativeDate(entry: SourceFilterEntry): FilterEntry | null {
+  const { operator } = entry;
+  if (operator === 'last_days') return null;
+  return { variable: entry.variable, operator, values: entry.values };
+}
+
 /**
  * The filters of a source (E5-18; design §6): one row per filter, with the variable, the operator the variable's type
  * takes (a text only `=`, `≠`, `EM` and the null ones) and the value: none in `É NULO`, two in `ENTRE`, a list in `EM`.
  * A value can be a run parameter of the draft (`@lojas`, `@periodo.inicio`, E6-18). Each problem shows beside its field,
- * by `path`. Used by the Source block and by the batch source (F63).
+ * by `path`. Used by the batch source (F63) and the query of the allowed values (E7-23), which have neither the variable of
+ * the record nor the relative date (D-E8-6); the Source block uses `SourceFilterList`.
  */
-export function FilterList({
+export function FilterList({ filters, onAdd, onChange, refuseParameters, ...common }: FilterListProps) {
+  return (
+    <Filters
+      {...common}
+      filters={filters.map((filter) => ({ ...filter, anchor: null }))}
+      recordVariables={null}
+      refuseParameters={refuseParameters}
+      onAdd={(entry) => {
+        const plain = withoutRelativeDate(entry);
+        if (plain) onAdd(plain);
+      }}
+      onChange={(index, entry, mergeKey) => {
+        const plain = withoutRelativeDate(entry);
+        if (plain) onChange(index, plain, mergeKey);
+      }}
+    />
+  );
+}
+
+/**
+ * The filters of a Source block, in the three modes (E8-20; design §7): the ones of `FilterList` and, in each row, what
+ * the value is, "Valor | Variável | Data relativa": a fixed value (a literal or a parameter), a variable of the record read
+ * and visible there, of the type of the filter's variable (`values` with its name), or "Nos últimos N dias antes de …"
+ * (`last_days`, with the `anchor` "Hoje" or a date parameter), only for a date or a date and time.
+ */
+export function SourceFilterList({ recordVariables, ...props }: SourceFilterListProps) {
+  return <Filters {...props} recordVariables={recordVariables} refuseParameters={undefined} />;
+}
+
+interface FiltersProps extends CommonProps {
+  filters: readonly SourceFilterEntry[];
+  recordVariables: readonly RecordVariable[] | null;
+  refuseParameters: string | undefined;
+  onAdd: (filter: SourceFilterEntry) => void;
+  onChange: (index: number, filter: SourceFilterEntry, mergeKey?: string) => void;
+}
+
+function Filters({
   filters,
   keys,
   paths,
@@ -93,7 +170,8 @@ export function FilterList({
   onRemove,
   max = FILTERS_MAX,
   refuseParameters,
-}: FilterListProps) {
+  recordVariables,
+}: FiltersProps) {
   const { readOnly } = useFieldsState();
   const created = newFilter(variables);
   const addReason = readOnly
@@ -119,6 +197,7 @@ export function FilterList({
               at={paths[index] ?? null}
               variableField={variableField}
               variables={variables}
+              recordVariables={recordVariables}
               problems={problems}
               mergeKey={`${mergeKeyPrefix}.filter:${keys[index] ?? index}`}
               refuseParameters={refuseParameters}
@@ -134,7 +213,7 @@ export function FilterList({
         className="fc-properties-add"
         disabledReason={addReason}
         onClick={() => {
-          if (created) onAdd(created);
+          if (created) onAdd({ ...created, anchor: null });
         }}
       >
         Incluir filtro
@@ -144,33 +223,50 @@ export function FilterList({
 }
 
 interface FilterRowProps {
-  filter: FilterEntry;
+  filter: SourceFilterEntry;
   number: number;
   at: string | null;
   variableField: string;
   variables: readonly FilterVariable[];
+  /** The variables of the record "Variável" offers; `null` where the row has neither it nor the relative date. */
+  recordVariables: readonly RecordVariable[] | null;
   problems: readonly WorkflowProblem[];
   mergeKey: string;
   refuseParameters: string | undefined;
-  onChange: (filter: FilterEntry, mergeKey?: string) => void;
+  onChange: (filter: SourceFilterEntry, mergeKey?: string) => void;
   onRemove: () => void;
 }
 
-function FilterRow({ filter, number, at, variableField, variables, problems, mergeKey, refuseParameters, onChange, onRemove }: FilterRowProps) {
+const KIND_LABELS: Readonly<Record<FilterValueKind, string>> = { value: 'Valor', variable: 'Variável', relative: 'Data relativa' };
+
+function FilterRow({ filter, number, at, variableField, variables, recordVariables, problems, mergeKey, refuseParameters, onChange, onRemove }: FilterRowProps) {
   const { readOnly } = useFieldsState();
+  // What the value was last seen or chosen as: "Variável" with no name yet (picked, or cleared) stays "Variável", since the
+  // empty values alone would read as a fixed value.
+  const [chosen, setChosen] = useState<FilterValueKind | null>(() => valueKindOf(filter));
   const scope = `filtro ${number}`;
   const variable = variables.find((candidate) => candidate.key === filter.variable);
   const type = variable?.type;
+  const kind: FilterValueKind = recordVariables ? valueKindOf(filter, chosen) : 'value';
+  // The operator of the select: the relative date has none of its own (its sentence takes the select's place).
+  const listed: FilterOperator | null = filter.operator === 'last_days' ? null : filter.operator;
 
   const variableOptions: SelectOption[] = variables.map((candidate) => ({ value: candidate.key, label: variableOptionLabel(candidate) }));
   if (!variable) variableOptions.push({ value: filter.variable, label: 'Variável fora do dataset' });
 
   const allowed = type ? operatorsFor(type) : FILTER_OPERATORS;
-  const operators = allowed.includes(filter.operator) ? allowed : [...allowed, filter.operator];
+  const operators = listed === null || allowed.includes(listed) ? allowed : [...allowed, listed];
   const operatorOptions = operators.map((operator) => ({ value: operator, label: OPERATOR_LABELS[operator] }));
+
+  const kindOptions: SegmentedOption<FilterValueKind>[] = [
+    { value: 'value', label: KIND_LABELS.value },
+    { value: 'variable', label: KIND_LABELS.variable },
+  ];
+  if (takesRelativeDate(type) || kind === 'relative') kindOptions.push({ value: 'relative', label: KIND_LABELS.relative });
 
   const variablePath = fieldPath(at, variableField);
   const operatorPath = fieldPath(at, 'operator');
+  const anchorPath = fieldPath(at, 'anchor');
   const valuePath = (index: number) => fieldPath(at, `values[${index}]`);
   const valuePaths = filter.values.map((_, index) => valuePath(index));
 
@@ -190,13 +286,27 @@ function FilterRow({ filter, number, at, variableField, variables, problems, mer
   }
 
   function valueField(label: string, index: number) {
+    if (kind === 'variable' && recordVariables) {
+      return (
+        <RecordVariableField
+          label={label}
+          scope={scope}
+          type={type ?? 'text'}
+          variables={recordVariables}
+          value={filter.values[index] ?? ''}
+          path={valuePath(index)}
+          problems={problemsAt(problems, valuePath(index))}
+          onCommit={(name) => setValue(index, name)}
+        />
+      );
+    }
     return (
       <ValueInput
         label={label}
         scope={scope}
         type={type ?? 'text'}
         scale={variable?.scale ?? null}
-        operator={filter.operator}
+        operator={listed ?? '='}
         literal={filter.values[index] ?? ''}
         path={valuePath(index)}
         problems={problemsAt(problems, valuePath(index))}
@@ -208,7 +318,20 @@ function FilterRow({ filter, number, at, variableField, variables, problems, mer
   }
 
   let values = null;
-  if (filter.operator === 'between') {
+  if (kind === 'relative') {
+    values = (
+      <RelativeDateFields
+        scope={scope}
+        days={filter.values[0] ?? ''}
+        anchor={filter.anchor}
+        daysPath={valuePath(0)}
+        anchorPath={anchorPath}
+        problems={{ days: problemsAt(problems, valuePath(0)), anchor: problemsAt(problems, anchorPath) }}
+        onDays={(days) => onChange({ ...filter, values: [days] }, `${mergeKey}.values[0]`)}
+        onAnchor={(anchor) => onChange({ ...filter, anchor })}
+      />
+    );
+  } else if (filter.operator === 'between') {
     values = (
       <div className="fc-properties-row">
         {valueField('De', 0)}
@@ -253,7 +376,7 @@ function FilterRow({ filter, number, at, variableField, variables, problems, mer
     values = valueField('Valor', 0);
   }
 
-  const loose = rowProblems(problems, at, [variablePath, operatorPath, ...valuePaths]);
+  const loose = rowProblems(problems, at, [variablePath, operatorPath, ...(kind === 'relative' ? [anchorPath] : []), ...valuePaths]);
 
   return (
     <li className="fc-filters-item">
@@ -269,22 +392,43 @@ function FilterRow({ filter, number, at, variableField, variables, problems, mer
           onChange={(key) => {
             const next = variables.find((candidate) => candidate.key === key);
             if (!next) return;
-            onChange({ variable: key, ...withVariableType(filter, type, next.type) });
+            onChange({ variable: key, ...withSourceVariableType(filter, type, next.type) });
           }}
         />
-        <PathSelect
-          label="Operador"
-          scope={scope}
-          value={filter.operator}
-          options={operatorOptions}
-          path={operatorPath}
-          problems={problemsAt(problems, operatorPath)}
-          onChange={(operator) => {
-            const chosen = operators.find((candidate) => candidate === operator);
-            if (!chosen) return;
-            onChange({ ...filter, operator: chosen, values: valuesFor(chosen, filter.values) });
-          }}
-        />
+        {recordVariables ? (
+          <SegmentedControl
+            label="Comparar com"
+            scope={scope}
+            options={kindOptions}
+            value={kind}
+            // The relative date has no operator select: a problem of the operator (a column that is not a date) shows here.
+            path={kind === 'relative' ? operatorPath : null}
+            problems={kind === 'relative' ? problemsAt(problems, operatorPath) : []}
+            onChange={(next) => {
+              setChosen(next);
+              onChange({ variable: filter.variable, ...withValueKind(filter, next) });
+            }}
+          />
+        ) : null}
+        {listed !== null ? (
+          <PathSelect
+            label="Operador"
+            scope={scope}
+            value={listed}
+            options={operatorOptions}
+            path={operatorPath}
+            problems={problemsAt(problems, operatorPath)}
+            onChange={(operator) => {
+              const picked = operators.find((candidate) => candidate === operator);
+              if (!picked) return;
+              // A variable of the record does not go in EM nor in the null ones: their values start over, as fixed values.
+              const keepsVariable = kind === 'variable' && takesVariable(picked);
+              if (kind === 'variable' && !keepsVariable) setChosen(null);
+              const kept = kind === 'variable' && !keepsVariable ? [] : filter.values;
+              onChange({ ...filter, operator: picked, values: valuesFor(picked, kept), anchor: null });
+            }}
+          />
+        ) : null}
         {values}
         {loose.map((problem, index) => (
           <FieldMessage key={`${problem.code}-${index}`} type="error">
