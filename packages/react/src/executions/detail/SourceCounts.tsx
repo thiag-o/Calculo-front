@@ -24,6 +24,12 @@ export const SOURCE_COUNT_TEXT = {
   multipleRows: (count: number) => `${countText(count)} com mais de uma linha`,
   kept: (count: number) => counted(count, 'passou no filtro', 'passaram no filtro'),
   filtered: (count: number) => counted(count, 'filtrado', 'filtrados'),
+  withItems: (count: number) => `${countText(count)} com itens`,
+  withoutItems: (count: number) => `${countText(count)} sem itens`,
+  overLimit: (count: number) => `${countText(count)} acima do limite`,
+  /** The average comes from the API as text with a point (`"0.98"`); null (no record reached the block) is a dash. */
+  averageItems: (average: string | null) => `média de ${average === null ? '—' : average.replace('.', ',')} item por registro`,
+  maxItems: (max: number | null) => `máximo de ${max === null ? '—' : countText(max)}`,
 };
 
 /** The Fonte blocks in Linear mode of the frozen definition, in any group, by id. */
@@ -104,6 +110,28 @@ function SourceItem({ source, node }: { source: SourceCount; node: LinearSourceN
               <Status tone={multipleRowsTone(source.multiple_rows ?? 0, node?.multiple_rows)}>
                 {SOURCE_COUNT_TEXT.multipleRows(source.multiple_rows ?? 0)}
               </Status>
+            </li>
+          </>
+        ) : source.mode === 'multiple' ? (
+          <>
+            <li>
+              <Status tone={(source.found ?? 0) > 0 ? 'green' : 'gray'}>{SOURCE_COUNT_TEXT.withItems(source.found ?? 0)}</Status>
+            </li>
+            <li>
+              <Status tone={(source.no_items ?? 0) > 0 ? 'amber' : 'gray'}>{SOURCE_COUNT_TEXT.withoutItems(source.no_items ?? 0)}</Status>
+            </li>
+            <li>
+              <Status tone={(source.item_limit_exceeded ?? 0) > 0 ? 'amber' : 'gray'}>{SOURCE_COUNT_TEXT.overLimit(source.item_limit_exceeded ?? 0)}</Status>
+            </li>
+            <li>
+              <Text as="span" variant="label-13">
+                {SOURCE_COUNT_TEXT.averageItems(source.avg_items)}
+              </Text>
+            </li>
+            <li>
+              <Text as="span" variant="label-13">
+                {SOURCE_COUNT_TEXT.maxItems(source.max_items)}
+              </Text>
             </li>
           </>
         ) : (

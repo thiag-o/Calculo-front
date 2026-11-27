@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react';
 import { Button, Loading, Notice, Skeleton, Status, Text, useFluxoPortal } from '../../design-system';
 import { useExecutionDefinition, useExecutionRecord, type ExecutionDefinition, type ExecutionRecord, type ExecutionRecordTrace } from '../api';
 import { CloseIcon } from './icons';
+import { MultipleItems, blockNames } from './MultipleItems';
 import { RECORD_STATUS, recordKeyText } from './labels';
 import { traceErrorMessage } from './messages';
 
@@ -146,6 +147,7 @@ function DrawerContent({ executionId, resultKey, renderRecordTrace }: { executio
           ) : (
             <>
               <Outputs record={record} />
+              <MultipleItems trace={record.trace} />
               <Hashes record={record} />
             </>
           )}
@@ -194,7 +196,12 @@ function FrozenTrace({
       </Notice>
     );
   }
-  return <>{renderRecordTrace({ trace, record, definition: query.data.definition })}</>;
+  return (
+    <>
+      {renderRecordTrace({ trace, record, definition: query.data.definition })}
+      <MultipleItems trace={trace} names={blockNames(query.data.definition.root.nodes)} />
+    </>
+  );
 }
 
 /** The output fields as the API sends them (when no component renders the trace). */
