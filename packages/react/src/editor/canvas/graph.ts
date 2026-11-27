@@ -2,6 +2,7 @@
 // the inputs and output bars of the workflow, and the links. The links never come from the formulas: what a node reads
 // comes from the `dependencies` of the analysis, who produces each name comes from the `symbols` (E4-9, D15), and the
 // Input of a group comes from the `groups` of the analysis (E5-5). Pure functions, tested without React Flow.
+import { nodeVariableNames } from '../definition';
 import type { Dependency, DraftSymbol, GroupInterface, WorkflowDefinition } from '../draft';
 import {
   BLOCK_WIDTH,
@@ -24,6 +25,11 @@ export function isBlock(node: DefinitionNode): node is Block {
   return node.type === 'calculation' || node.type === 'decision_table' || node.type === 'source';
 }
 export type BlockKind = Block['type'];
+/** The category of a block (its square, estilos §2.4): a Fonte Múltiplo has its own (`cat-multi`). */
+export function blockCategory(block: Block): Block['type'] | 'multiple' {
+  return block.type === 'source' && block.mode === 'multiple' ? 'multiple' : block.type;
+}
+
 /** The blocks the toolbar includes. A Fonte needs a dataset, chosen in its properties. */
 export type NewBlockKind = Exclude<BlockKind, 'source'>;
 type DeclaredInput = WorkflowDefinition['root']['inputs'][number];
@@ -63,7 +69,10 @@ export interface BlockView {
   hidden: boolean;
   /** What the block reads, from its `dependencies` entry (empty until the analysis sees a new block). */
   reads: Port[];
-  /** What the block produces: the output of a Calculation, the result columns of a Decision Table, a Fonte's outputs. */
+  /**
+   * What the block produces: the output of a Calculation, the result columns of a Decision Table, a Fonte Linear's outputs;
+   * a Fonte Múltiplo's list (`pontuacoes[]`) and the fields of the list (`valor_compra[]`).
+   */
   outputs: Port[];
 }
 
@@ -161,6 +170,16 @@ function blockOutputs(block: Block, byName: ReadonlyMap<string, DraftSymbol>): P
   }
   if (block.type === 'decision_table') {
     return block.results.map((result) => ({ handle: outputHandle(result.name), label: result.name, type: typeCode(result.type, result.scale) }));
+  }
+  if (block.mode === 'multiple') {
+    // The list and its fields always show `[]` (as in the formula, design §8), before the analysis sees them too.
+    const list: Port = { handle: outputHandle(block.list_name), label: `${block.list_name}[]`, type: LIST_TYPE };
+    const fields = block.outputs.map((output) => {
+      const symbol = byName.get(output.name);
+      const type = symbol?.type ? typeCode(symbol.type, symbol.scale) : null;
+      return { handle: outputHandle(output.name), label: `${output.name}[]`, type };
+    });
+    return [list, ...fields];
   }
   // A Fonte's output has the type of its catalog variable, which only the analysis knows.
   return (block.mode === 'linear' ? block.outputs : []).map((output) => namePort(output.name, byName.get(output.name), outputHandle(output.name)));
@@ -438,7 +457,7 @@ export function canvasGraph(
 
 /**
  * How many other nodes read what the node produces (the count of the Delete confirmation), by the `dependencies`. The
- * names produced are those of the current definition (a group's Output) and, while an analysis is on the way, those the
+ * names produced are those of the current definition (a group's Output; a Fonte Múltiplo's list and fields) and, while an analysis is on the way, those the
  * `symbols` still give to the node. The nodes inside a group being removed go with it and do not count.
  */
 export function readersOf(
@@ -449,7 +468,7 @@ export function readersOf(
 ): number {
   const entries = treeEntries(definition);
   const entry = findEntry(definition, blockId);
-  const names = new Set<string>(entry ? nodeProducedNames(entry.node) : []);
+  const names = new Set<string>(entry ? nodeVariableNames(entry.node) : []);
   for (const symbol of symbols) if (symbol.node_id === blockId) names.add(symbol.name);
   const present = new Set(entries.map((candidate) => candidate.node.id));
   const removed = new Set<string>([blockId]);

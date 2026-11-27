@@ -25,8 +25,10 @@ export interface NodeRunView {
   values: RunValue[];
   /** A Decision Table that ran: the rule that matched (from 1), or `null` when none did. Absent for other nodes. */
   matchedRule?: number | null;
-  /** A Fonte that ran: how many lines it found. */
+  /** A Fonte Linear or Filtro that ran: how many lines it found. */
   rowsFound?: number;
+  /** A Fonte Múltiplo that ran: how many items its list has, shown in place of the values (E8-19). */
+  itemsCount?: number;
   /** The failure of the block, in pt-BR (from the trace). */
   error: string | null;
 }
@@ -53,7 +55,10 @@ export function runViews(run: LastUnitRun): RunViews {
       const ran = node.status === 'ok' || node.status === 'warning';
       const view: NodeRunView = { kind: node.type, status: node.status, values: values(node.values), error: node.error?.message ?? null };
       if (node.type === 'decision_table' && ran) view.matchedRule = node.matched_rule;
-      if (node.type === 'source' && ran) view.rowsFound = node.rows_found;
+      if (node.type === 'source' && ran) {
+        if (node.mode === 'multiple' && node.items_count !== null) view.itemsCount = node.items_count;
+        else view.rowsFound = node.rows_found;
+      }
       nodes.set(node.node_id, view);
     }
   };

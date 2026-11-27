@@ -8,7 +8,18 @@ import { useProblemCounts, type ProblemCounts } from '../problems';
 import { AlertIcon, ChevronDownIcon, ChevronRightIcon } from './icons';
 import './layers.css';
 
-type RowKind = 'inputs' | 'input' | 'field' | 'calculation' | 'decision_table' | 'source' | 'group' | 'output' | 'output-field';
+type RowKind =
+  | 'inputs'
+  | 'input'
+  | 'field'
+  | 'calculation'
+  | 'decision_table'
+  | 'source'
+  | 'multiple'
+  | 'list-field'
+  | 'group'
+  | 'output'
+  | 'output-field';
 
 /** One item of the tree. */
 interface Row {
@@ -34,8 +45,20 @@ const KIND_TEXT: Partial<Record<RowKind, string>> = {
   calculation: 'Cálculo',
   decision_table: 'Tabela de Decisão',
   source: 'Fonte',
+  multiple: 'Fonte Múltiplo',
+  'list-field': 'campo da lista',
   group: 'Grupo',
 };
+
+/** The rows with the category square: each item that is itself a node or a bar, and the fields of a Múltiplo's list. */
+function hasSquare(row: Row): boolean {
+  return row.own || row.kind === 'list-field';
+}
+
+/** The kind of a node's row: a Fonte Múltiplo has its own category (`cat-multi`, E8-19). */
+function nodeKind(node: DefinitionNode): RowKind {
+  return node.type === 'source' && node.mode === 'multiple' ? 'multiple' : node.type;
+}
 
 function problemsText(count: number): string {
   return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
@@ -43,7 +66,8 @@ function problemsText(count: number): string {
 
 /**
  * The tree: Entradas (inputs, a multiple one with its fields) › the nodes in the order of `root.nodes`, each group with
- * the nodes inside it (groups inside groups) › Saída (fields).
+ * the nodes inside it (groups inside groups), a Fonte Múltiplo with the fields of its list (`valor_compra[]`) › Saída
+ * (fields).
  */
 function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] {
   const rows: Row[] = [];
@@ -118,20 +142,38 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
     list.forEach((node, index) => {
       const key = `node:${node.id}`;
       const inside = isGroup(node) ? node.nodes : [];
+      const fields = node.type === 'source' && node.mode === 'multiple' ? node.outputs : [];
+      const item: EditorItem = { type: 'node', id: node.id };
       rows.push({
         key,
         level,
         parent,
-        kind: node.type,
+        kind: nodeKind(node),
         label: node.name || node.id,
-        item: { type: 'node', id: node.id },
+        item,
         own: true,
         problems: counts.byNode.get(node.id) ?? 0,
-        hasChildren: inside.length > 0,
+        hasChildren: inside.length > 0 || fields.length > 0,
         // On the first level, Entradas comes first; inside a group, the count starts again.
         position: parent === null ? index + 2 : index + 1,
         siblings: parent === null ? top : list.length,
       });
+      // The fields of a Múltiplo's list, as in the formula; they select the block.
+      fields.forEach((field, index) =>
+        rows.push({
+          key: `${key}:field:${index}`,
+          level: level + 1,
+          parent: key,
+          kind: 'list-field',
+          label: `${field.name}[]`,
+          item,
+          own: false,
+          problems: 0,
+          hasChildren: false,
+          position: index + 1,
+          siblings: fields.length,
+        }),
+      );
       addNodes(inside, level + 1, key);
     });
   addNodes(nodes, 1, null);
@@ -312,7 +354,7 @@ export function Layers() {
               ) : (
                 <span className="fc-layers-toggle" aria-hidden="true" />
               )}
-              {row.own ? <span className="fc-layers-category" data-kind={row.kind} aria-hidden="true" /> : null}
+              {hasSquare(row) ? <span className="fc-layers-category" data-kind={row.kind} aria-hidden="true" /> : null}
               <span className={`fc-layers-label ${textClasses({ variant: 'mono-13' })}`}>{row.label}</span>
               {KIND_TEXT[row.kind] ? <span className="fc-layers-visually-hidden">, {KIND_TEXT[row.kind]}</span> : null}
               {row.problems > 0 ? (

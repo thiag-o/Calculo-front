@@ -6,7 +6,7 @@ import { textClasses } from '../../design-system';
 import type { DraftSymbol } from '../draft';
 import { GroupBoxNode, type GroupBoxNodeType } from '../groups';
 import { BatchSourceBar, type BatchSource } from '../sources/batch-source';
-import type { BlockView, InputRow, OutputRow, Port } from './graph';
+import { blockCategory, type BlockView, type InputRow, type OutputRow, type Port } from './graph';
 import { AlertIcon } from './icons';
 import { blockKindLabel, problemsText } from './messages';
 import { NodeMenu } from './NodeMenu';
@@ -70,7 +70,8 @@ function PortRow({ port, side }: { port: Port; side: 'in' | 'out' }) {
 
 /**
  * A Calculation, a Decision Table or a Fonte: category square, name, type, problems, the menu, and the ports it reads and
- * produces. A Fonte's left ports are its links (the variables it looks the dataset up by) and its right ports, its outputs.
+ * produces. A Fonte's left ports are its links (the variables it looks the dataset up by) and its right ports, its outputs
+ * (in a Fonte Múltiplo, the list and its fields, with `[]` and the `cat-multi` square, E8-19).
  * After a "Calcular", the status and the values of the last run come under the name (E5-21).
  */
 export const BlockNode = memo(function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
@@ -84,7 +85,7 @@ export const BlockNode = memo(function BlockNode({ id, data, selected }: NodePro
       data-run-status={data.run ? data.run.status : undefined}
     >
       <div className="fc-canvas-block-head">
-        <span className="fc-canvas-category" data-kind={block.type} aria-hidden="true" />
+        <span className="fc-canvas-category" data-kind={blockCategory(block)} aria-hidden="true" />
         <span className={`fc-canvas-block-name ${textClasses({ variant: 'mono-13', medium: true })}`}>{block.name}</span>
         <span className="fc-canvas-block-kind">{blockKindLabel(block)}</span>
         <ProblemMark count={data.problems} />

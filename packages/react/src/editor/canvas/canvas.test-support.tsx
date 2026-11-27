@@ -167,6 +167,107 @@ export function exampleDraft(changes: Partial<Schemas['Draft']> = {}): Schemas['
   };
 }
 
+/** The dataset of the Múltiplo of `multipleDraft` and its catalog variables. */
+export const POINTS_DATASET = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e08';
+export const POINTS_CATEGORY = '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c81';
+export const POINTS_DATE = '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82';
+export const POINTS_CAMPAIGN = '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c83';
+export const POINTS_VALUE = '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84';
+
+/** "Pontuações anteriores", a Fonte Múltiplo by `categoria` with the list `pontuacoes` and two fields. */
+export function pointsHistory(): Extract<WorkflowDefinition['root']['nodes'][number], { type: 'source' }> {
+  return {
+    id: 'pontuacoes',
+    type: 'source',
+    name: 'Pontuações anteriores',
+    description: null,
+    position: { x: 0, y: 320 },
+    mode: 'multiple',
+    dataset_id: POINTS_DATASET,
+    list_name: 'pontuacoes',
+    links: [{ variable: 'categoria', column_variable_id: POINTS_CATEGORY }],
+    filters: [],
+    order_by: [{ variable_id: POINTS_DATE, direction: 'asc' }],
+    no_items: 'empty_list',
+    row_limit: 10_000,
+    current_record: 'exclude',
+    outputs: [
+      { variable_id: POINTS_CAMPAIGN, name: 'campanha_id' },
+      { variable_id: POINTS_VALUE, name: 'valor_ponto' },
+    ],
+  };
+}
+
+/**
+ * The example with "Pontuações anteriores" (a Fonte Múltiplo) and two Calculations that read it: "Pontos já ganhos" adds
+ * up a field of the list (`SOMA(valor_ponto[])`) and "Compras no histórico" counts the list (`CONTAR(pontuacoes[])`).
+ */
+export function multipleDraft(): Schemas['Draft'] {
+  const base = exampleDraft();
+  const calculation = (id: string, name: string, expression: string, output: string, y: number) => ({
+    id,
+    type: 'calculation' as const,
+    name,
+    description: null,
+    position: { x: 480, y },
+    expression,
+    output: { name: output, type: 'decimal' as const, scale: 2 },
+    rounding_mode: null,
+    error_policy: null,
+    default_value: null,
+  });
+  const field = (name: string, type: 'integer' | 'decimal', scale: number | null): Schemas['Symbol'] => ({
+    name,
+    type,
+    scale,
+    cardinality: 'multiple',
+    list: 'pontuacoes',
+    origin: 'source',
+    node_id: 'pontuacoes',
+    group_id: null,
+  });
+  const linear = (name: string, node: string): Schemas['Symbol'] => ({
+    name,
+    type: 'decimal',
+    scale: 2,
+    cardinality: 'linear',
+    list: null,
+    origin: 'calculation',
+    node_id: node,
+    group_id: null,
+  });
+  return {
+    ...base,
+    definition: {
+      ...base.definition,
+      root: {
+        ...base.definition.root,
+        nodes: [
+          ...base.definition.root.nodes,
+          pointsHistory(),
+          calculation('calc_historico', 'Pontos já ganhos', 'SOMA(valor_ponto[])', 'pontos_historico', 320),
+          calculation('calc_compras', 'Compras no histórico', 'CONTAR(pontuacoes[])', 'compras_historico', 480),
+        ],
+      },
+    },
+    symbols: [
+      ...base.symbols,
+      { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: 'pontuacoes', group_id: null },
+      field('campanha_id', 'integer', null),
+      field('valor_ponto', 'decimal', 2),
+      linear('pontos_historico', 'calc_historico'),
+      linear('compras_historico', 'calc_compras'),
+    ],
+    dependencies: [
+      ...base.dependencies,
+      { node_id: 'pontuacoes', reads: ['categoria'] },
+      { node_id: 'calc_historico', reads: ['valor_ponto'] },
+      { node_id: 'calc_compras', reads: ['pontuacoes'] },
+    ],
+    order: [...base.order, 'pontuacoes', 'calc_historico', 'calc_compras'],
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
@@ -205,17 +306,22 @@ export interface RenderOptions {
   readOnly?: boolean;
   /** Every analysis of a change fails (500), as when the API is down. */
   failAnalysis?: boolean;
+  /** Other routes the test answers (the catalog, for the Fonte dialog); `null` falls through to the draft's. */
+  api?: (request: Request, url: URL) => Response | null;
 }
 
 /**
  * Renders the panels inside the draft context and an editor-like frame (`.fc-editor` with the Propriedades panel, which
  * has one field). The analysis answers with the draft's problems, symbols and dependencies; the save with the draft.
  */
-export function renderWithDraft(panels: ReactNode, { draft = exampleDraft(), readOnly = false, failAnalysis = false }: RenderOptions = {}): Rendered {
+export function renderWithDraft(panels: ReactNode, { draft = exampleDraft(), readOnly = false, failAnalysis = false, api }: RenderOptions = {}): Rendered {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
-      const { pathname } = new URL(request.url);
+      const url = new URL(request.url);
+      const answer = api?.(request, url);
+      if (answer) return answer;
+      const { pathname } = url;
       if (request.method === 'POST' && pathname.endsWith('/draft/analysis')) {
         if (failAnalysis) return json({ type: 'about:blank', title: 'Erro interno', status: 500, code: 'internal_error' }, 500);
         return json({ problems: draft.problems, symbols: draft.symbols, dependencies: draft.dependencies, order: draft.order, groups: draft.groups });

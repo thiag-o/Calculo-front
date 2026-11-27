@@ -6,7 +6,7 @@
 // - Múltiplo (E8-2): 1 to 10 links, 1 to 10 ordering items, 1 to 100 outputs (the fields of the list), `list_name`,
 //   `no_items`, `row_limit` (1 to 10.000) and `current_record`, without `exists`, `no_match` nor `multiple_rows`.
 import type { Schemas } from '../../../api';
-import { allNodes, variableNameCounts } from '../../definition';
+import { variableNameCounts } from '../../definition';
 import type { Dependency, DraftSymbol, WorkflowDefinition } from '../../draft';
 
 /** The types of the contract used by the Source block (generated, ADR 0005). */
@@ -194,17 +194,11 @@ export function toMultipleMode(
 
 /**
  * Each name that is a variable of the workflow, once per use, with the list and the fields of each Múltiplo, which also
- * take part in the uniqueness of the names (E4-10; Contratos, `MultipleSourceNode`).
+ * take part in the uniqueness of the names (E4-10; Contratos, `MultipleSourceNode`). `variableNameCounts` already counts
+ * them (editor/definition, D50).
  */
 export function sourceNameCounts(definition: WorkflowDefinition): Map<string, number> {
-  const counts = variableNameCounts(definition);
-  const add = (name: string) => counts.set(name, (counts.get(name) ?? 0) + 1);
-  for (const node of allNodes(definition)) {
-    if (node.type !== 'source' || node.mode !== 'multiple') continue;
-    add(node.list_name);
-    for (const output of node.outputs) add(output.name);
-  }
-  return counts;
+  return variableNameCounts(definition);
 }
 
 /** The list name a new Múltiplo gets: the block `id` (Contratos, `list_name`), or `id_2`, `id_3`… when it is taken. */

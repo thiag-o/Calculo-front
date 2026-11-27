@@ -14,7 +14,10 @@ export interface NodePlace {
   groups: string[];
 }
 
-/** The names a node produces: a Calculation's output, a Decision Table's results, a linear Fonte's outputs, a group's Output. */
+/**
+ * The names a node produces: a Calculation's output, a Decision Table's results, a linear Fonte's outputs, a group's Output.
+ * A Fonte Múltiplo's list and fields are in `nodeVariableNames`.
+ */
 export function producedNames(node: DefinitionNode): string[] {
   switch (node.type) {
     case 'calculation':
@@ -42,9 +45,20 @@ export function allNodes(definition: WorkflowDefinition): DefinitionNode[] {
 }
 
 /**
+ * The variable names a node gives the rest of the workflow: what it produces (`producedNames`) and, in a Fonte Múltiplo,
+ * its list and the fields of the list (`pontuacoes`, `valor_compra`…), which also take part in the uniqueness of the names
+ * (E4-10; Contratos, `MultipleSourceNode`) and are read by other nodes through the `dependencies`. `producedNames` leaves
+ * them out because a group's Output never gives out a list (`multiple_in_output`).
+ */
+export function nodeVariableNames(node: DefinitionNode): string[] {
+  if (node.type === 'source' && node.mode === 'multiple') return [node.list_name, ...node.outputs.map((output) => output.name)];
+  return producedNames(node);
+}
+
+/**
  * Each name that is a variable of the workflow (E4-10), once per use: inputs, list fields, the batch source and what each
- * Calculation, Decision Table and Fonte produces, in groups too. A group's Output repeats names declared inside it, so it
- * adds nothing.
+ * Calculation, Decision Table and Fonte produces (a Múltiplo's list and fields too), in groups too. A group's Output
+ * repeats names declared inside it, so it adds nothing.
  */
 export function declaredVariableNames(definition: WorkflowDefinition): string[] {
   const names: string[] = [];
@@ -53,7 +67,7 @@ export function declaredVariableNames(definition: WorkflowDefinition): string[] 
     if (input.cardinality === 'multiple') for (const field of input.fields) names.push(field.name);
   }
   for (const output of definition.root.batch_source?.outputs ?? []) names.push(output.name);
-  for (const node of allNodes(definition)) if (node.type !== 'group') names.push(...producedNames(node));
+  for (const node of allNodes(definition)) if (node.type !== 'group') names.push(...nodeVariableNames(node));
   return names;
 }
 

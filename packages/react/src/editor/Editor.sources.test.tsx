@@ -199,12 +199,12 @@ describe('Editor, o Configurador monta fontes e grupos', () => {
     }, SLOW);
   });
 
-  it('a barra de ferramentas tem Cálculo, Tabela de Decisão, Fonte e Agrupar, e Agrupar espera a seleção', async () => {
+  it('a barra de ferramentas tem Cálculo, Tabela de Decisão, Fonte, Fonte Múltiplo e Agrupar, e Agrupar espera a seleção', async () => {
     open();
     const editor = await region();
 
     const toolbar = await within(editor).findByRole('toolbar', { name: 'Incluir bloco' }, SLOW);
-    expect(within(toolbar).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cálculo', 'Tabela de Decisão', 'Fonte']);
+    expect(within(toolbar).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cálculo', 'Tabela de Decisão', 'Fonte', 'Fonte Múltiplo']);
     const group = within(editor).getByRole('button', { name: 'Agrupar' });
     expect(group).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(await node(/^Produtos, Fonte Linear/));

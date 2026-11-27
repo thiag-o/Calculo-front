@@ -51,7 +51,7 @@ import {
 import { usePanelWidths } from '../layout';
 import { useProblemCounts } from '../problems';
 import { BATCH_SOURCE_PATH, isBatchSourceCode } from '../sources/batch-source';
-import { withNewSourceSetup, type NewSourceSetup } from '../sources';
+import { withNewSourceSetup, type NewSourceSetup, type SourceMode } from '../sources';
 import { addBlock, freePosition, moveBlocks, newBlock, newSourceBlock, type Position } from './blocks';
 import { useBlockRemoval } from './BlockRemoval';
 import { useAnnouncement } from './announcement';
@@ -209,7 +209,8 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   // The "Fonte" button asks for the dataset first, in a dialog.
-  const [addingSource, setAddingSource] = useState(false);
+  // The Fonte dialog, open in the mode of the tool that opened it (Fonte: Linear; Fonte Múltiplo: Múltiplo).
+  const [addingSource, setAddingSource] = useState<SourceMode | null>(null);
   const sourceButton = useRef<HTMLElement | null>(null);
   // The selection came from the canvas itself (no need to bring the block into view).
   const selectedHere = useRef(false);
@@ -739,7 +740,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       added = block;
       return addBlock(current, block);
     });
-    setAddingSource(false);
+    setAddingSource(null);
     const block = added as Block | null;
     if (!block) return;
     choose({ type: 'node', id: block.id });
@@ -845,9 +846,9 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
             <Panel position="bottom-center" className="fc-canvas-toolbar-panel">
               <CanvasToolbar
                 onAdd={addAtCenter}
-                onAddSource={() => {
+                onAddSource={(mode) => {
                   sourceButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                  setAddingSource(true);
+                  setAddingSource(mode);
                 }}
                 compact={compact}
                 onGroup={() => groupThese(toGroup)}
@@ -860,10 +861,11 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
           {announcement}
         </div>
         {removal.dialog}
-        {addingSource && !readOnly ? (
+        {addingSource !== null && !readOnly ? (
           <NewSourceDialog
+            initialMode={addingSource}
             onCreate={(dataset, variables, setup) => addSource(dataset.id, variables, setup)}
-            onClose={() => setAddingSource(false)}
+            onClose={() => setAddingSource(null)}
             focusOnClose={() => sourceButton.current ?? frame.current}
           />
         ) : null}

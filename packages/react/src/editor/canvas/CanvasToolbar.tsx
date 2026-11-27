@@ -1,16 +1,27 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../design-system';
 import { GROUP_ACTION } from '../groups';
+import type { SourceMode } from '../sources';
 import type { NewBlockKind } from './graph';
-import { BLOCK_KIND_LABELS, SOURCE_TOOL_LABEL } from './messages';
+import { BLOCK_KIND_LABELS, MULTIPLE_SOURCE_TOOL_LABEL, SOURCE_TOOL_LABEL } from './messages';
 
-/** The tools in order: the two blocks that start empty and the Fonte, which asks for its dataset first. */
-const KINDS: readonly (NewBlockKind | 'source')[] = ['calculation', 'decision_table', 'source'];
+/**
+ * The tools in order: the two blocks that start empty, the Fonte and the Fonte Múltiplo, which ask for their dataset
+ * first (the same dialog, opened in another mode).
+ */
+const KINDS: readonly (NewBlockKind | 'source' | 'multiple')[] = ['calculation', 'decision_table', 'source', 'multiple'];
+
+/** The label of each tool. */
+const TOOL_LABELS: Readonly<Record<(typeof KINDS)[number], string>> = {
+  ...BLOCK_KIND_LABELS,
+  source: SOURCE_TOOL_LABEL,
+  multiple: MULTIPLE_SOURCE_TOOL_LABEL,
+};
 
 export interface CanvasToolbarProps {
   onAdd: (kind: NewBlockKind) => void;
-  /** Fonte: the dialog that asks for the dataset opens (the block needs one). */
-  onAddSource: () => void;
+  /** Fonte and Fonte Múltiplo: the dialog that asks for the dataset opens (the block needs one), in that mode. */
+  onAddSource: (mode: SourceMode) => void;
   /** From 1280px of module width down, only the category squares, with the name in the tooltip (estilos §15). */
   compact: boolean;
   /** Agrupar: the picked blocks (or the selected one) go into a new group. */
@@ -20,7 +31,8 @@ export interface CanvasToolbarProps {
 }
 
 /**
- * The floating toolbar at the bottom center of the canvas (estilos §8): one button per block type (Cálculo, Tabela de Decisão and Fonte), each with its category
+ * The floating toolbar at the bottom center of the canvas (estilos §8): one button per block type (Cálculo, Tabela de
+ * Decisão, Fonte and Fonte Múltiplo, E8-19), each with its category
  * square (a toolbar in WAI-ARIA: one Tab stop, the arrows go between the buttons), and Agrupar, with the group square.
  */
 export function CanvasToolbar({ onAdd, onAddSource, compact, onGroup, groupReason }: CanvasToolbarProps) {
@@ -61,10 +73,10 @@ export function CanvasToolbar({ onAdd, onAddSource, compact, onGroup, groupReaso
             icon: square,
             tabIndex: index === current ? 0 : -1,
             onFocus: () => setCurrent(index),
-            onClick: () => (kind === 'source' ? onAddSource() : onAdd(kind)),
+            onClick: () => (kind === 'source' ? onAddSource('linear') : kind === 'multiple' ? onAddSource('multiple') : onAdd(kind)),
             className: 'fc-canvas-tool',
           };
-          const label = kind === 'source' ? SOURCE_TOOL_LABEL : BLOCK_KIND_LABELS[kind];
+          const label = TOOL_LABELS[kind];
           return compact ? (
             <Button key={kind} {...common} iconOnly label={label} />
           ) : (

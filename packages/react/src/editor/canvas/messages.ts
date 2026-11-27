@@ -9,6 +9,8 @@ export const BLOCK_KIND_LABELS: Readonly<Record<NewBlockKind, string>> = {
 
 /** The toolbar button that includes a Fonte (it asks for the dataset first, so it is not a `NewBlockKind`). */
 export const SOURCE_TOOL_LABEL = 'Fonte';
+/** The toolbar button that includes a Fonte Múltiplo: the same dialog, opened in the Múltiplo mode (E8-19). */
+export const MULTIPLE_SOURCE_TOOL_LABEL = 'Fonte Múltiplo';
 
 /** The dialog of the Fonte button. */
 export const NEW_SOURCE_TITLE = 'Incluir bloco Fonte';
@@ -22,11 +24,22 @@ export function newSourceDatasetText(name: string, variables: number): string {
   return `${name} · ${variables === 1 ? '1 variável' : `${variables.toLocaleString('pt-BR')} variáveis`}`;
 }
 
-/** The block type beside its name (11px, tertiary): "Cálculo", "Tabela de Decisão", "Fonte Linear", "Fonte Filtro". */
+/** The type of a Fonte block in each mode. */
+const SOURCE_KIND_LABELS: Readonly<Record<Extract<Block, { type: 'source' }>['mode'], string>> = {
+  linear: 'Fonte Linear',
+  multiple: MULTIPLE_SOURCE_TOOL_LABEL,
+  filter: 'Fonte Filtro',
+};
+
+/**
+ * The block type beside its name (11px, tertiary): "Cálculo", "Tabela de Decisão", "Fonte Linear", "Fonte Múltiplo",
+ * "Fonte Filtro".
+ */
 export function blockKindLabel(block: Block): string {
-  if (block.type === 'source') return block.mode === 'filter' ? 'Fonte Filtro' : 'Fonte Linear';
+  if (block.type === 'source') return SOURCE_KIND_LABELS[block.mode];
   return BLOCK_KIND_LABELS[block.type];
 }
+
 
 /** "1 problema", "3 problemas". */
 export function problemsText(count: number): string {

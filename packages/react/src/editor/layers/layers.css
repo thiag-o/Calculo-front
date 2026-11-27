@@ -85,6 +85,11 @@
   background-color: var(--fc-cat-source);
 }
 
+.fc-layers-category[data-kind='multiple'],
+.fc-layers-category[data-kind='list-field'] {
+  background-color: var(--fc-cat-multi);
+}
+
 .fc-layers-category[data-kind='group'] {
   background-color: var(--fc-cat-group);
 }
