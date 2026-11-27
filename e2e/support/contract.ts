@@ -11953,17 +11953,17 @@ export const EXAMPLES = EXAMPLES_BASE;
 export type ExampleName = keyof typeof EXAMPLES;
 
 /**
+ * The `Draft` example's definition as the generated type: the example is a literal (its strings and numbers are not the
+ * schema's unions), so it is asserted; `contract-examples.spec.ts` keeps the example equal to the contract.
+ */
+export const EXAMPLE_DRAFT_DEFINITION = EXAMPLES_BASE.Draft.definition as Schemas['WorkflowDefinition'];
+
+/**
  * LEGACY FORM, not a contract example (it stays out of EXAMPLES, which `contract-examples.spec.ts` compares exactly with the
  * contract). The real API served the reference campaign with `settings` lacking `error_limit_percent` and `trace_level`
  * (D44 of the front), whatever the schema says; the editor reads their defaults and the first save writes both. The cast is
  * the only way to hold a value the generated type forbids.
  */
-/**
- * The `Draft` example's definition as the generated type. The contract example has no `root.batch_source` (the schema
- * requires it, nullable), so the cast goes through `unknown`; `contract-examples.spec.ts` keeps the example equal to the contract.
- */
-export const EXAMPLE_DRAFT_DEFINITION = EXAMPLES_BASE.Draft.definition as unknown as Schemas['WorkflowDefinition'];
-
 export const LEGACY_SETTINGS = {
   error_policy: 'error',
   rounding: { scale: 2, mode: 'half_up' },

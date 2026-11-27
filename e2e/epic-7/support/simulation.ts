@@ -39,6 +39,7 @@ import {
   sourceCounts,
   unitRunOf,
   type BatchRecord,
+  type BatchRun,
   type Comparison,
   type ParameterValues,
   type ReadReferenceFile,
@@ -185,6 +186,52 @@ export interface SimulatedScheduler {
   fire(name: string): void;
 }
 
+/**
+ * What the simulation calculates with (D53): the analysis, the preview, "Calcular", the batch, the counts of the Fonte blocks
+ * and the reading and comparison of a reference file. The epic 7 engine by default; another epic passes its own (the
+ * Múltiplo of epic 8, e2e/epic-8/support/engine.ts) and keeps every route, the worker and the scheduler of this simulation.
+ */
+export interface SimulationEngine {
+  analysisOf(definition: Definition): Analysis;
+  previewOf(definition: Definition, values: ParameterValues, size: number): Schemas['Preview'];
+  unitRunOf(definition: Definition, values: ParameterValues, key: Readonly<Record<string, unknown>>): Schemas['UnitRunTrace'] | null;
+  runBatch(definition: Definition, values: ParameterValues, tenantId: string, workflowId: string): BatchRun;
+  sourceCounts(definition: Definition, records: readonly BatchRecord[]): Schemas['SourceCount'][];
+  readReferenceFile(text: string, definition: Definition, analysis: Analysis): ReadReferenceFile | { errors: Record<string, string> };
+  compare(records: readonly BatchRecord[], file: ReadReferenceFile, tenantId: string, workflowId: string): Comparison;
+}
+
+/** The catalog the simulation serves: the datasets and the variables of each. */
+export interface SimulationCatalog {
+  datasets: readonly CatalogDataset[];
+  variablesOf(dataset: CatalogDataset): Schemas['Variable'][];
+}
+
+/** A workflow the tenant starts with (the ones `prepare-local` creates). */
+export interface SeedWorkflow {
+  name: string;
+  objective: string;
+  definition: Definition;
+}
+
+/** What another epic changes in this simulation (D53); without it, the epic 7 one. */
+export interface Epic7SimulationOptions {
+  engine?: SimulationEngine;
+  catalog?: SimulationCatalog;
+  workflows?: readonly SeedWorkflow[];
+}
+
+export const EPIC7_ENGINE: SimulationEngine = { analysisOf, previewOf, unitRunOf, runBatch, sourceCounts, readReferenceFile, compare };
+
+export const EPIC7_SIMULATION_CATALOG: SimulationCatalog = { datasets: EPIC7_CATALOG, variablesOf: epic7VariablesOf };
+
+/** The three workflows of `prepare-local` the epic 7 flows use. */
+export const EPIC7_WORKFLOWS: readonly SeedWorkflow[] = [
+  { name: CAMPAIGN_WORKFLOW, objective: 'Pontos por item de nota fiscal: a campanha de referência dos épicos 5 a 9.', definition: CAMPAIGN_DEFINITION_6 },
+  { name: DEFECTS_WORKFLOW, objective: 'As regras da campanha sobre os itens com chave nula e chave repetida.', definition: DEFECTS_DEFINITION },
+  { name: EMPTIES_WORKFLOW, objective: 'As regras da campanha sobre os itens com campos vazios, para o alerta da pré-validação.', definition: EMPTIES_DEFINITION },
+];
+
 export class Epic7Simulation {
   readonly unexpected: string[] = [];
   readonly calls: ReceivedCall[] = [];
@@ -215,12 +262,18 @@ export class Epic7Simulation {
     fire: (name) => this.fire(name),
   };
 
+  private readonly engine: SimulationEngine;
+  private readonly catalog: SimulationCatalog;
+
   constructor(
     private readonly shellOrigin: string,
     private readonly now: () => number = Date.now,
+    options: Epic7SimulationOptions = {},
   ) {
+    this.engine = options.engine ?? EPIC7_ENGINE;
+    this.catalog = options.catalog ?? EPIC7_SIMULATION_CATALOG;
     const created = this.now() - 60 * 60 * 1000;
-    const seed = (name: string, objective: string, source: Definition) => {
+    for (const { name, objective, definition: source } of options.workflows ?? EPIC7_WORKFLOWS) {
       const definition = toVersion5(structuredClone(source));
       this.workflows.push({
         id: randomUUID(),
@@ -230,12 +283,9 @@ export class Epic7Simulation {
         createdBy: PREPARE_LOCAL,
         updatedAt: created,
         updatedBy: PREPARE_LOCAL,
-        draft: { revision: 1, definition, analysis: analysisOf(definition), updatedAt: created, updatedBy: PREPARE_LOCAL },
+        draft: { revision: 1, definition, analysis: this.engine.analysisOf(definition), updatedAt: created, updatedBy: PREPARE_LOCAL },
       });
-    };
-    seed(CAMPAIGN_WORKFLOW, 'Pontos por item de nota fiscal: a campanha de referência dos épicos 5 a 9.', CAMPAIGN_DEFINITION_6);
-    seed(DEFECTS_WORKFLOW, 'As regras da campanha sobre os itens com chave nula e chave repetida.', DEFECTS_DEFINITION);
-    seed(EMPTIES_WORKFLOW, 'As regras da campanha sobre os itens com campos vazios, para o alerta da pré-validação.', EMPTIES_DEFINITION);
+    }
   }
 
   async install(page: Page): Promise<void> {
@@ -345,14 +395,14 @@ export class Epic7Simulation {
       case 'GET /v1/formula-language':
         return denied('workflows.view') ?? json(200, EXAMPLES.FormulaLanguage);
       case 'GET /v1/datasets':
-        return denied('connections.view') ?? json(200, { items: EPIC7_CATALOG.map(datasetBody) } satisfies Schemas['DatasetList']);
+        return denied('connections.view') ?? json(200, { items: this.catalog.datasets.map(datasetBody) } satisfies Schemas['DatasetList']);
       case 'GET /v1/datasets/{id}': {
-        const found = EPIC7_CATALOG.find((each) => each.id === id);
+        const found = this.catalog.datasets.find((each) => each.id === id);
         return denied('connections.view') ?? (found ? json(200, datasetBody(found)) : problem(ERRORS.NotFound));
       }
       case 'GET /v1/datasets/{id}/variables': {
-        const found = EPIC7_CATALOG.find((each) => each.id === id);
-        return denied('connections.view') ?? (found ? json(200, { items: epic7VariablesOf(found) } satisfies Schemas['VariableList']) : problem(ERRORS.NotFound));
+        const found = this.catalog.datasets.find((each) => each.id === id);
+        return denied('connections.view') ?? (found ? json(200, { items: this.catalog.variablesOf(found) } satisfies Schemas['VariableList']) : problem(ERRORS.NotFound));
       }
       case 'GET /v1/workflows':
         return denied('workflows.view') ?? this.list(url);
@@ -463,7 +513,7 @@ export class Epic7Simulation {
       createdBy: caller.user,
       updatedAt: now,
       updatedBy: caller.user,
-      draft: { revision: 1, definition, analysis: analysisOf(definition), updatedAt: now, updatedBy: caller.user },
+      draft: { revision: 1, definition, analysis: this.engine.analysisOf(definition), updatedAt: now, updatedBy: caller.user },
     };
     this.workflows.push(workflow);
     return json(201, this.workflowBody(workflow));
@@ -476,7 +526,7 @@ export class Epic7Simulation {
     if (body.revision !== workflow.draft.revision) return problem({ ...ERRORS.DraftConflict, current_revision: workflow.draft.revision });
     const now = this.now();
     const saved = toVersion5(definition);
-    workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: analysisOf(saved), updatedAt: now, updatedBy: caller.user };
+    workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: this.engine.analysisOf(saved), updatedAt: now, updatedBy: caller.user };
     workflow.updatedAt = now;
     workflow.updatedBy = caller.user;
     return json(200, this.draftBody(workflow));
@@ -484,7 +534,7 @@ export class Epic7Simulation {
 
   private analysis(request: Request): RouteResponse {
     const definition = readJson(request)?.definition;
-    return isDefinition(definition) ? json(200, analysisOf(toVersion5(definition))) : problem(ERRORS.InvalidData);
+    return isDefinition(definition) ? json(200, this.engine.analysisOf(toVersion5(definition))) : problem(ERRORS.InvalidData);
   }
 
   /** The checks shared by the preview and "Calcular": the revision saved now, without problems. */
@@ -506,7 +556,7 @@ export class Epic7Simulation {
     if (!definition.root.batch_source) return problem(ERRORS.NoBatchSource);
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
-    return json(200, previewOf(definition, resolved.values, size));
+    return json(200, this.engine.previewOf(definition, resolved.values, size));
   }
 
   private unitRun(workflow: StoredWorkflow, request: Request): RouteResponse {
@@ -521,7 +571,7 @@ export class Epic7Simulation {
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
     if (isObject(inputs)) return json(200, runUnit(definition, analysis, inputs as Record<string, Schemas['Value']>));
-    const trace = unitRunOf(definition, resolved.values, key as Record<string, unknown>);
+    const trace = this.engine.unitRunOf(definition, resolved.values, key as Record<string, unknown>);
     return trace ? json(200, trace) : problem(ERRORS.RecordNotFound);
   }
 
@@ -644,7 +694,7 @@ export class Epic7Simulation {
     },
   ): StoredExecution {
     const definition = structuredClone(origin.frozen?.definition ?? workflow.draft.definition);
-    const run = runBatch(definition, values, tenantId, workflow.id);
+    const run = this.engine.runBatch(definition, values, tenantId, workflow.id);
     const createdAt = (origin.createdAt ?? now).toISOString();
     const execution: StoredExecution = {
       tenantId,
@@ -885,7 +935,7 @@ export class Epic7Simulation {
     const count = (status: Schemas['UnitRunStatus']) => calculated.filter((record) => record.status === status).length;
     body.totals = { read: calculated.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered') };
     body.error_groups = errorGroups(calculated, execution.definition);
-    body.source_counts = sourceCounts(execution.definition, calculated);
+    body.source_counts = this.engine.sourceCounts(execution.definition, calculated);
     // The early check (E6-9), only in a batch: the errors already passed the limit over the whole batch.
     const total = body.total_records ?? calculated.length;
     if (body.mode === 'batch' && total > 0 && (body.totals.error / total) * 100 > Number(body.error_limit_percent)) {
@@ -917,7 +967,7 @@ export class Epic7Simulation {
   private compare(execution: StoredExecution): void {
     const { body } = execution;
     if (execution.file) {
-      execution.comparison = compare(execution.records, execution.file, execution.tenantId, body.workflow_id);
+      execution.comparison = this.engine.compare(execution.records, execution.file, execution.tenantId, body.workflow_id);
       body.comparison = execution.comparison.summary;
     }
     this.end(execution, body.totals.error > 0 ? 'completed_with_errors' : 'completed');
@@ -1156,7 +1206,7 @@ export class Epic7Simulation {
     const { definition, analysis } = workflow.draft;
     if (!definition.root.batch_source) return problem(ERRORS.ReferenceFileNoBatchSource);
     const text = part.content.toString('utf8');
-    const read = readReferenceFile(text, definition, analysis);
+    const read = this.engine.readReferenceFile(text, definition, analysis);
     if ('errors' in read) return problem({ ...ERRORS.InvalidReferenceFile, fields: read.errors });
     const file: StoredReferenceFile = {
       tenantId: caller.tenantId,

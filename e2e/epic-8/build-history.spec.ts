@@ -6,9 +6,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { escape, openBottomTab, openWorkflowEditor, previewCounts, previewPanel, runPreview, sampleRecord, calculate, unitRunForm, traceBlock, canvasNode } from '../epic-5/support/screens';
 import { draftSaved, layers, properties } from '../epic-4/support/screens';
-import { BASE_WORKFLOW, HISTORY_BLOCKS, HISTORY_WORKFLOW, RECURRENCE_CONDITION } from './history-campaign';
-import { expect, test } from './history-fixtures';
-import { signIn } from './screens';
+import { BASE_WORKFLOW, HISTORY_BLOCKS, HISTORY_WORKFLOW, RECURRENCE_CONDITION } from '../support/history-campaign';
+import { expect, test } from '../support/history-fixtures';
+import { signIn } from '../support/screens';
 
 /** Picks the option of a select (Radix Select) whose name starts with `option` ("nota_id · Inteiro" by "nota_id"). */
 async function choose(page: Page, select: Locator, option: string): Promise<void> {
@@ -90,7 +90,7 @@ test('o Admin cria o Múltiplo, escreve o EXISTE na Tabela e vê a Prévia e o C
   await test.step('o rascunho gravado traz o Múltiplo no formato do contrato e a condição', async () => {
     const saved = draftSaved(page, (definition) => JSON.stringify(definition).includes(RECURRENCE_CONDITION));
     await layers(page).getByRole('treeitem', { name: new RegExp(`^${escape(HISTORY_BLOCKS.recurrence)} ,`) }).click();
-    const body = ((await saved).request().postDataJSON() as { definition: import('./contract').Schemas['WorkflowDefinition'] }).definition;
+    const body = ((await saved).request().postDataJSON() as { definition: import('../support/contract').Schemas['WorkflowDefinition'] }).definition;
     const multiple = body.root.nodes.find((node) => node.type === 'source' && node.mode === 'multiple');
     expect(multiple).toMatchObject({
       type: 'source',
