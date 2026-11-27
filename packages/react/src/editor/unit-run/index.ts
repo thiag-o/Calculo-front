@@ -4,6 +4,9 @@
 // saves the draft only through useDraftEditor (ADR 0042).
 export { UnitRunPanel } from './UnitRunPanel';
 export { UNIT_RUN_LABEL } from './messages';
+// The table of the items of a Multiple Source block (E8-23), also for the record trace of an execution (F148).
+export { RecordItemsTable, itemsCountText, itemsCutNote, EMPTY_ITEM_VALUE } from './RecordItemsTable';
+export type { RecordItemsTableProps } from './RecordItemsTable';
 export type { UnitRun, UnitRunNode } from './queries';
 // The last "Calcular" of each workflow, in memory (ADRs 0045 and 0056): the canvas shows its values (E5-21). Only the
 // canvas depends on this; unit-run never imports the canvas.

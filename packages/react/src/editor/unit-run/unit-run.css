@@ -542,3 +542,73 @@ button.fc-unit-run-node-name:focus-visible {
   padding-left: var(--fc-space-12);
   border-left: 1px solid var(--fc-border);
 }
+
+/* The items of a Multiple Source block: a compact table inside its own box (estilos.md §9, §15). */
+.fc-unit-run-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+  padding-left: var(--fc-space-4);
+}
+
+.fc-unit-run-items-scroll {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--fc-border);
+  border-radius: 6px;
+  outline: 2px solid transparent;
+}
+
+.fc-unit-run-items-scroll:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-unit-run-items-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  color: var(--fc-text);
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-unit-run-items-table th,
+.fc-unit-run-items-table td {
+  padding: var(--fc-space-4) var(--fc-space-12);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fc-unit-run-items-table thead th {
+  position: sticky;
+  top: 0;
+  height: 32px;
+  box-sizing: border-box;
+  background: var(--fc-background-100);
+  color: var(--fc-text-tertiary);
+  font-family: var(--fc-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--fc-border);
+}
+
+.fc-unit-run-items-table tbody tr + tr td {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-unit-run-items-empty {
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-sans);
+  font-style: italic;
+}
+
+.fc-unit-run-items-note {
+  margin: 0;
+}

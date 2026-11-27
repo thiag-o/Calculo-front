@@ -3,6 +3,7 @@ import type { Schemas } from '../../api';
 import { Button, Status, Text, type StatusTone } from '../../design-system';
 import type { DraftSymbol, WorkflowDefinition } from '../draft';
 import { CopyIcon } from './icons';
+import { itemsCountText, RecordItemsTable } from './RecordItemsTable';
 import type { UnitRun } from './queries';
 import { keyText } from './recordKey';
 import { NO_VALUE } from '../values';
@@ -103,7 +104,7 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
   const recordError = run.error && (run.error.node_id === null || !traced.has(run.error.node_id)) ? run.error : null;
   const recordWarnings = run.warnings.filter((warning) => warning.node_id === null || !traced.has(warning.node_id));
   const nameOf = (nodeId: string | null) => (nodeId === null ? BATCH_SOURCE_NAME : (names.get(nodeId) ?? nodeId));
-  const context: NodeContext = { names, current, types, onSelectNode };
+  const context: NodeContext = { names, current, types, symbols: symbols ?? [], onSelectNode };
 
   return (
     <div className="fc-unit-run-result">
@@ -298,6 +299,7 @@ interface NodeContext {
   names: ReadonlyMap<string, string>;
   current: ReadonlySet<string>;
   types: ReadonlyMap<string, DataType>;
+  symbols: readonly DraftSymbol[];
   onSelectNode: ((nodeId: string) => void) | undefined;
 }
 
@@ -311,6 +313,13 @@ function NodeList({ nodes, context, label }: { nodes: readonly TraceNode[]; cont
   );
 }
 
+/** The types of the fields of the list a Multiple Source block brings, from the symbols of the analysis. */
+function itemTypes(symbols: readonly DraftSymbol[], nodeId: string): Map<string, DataType | null> {
+  const types = new Map<string, DataType | null>();
+  for (const symbol of symbols) if (symbol.node_id === nodeId && symbol.cardinality === 'multiple' && symbol.list !== null) types.set(symbol.name, symbol.type);
+  return types;
+}
+
 /** "1 linha encontrada", "3 linhas encontradas", "Nenhuma linha encontrada". */
 export function rowsFoundText(count: number): string {
   if (count === 0) return 'Nenhuma linha encontrada';
@@ -319,7 +328,7 @@ export function rowsFoundText(count: number): string {
 
 /** A block of the trace: status, name (selects it in the canvas), what it gave and, in a group, the blocks inside. */
 function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) {
-  const { names, current, types, onSelectNode } = context;
+  const { names, current, types, symbols, onSelectNode } = context;
   const name = names.get(node.node_id) ?? node.node_id;
   const { tone, word } = nodeStatus[node.status];
   const typeOf = (variable: string) => types.get(variable);
@@ -350,7 +359,7 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
         ) : null}
         {node.type === 'source' && node.status !== 'not_run' ? (
           <Text as="span" variant="label-12" emphasis="secondary">
-            {rowsFoundText(node.rows_found)}
+            {node.mode === 'multiple' ? (node.items_count === null || node.error?.code === 'item_limit_exceeded' ? null : itemsCountText(node.items_count)) : rowsFoundText(node.rows_found)}
           </Text>
         ) : null}
       </div>
@@ -372,6 +381,14 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
         </>
       ) : Object.keys(node.values).length > 0 ? (
         <ValueList values={node.values} typeOf={typeOf} className="fc-unit-run-node-values" />
+      ) : null}
+      {node.type === 'source' && node.mode === 'multiple' && node.items !== null && node.items.length > 0 ? (
+        <RecordItemsTable
+          items={node.items}
+          total={node.items_truncated ? (node.items_count ?? undefined) : undefined}
+          types={itemTypes(symbols, node.node_id)}
+          label={`Itens de ${name}`}
+        />
       ) : null}
       {warnings.length > 0 ? (
         <ul className="fc-unit-run-messages" aria-label={`Avisos de ${name}`}>
