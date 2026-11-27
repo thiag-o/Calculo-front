@@ -42,6 +42,12 @@ export const countText = {
     `${formatCount(count)} com mais de uma linha${count > 0 && max !== null ? ` (máx. ${formatCount(max)})` : ''}`,
   kept: (count: number) => counted(count, 'passou no filtro', 'passaram no filtro'),
   filtered: (count: number) => counted(count, 'filtrado', 'filtrados'),
+  withItems: (count: number) => `${formatCount(count)} com itens`,
+  withoutItems: (count: number) => `${formatCount(count)} sem itens`,
+  overLimit: (count: number) => `${formatCount(count)} acima do limite`,
+  /** The average comes from the API as text with a point (`"0.98"`); null (no record reached the block) is a dash. */
+  averageItems: (average: string | null) => `média de ${average === null ? '—' : average.replace('.', ',')} item por registro`,
+  maxItems: (max: number | null) => `máximo de ${max === null ? '—' : formatCount(max)}`,
 };
 
 type ReadErrorCode = Extract<Schemas['FailureCode'], 'schema_drift' | 'source_read_denied' | 'parameter_table_rows'>;

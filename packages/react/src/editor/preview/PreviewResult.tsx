@@ -175,7 +175,29 @@ function SourceItem({ source, name, label, node, types }: SourceItemProps) {
         </Text>
       </div>
       <ul className="fc-preview-counts" aria-label={`Contagens de ${label}`}>
-        {source.mode === 'linear' ? (
+        {source.mode === 'multiple' ? (
+          <>
+            <li>
+              <Status tone={(source.found ?? 0) > 0 ? 'green' : 'gray'}>{countText.withItems(source.found ?? 0)}</Status>
+            </li>
+            <li>
+              <Status tone="gray">{countText.withoutItems(source.no_items ?? 0)}</Status>
+            </li>
+            <li>
+              <Status tone={(source.item_limit_exceeded ?? 0) > 0 ? 'red' : 'gray'}>{countText.overLimit(source.item_limit_exceeded ?? 0)}</Status>
+            </li>
+            <li>
+              <Text as="span" variant="label-13">
+                {countText.averageItems(source.avg_items)}
+              </Text>
+            </li>
+            <li>
+              <Text as="span" variant="label-13">
+                {countText.maxItems(source.max_items)}
+              </Text>
+            </li>
+          </>
+        ) : source.mode === 'linear' ? (
           <>
             <li>
               <Status tone={(source.found ?? 0) > 0 ? 'green' : 'gray'}>{countText.found(source.found ?? 0)}</Status>
@@ -202,7 +224,12 @@ function SourceItem({ source, name, label, node, types }: SourceItemProps) {
       </ul>
       <ExampleKeys title="Sem correspondência" label={label} keys={source.no_match_keys} />
       <ExampleKeys title="Com mais de uma linha" label={label} keys={source.multiple_rows_keys} />
-      <ValuesTable caption={`Amostra de ${label}`} rows={source.rows} types={types} empty="Nenhuma linha trazida." />
+      <ExampleKeys title="Com o máximo de itens" label={label} keys={source.max_items_keys} />
+      {source.mode === 'multiple' ? (
+        <ItemsTable caption={`Amostra de itens de ${label}`} items={source.item_rows} types={types} />
+      ) : (
+        <ValuesTable caption={`Amostra de ${label}`} rows={source.rows} types={types} empty="Nenhuma linha trazida." />
+      )}
     </li>
   );
 }
@@ -253,6 +280,45 @@ function ValuesTable({ caption, rows, types, empty }: { caption: string; rows: r
             <tr key={index}>
               {columns.map((column) => (
                 <td key={column}>{formatValue(row[column], types.get(column))}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The items brought by a Fonte block in the Múltiplo mode: the record key first, then one column per variable. */
+function ItemsTable({ caption, items, types }: { caption: string; items: readonly Schemas['PreviewItem'][]; types: Types }) {
+  const columns = columnsOf(items.map((item) => item.values));
+  if (items.length === 0) {
+    return (
+      <Text as="p" variant="label-13" emphasis="secondary" className="fc-preview-none">
+        Nenhum item trazido.
+      </Text>
+    );
+  }
+  return (
+    <div className="fc-preview-scroll" tabIndex={0} role="region" aria-label={caption}>
+      <table className="fc-preview-table">
+        <caption className="fc-visually-hidden">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Registro</th>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item, index) => (
+            <tr key={index}>
+              <th scope="row">{recordKeyText(item.record_key)}</th>
+              {columns.map((column) => (
+                <td key={column}>{formatValue(item.values[column], types.get(column))}</td>
               ))}
             </tr>
           ))}
