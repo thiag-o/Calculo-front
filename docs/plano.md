@@ -2040,10 +2040,11 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F145 · Canvas e camadas: o bloco Múltiplo**
 - dep: F141
 - modelo: opus
-- arquivos: `packages/react/src/editor/canvas/` (menos o `NewSourceDialog.tsx`, da F142), `packages/react/src/editor/layers/`, `packages/react/src/editor/definition/nodes.ts` (D50)
+- arquivos: `packages/react/src/editor/canvas/` (menos o `NewSourceDialog.tsx`, da F142), `packages/react/src/editor/layers/`, `packages/react/src/editor/definition/nodes.ts` (D50); e (D52) `packages/react/src/editor/definition/index.ts` (só exportar `nodeVariableNames`), `packages/react/src/editor/sources/source-block/sourceNode.ts` (só o `sourceNameCounts` chamar o `variableNameCounts`) e `packages/react/src/editor/Editor.sources.test.tsx` (só o botão "Fonte Múltiplo" na lista esperada)
 - Fazer (E8-19): o bloco Múltiplo com a categoria `cat-multi` e o tipo "Múltiplo"; as portas com `[]`; **Fonte Múltiplo** na barra de ferramentas; as camadas e o painel Variáveis com os campos da lista; "2 itens" no bloco depois do Calcular.
   - (achado da F142) o `blockKindLabel` de `editor/canvas/messages.ts` diz "Fonte Linear" para o Múltiplo: passa a dizer "Fonte Múltiplo" (e "Fonte Filtro" no Filtro, se ainda não disser), com teste.
   - (D50, pendência da F142) o `editor/definition/nodes.ts` passa a contar o nome da lista e os campos do Múltiplo, para o aviso de nome repetido e a contagem do Delete no canvas; com teste de cada um.
+  - (D52) o editor não tem painel Variáveis: os campos da lista aparecem nas camadas, e isso cumpre o item da E8-19. O cabeçalho e o nome acessível dizem "Fonte Múltiplo", como "Fonte Linear".
 - Aceite: testes do bloco (cor, tipo e portas), da barra de ferramentas criando um Múltiplo, das camadas com o ícone e os campos `[]`, e do "N itens" depois de um Calcular (some na próxima edição, E5-21); a ligação desenhada vem da referência, como sempre (E4-9). Os testes da F65 e da F68 seguem verdes.
 
 **F146 · Prévia: média e máximo de itens**
@@ -2095,9 +2096,10 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F151 · Manutenção: acabamentos agrupados do épico 8 (achados médios e baixos)**
 - dep: F149
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando) `packages/react/src/editor/formula/parameters.ts`, e o teste da F99 que usa o `formulaSegments`, `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` e os testes dele, `packages/react/src/editor/sources/filters/filters.css`
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando) `packages/react/src/editor/formula/parameters.ts`, e o teste da F99 que usa o `formulaSegments`, `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` e os testes dele, `packages/react/src/editor/sources/filters/filters.css`, `packages/react/src/module/executionsByRole.test.tsx`
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F141 a F150, um item por achado, com a tarefa de origem entre parênteses.
   - (achados do portão F133, rodada 2) o comentário do cast via `unknown` do `EXAMPLE_DRAFT_DEFINITION` em `e2e/support/contract.ts` sai, porque o `Draft` já traz `batch_source`; o `e2e/epic-4/connection-test-limit.spec.ts` (projeto `real-limit`), que falhou duas vezes no modo real, é investigado: corrigir se for do teste, registrar no relatório se for ambiente.
+  - (F143 e F145) o `module/executionsByRole.test.tsx` falha com a máquina carregada e passa isolado: fica determinístico (espera pelo elemento, não pelo tempo), sem afrouxar o que confere.
   - (achado da F143) em `editor/sources/filters/filters.css`, a coluna de `96px` da `.fc-filters-relative` e os outros px crus do arquivo passam a usar os tokens do `estilos.md` (o teste é o lint de estilo, ou uma conferência de que o arquivo não tem px crus).
   - (achado da F142) a confirmação da troca de modo do bloco Fonte usa as `dependencies` da última análise sem esperar a análise em curso; com uma análise pendente, ela espera o resultado (ou confere as fórmulas do rascunho atual) antes de decidir se avisa, com teste da troca logo depois de uma edição.
   - (achado da F144) o `formulaSegments` de `editor/formula/parameters.ts` ficou sem uso em produção: sai, com o teste da F99 que só ele usa ajustado (sem perder o que o teste confere do resto).
