@@ -1972,6 +1972,7 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
   - **trocar de modo** com saídas usadas em fórmulas pede confirmação: "As fórmulas que usam as saídas deste bloco vão mostrar problemas até você ajustá-las." (decidido sem base no design);
   - os problemas `multiple_in_link`, `not_visible`, `link_to_calculated`, `filter_type_mismatch` e `duplicate_name` (do nome da lista) aparecem no campo certo, pelo `path`;
   - só leitura: tudo desabilitado, com o motivo.
+  - **diálogo de fonte nova** (D49): escolhe o modo e o dataset; no Múltiplo e no Filtro pede também a primeira ligação (variável do registro → coluna do dataset, só pares do mesmo tipo) e, no Múltiplo, a ordenação, porque o contrato recusa o bloco sem elas. O botão de criar fica desabilitado até tudo estar escolhido; o nome da lista é sugerido pelo id do bloco e os outros campos do Múltiplo nascem nos padrões (`empty_list`, 10.000, `exclude`). Sem nenhum par de tipo compatível, o diálogo diz "Nenhuma variável do registro combina com as colunas deste dataset." e não cria.
   - Motivo: design §7 (tabela de configuração) e estilos §7.2. Os textos vêm da D-E8-9 e da D-E8-4.
 - **E8-19, canvas e camadas:**
   - o bloco Múltiplo usa a categoria `--fc-cat-multi` (estilos §2), com o tipo "Múltiplo" no cabeçalho;
