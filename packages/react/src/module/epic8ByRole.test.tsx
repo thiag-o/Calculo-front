@@ -46,6 +46,7 @@ const DEFINITION: Schemas['WorkflowDefinition'] = {
         outputs: [
           { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84', name: 'valor_compra' },
           { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c85', name: 'taxa' },
+          { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c86', name: 'data_compra' },
         ],
       },
     ],
@@ -118,8 +119,8 @@ const TRACE: Schemas['UnitRunTrace'] = {
       items_hash: 'sha256:dc59cd34ab4cbe494c82f383bae5cd596b11dd11f384ba7a7355582fc355172f',
       items_truncated: false,
       items: [
-        { valor_compra: '200.00', taxa: '0.0500' },
-        { valor_compra: '100.00', taxa: '0.1000' },
+        { valor_compra: '200.00', taxa: '0.0500', data_compra: '2026-01-10' },
+        { valor_compra: '100.00', taxa: '0.1000', data_compra: null },
       ],
       warnings: [],
       error: null,
@@ -142,8 +143,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function simulateAuditor() {
+const DATASET_ID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e08';
+
+function variable(id: string, name: string, type: Schemas['DataType'], scale: number | null = null): Schemas['Variable'] {
+  return { id, dataset_id: DATASET_ID, column: name, name, type, scale };
+}
+
+const CATALOG: Schemas['Variable'][] = [
+  variable('5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84', 'valor_compra', 'decimal', 2),
+  variable('5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c85', 'taxa', 'decimal', 4),
+  variable('5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c86', 'data_compra', 'date'),
+];
+
+function simulateAuditor(catalog: Schemas['Variable'][] = CATALOG) {
   return simulateApi({
+    [`GET /v1/datasets/${DATASET_ID}/variables`]: json({ items: catalog } satisfies Schemas['VariableList']),
     'GET /v1/session': json(sessionWith(AUDITOR)),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(EXECUTION),
     [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 3, definition: DEFINITION } satisfies Schemas['ExecutionDefinition']),
@@ -184,12 +198,27 @@ describe('Épico 8 no casca, por papel', () => {
     await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nota_id 1 · item_seq 1' }, { timeout: 4000 }));
     const drawer = await screen.findByRole('dialog', { name: 'Trace do registro' });
     const items = await within(drawer).findByRole('region', { name: `Itens de ${SCORES}` }, { timeout: 4000 });
-    // The execution does not carry the symbols, so the values come as the API wrote them (the editor's "Calcular" formats them).
-    expect(items).toHaveTextContent('200.00');
-    expect(items).toHaveTextContent('100.00');
+    // The types come from the catalog, as in the editor's "Calcular": decimal and date in the Brazilian pattern, null as "vazio".
+    await within(items).findByText('200,00');
+    expect(items).toHaveTextContent('100,00');
+    expect(items).toHaveTextContent('10/01/2026');
+    expect(items).toHaveTextContent('vazio');
     expect(drawer).toHaveTextContent('2 itens');
 
     const writes = api.calls().filter((call) => !call.startsWith('GET '));
     expect(writes, 'o Auditor não grava nada').toEqual([]);
+  });
+
+  it('uma variável que saiu do catálogo deixa o item como a API escreveu, sem erro', async () => {
+    simulateAuditor(CATALOG.filter((item) => item.name !== 'valor_compra'));
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nota_id 1 · item_seq 1' }, { timeout: 4000 }));
+    const drawer = await screen.findByRole('dialog', { name: 'Trace do registro' });
+    const items = await within(drawer).findByRole('region', { name: `Itens de ${SCORES}` }, { timeout: 4000 });
+    await within(items).findByText('10/01/2026');
+    expect(items).toHaveTextContent('200.00');
+    expect(items).toHaveTextContent('0,05');
   });
 });

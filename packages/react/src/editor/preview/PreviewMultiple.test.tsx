@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
-import { PREVIEW, PREVIEW_ROUTE, json, renderTab, simulateApi, type SimulatedApi } from './preview.test-support';
+import { DRAFT, PREVIEW, PREVIEW_ROUTE, json, renderTab, simulateApi, type SimulatedApi } from './preview.test-support';
 
 let api: SimulatedApi;
 
@@ -45,9 +45,9 @@ const MULTIPLE: Source = {
   ],
 };
 
-async function runWith(source: Source) {
+async function runWith(source: Source, draft?: Schemas['Draft']) {
   api.respond(PREVIEW_ROUTE, json({ ...PREVIEW, sources: [source] }));
-  const { user } = renderTab();
+  const { user } = renderTab({ draft });
   await user.click(screen.getByRole('button', { name: 'Rodar prévia' }));
   return screen.findByRole('list', { name: 'Contagens de pontuacoes' });
 }
@@ -83,15 +83,25 @@ describe('aba Prévia: bloco Fonte no modo Múltiplo', () => {
     expect(screen.getByText('Nenhum item trazido.')).toBeInTheDocument();
   });
 
-  it('a amostra de itens traz a chave do registro na primeira coluna', async () => {
-    await runWith(MULTIPLE);
+  function listSymbol(name: string, type: Schemas['DataType'], scale: number | null): Schemas['Symbol'] {
+    return { name, type, scale, cardinality: 'multiple', list: 'pontuacoes', origin: 'source', node_id: 'pontuacoes', group_id: null };
+  }
+
+  it('a amostra de itens traz a chave do registro na primeira coluna, com os valores pelo tipo do campo', async () => {
+    await runWith({
+      ...MULTIPLE,
+      item_rows: [
+        { record_key: { nota_id: '4', item_seq: '1' }, values: { pontos_hist: '200.00', data_hist: '2026-01-10', origem: 'A' } },
+        { record_key: { nota_id: '4', item_seq: '1' }, values: { pontos_hist: null, data_hist: null, origem: 'B' } },
+      ],
+    }, { ...DRAFT, symbols: [...DRAFT.symbols, listSymbol('pontos_hist', 'decimal', 2), listSymbol('data_hist', 'date', null)] });
     const sample = screen.getByRole('table', { name: 'Amostra de itens de pontuacoes' });
     const headers = within(sample).getAllByRole('columnheader').map((header) => header.textContent);
-    expect(headers).toEqual(['Registro', 'pontos_hist', 'origem']);
+    expect(headers).toEqual(['Registro', 'pontos_hist', 'data_hist', 'origem']);
     const rows = within(sample).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
-      ['20.00', 'A'],
-      ['5.50', 'B'],
+      ['200,00', '10/01/2026', 'A'],
+      ['vazio', 'vazio', 'B'],
     ]);
     expect(within(rows[0]!).getByRole('rowheader')).toHaveTextContent('nota_id 4 · item_seq 1');
   });

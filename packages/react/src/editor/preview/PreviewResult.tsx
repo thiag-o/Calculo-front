@@ -10,6 +10,9 @@ import { columnsOf, nodesById, outputFieldTypes, recordKeyText, type RecordKey, 
 type DataType = Schemas['DataType'];
 type Types = ReadonlyMap<string, DataType | null>;
 
+/** An empty (null) cell of an item, in words, as in the Calcular (E8-23). */
+const EMPTY_ITEM_VALUE = 'vazio';
+
 /** The record status (estilos.md §7.5): dot + word. */
 const recordStatus: Record<Schemas['UnitRunStatus'], { tone: StatusTone; word: string }> = {
   ok: { tone: 'green', word: 'ok' },
@@ -111,6 +114,7 @@ export function PreviewResult({ last, currentDefinition, symbols, onSelectNode, 
                       label={node?.name ?? source.node_id}
                       node={node?.type === 'source' ? node : undefined}
                       types={types}
+                      symbols={symbols}
                     />
                   );
                 })}
@@ -163,9 +167,10 @@ interface SourceItemProps {
   label: string;
   node: Extract<WorkflowDefinition['root']['nodes'][number], { type: 'source' }> | undefined;
   types: Types;
+  symbols: readonly DraftSymbol[];
 }
 
-function SourceItem({ source, name, label, node, types }: SourceItemProps) {
+function SourceItem({ source, name, label, node, types, symbols }: SourceItemProps) {
   return (
     <li className="fc-preview-item">
       <div className="fc-preview-item-head">
@@ -226,7 +231,7 @@ function SourceItem({ source, name, label, node, types }: SourceItemProps) {
       <ExampleKeys title="Com mais de uma linha" label={label} keys={source.multiple_rows_keys} />
       <ExampleKeys title="Com o máximo de itens" label={label} keys={source.max_items_keys} />
       {source.mode === 'multiple' ? (
-        <ItemsTable caption={`Amostra de itens de ${label}`} items={source.item_rows} types={types} />
+        <ItemsTable caption={`Amostra de itens de ${label}`} items={source.item_rows} types={itemTypes(symbols, source.node_id)} />
       ) : (
         <ValuesTable caption={`Amostra de ${label}`} rows={source.rows} types={types} empty="Nenhuma linha trazida." />
       )}
@@ -318,7 +323,13 @@ function ItemsTable({ caption, items, types }: { caption: string; items: readonl
             <tr key={index}>
               <th scope="row">{recordKeyText(item.record_key)}</th>
               {columns.map((column) => (
-                <td key={column}>{formatValue(item.values[column], types.get(column))}</td>
+                <td key={column}>
+                  {item.values[column] === null || item.values[column] === undefined ? (
+                    <span className="fc-preview-item-empty">{EMPTY_ITEM_VALUE}</span>
+                  ) : (
+                    formatValue(item.values[column], types.get(column))
+                  )}
+                </td>
               ))}
             </tr>
           ))}
@@ -326,6 +337,13 @@ function ItemsTable({ caption, items, types }: { caption: string; items: readonl
       </table>
     </div>
   );
+}
+
+/** The types of the fields of the list a Múltiplo block brings (`valor_compra[]`), by the symbols of the analysis. */
+function itemTypes(symbols: readonly DraftSymbol[], nodeId: string): Types {
+  const types = new Map<string, DataType | null>();
+  for (const symbol of symbols) if (symbol.node_id === nodeId && symbol.cardinality === 'multiple' && symbol.list !== null) types.set(symbol.name, symbol.type);
+  return types;
 }
 
 interface GroupItemProps {

@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Admin, ADMIN_TAB_PERMISSIONS, type AdminTab } from '../admin';
 import { Audit } from '../audit';
-import { Catalog, CATALOG_PERMISSION, type CatalogLocation, type CatalogTab } from '../catalog';
+import { Catalog, CATALOG_PERMISSION, useDatasetVariables, type CatalogLocation, type CatalogTab } from '../catalog';
 import { Button } from '../design-system';
-import { Editor, UnitRunResult, UnsavedChangesNotice } from '../editor';
+import { Editor, UnitRunResult, UnsavedChangesNotice, type UnitRunResultProps } from '../editor';
 import {
   ExecutionList,
   ExecutionPanel,
@@ -210,7 +210,50 @@ export function RoutedWorkflows({ executions = false }: { executions?: boolean }
  * The trace of a stored record is the one of "Calcular", drawn by the editor with the definition the execution froze: the
  * module hands it to the panel, because `executions` never imports `editor` (ADR 0062). Outside the editor no block is selected.
  */
-const renderRecordTrace: RenderRecordTrace = ({ trace, definition }) => <UnitRunResult run={trace} definition={definition} />;
+const renderRecordTrace: RenderRecordTrace = ({ trace, definition }) => <RecordTrace trace={trace} definition={definition} />;
+
+type TraceProps = Parameters<RenderRecordTrace>[0];
+type TraceSymbols = NonNullable<UnitRunResultProps['symbols']>;
+type MultipleNode = Extract<TraceProps['definition']['root']['nodes'][number], { type: 'source'; mode: 'multiple' }>;
+
+/** The Múltiplo blocks of the frozen definition, in any group. */
+function multipleNodes(nodes: TraceProps['definition']['root']['nodes'], found: MultipleNode[] = []): MultipleNode[] {
+  for (const node of nodes) {
+    if (node.type === 'source' && node.mode === 'multiple') found.push(node);
+    else if (node.type === 'group') multipleNodes(node.nodes, found);
+  }
+  return found;
+}
+
+type TraceParts = Pick<TraceProps, 'trace' | 'definition'>;
+
+/**
+ * The frozen definition has no types, only the id of each variable: the types of the items come from the catalog, one
+ * request per dataset (cached). A variable that left the catalog, or a catalog not read yet, leaves its item as the API wrote it.
+ * One level per Múltiplo block, because a hook cannot run in a loop.
+ */
+function ItemTypes({ trace, definition, nodes, symbols }: TraceParts & { nodes: readonly MultipleNode[]; symbols: TraceSymbols }) {
+  const [node, ...rest] = nodes;
+  if (node === undefined) return <UnitRunResult run={trace} definition={definition} symbols={symbols} />;
+  return <DatasetTypes trace={trace} definition={definition} node={node} rest={rest} symbols={symbols} />;
+}
+
+function DatasetTypes({ trace, definition, node, rest, symbols }: TraceParts & { node: MultipleNode; rest: readonly MultipleNode[]; symbols: TraceSymbols }) {
+  const variables = useDatasetVariables(node.dataset_id);
+  const own: TraceSymbols[number][] = [];
+  for (const output of node.outputs) {
+    const variable = variables.data?.find((item) => item.id === output.variable_id);
+    if (variable) {
+      own.push({ name: output.name, type: variable.type, scale: variable.scale, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: null });
+    }
+  }
+  return <ItemTypes trace={trace} definition={definition} nodes={rest} symbols={[...symbols, ...own]} />;
+}
+
+function RecordTrace({ trace, definition }: TraceParts) {
+  const nodes = useMemo(() => multipleNodes(definition.root.nodes), [definition]);
+  return <ItemTypes trace={trace} definition={definition} nodes={nodes} symbols={[]} />;
+}
 
 /**
  * The standalone `<Workflows>`: the workflow screens and, once a batch is opened, the panel of the execution, in the same
