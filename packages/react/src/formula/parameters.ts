@@ -139,31 +139,6 @@ function insideText(before: string): boolean {
   return quotes % 2 === 1;
 }
 
-/** A piece of a formula for the highlight of the plain field: the parameter references apart from the rest. */
-export interface FormulaSegment {
-  text: string;
-  parameter: boolean;
-}
-
-/** The formula in pieces, the references (`@nome`, `@periodo.inicio`) marked; texts between quotes stay plain. */
-export function formulaSegments(text: string): FormulaSegment[] {
-  const segments: FormulaSegment[] = [];
-  const pattern = new RegExp(PARAMETER_PATTERN.source, 'gi');
-  let plainFrom = 0;
-  let quoted = false;
-  let scanned = 0;
-  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
-    for (; scanned < match.index; scanned++) if (text[scanned] === '"') quoted = !quoted;
-    // `a@b` is a name glued to `@`, and a reference inside a text is text: neither is marked.
-    if (quoted || NAME_CHAR.test(text.slice(0, match.index))) continue;
-    if (match.index > plainFrom) segments.push({ text: text.slice(plainFrom, match.index), parameter: false });
-    segments.push({ text: match[0], parameter: true });
-    plainFrom = match.index + match[0].length;
-  }
-  if (plainFrom < text.length) segments.push({ text: text.slice(plainFrom), parameter: false });
-  return segments;
-}
-
 /**
  * The text "Trocar por X" writes in place of the marked text. An `unknown_parameter` suggests the name without the `@`
  * (`categorias`): when the marked text starts with `@`, the `@` stays.

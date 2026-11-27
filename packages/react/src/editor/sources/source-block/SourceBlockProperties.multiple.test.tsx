@@ -189,6 +189,48 @@ describe('bloco Fonte no modo Múltiplo', () => {
     });
   });
 
+  it('logo depois de uma edição, a troca de modo espera a análise para saber quem lê as saídas', async () => {
+    const simulated = simulateApi();
+    let answer: (response: Response) => void = () => {};
+    let analyses = 0;
+    // The analysis of the edit answers only when the test says so, and then somebody reads `categoria`.
+    vi.stubGlobal('fetch', async (request: Request) => {
+      if (!new URL(request.url).pathname.endsWith('/draft/analysis')) return simulated(request);
+      analyses++;
+      return new Promise<Response>((resolve) => (answer = resolve));
+    });
+    const { user } = renderSource();
+    await loaded();
+
+    await user.type(screen.getByRole('textbox', { name: scoped('Nome do bloco') }), ' 2{Enter}');
+    await user.click(screen.getByRole('radio', { name: 'Múltiplo' }));
+    await waitFor(() => expect(analyses).toBe(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(currentSource().mode).toBe('linear');
+
+    answer(
+      new Response(JSON.stringify({ problems: [], symbols: [], order: [], groups: [], ...READS_CATEGORIA }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Trocar o modo' });
+    expect(currentSource().mode).toBe('linear');
+    await user.click(within(dialog).getByRole('button', { name: 'Trocar para Múltiplo' }));
+    await waitFor(() => expect(currentSource().mode).toBe('multiple'));
+  });
+
+  it('logo depois de uma edição, sem ninguém lendo as saídas, a troca de modo acontece quando a análise responde', async () => {
+    simulateApi();
+    const { user } = renderSource();
+    await loaded();
+
+    await user.type(screen.getByRole('textbox', { name: scoped('Nome do bloco') }), ' 2{Enter}');
+    await user.click(screen.getByRole('radio', { name: 'Múltiplo' }));
+    await waitFor(() => expect(currentSource().mode).toBe('multiple'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('pede a confirmação para trocar Linear → Múltiplo quando as saídas são usadas, e não muda nada ao cancelar', async () => {
     simulateApi();
     const { user } = renderSource({ draft: sourceDraft([produto()], READS_CATEGORIA) });

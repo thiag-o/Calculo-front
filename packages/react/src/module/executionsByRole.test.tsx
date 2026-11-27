@@ -32,6 +32,10 @@ vi.mock('../editor', async (importOriginal) => {
 // Execuções inside <FluxoCalculo>, by role (E6-19 to E6-21): the Operador triggers and follows; the Aprovador sees the list and the
 // panel and does not trigger; the Auditor sees the panel and the trace, with no "Executar lote" and no "Cancelar execução".
 
+// Waits get 4 s instead of the 1 s default: under load (e2e browsers running at the same time) these full-module renders take 2 to
+// 3 s (measured in F43); alone they finish in about 1 s. Every element is waited for with a find, never read right after another.
+const SLOW = { timeout: 4000 };
+
 const BRUNO = { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' };
 const WORKFLOW_ID = '3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f';
 const WORKFLOW: Schemas['Workflow'] = {
@@ -171,22 +175,22 @@ describe('Execuções no casca, por papel', () => {
   it('o Operador abre a lista pelo menu, entra no painel e volta para a lista', async () => {
     simulateApiWith(OPERATOR);
     const { user } = renderScreen();
-    await screen.findByRole('heading', { level: 1, name: 'Início' });
+    await screen.findByRole('heading', { level: 1, name: 'Início' }, SLOW);
 
     await user.click(within(mainNavigation()).getByRole('link', { name: 'Execuções' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/executions');
     expect(within(mainNavigation()).getByRole('link', { name: 'Execuções' })).toHaveAttribute('aria-current', 'page');
 
-    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe(`/executions/${RUNNING.id}`);
     // Still running: the Operador can cancel it.
-    expect(screen.getByRole('button', { name: 'Cancelar execução' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Cancelar execução' }, SLOW)).toBeInTheDocument();
     expect(within(mainNavigation()).getByRole('link', { name: 'Execuções' })).toHaveAttribute('aria-current', 'page');
 
-    await user.click(screen.getByRole('button', { name: 'Voltar para execuções' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Voltar para execuções' }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/executions');
   });
 
@@ -194,14 +198,14 @@ describe('Execuções no casca, por papel', () => {
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}`);
     const api = simulateApiWith(OPERATOR);
     const { user } = renderScreen();
-    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name });
+    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW);
 
-    await user.click(screen.getByRole('button', { name: 'Executar lote' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await user.click(await within(dialog).findByRole('button', { name: 'Executar lote' }));
+    await user.click(await screen.findByRole('button', { name: 'Executar lote' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Executar lote' }, SLOW);
+    await user.click(await within(dialog).findByRole('button', { name: 'Executar lote' }, SLOW));
 
-    await waitFor(() => expect(window.location.pathname).toBe(`/executions/${CREATED.id}`));
-    expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.pathname).toBe(`/executions/${CREATED.id}`), SLOW);
+    expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW)).toBeInTheDocument();
     expect(api.calls().filter((call) => call === `POST /v1/workflows/${WORKFLOW_ID}/executions`)).toHaveLength(1);
   });
 
@@ -209,20 +213,20 @@ describe('Execuções no casca, por papel', () => {
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}`);
     simulateApiWith(OPERATOR);
     const { user } = renderScreen();
-    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name });
-    expect(menuLinks()).toEqual(['Visão geral', 'Execuções', 'Testes']);
+    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW);
+    await waitFor(() => expect(menuLinks()).toEqual(['Visão geral', 'Execuções', 'Testes']), SLOW);
     expect(within(mainNavigation()).getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(within(mainNavigation()).getByRole('link', { name: 'Execuções' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe(`/workflows/${WORKFLOW_ID}/executions`);
     expect(within(mainNavigation()).getByRole('link', { name: 'Execuções' })).toHaveAttribute('aria-current', 'page');
     expect(within(mainNavigation()).getByRole('link', { name: 'Visão geral' })).not.toHaveAttribute('aria-current');
     // The list of the workflow has the button and no workflow filter.
-    expect(screen.getByRole('button', { name: 'Executar lote' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Executar lote' }, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Workflow' })).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }));
+    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }, SLOW));
     expect(window.location.pathname).toBe(`/executions/${RUNNING.id}`);
   });
 
@@ -230,37 +234,37 @@ describe('Execuções no casca, por papel', () => {
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}/executions`);
     simulateApiWith(OPERATOR);
     const { user } = renderScreen();
-    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }));
+    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }, SLOW));
     expect(window.location.pathname).toBe(`/executions/${RUNNING.id}`);
 
-    await user.click(await screen.findByRole('button', { name: 'Voltar para execuções' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/executions'));
+    await user.click(await screen.findByRole('button', { name: 'Voltar para execuções' }, SLOW));
+    await waitFor(() => expect(window.location.pathname).toBe('/executions'), SLOW);
   });
 
   it('o botão Ver execuções da Visão geral abre a lista do workflow, e o voltar leva à Visão geral', async () => {
     simulateApiWith(OPERATOR);
     const { user } = renderScreen({ navigation: 'memory', token: 'embed', screen: 'workflows' });
-    await user.click(await screen.findByText(WORKFLOW.name));
-    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name });
+    await user.click(await screen.findByText(WORKFLOW.name, {}, SLOW));
+    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW);
 
-    await user.click(screen.getByRole('button', { name: 'Ver execuções' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Voltar para a visão geral' }));
-    expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Ver execuções' }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Voltar para a visão geral' }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW)).toBeInTheDocument();
   });
 
   it('o Aprovador vê a lista e o painel, sem Executar lote nem Cancelar execução', async () => {
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}`);
     const { user } = renderScreenWith(APPROVER);
-    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name });
+    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW);
     expect(screen.queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
 
     await user.click(within(mainNavigation()).getByRole('link', { name: 'Execuções' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /Pontuação de exemplo, execução 6a7b8c9d/ }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' }, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancelar execução' })).not.toBeInTheDocument();
     // No traces.view: the records table does not show.
     expect(screen.queryByRole('table', { name: /Registros/ })).not.toBeInTheDocument();
@@ -270,14 +274,14 @@ describe('Execuções no casca, por papel', () => {
     window.history.replaceState(null, '', `/executions/${RUNNING.id}`);
     simulateApiWith(AUDITOR);
     const { user } = renderScreen();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' }, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancelar execução' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nf_id 10 · item_seq 1' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Trace do registro' });
+    await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nf_id 10 · item_seq 1' }, SLOW));
+    const drawer = await screen.findByRole('dialog', { name: 'Trace do registro' }, SLOW);
     // The trace of the record is the one of "Calcular" (UnitRunResult), handed over by the module: its hashes are in it.
-    expect(await within(drawer).findByText(/sha256:77b0db21bf50/)).toBeInTheDocument();
+    expect(await within(drawer).findByText(/sha256:77b0db21bf50/, {}, SLOW)).toBeInTheDocument();
   });
 
   it('sem executions.view, o menu não tem Execuções e a rota volta ao Início', async () => {
@@ -285,7 +289,7 @@ describe('Execuções no casca, por papel', () => {
     simulateApiWith(['workflows.view']);
     renderScreen();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Início' }, SLOW)).toBeInTheDocument();
     expect(menuLinks()).not.toContain('Execuções');
     expect(window.location.pathname).toBe('/home');
   });
@@ -295,19 +299,19 @@ describe('Execuções no casca, por papel', () => {
     simulateApiWith(OPERATOR);
     const { user } = renderScreen();
 
-    await user.click(await screen.findByRole('button', { name: 'Abrir execução pelo editor' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Abrir execução pelo editor' }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe(`/executions/${RUNNING.id}`);
   });
 
   it('no modo incorporado, Execuções é uma aba, e a aba abre a lista', async () => {
     simulateApiWith(OPERATOR);
     const { user } = renderScreen({ token: 'embed', navigation: 'memory' });
-    const tabs = await screen.findByRole('tablist', { name: 'Telas do Fluxo de Cálculo' });
+    const tabs = await screen.findByRole('tablist', { name: 'Telas do Fluxo de Cálculo' }, SLOW);
     expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Início', 'Workflows', 'Execuções']);
 
     await user.click(within(tabs).getByRole('tab', { name: 'Execuções' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
   });
 });
 
@@ -317,10 +321,10 @@ describe('Execuções: executions.view e troca de cliente', () => {
     const api = simulateApiWith(['workflows.view', 'executions.trigger']);
     renderScreen();
 
-    expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name })).toBeInTheDocument();
-    expect(menuLinks()).toEqual(['Visão geral', 'Testes']);
+    expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW)).toBeInTheDocument();
+    await waitFor(() => expect(menuLinks()).toEqual(['Visão geral', 'Testes']), SLOW);
     expect(screen.queryByRole('button', { name: 'Ver execuções' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Executar lote' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Executar lote' }, SLOW)).toBeInTheDocument();
     expect(api.calls().filter((call) => call === 'GET /v1/executions')).toHaveLength(0);
   });
 
@@ -328,13 +332,13 @@ describe('Execuções: executions.view e troca de cliente', () => {
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}`);
     const api = simulateApiWith(['workflows.view', 'executions.trigger']);
     const { user } = renderScreen();
-    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name });
+    await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW);
 
-    await user.click(screen.getByRole('button', { name: 'Executar lote' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await user.click(await within(dialog).findByRole('button', { name: 'Executar lote' }));
+    await user.click(await screen.findByRole('button', { name: 'Executar lote' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Executar lote' }, SLOW);
+    await user.click(await within(dialog).findByRole('button', { name: 'Executar lote' }, SLOW));
 
-    expect(await screen.findByText(/O lote foi criado\. Você não tem permissão para acompanhar as execuções/)).toBeInTheDocument();
+    expect(await screen.findByText(/O lote foi criado\. Você não tem permissão para acompanhar as execuções/, {}, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe(`/workflows/${WORKFLOW_ID}`);
     expect(api.calls().filter((call) => call === `POST /v1/workflows/${WORKFLOW_ID}/executions`)).toHaveLength(1);
     expect(api.calls().filter((call) => call.startsWith('GET /v1/executions'))).toHaveLength(0);
@@ -344,17 +348,17 @@ describe('Execuções: executions.view e troca de cliente', () => {
     window.history.replaceState(null, '', `/executions/${RUNNING.id}`);
     const approver = simulateApiWith(APPROVER);
     renderScreen();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
-    await waitFor(() => expect(approver.calls()).toContain(`GET /v1/executions/${RUNNING.id}`));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' }, SLOW)).toBeInTheDocument();
+    await waitFor(() => expect(approver.calls()).toContain(`GET /v1/executions/${RUNNING.id}`), SLOW);
     expect(approver.calls().filter((call) => call.includes('/records'))).toHaveLength(0);
     expect(traceRenders).not.toHaveBeenCalled();
     cleanup();
 
     simulateApiWith(AUDITOR);
     const { user } = renderScreen();
-    await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nf_id 10 · item_seq 1' }));
-    expect(await screen.findByRole('dialog', { name: 'Trace do registro' })).toBeInTheDocument();
-    await waitFor(() => expect(traceRenders).toHaveBeenCalled());
+    await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nf_id 10 · item_seq 1' }, SLOW));
+    expect(await screen.findByRole('dialog', { name: 'Trace do registro' }, SLOW)).toBeInTheDocument();
+    await waitFor(() => expect(traceRenders).toHaveBeenCalled(), SLOW);
   });
 
   it('trocar de cliente com o painel de uma execução aberto volta para as execuções do cliente novo', async () => {
@@ -368,13 +372,13 @@ describe('Execuções: executions.view e troca de cliente', () => {
       [`GET /v1/executions/${RUNNING.id}`]: json(RUNNING),
     });
     const { user } = renderScreen();
-    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' }, SLOW);
 
-    await user.click(screen.getByRole('button', { name: 'Trocar cliente. Atual: Matriz' }));
-    await user.click(await screen.findByRole('menuitem', { name: BRANCH_TENANT.name }));
+    await user.click(await screen.findByRole('button', { name: 'Trocar cliente. Atual: Matriz' }, SLOW));
+    await user.click(await screen.findByRole('menuitem', { name: BRANCH_TENANT.name }, SLOW));
 
-    await waitFor(() => expect(window.location.pathname).toBe('/executions'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.pathname).toBe('/executions'), SLOW);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
     document.cookie = 'fc_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
   });
 });

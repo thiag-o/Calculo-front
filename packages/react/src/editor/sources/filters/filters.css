@@ -11,7 +11,7 @@
   line-height: 16px;
 }
 
-/* One filter per row, with a 1px divider between them (one border only, estilos §4). */
+/* One filter per row, with a hairline divider between them (one border only, estilos §4). */
 .fc-filters-list {
   display: flex;
   flex-direction: column;
@@ -55,9 +55,9 @@
   min-width: 0;
 }
 
-/* Beside the 32px input, below its label (label-13: 16px, then the 6px gap of the field), centred on it. */
+/* Beside the input (--fc-space-32 tall), below its label (label-13: --fc-space-16 tall, then the --fc-space-6 gap of the field), centred on it. */
 .fc-filters-parameter-button {
-  margin-top: calc(16px + var(--fc-space-6) + var(--fc-space-2));
+  margin-top: calc(var(--fc-space-16) + var(--fc-space-6) + var(--fc-space-2));
 }
 
 /* The help of a parameter that would not serve: label-12, secondary, since it tells why (estilos §3). */
@@ -72,7 +72,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The values of EM (lista): indented by 12px under a 1px line, like the fields of a Múltiplo. */
+/* The values of EM (lista): indented by --fc-space-12 under a hairline, like the fields of a Múltiplo. */
 .fc-filters-in {
   display: flex;
   flex-direction: column;
@@ -96,7 +96,7 @@
   align-items: end;
 }
 
-/* Beside the 32px field, aligned with the input and not with its label. */
+/* Beside the --fc-space-32 field, aligned with the input and not with its label. */
 .fc-filters-in-remove {
   margin-bottom: var(--fc-space-2);
 }
@@ -104,7 +104,7 @@
 /* "Nos últimos [30] dias antes de [Hoje]" (E8-20): the days, narrow, and the anchor beside them, both with their labels above. */
 .fc-filters-relative {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: calc(var(--fc-space-48) * 2) minmax(0, 1fr);
   gap: var(--fc-space-8);
   align-items: start;
 }

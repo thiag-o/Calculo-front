@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDatasetList, useDatasetVariables } from '../../../catalog';
 import { Button, Dialog, DialogClose, FieldMessage, Loading, Notice, type SelectOption } from '../../../design-system';
 import { useDraftEditor, type WorkflowDefinition } from '../../draft';
@@ -87,13 +87,15 @@ const LISTS = ['links', 'filters', 'order_by', 'outputs'] as const;
  * disables everything.
  */
 export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
-  const { definition, analyzedDefinition, problems, symbols, dependencies, change } = useDraftEditor();
+  const { definition, analyzedDefinition, problems, symbols, dependencies, problemsOutdated, analysisFailed, change } = useDraftEditor();
   const datasets = useDatasetList();
   const variables = useDatasetVariables(node.dataset_id);
   const [pendingDataset, setPendingDataset] = useState<string | null>(null);
   const [confirmingAccept, setConfirmingAccept] = useState(false);
   const [modeRefusal, setModeRefusal] = useState<{ message: string; node: SourceNode } | null>(null);
   const [pendingMode, setPendingMode] = useState<SourceMode | null>(null);
+  // The mode asked for while the analysis of the latest edit is still on the way (see `chooseMode`).
+  const [awaitingMode, setAwaitingMode] = useState<SourceMode | null>(null);
   const datasetField = useRef<HTMLDivElement>(null);
   const modeField = useRef<HTMLDivElement>(null);
   const multipleRowsField = useRef<HTMLDivElement>(null);
@@ -132,13 +134,29 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
     });
   }
 
-  function chooseMode(mode: SourceMode) {
+  function decideMode(mode: SourceMode) {
     const next = inMode(mode, node, definition);
     if (typeof next === 'string') return setModeRefusal({ message: next, node });
     setModeRefusal(null);
     // Other blocks read what this one produces: the change breaks their formulas until they are adjusted (E8-18).
     if (readersOfSource(node, symbols, dependencies) > 0) return setPendingMode(mode);
     applyMode(mode);
+  }
+
+  // The readers come from the latest analysis. After an edit it is on the way and its `dependencies` are of the
+  // definition before the edit: the choice waits for the answer (or for the failure, which keeps the older ones).
+  const settled = !problemsOutdated || analysisFailed;
+  const decide = useRef(decideMode);
+  decide.current = decideMode;
+  useEffect(() => {
+    if (awaitingMode === null || !settled) return;
+    setAwaitingMode(null);
+    decide.current(awaitingMode);
+  }, [awaitingMode, settled]);
+
+  function chooseMode(mode: SourceMode) {
+    if (settled) decideMode(mode);
+    else setAwaitingMode(mode);
   }
 
   const names = sourceNameCounts(definition);

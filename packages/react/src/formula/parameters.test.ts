@@ -3,7 +3,6 @@ import { PARAMETERS } from './formula.test-support';
 import {
   fixLabel,
   fixText,
-  formulaSegments,
   parameterCompletionAt,
   parameterReferences,
   parameterTypeLabel,
@@ -48,20 +47,8 @@ describe('parâmetros de execução na fórmula', () => {
     expect(parameterCompletionAt('categoria = "a" + @', PARAMETERS)).not.toBeNull();
   });
 
-  it('separa as referências do resto, para o realce do campo simples', () => {
-    expect(formulaSegments('SE(data >= @periodo.inicio e loja em @lojas, "@nao", 0)')).toEqual([
-      { text: 'SE(data >= ', parameter: false },
-      { text: '@periodo.inicio', parameter: true },
-      { text: ' e loja em ', parameter: false },
-      { text: '@lojas', parameter: true },
-      { text: ', "@nao", 0)', parameter: false },
-    ]);
-    // A part that is not one of the period's stays out of the reference.
-    expect(formulaSegments('@periodo.meio')).toEqual([
-      { text: '@periodo', parameter: true },
-      { text: '.meio', parameter: false },
-    ]);
-    expect(formulaSegments('')).toEqual([]);
+  it('não oferece mais o realce por pedaços: a fórmula é realçada só pela linguagem do editor', async () => {
+    expect(await import('./parameters')).not.toHaveProperty('formulaSegments');
   });
 
   it('cada parâmetro vira as referências que ele oferece: o período pelas duas partes', () => {
