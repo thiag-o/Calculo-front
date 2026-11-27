@@ -2105,8 +2105,22 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
   - (achado da F144) o `formulaSegments` de `editor/formula/parameters.ts` ficou sem uso em produção: sai, com o teste da F99 que só ele usa ajustado (sem perder o que o teste confere do resto).
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
+**F154 · Correção: as sugestões do editor de fórmula no navegador**
+- dep: F150
+- modelo: opus
+- arquivos: `packages/react/src/formula/loadMonaco.ts`, `packages/react/src/formula/` (só o que o carregamento pedir), `e2e/epic-8/where-problems.spec.ts`, `e2e/visual/`, `docs/adr/` (ADR nova que complementa a 0037)
+- Fazer (achado da F150, D da frente): o `loadMonaco.ts` importa só `monaco-editor/editor/editor.api`, sem as contribuições do editor, e nenhuma lista de sugestões abre no navegador (nem nos épicos 4 e 6). Importar as contribuições que o editor de fórmula usa: sugestões, correções rápidas, hover e o que mais o produto já usa. Importar só essas, não o pacote inteiro, e medir o tamanho do pacote antes e depois. A ADR nova registra a escolha e o tamanho, complementando a 0037.
+- Aceite: o `test.fixme` do autocomplete em `e2e/epic-8/where-problems.spec.ts` vira teste normal e passa: digitar dentro de `SOMA(... onde ` oferece os campos da lista. Um e2e mostra a lista abrindo para um nome simples (épico 4) e a correção rápida, ou o hover, se o produto oferecer. A captura entra no `pnpm e2e:visual`. `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm test` verdes, com o tamanho do pacote no relatório.
+
+**F155 · Correção: itens do Múltiplo formatados na Prévia e no trace da execução**
+- dep: F150
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/preview/`, `packages/react/src/executions/records/MultipleItems.tsx` e os testes deles
+- Fazer (achado médio da F150): na Prévia e na gaveta do trace da execução, os itens do Múltiplo saem crus como a API escreve (`200.00`, `2026-01-10`). Passam a usar o mesmo `formatValue` do Calcular (`RecordItemsTable`), pelo tipo de cada campo (`200,00`, `10/01/2026`), sem `executions` importar `editor` (ADR 0062). Se o formatador estiver só no `editor`, ele chega por prop ou por um módulo compartilhado que as duas verticais já possam usar.
+- Aceite: testes de um decimal e de uma data de item na Prévia e no trace, formatados como no Calcular; o nulo segue como "vazio".
+
 **F152 · Portão do épico 8**
 - tipo: portao
-- dep: F141, F142, F143, F144, F145, F146, F147, F148, F149, F150, F151
+- dep: F141, F142, F143, F144, F145, F146, F147, F148, F149, F150, F151, F154, F155
 - modelo: sonnet
 - Aceite: o mesmo da F133, com as telas do épico 8 provadas pelo `pnpm e2e:visual`.
