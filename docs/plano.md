@@ -2078,8 +2078,9 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F150 · Testes ponta a ponta do épico 8**
 - dep: F149
 - modelo: opus
-- arquivos: `e2e/epic-8/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, e (D53) `e2e/epic-7/support/simulation.ts`, só para um ponto de injeção opcional no construtor (motor, catálogo e workflows semeados); sem o parâmetro, o épico 7 não muda e os e2e dele seguem verdes
+- arquivos: `e2e/epic-8/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, e (D53) `e2e/epic-7/support/simulation.ts`, só para um ponto de injeção opcional no construtor (motor, catálogo e workflows semeados); sem o parâmetro, o épico 7 não muda e os e2e dele seguem verdes; e (D51 do front) `e2e/epic-4/connection-test-limit.spec.ts`
 - Fazer: **todos** os fluxos do épico 8 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
+  - (movido da F151 pela D51 do front; achados do portão F133, rodada 2) o comentário do cast via `unknown` do `EXAMPLE_DRAFT_DEFINITION` em `e2e/support/contract.ts` sai, porque o `Draft` já traz `batch_source`; o `e2e/epic-4/connection-test-limit.spec.ts` (projeto `real-limit`), que falhou duas vezes no modo real, é investigado: corrigir se for do teste, registrar no relatório se for ambiente.
   - abrir a "Campanha de referência — histórico", ver o bloco "Pontuações anteriores" e a Prévia com fevereiro de 2026 (29 com itens, 19 sem itens, média 0,98, máximo 2);
   - Calcular (1, 1), (2, 2), (5, 1) e (17, 2), com os itens e os valores da tabela de Contratos;
   - executar o lote com fevereiro de 2026 e ver as Fontes no painel; baixar o CSV;
@@ -2096,9 +2097,8 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F151 · Manutenção: acabamentos agrupados do épico 8 (achados médios e baixos)**
 - dep: F149
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando) `packages/react/src/editor/formula/parameters.ts`, e o teste da F99 que usa o `formulaSegments`, `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` e os testes dele, `packages/react/src/editor/sources/filters/filters.css`, `packages/react/src/module/executionsByRole.test.tsx`
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando) `packages/react/src/editor/formula/parameters.ts`, e o teste da F99 que usa o `formulaSegments`, `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` e os testes dele, `packages/react/src/editor/sources/filters/filters.css`, `packages/react/src/editor/sources/filters/filters.css.test.ts` (novo), `packages/react/src/module/executionsByRole.test.tsx`
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F141 a F150, um item por achado, com a tarefa de origem entre parênteses.
-  - (achados do portão F133, rodada 2) o comentário do cast via `unknown` do `EXAMPLE_DRAFT_DEFINITION` em `e2e/support/contract.ts` sai, porque o `Draft` já traz `batch_source`; o `e2e/epic-4/connection-test-limit.spec.ts` (projeto `real-limit`), que falhou duas vezes no modo real, é investigado: corrigir se for do teste, registrar no relatório se for ambiente.
   - (F143 e F145) o `module/executionsByRole.test.tsx` falha com a máquina carregada e passa isolado: fica determinístico (espera pelo elemento, não pelo tempo), sem afrouxar o que confere.
   - (achado da F143) em `editor/sources/filters/filters.css`, a coluna de `96px` da `.fc-filters-relative` e os outros px crus do arquivo passam a usar os tokens do `estilos.md` (o teste é o lint de estilo, ou uma conferência de que o arquivo não tem px crus).
   - (achado da F142) a confirmação da troca de modo do bloco Fonte usa as `dependencies` da última análise sem esperar a análise em curso; com uma análise pendente, ela espera o resultado (ou confere as fórmulas do rascunho atual) antes de decidir se avisa, com teste da troca logo depois de uma edição.
