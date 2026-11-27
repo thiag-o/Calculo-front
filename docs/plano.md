@@ -2095,9 +2095,10 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 **F151 · Manutenção: acabamentos agrupados do épico 8 (achados médios e baixos)**
 - dep: F149
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando) `packages/react/src/editor/formula/parameters.ts`, e o teste da F99 que usa o `formulaSegments`, `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` e os testes dele
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando) `packages/react/src/editor/formula/parameters.ts`, e o teste da F99 que usa o `formulaSegments`, `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` e os testes dele, `packages/react/src/editor/sources/filters/filters.css`
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F141 a F150, um item por achado, com a tarefa de origem entre parênteses.
   - (achados do portão F133, rodada 2) o comentário do cast via `unknown` do `EXAMPLE_DRAFT_DEFINITION` em `e2e/support/contract.ts` sai, porque o `Draft` já traz `batch_source`; o `e2e/epic-4/connection-test-limit.spec.ts` (projeto `real-limit`), que falhou duas vezes no modo real, é investigado: corrigir se for do teste, registrar no relatório se for ambiente.
+  - (achado da F143) em `editor/sources/filters/filters.css`, a coluna de `96px` da `.fc-filters-relative` e os outros px crus do arquivo passam a usar os tokens do `estilos.md` (o teste é o lint de estilo, ou uma conferência de que o arquivo não tem px crus).
   - (achado da F142) a confirmação da troca de modo do bloco Fonte usa as `dependencies` da última análise sem esperar a análise em curso; com uma análise pendente, ela espera o resultado (ou confere as fórmulas do rascunho atual) antes de decidir se avisa, com teste da troca logo depois de uma edição.
   - (achado da F144) o `formulaSegments` de `editor/formula/parameters.ts` ficou sem uso em produção: sai, com o teste da F99 que só ele usa ajustado (sem perder o que o teste confere do resto).
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
