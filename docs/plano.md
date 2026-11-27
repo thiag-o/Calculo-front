@@ -2125,3 +2125,177 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 - dep: F141, F142, F143, F144, F145, F146, F147, F148, F149, F150, F151, F154, F155
 - modelo: sonnet
 - Aceite: o mesmo da F133, com as telas do épico 8 provadas pelo `pnpm e2e:visual`.
+
+### Épico 9 — Bloco de Estado e extrato
+
+As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o extrato, o ajuste, a simulação de cascata e o trace estão no plano do back (`../backend/docs/plano.md`, épico 9, e Contratos, "Bloco de Estado e extrato"). O contrato é o da B215. Decisões do front, propostas pela sessão global em 2026-11-27 (as marcadas "Qn" esperam a resposta do dono no `duvidas.md` do épico 9):
+- **E9-21, onde fica cada coisa:**
+  - `editor/states/` (novo): as propriedades do bloco de Estado, o diálogo do bloco novo e o diálogo do estado novo (criar e editar a definição);
+  - `formula/`: os nomes `estado`, `estado_antes` e `estado_depois`, cada um só no campo em que vale;
+  - `editor/canvas/` e `editor/layers/`: o bloco de Estado no canvas, na barra de ferramentas e nas camadas;
+  - `editor/preview/` e `editor/unit-run/`: o Estado na Prévia e no Calcular;
+  - `executions/`: os estados `awaiting_state` e `applying_state`, a seção Estado do painel e o nó de Estado na gaveta do trace;
+  - `states/` (a vertical que já existe vazia): `states/api/`, `states/list/`, `states/detail/`, `states/statement/`, `states/adjustment/` e `states/cascade/`, com a ADR 0081;
+  - `module/`: o item **Estados** no menu, as rotas e o `<States>`.
+  - Motivo: ADR 0003 (a vertical nasce da tela: a tela do Estado é do design §15) e a divisão da E8-17. O editor cria o estado pela rota do workflow (`POST /v1/workflows/{id}/states`) dentro da própria vertical, sem importar `states/`.
+- **E9-22, bloco de Estado no editor:**
+  - **diálogo do bloco novo** ("Novo bloco de Estado"): escolhe um estado do workflow (`GET /v1/workflows/{id}/states`) ou **Novo estado…**, que abre o diálogo do estado novo; o bloco nasce com o id sugerido pelo nome, a chave já ligada quando há uma variável visível com o nome e o tipo da parte, uma saída `{id}_depois` = `estado_depois` do tipo do estado e a regra vazia (a análise mostra "A fórmula está vazia"). O botão **Criar bloco** fica desabilitado, com o motivo, até o estado estar escolhido;
+  - **diálogo do estado novo** ("Novo estado"): Nome; Tipo (Texto, Inteiro, Decimal, Data, Data e hora, Verdadeiro ou falso) e Casas no decimal; Chave, num controle segmentado **Global | Por chave**, com até 3 partes (nome em mono e tipo Texto, Inteiro ou Data); Valor inicial, num segmentado **Valor fixo | De um dataset** (o fixo no padrão brasileiro; o dataset com a variável do valor, uma variável por parte da chave, do mesmo tipo, e filtros só com valores fixos). A ajuda diz "O valor inicial só vale enquanto o estado (ou a chave) ainda não tem valor." O tipo e a chave aparecem como só leitura ao editar um estado que já existe, com "Para mudar o tipo ou a chave, crie outro estado.";
+  - **propriedades do bloco, nesta ordem:** Nome do bloco; Estado (o nome, o tipo e "Global" ou "Por chave: cliente_id", com **Editar estado** e, com `states.view`, o link "Abrir estado"); Chave (uma linha por parte: `cliente_id` ← variável, só as lineares visíveis do tipo); Regra de atualização (fórmula, com a ajuda "Use estado para o valor antes deste registro."); Saídas (nome em mono, tipo, casas e fórmula, com a ajuda "Use estado_antes e estado_depois."); Arredondamento (Herdar do workflow, Meio para cima, Meio para o par, Cortar);
+  - os problemas novos (`unknown_state`, `state_from_other_workflow`, `duplicate_state`, `state_key_mismatch`, `state_key_type_mismatch`, `state_symbol_not_allowed`, `state_symbol_shadows_variable`, `state_update_uses_state`, `state_outside_root`) aparecem no campo certo, pelo `path`;
+  - só leitura: tudo desabilitado, com o motivo; sem `workflows.edit`, sem **Novo estado** nem **Editar estado**.
+  - Motivo: design §8 (tabela do bloco de Estado), §14 e estilos §7.2 (segmentado). Os textos das ajudas são decididos sem base no design.
+- **E9-23, fórmula:** `estado` só é oferecido no autocomplete da Regra de atualização, e `estado_antes` e `estado_depois` só nas fórmulas das Saídas, lidos dos `symbols` da análise (`origin: "state_value"` com o `scope`), nunca fixos no front (E4-17). Eles aparecem com o tipo do estado e o quadrado `cat-state`. Fora desses campos, não são sugeridos.
+  - Motivo: E4-17 e estilos §8 (autocomplete com o quadrado da categoria de origem).
+- **E9-24, canvas e camadas:**
+  - o bloco de Estado usa a categoria `--fc-cat-state` (estilos §2.4), com o tipo "Estado" no cabeçalho; as portas de saída mostram as saídas em `mono-12`;
+  - a barra de ferramentas ganha **Estado**, com o quadrado da categoria, que abre o diálogo do bloco novo;
+  - nas camadas, o bloco aparece com o quadrado `cat-state`;
+  - depois de um Calcular, o bloco mostra "1.000,00 → 976,66" no lugar dos valores (os valores do canvas, E5-21);
+  - o bloco só nasce no grupo raiz: dentro de um grupo, a ferramenta fica desabilitada, com "O bloco de Estado só vale fora dos grupos.".
+  - Motivo: estilos §2.4 e §8.
+- **E9-25, Prévia e Calcular:**
+  - **Prévia:** uma linha por bloco de Estado: "Orçamento da campanha: começa em 1.000,00 · termina em 0,00 · 48 registros aplicados" (global) ou "Teto por cliente: 8 chaves · 48 registros aplicados" (por chave), com "valor inicial" quando o estado ainda não tem valor, e a nota "A prévia não altera o estado.";
+  - **Calcular:** o nó de Estado mostra "Antes 1.000,00 · depois 976,66", com o badge neutro "valor inicial" quando `initial`, as saídas e a nota "O Calcular não altera o estado."; os erros `null_state_key`, `state_no_initial_value` e os da regra aparecem no nó, com a mensagem da API; o `409 state_initial_value` aparece como erro da aba, com a mensagem.
+  - Os números vêm da API, no padrão brasileiro, nunca recalculados (E4-24).
+  - Motivo: design §8 ("Leitura") e §12; E9-13 do back.
+- **E9-26, execuções:**
+  - **status** (estilos §7.3): `awaiting_state` = "Aguardando estado", ponto `amber-700` sem pulsar; `applying_state` = "Calculando", pulsando; a lista e o filtro de status ganham os dois;
+  - **fases do painel:** "Aplicação do estado" entre o cálculo e a entrega, com "chunk 2 de 3" durante a aplicação;
+  - **espera:** a nota "Aguardando a execução 3f2a1c terminar de aplicar o estado Orçamento da campanha.", com o link para ela;
+  - **seção Estado** do painel (com `executions.view`): por estado, "Orçamento da campanha · 1.000,00 → 0,00 · 48 registros · versão 49" (global) ou "Teto por cliente · 8 chaves · 48 registros" (por chave), com o link "Abrir estado" para quem tem `states.view`; antes da transação final, "provisório"; na simulação, "Simulação: o estado não mudou."; abortada ou cancelada, "O estado não mudou.";
+  - **Cancelar** desabilitado depois da transação final, com o motivo "O estado já foi aplicado.", e o `409 state_already_applied` com o texto da API;
+  - **gaveta do trace:** o nó de Estado com antes, depois e a versão; num registro com erro, "não aplicado" e "O registro deu erro, e o estado não mudou."; no nível mínimo, a nota de sempre.
+  - Motivo: design §10 (estados da execução) e estilos §7.3.
+- **E9-27, tela Estados** (menu do tenant, depois de Execuções, com `states.view`; design §15):
+  - **lista** no estilo dos deploys (estilos §7.6): nome (`heading-14`) e "Global · Decimal, 2 casas · Campanha de referência — orçamento"; o valor atual em mono (ou "8 chaves"); "versão 49 · há 2 h"; "● Aplicando" (âmbar, pulsando) enquanto uma execução segura a trava; "Ainda sem valor" quando o estado não tem valor; **Filtrar por nome**;
+  - **vazio:** "Nenhum estado ainda" · "Crie um bloco de Estado no editor de um workflow." · **Abrir workflows**;
+  - **tela do Estado:** título com o nome; a linha "Global · Decimal, 2 casas · usado por Campanha de referência — orçamento" (link); a caixa **Valor atual** (valor grande em mono, "versão 49 · atualizado há 2 h"), com **Ajustar valor** (principal) e **Simular cascata** (secundário); a caixa **Valor inicial** ("De campanha.campanhas, orcamento_total, onde id = 1" ou "Valor fixo: 200,00", com a nota "Usado só enquanto o estado (ou a chave) ainda não tem valor.");
+  - **por chave:** a tabela **Valores por chave** (Chave em mono · Valor · Versão · Atualizado · **Ajustar valor** por linha), com **Filtrar por chave**;
+  - **Extrato:** a tabela Versão (mono) · Origem · Registro (mono) · Antes · Depois · Quando · Quem · Motivo, da mais nova para a mais velha, com **Carregar mais**; origens "Valor inicial", "Execução 3f2a1c" (link), "Ajuste" e "Ajuste pela cascata"; o filtro segmentado **Tudo | Execuções | Ajustes**; no estado por chave, o filtro pela chave; vazio: "Nenhuma linha no extrato" · "O extrato começa na primeira execução que aplicar o estado.";
+  - carregando, erro e desabilitado com motivo como no estilos §14.
+  - Motivo: design §15 ("tela por estado com valor atual, versão, extrato, 'Ajustar valor' (com motivo) e 'Simular cascata'") e §8 (colunas do extrato).
+- **E9-28, Ajustar valor** (estilos §7.7, "Modal de confirmação com motivo"; §13, rótulo único):
+  - o modal "Ajustar valor" mostra o valor atual e a versão (e a chave, no estado por chave), o campo **Novo valor** (no padrão brasileiro, com as casas do tipo) e o **Motivo** obrigatório (até 500 caracteres, com o contador);
+  - **Ajustar valor** fica desabilitado com o motivo ao lado: "Escreva o motivo.", "O novo valor é igual ao atual." ou "Use no máximo 2 casas.";
+  - sem `states.adjust`, o botão não aparece; com a trava presa, fica desabilitado com "A execução 3f2a1c está aplicando este estado."; sem valor, com "O estado ainda não tem valor: ele nasce na primeira execução.";
+  - `409 state_version_conflict` → "O valor mudou desde que você abriu (agora 120,00, versão 51). Confira e ajuste de novo.", com o valor atual recarregado; `409 state_locked` → o texto da API;
+  - depois do ajuste, o modal fecha, o valor e o extrato se atualizam, e a linha nova fica destacada.
+- **E9-29, Simular cascata:**
+  - o diálogo pede a **Execução de partida** (lista de `GET /v1/states/{id}/applications`, com "27/11 14:05 · fev/2026 · 1.000,00 → 0,00"), o **Valor antes desta execução** e, no estado por chave, a **Chave**; **Simular cascata** fica desabilitado com o motivo até tudo estar preenchido; o `409 cascade_needs_trace` lista as execuções sem trace, com o texto da API;
+  - a tela da simulação (`/states/:id/cascades/:cascadeId`): o andamento ("Simulando o passo 2 de 3"); os passos em lista ("Execução 3f2a1c · fev/2026" com "original 500,00 → 0,00" e "simulado 2.500,00 → 585,60" e "48 mudam · 0 iguais"; o ajuste como "Ajuste de 27/11 por Ana: +500,00"); **Ver registros** por passo, só com `traces.view` ou `simulations.run`;
+  - o **resultado:** "Valor atual 0,00 · pela simulação 585,60 · diferença +585,60", com **Ajustar valor** pré-preenchido (valor 585,60 e o motivo "Correção pela simulação de cascata de 27/11/2026.", editável); sem diferença, "O valor atual já é o da simulação.", sem ação; com `stale`, a nota "O estado mudou depois desta simulação. Simule de novo para ajustar." e **Simular de novo**; falha, a nota de erro com a mensagem;
+  - **Ver registros:** a tabela Registro · Antes · Depois · Campos que mudam (original → simulado), com o filtro "Só os que mudam".
+  - Motivo: design §8 ("mostra qual seria o valor atual correto e propõe um ajuste") e §15 ("Simular cascata"). A tela da cascata é decidida sem base no design (Q9).
+- **E9-30, módulo e interface pública:** a rota `/states` (lista), `/states/:id` e `/states/:id/cascades/:cascadeId`; o item **Estados** no menu do tenant, depois de **Execuções** (design §15: Início, Workflows, Execuções, Estados…); a aba Estados no incorporado; o `<States>` exportado, que funciona sozinho como os outros componentes por tela (F38), e `screen="states"` no `<FluxoCalculo>`.
+  - Motivo: design §15 e Contratos do front ("Componentes por tela").
+
+**F156 · Tipos da API do épico 9**
+- tipo: contrato
+- dep: B215, F152
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/epic-4/support/`, `e2e/epic-5/support/`, `e2e/epic-6/support/`, `e2e/epic-7/support/`, `e2e/epic-8/support/`, `e2e/support/history-campaign.ts`, `e2e/support/history-fixtures.ts`, `e2e/support/history-simulation.ts`, `packages/react/src/editor/draft/` (só a versão gravada passar a 6, como a F141); e, pela D47, só para o ajuste mínimo de tipo do contrato novo, os componentes e testes que o `pnpm typecheck` apontar (o `ExecutionStatus` com os dois estados novos nos mapas de rótulo, o `SourceNode` e os nós estreitados pelo `type`), `e2e/support/contract-schema.ts` e o spec dele, e `e2e/epic-4/draft-version.spec.ts` (só o número da versão esperada, de 5 para 6)
+- Fazer: gerar os tipos do contrato da B215 (`pnpm generate:api`); acrescentar os exemplos do épico 9 ao contrato simulado do e2e; passar **todas** as definições do simulado (épicos 4 a 8) à versão 6, validadas contra o esquema (ADR 0060); o editor lê rascunhos nas versões 1 a 6 e grava sempre a 6, pela constante única da F117. Nada de mascarar no componente com `?? []`.
+  - (D47) o ajuste fora das pastas de tipos é só de tipo: os dois estados novos com um rótulo provisório igual ao de "Calculando" nos mapas exaustivos, o nó `state` ignorado onde o editor ainda não o conhece. Sem cast, sem `any` e nenhum comportamento novo: a interface do Estado fica com a F157 a F164.
+- Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 8 verde no simulado; um teste que abre um rascunho v5 e grava v6; `git grep` não acha outra versão gravada fixa no editor.
+
+**F157 · Fórmula: os nomes do Estado em cada campo**
+- dep: F156
+- modelo: opus
+- arquivos: `packages/react/src/formula/`
+- Fazer (E9-23): o editor de fórmula (Monaco e campo simples) recebe o campo em que está (regra ou saída de um bloco de Estado, com o `node_id`) e oferece só os símbolos `state_value` daquele bloco e daquele `scope`, com o tipo e o quadrado `cat-state`; fora disso, nunca os oferece; os problemas `state_symbol_not_allowed` e `state_symbol_shadows_variable` sublinham o trecho.
+- Aceite: testes do autocomplete na regra (oferece `estado`, com "decimal" e o quadrado `cat-state`, e não `estado_antes`); numa saída (oferece `estado_antes` e `estado_depois`, e não `estado`); num Cálculo comum (não oferece nenhum dos três); de outro bloco de Estado (não oferece os nomes do primeiro); com a análise sem o símbolo (nada é oferecido, nunca fixo no front); do sublinhado de `state_symbol_not_allowed`; e do campo simples. Os testes da fórmula dos épicos 4, 6 e 8 seguem verdes.
+
+**F158 · Editor: bloco de Estado — propriedades, bloco novo e estado novo**
+- dep: F156, F157
+- modelo: opus
+- arquivos: `packages/react/src/editor/states/` (novo), `packages/react/src/editor/properties/` (só o ramo do tipo `state` no painel), e (só se ainda faltar) a exportação em `packages/react/src/editor/index.ts` do diálogo do bloco novo, para a F159
+- Fazer (E9-22): o diálogo do bloco novo, o diálogo do estado novo (criar e editar pela rota do workflow e pelo `PUT /v1/states/{id}`), as propriedades do bloco na ordem e com os textos da E9-22, a chave com as variáveis lineares visíveis do tipo, a regra e as saídas com o campo certo da F157, os problemas no campo pelo `path` e o só leitura.
+- Aceite: testes de criar um estado global de dataset (o envio no formato do contrato: `initial_value` com `kind: "dataset"`, `variable_id`, `key_variable_ids` vazio e o filtro `id = 1`); de criar um por chave com valor fixo 200,00 (o envio é `"200.00"`); de "200,001" recusado no front, sem arredondar; do nome repetido (`409 state_name_taken` no campo Nome); do tipo e da chave só leitura ao editar; de criar o bloco com a saída padrão e a chave ligada sozinha; de cada campo gravando no rascunho (`state_id`, `key`, `update`, `outputs`, `rounding_mode`); de cada problema da E9-22 no campo; e do só leitura. Os testes da F64 e da F142 seguem verdes.
+
+**F159 · Canvas e camadas: o bloco de Estado**
+- dep: F158
+- modelo: opus
+- arquivos: `packages/react/src/editor/canvas/`, `packages/react/src/editor/layers/`, `packages/react/src/editor/definition/nodes.ts` (os nomes das saídas do bloco de Estado na contagem de nomes e no Delete), `packages/react/src/editor/Editor.sources.test.tsx` (só o botão "Estado" na lista esperada)
+- Fazer (E9-24): o bloco com a categoria `cat-state` e o tipo "Estado", as portas das saídas, **Estado** na barra de ferramentas abrindo o diálogo da F158, a ferramenta desabilitada dentro de um grupo, as camadas com o quadrado e "antes → depois" no bloco depois do Calcular.
+- Aceite: testes do bloco (cor, tipo, portas e nome acessível "Estado Orçamento"); da barra criando um bloco pelo diálogo; da ferramenta desabilitada dentro de um grupo, com o motivo; das camadas com o quadrado; do "1.000,00 → 976,66" depois de um Calcular, que some na próxima edição (E5-21); e do aviso de nome repetido com uma saída do bloco. Os testes da F65, da F68 e da F145 seguem verdes.
+
+**F160 · Prévia e Calcular: o Estado**
+- dep: F156
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/preview/`, `packages/react/src/editor/unit-run/`
+- Fazer (E9-25): a linha de cada bloco de Estado na Prévia; o nó de Estado no resultado do Calcular (antes, depois, o badge "valor inicial", as saídas, a nota e os erros); o `409 state_initial_value` nas duas abas. O nó de Estado chega à gaveta das Execuções pela render prop do `UnitRunResult` (ADR 0062), como a F147.
+- Aceite: testes da Prévia com o exemplo do contrato ("Orçamento da campanha: começa em 1.000,00 · termina em 0,00 · 48 registros aplicados", com "valor inicial"); com o estado por chave ("Teto por cliente: 8 chaves · 48 registros aplicados"); do Calcular de (1, 1) ("Antes 1.000,00 · depois 976,66", "valor inicial", `pontos_concedidos` 23,34 e a nota); com `state_no_initial_value` no nó; e do `409 state_initial_value`. Os testes da F66, da F67, da F146 e da F147 seguem verdes.
+
+**F161 · Execuções: aguardando estado, aplicação do estado e o nó de Estado no trace**
+- dep: F156, F160
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/api/`, `packages/react/src/executions/list/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/`
+- Fazer (E9-26): os rótulos e pontos dos dois estados novos; a fase "Aplicação do estado" com o andamento; a nota da espera com o link; a seção Estado (global e por chave, provisório, simulação, abortada); o Cancelar desabilitado depois da transação final; o nó de Estado na gaveta do trace (pela render prop da F160).
+- Aceite: testes do status "Aguardando estado" (âmbar, sem pulsar) e de "Calculando" no `applying_state`; da nota da espera com o link para a execução que segura a trava; da seção Estado com a primeira execução do orçamento ("Orçamento da campanha · 1.000,00 → 0,00 · 48 registros · versão 49"), com o teto ("8 chaves · 48 registros") e com uma simulação ("Simulação: o estado não mudou."); do link "Abrir estado" só com `states.view`; do Cancelar desabilitado com "O estado já foi aplicado."; da gaveta com (10, 2) ("29,95 → 0,00", versão 27) e com um registro com erro ("não aplicado"); e do filtro de status com os dois estados novos. Os testes da F118, da F125 e da F148 seguem verdes.
+
+**F162 · Estados: lista, tela do Estado, valores por chave e extrato**
+- dep: F156
+- modelo: opus
+- arquivos: `packages/react/src/states/` (menos `states/adjustment/` e `states/cascade/`), `docs/adr/` (a ADR 0081, das sub-pastas da vertical `states`)
+- Fazer (E9-27): as consultas (`states/api/`, com as chaves de cache `['states', 'list', filtro]`, `['states', id]` e, sob ela, `values`, `statement` e `applications`); a lista com os quatro estados do estilos §14; a tela do Estado com o valor atual, o valor inicial, os valores por chave e o extrato com os filtros e o **Carregar mais**; os lugares de **Ajustar valor** e **Simular cascata** (desabilitados com o motivo até a F163 e a F164 os ligarem); o `index.ts` exporta a tela e as rotas para o `module/`.
+- Aceite: testes da lista com os dois estados do exemplo ("0,00 · versão 49" e "8 chaves"); do "● Aplicando" com a trava presa; do "Ainda sem valor"; do vazio; da tela do orçamento com o extrato da primeira execução (49 linhas, a v27 "(10, 2) · 29,95 → 0,00", a v1 "Valor inicial"); do filtro **Ajustes** (só a v50 no exemplo do ajuste); da tabela do teto (8 chaves, cliente 2 com 30,74) e do filtro pela chave; do **Carregar mais** com o cursor; e da navegação por teclado nas tabelas. `pnpm lint` verde com as fronteiras.
+
+**F163 · Estados: Ajustar valor**
+- dep: F162
+- modelo: sonnet
+- arquivos: `packages/react/src/states/adjustment/` (novo), `packages/react/src/states/detail/` (só ligar o botão e a ação por chave)
+- Fazer (E9-28): o modal com o motivo, as regras de desabilitado com o motivo, o envio (`expected_version`, `value` com ponto, `reason`, `key` e `cascade_simulation_id` quando vem da cascata), os textos dos `409` e a atualização do valor e do extrato.
+- Aceite: testes do ajuste 0,00 → 500,00 com o motivo (o envio é `{"key": null, "expected_version": 49, "value": "500.00", "reason": "Aporte extra aprovado pela diretoria", "cascade_simulation_id": null}` e a linha v50 aparece destacada); do motivo vazio e só com espaços; do valor igual ao atual; de "500,001"; do `409 state_version_conflict` (texto com o valor e a versão novos, e o valor recarregado); do `409 state_locked`; do botão escondido sem `states.adjust`; do desabilitado com a trava presa; do ajuste de uma chave do teto; e do foco que volta ao botão ao fechar o modal.
+
+**F164 · Estados: Simular cascata**
+- dep: F163
+- modelo: opus
+- arquivos: `packages/react/src/states/cascade/` (novo), `packages/react/src/states/detail/` (só ligar o botão e a rota da simulação), `packages/react/src/states/api/` (só as consultas da cascata)
+- Fazer (E9-29): o diálogo, a tela da simulação com o andamento (consulta a cada 2 s enquanto `pending` ou `running`, como o painel da execução), os passos, o resultado com a proposta, o `stale`, a falha e **Ver registros**; o **Ajustar valor** pré-preenchido pelo modal da F163.
+- Aceite: testes com a cascata da segunda execução do exemplo (1 passo, "original 500,00 → 0,00", "simulado 2.500,00 → 585,60", "48 mudam · 0 iguais", "diferença +585,60" e o modal aberto com 585,60, o motivo pré-preenchido e `cascade_simulation_id`); com a da primeira (3 passos, o ajuste "+500,00" e "O valor atual já é o da simulação.", sem ação); do `stale`; do `409 cascade_needs_trace`; de **Ver registros** escondido sem `traces.view` e `simulations.run`; da página de registros com (6, 1) ("59,92 → 150,00"); e do andamento "Simulando o passo 2 de 3".
+
+**F165 · Integração do épico 9: menu Estados, interface pública, simulado e glossário**
+- dep: F157, F158, F159, F160, F161, F162, F163, F164
+- modelo: sonnet
+- arquivos: `packages/react/src/module/`, `packages/react/src/index.ts` (só o `<States>`), `packages/react/src/editor/index.ts`, `e2e/support/` (a API simulada responde os estados, o extrato, o ajuste, a cascata, a análise, a Prévia, o Calcular e a execução da "Campanha de referência — orçamento" e da "— teto por cliente" com os exemplos do contrato), `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`, e `e2e/visual/__screenshots__/` só para as telas que mudam pelo épico (o relatório lista as telas)
+- Fazer (E9-30): o item **Estados** no menu e nas abas do incorporado; as rotas; o `<States>` e o `screen="states"`; ligar as peças no editor (barra, propriedades, Prévia, Calcular) e no painel; a API simulada com os dois workflows e os dois estados; os nomes novos no glossário (estado, valor atual, extrato, ajuste, trava, simulação de cascata, passo, proposta), com um changeset `minor`.
+- Aceite: um teste de ponta a ponta no módulo simulado: criar um bloco de Estado com um estado novo, escrever a regra com `estado`, ver a Prévia e o Calcular, abrir **Estados** e ajustar o valor; o `<States>` sozinho abre a lista; o item **Estados** some sem `states.view`; `pnpm build` verde; o Auditor vê o bloco, o painel e o extrato só para leitura, sem **Ajustar valor** nem **Simular cascata**.
+
+**F166 · Testes ponta a ponta do épico 9**
+- dep: F165
+- modelo: opus
+- arquivos: `e2e/epic-9/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- Fazer: **todos** os fluxos do épico 9 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
+  - abrir a "Campanha de referência — orçamento", ver o bloco "Orçamento" (`cat-state`), a regra `estado - MÍN(pontos, estado)` e as saídas; nas propriedades, o estado "Orçamento da campanha", global, com o valor inicial de `campanha.campanhas`;
+  - criar um bloco de Estado com um estado novo por chave (`cliente_id`, fixo 200,00); ver `estado` oferecido só na regra; escrever `estado_antes` na regra e ver o problema;
+  - Prévia de fevereiro de 2026: "começa em 1.000,00 · termina em 0,00 · 48 registros aplicados";
+  - Calcular (1, 1): "Antes 1.000,00 · depois 976,66", `pontos_concedidos` 23,34; Calcular (10, 2): "depois 954,32";
+  - na tela Testes, enviar o `expected_budget.csv` e **Simular** com o estado sem valor: 100% iguais;
+  - **Executar lote** de fevereiro: a fase "Aplicação do estado"; a seção Estado "1.000,00 → 0,00 · 48 registros · versão 49"; baixar o CSV com (10, 2) 29.95 e (9, 2) 3.03 / 61.74;
+  - **Estados:** o orçamento com 0,00 · versão 49; o extrato com 49 linhas e a v27 "(10, 2) · 29,95 → 0,00";
+  - **Ajustar valor** para 500,00 com o motivo (v50); o botão desabilitado sem motivo; o conflito de versão com o texto;
+  - executar de novo (confirmando a sobreposição): (6, 1) recebe 59,92; o valor volta a 0,00 na versão 98;
+  - **duas execuções em paralelo** numa cópia com um estado novo de 2.500,00: uma fica "Aguardando estado", com o link para a outra; no fim, 585,60 → 0,00, (6, 1) com 145,52, e os dois CSVs somam 2.500,00;
+  - **Simular cascata** a partir da segunda execução com 2.500,00: "48 mudam", proposta 585,60, **Ajustar valor** pré-preenchido e a linha "Ajuste pela cascata"; a partir da primeira com 2.000,00: 3 passos e "O valor atual já é o da simulação.";
+  - **Teto por cliente:** depois do lote, 8 chaves, cliente 2 com 30,74 e cliente 8 com 124,65; o extrato filtrado pelo cliente 1; ajustar a chave 2;
+  - uma cópia com o limite de erro 0%: a execução aborta, e o estado continua "Ainda sem valor";
+  - papéis: o Operador vê **Estados**, ajusta e simula a cascata, sem **Ver registros**; o Configurador cria o bloco e o estado e vê o Calcular, sem o item **Estados**; o Auditor vê tudo, sem ajustar nem simular;
+  - as telas do épico 9 (propriedades do bloco, diálogo do estado novo, Prévia, Calcular, painel com a seção Estado e a espera, lista de Estados, tela do Estado com o extrato, modal do ajuste e tela da cascata) no `pnpm e2e:visual`, nos dois temas e nas faixas de largura do estilos §15.
+  - **No modo real:**
+    - o `FLUXO_BACKEND_DIR` dá o `tests/fixtures/reference_campaign/expected_budget.csv` e o `expected_cap.csv`;
+    - o lote, o ajuste, o paralelo, a cascata e o aborto rodam em cópias do workflow criadas pelo teste, **cada uma com um estado novo** (pela rota `POST /v1/workflows/{id}/states`), para o resultado não depender da ordem dos specs nem do que outra execução já consumiu, e para não cruzar a sobreposição (E7-6).
+- Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 8 verdes. O modo real é exercitado no teste de integração do CK9.
+
+**F167 · Manutenção: acabamentos agrupados do épico 9 (achados médios e baixos)**
+- dep: F165
+- modelo: sonnet
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F156 a F166, um item por achado, com a tarefa de origem entre parênteses.
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+
+**F168 · Portão do épico 9**
+- tipo: portao
+- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167
+- modelo: sonnet
+- Aceite: o mesmo da F152, com as telas do épico 9 provadas pelo `pnpm e2e:visual`.
