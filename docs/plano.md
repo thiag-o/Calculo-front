@@ -2023,11 +2023,11 @@ As decisões E8-1 a E8-16, o esquema na versão 5, o modo Múltiplo, os filtros 
 - Aceite: testes de criar um Múltiplo pelo diálogo; de cada campo gravando no rascunho no formato do contrato (`list_name`, `no_items`, `row_limit`, `current_record`); do limite fora de 1 a 10.000 recusado no front; do Registro atual escondido em outro dataset e visível no da fonte do lote; da troca Linear → Múltiplo com a confirmação; de cada problema no campo; e do só leitura. Os testes da F64 seguem verdes.
 
 **F143 · Editor: filtros com variável do registro e data relativa**
-- dep: F141
+- dep: F141, F142
 - modelo: opus
-- arquivos: `packages/react/src/editor/sources/filters/`
+- arquivos: `packages/react/src/editor/sources/filters/`, e (D48) `packages/react/src/editor/sources/source-block/SourceBlockProperties.tsx` só na ligação do componente de filtros (passar as variáveis do registro e deixar de gravar `anchor: null` fixo), na tentativa 2, depois que a F142 entrar na main
 - Fazer (E8-20): o seletor Valor | Variável | Data relativa nos filtros do bloco Fonte (nos três modos), com a busca das variáveis visíveis do tipo e o "Nos últimos N dias antes de …" com a âncora Hoje ou um parâmetro de data (ou `.inicio` e `.fim` de um período); o envio no formato do contrato (`values` com o nome; `last_days` com `anchor`); os problemas no campo; a fonte do lote sem as opções novas.
-- Aceite: testes de escolher uma variável (só as do tipo, inclusive inteiro com decimal); da data relativa com "Hoje" e com `@periodo.inicio` (o envio é `{"operator": "last_days", "values": ["30"], "anchor": "@periodo.inicio"}`); de N fora de 1 a 3.650 recusado; da data relativa só em colunas de data; de cada problema no campo; da fonte do lote sem as opções; os testes da F64 e da F99 seguem verdes.
+- Aceite: testes de escolher uma variável (só as do tipo, inclusive inteiro com decimal); da data relativa com "Hoje" e com `@periodo.inicio` (o envio é `{"operator": "last_days", "values": ["30"], "anchor": "@periodo.inicio"}`); de N fora de 1 a 3.650 recusado; da data relativa só em colunas de data; de cada problema no campo; da fonte do lote sem as opções; os testes da F64 e da F99 seguem verdes. Escolhas de tela confirmadas (D48): um seletor "Comparar com" por filtro; a data relativa começa em 30 dias e "Hoje"; "Data relativa" some fora das colunas de data; o seletor de operador some na data relativa.
 
 **F144 · Fórmula: `onde` nas agregações**
 - dep: F141
