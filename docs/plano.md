@@ -2292,6 +2292,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 - modelo: sonnet
 - arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F156 a F166, um item por achado, com a tarefa de origem entre parênteses.
+  - (D125 do back, épico 8) no exemplo `UnitRunIgnoredNoItems` de `e2e/support/contract.ts`, os `values` do aviso `no_items` do registro passam a `{ items_count: '0' }`, como o contrato corrigido pela B207.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F168 · Portão do épico 9**
