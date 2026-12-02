@@ -2218,7 +2218,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 - modelo: opus
 - arquivos: `packages/react/src/editor/canvas/`, `packages/react/src/editor/layers/`, `packages/react/src/editor/definition/nodes.ts` (os nomes das saídas do bloco de Estado na contagem de nomes e no Delete), `packages/react/src/editor/Editor.sources.test.tsx` (só o botão "Estado" na lista esperada)
 - Fazer (E9-24): o bloco com a categoria `cat-state` e o tipo "Estado", as portas das saídas, **Estado** na barra de ferramentas abrindo o diálogo da F158, a ferramenta desabilitada dentro de um grupo, as camadas com o quadrado e "antes → depois" no bloco depois do Calcular.
-- Aceite: testes do bloco (cor, tipo, portas e nome acessível "Estado Orçamento"); da barra criando um bloco pelo diálogo; da ferramenta desabilitada dentro de um grupo, com o motivo; das camadas com o quadrado; do "1.000,00 → 976,66" depois de um Calcular, que some na próxima edição (E5-21); e do aviso de nome repetido com uma saída do bloco. Os testes da F65, da F68 e da F145 seguem verdes.
+- Aceite: testes do bloco (cor, tipo, portas e nome acessível "Orçamento, Estado", no padrão dos outros blocos (D60)); da barra criando um bloco pelo diálogo; da ferramenta desabilitada dentro de um grupo, com o motivo; das camadas com o quadrado; do "1.000,00 → 976,66" depois de um Calcular, que some na próxima edição (E5-21); e do aviso de nome repetido com uma saída do bloco. Os testes da F65, da F68 e da F145 seguem verdes.
 
 **F160 · Prévia e Calcular: o Estado**
 - dep: F156
