@@ -22,6 +22,9 @@ import { KeyIcon } from './icons';
 /** How long the filter waits after the last key before asking the API (ms). */
 export const FILTER_DELAY_MS = 300;
 
+/** Why a row without a key cannot be adjusted: in a per-key state it would be taken as the global value. */
+export const NO_KEY_REASON = 'Esta linha não tem chave.';
+
 /** "Nenhuma chave", "1 chave", "8 chaves", "Mais de 50 chaves". */
 function keysText(total: number, hasMore: boolean): string {
   if (hasMore) return `Mais de ${total.toLocaleString('pt-BR')} chaves`;
@@ -112,9 +115,10 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
               if (button) adjustButtons.current.set(rowKey, button);
               else adjustButtons.current.delete(rowKey);
             }}
-            aria-label={`Ajustar valor da chave ${row.key ? stateKeyText(row.key, state.key) : ''}`}
-            disabledReason={adjustReason(state)}
+            aria-label={row.key ? `Ajustar valor da chave ${stateKeyText(row.key, state.key)}` : 'Ajustar valor da linha sem chave'}
+            disabledReason={adjustReason(state) ?? (row.key ? undefined : NO_KEY_REASON)}
             onClick={() => {
+              if (!row.key) return;
               lastAdjusted.current = rowKey;
               setAdjusting({ key: row.key, value: row.value, version: row.version });
             }}

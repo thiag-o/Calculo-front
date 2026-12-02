@@ -10,8 +10,33 @@ type StateScalar = Schemas['StateScalar'];
 export type NewValueReading = { ok: true; value: StateScalar } | { ok: false; message: string };
 
 /** ISO 8601 with the time zone, the only datetime the field accepts (as the filters, D22). */
-const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATETIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Whether year, month and day make a day of the calendar (`2026-13-45` and `2026-02-30` do not). */
+function isCalendarDate(year: number, month: number, day: number): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function isDate(text: string): boolean {
+  const match = DATE.exec(text);
+  return match !== null && isCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
+function isDatetime(text: string): boolean {
+  const match = DATETIME.exec(text);
+  if (!match) return false;
+  const [, date = '', hour = '', minute = '', second = '0', offsetHour = '0', offsetMinute = '0'] = match;
+  return (
+    isDate(date) &&
+    Number(hour) <= 23 &&
+    Number(minute) <= 59 &&
+    Number(second) <= 59 &&
+    Number(offsetHour) <= 23 &&
+    Number(offsetMinute) <= 59
+  );
+}
 
 export const DATETIME_HELP = 'Use data, hora e fuso, como 2026-11-27T14:05:00-03:00.';
 
@@ -47,11 +72,11 @@ export function readNewValue(type: DataType, scale: number | null, text: string)
       return { ok: true, value: filled };
     }
     case 'date':
-      return DATE.test(text.trim()) ? { ok: true, value: text.trim() } : { ok: false, message: 'Escolha uma data.' };
+      return isDate(text.trim()) ? { ok: true, value: text.trim() } : { ok: false, message: 'Escolha uma data.' };
     case 'datetime': {
       const typed = text.trim();
       const when = new Date(typed);
-      if (!DATETIME.test(typed) || Number.isNaN(when.getTime())) return { ok: false, message: DATETIME_HELP };
+      if (!isDatetime(typed) || Number.isNaN(when.getTime())) return { ok: false, message: DATETIME_HELP };
       // The API takes UTC.
       return { ok: true, value: when.toISOString().replace(/\.000Z$/, 'Z') };
     }

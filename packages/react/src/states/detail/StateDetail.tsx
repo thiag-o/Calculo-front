@@ -10,6 +10,9 @@ import { InitialValue } from './InitialValue';
 import { StateValues } from './StateValues';
 import './state-detail.css';
 
+/** How long the line of an adjustment stays highlighted in the statement (ms). */
+export const HIGHLIGHT_MS = 8000;
+
 export interface StateDetailProps {
   stateId: string;
   /** Opens the Overview of the workflow that uses the state ("usado por …"). Without it, the name is plain text. */
@@ -87,9 +90,15 @@ export function StateDetail({
   const detail = useStateDetail(stateId);
   const state = detail.data;
   useRefreshAfterLock(state);
-  // The line of the last adjustment: the statement highlights it (E9-28).
-  const [adjustedLineId, setAdjustedLineId] = useState<string | undefined>(undefined);
-  const onAdjusted = (line: StatementLine) => setAdjustedLineId(line.id);
+  // The line of the last adjustment: the statement highlights it (E9-28), for a while, and only in the state it was written in.
+  const [adjusted, setAdjusted] = useState<{ stateId: string; lineId: string } | undefined>(undefined);
+  const onAdjusted = (line: StatementLine) => setAdjusted({ stateId, lineId: line.id });
+  const adjustedLineId = adjusted?.stateId === stateId ? adjusted.lineId : undefined;
+  useEffect(() => {
+    if (!adjusted) return undefined;
+    const timer = setTimeout(() => setAdjusted(undefined), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [adjusted]);
   // The simulation open on screen when the module does not keep it in the route.
   const [ownCascadeId, setOwnCascadeId] = useState<string | undefined>(undefined);
   const openCascadeId = cascadeId ?? ownCascadeId;

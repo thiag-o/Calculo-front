@@ -1,5 +1,5 @@
 import { ApiError, type Schemas } from '../../api';
-import { scalarText, versionText, type StateScalar } from '../api';
+import { scalarText, shortExecutionId, versionText, type StateScalar } from '../api';
 
 type DataType = Schemas['DataType'];
 
@@ -17,6 +17,17 @@ export function readConflictCurrent(error: unknown): { value: StateScalar; versi
   if (!current || typeof current.version !== 'number') return null;
   if (typeof current.value !== 'string' && typeof current.value !== 'boolean') return null;
   return { value: current.value, version: current.version };
+}
+
+/**
+ * Why the adjustment cannot be tried again after a `409 state_locked`: "A execução 3f2a1c está aplicando este estado." (the
+ * text of the lock on the screen, E9-28), or the text of the API when the answer does not say which execution. `undefined`
+ * for any other error.
+ */
+export function lockedAdjustMessage(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'state_locked') return undefined;
+  const executionId = (error.body as { execution?: { id?: unknown } } | undefined)?.execution?.id;
+  return typeof executionId === 'string' ? `A execução ${shortExecutionId(executionId)} está aplicando este estado.` : error.message;
 }
 
 /**

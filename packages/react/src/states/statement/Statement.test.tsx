@@ -178,7 +178,7 @@ describe('extrato do orçamento', () => {
       ['Antes', '120px'],
       ['Depois', '120px'],
       ['Quando', '136px'],
-      ['Quem', '144px'],
+      ['Quem', '232px'],
       ['Motivo', ''],
     ]);
   });
@@ -263,5 +263,25 @@ describe('extrato pelo teclado', () => {
     expect(links[1]).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onOpenExecution).toHaveBeenCalledWith(FIRST_EXECUTION_ID);
+  });
+});
+
+describe('extrato com valores e chaves longos', () => {
+  it('as células mono quebram dentro da própria coluna, com o valor e a chave inteiros', async () => {
+    const longKey = '9'.repeat(48);
+    api.respond(
+      CAP_STATEMENT,
+      page([statementLine(2, { state_id: CAP_ID, key: { cliente_id: longKey }, before: '1000000.00', after: '1000000000000.00' })]),
+    );
+    renderScreen(<Statement state={cap()} />);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    const cells = within(rows()[0]!).getAllByRole('cell');
+    // Chave and Registro keep the whole text and may break (overflow-wrap in the CSS); the numbers stay whole (nowrap).
+    expect(cells[1]).toHaveTextContent(longKey);
+    expect(cells[1]!.querySelector('.fc-statement-mono')).not.toBeNull();
+    expect(cells[4]!.querySelector('.fc-statement-number')).toHaveTextContent('1.000.000,00');
+    expect(cells[5]!.querySelector('.fc-statement-number')).toHaveTextContent('1.000.000.000.000,00');
+    expect(cells[3]!.querySelector('.fc-statement-mono')).not.toBeNull();
   });
 });

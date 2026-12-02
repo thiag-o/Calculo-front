@@ -107,7 +107,7 @@
  */
 .fc-statement-table {
   table-layout: fixed;
-  min-width: 1200px;
+  min-width: 1304px;
 }
 
 /* The origin "Execução 3f2a1c" opens the execution: a link (estilos.md §3: --fc-link, underline on hover). */
@@ -143,6 +143,12 @@
   white-space: nowrap;
 }
 
+/* Key and record cells break inside their own column instead of invading the next one (a number never breaks in the middle). */
+.fc-statement-mono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .fc-statement-nowrap {
   white-space: nowrap;
 }
@@ -163,6 +169,16 @@
 }
 
 /* The line an adjustment has just written (E9-28): the row in --fc-active, as the matching rule of the decision table. */
+.fc-statement-table tr {
+  transition: background-color 400ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-statement-table tr {
+    transition: none;
+  }
+}
+
 .fc-statement-table tr:has(.fc-statement-new) {
   background-color: var(--fc-active);
 }

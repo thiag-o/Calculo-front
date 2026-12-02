@@ -129,7 +129,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
             title: 'Chave',
             width: '128px',
             skeletonWidth: 48,
-            cell: (line: StatementLine) => (line.key ? <Text variant="mono-13">{stateKeyText(line.key, state.key)}</Text> : null),
+            cell: (line: StatementLine) => (line.key ? <Text variant="mono-13" className="fc-statement-mono">{stateKeyText(line.key, state.key)}</Text> : null),
           },
         ]
       : []),
@@ -159,7 +159,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
       title: 'Registro',
       width: '152px',
       skeletonWidth: 56,
-      cell: (line) => (line.origin.record_key ? <Text variant="mono-13">{recordKeyText(line.origin.record_key)}</Text> : null),
+      cell: (line) => (line.origin.record_key ? <Text variant="mono-13" className="fc-statement-mono">{recordKeyText(line.origin.record_key)}</Text> : null),
     },
     { key: 'before', title: 'Antes', align: 'end', width: '120px', skeletonWidth: 64, cell: (line) => value(line.before) },
     { key: 'after', title: 'Depois', align: 'end', width: '120px', skeletonWidth: 64, cell: (line) => value(line.after) },
@@ -177,7 +177,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
     {
       key: 'who',
       title: 'Quem',
-      width: '144px',
+      width: '232px',
       skeletonWidth: 96,
       cell: (line) => (
         <Text variant="label-14" className="fc-statement-wrap">

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUDITOR_PERMISSIONS,
@@ -18,6 +18,7 @@ import {
   type SimulatedApi,
 } from '../api/states.test-support';
 import { StateDetail } from '.';
+import { HIGHLIGHT_MS } from './StateDetail';
 
 const BUDGET = `GET /v1/states/${BUDGET_ID}`;
 const CAP = `GET /v1/states/${CAP_ID}`;
@@ -41,6 +42,7 @@ function prepare(permissions: readonly string[] = OPERATOR_PERMISSIONS) {
 beforeEach(() => prepare());
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -93,6 +95,46 @@ describe('Ajustar valor no estado global', () => {
     expect(statementRows().filter((other) => other.querySelector('[data-highlighted]'))).toHaveLength(1);
     // The focus is back on the button that opened the modal.
     expect(within(current).getByRole('button', { name: 'Ajustar valor' })).toHaveFocus();
+  });
+
+  it('a linha nova deixa de ficar destacada depois de um tempo', async () => {
+    api.respond(BUDGET, json(budget()), json(budget({ current: AFTER_ADJUSTMENT })));
+    api.respond(STATEMENT, page(firstExecutionStatement()), page([adjustmentLine(), ...firstExecutionStatement()]));
+    api.respond(POST_BUDGET, json(adjustmentLine(), 201));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user } = renderScreen(<StateDetail stateId={BUDGET_ID} />);
+
+    const button = await within(await waitFor(() => box('Valor atual'))).findByRole('button', { name: 'Ajustar valor' });
+    await waitFor(() => expect(statementRows()).toHaveLength(49));
+    await user.click(button);
+    await fillAndSubmit(user, '500,00', 'Aporte extra');
+    await waitFor(() => expect(statementRows()[0]!.querySelector('[data-highlighted="true"]')).not.toBeNull());
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HIGHLIGHT_MS + 100);
+    });
+    expect(document.querySelector('[data-highlighted]')).toBeNull();
+    expect(within(statementRows()[0]!).getAllByRole('cell')[0]).toHaveTextContent(/^50$/);
+  });
+
+  it('fechar o modal durante o envio não perde o destaque da linha nova, e o POST não é reenviado', async () => {
+    api.respond(BUDGET, json(budget()), json(budget({ current: AFTER_ADJUSTMENT })));
+    api.respond(STATEMENT, page(firstExecutionStatement()), page([adjustmentLine(), ...firstExecutionStatement()]));
+    let release: (response: Response) => void = () => {};
+    api.respond(POST_BUDGET, () => new Promise<Response>((resolve) => (release = resolve)));
+    const { user } = renderScreen(<StateDetail stateId={BUDGET_ID} />);
+
+    const button = await within(await waitFor(() => box('Valor atual'))).findByRole('button', { name: 'Ajustar valor' });
+    await waitFor(() => expect(statementRows()).toHaveLength(49));
+    await user.click(button);
+    const dialog = await fillAndSubmit(user, '500,00', 'Aporte extra');
+    await waitFor(() => expect(api.callsTo(POST_BUDGET)).toHaveLength(1));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    release(json(adjustmentLine(), 201));
+
+    await waitFor(() => expect(statementRows()[0]!.querySelector('[data-highlighted="true"]')).not.toBeNull());
+    expect(api.callsTo(POST_BUDGET)).toHaveLength(1);
   });
 
   it('409 state_version_conflict: o texto diz o valor e a versão de agora, e o valor por trás é recarregado', async () => {
@@ -180,6 +222,20 @@ describe('Ajustar valor de uma chave do teto', () => {
     });
     // The focus is back on the button of that key.
     expect(screen.getByRole('button', { name: 'Ajustar valor da chave 2' })).toHaveFocus();
+  });
+
+  it('uma linha com a chave nula não abre o ajuste global: o botão fica desabilitado com o motivo', async () => {
+    api.respond(
+      `GET /v1/states/${CAP_ID}/values`,
+      page([...CAP_VALUES, { key: null, value: '5.00', version: 1, updated_at: '2026-11-27T14:20:12Z' }]),
+    );
+    const { user } = renderScreen(<StateDetail stateId={CAP_ID} />);
+
+    const button = await screen.findByRole('button', { name: 'Ajustar valor da linha sem chave' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription('Esta linha não tem chave.');
+    await user.click(button);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('o botão de cada linha abre o modal da própria chave', async () => {

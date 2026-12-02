@@ -37,6 +37,17 @@ describe('valor novo de um ajuste', () => {
     expect(readNewValue('boolean', null, '').ok).toBe(false);
   });
 
+  it('data e data e hora são validadas no calendário: 2026-13-45, 2026-02-30 e 25:00 são recusadas', () => {
+    expect(readNewValue('date', null, '2026-13-45')).toEqual({ ok: false, message: 'Escolha uma data.' });
+    expect(readNewValue('date', null, '2026-02-30').ok).toBe(false);
+    expect(readNewValue('date', null, '2028-02-29').ok).toBe(true);
+    expect(readNewValue('datetime', null, '2026-13-45T10:00:00Z').ok).toBe(false);
+    expect(readNewValue('datetime', null, '2026-02-30T10:00:00Z').ok).toBe(false);
+    expect(readNewValue('datetime', null, '2026-11-27T25:00:00Z').ok).toBe(false);
+    expect(readNewValue('datetime', null, '2026-11-27T10:61:00Z').ok).toBe(false);
+    expect(readNewValue('datetime', null, '2026-11-27T10:00:00+25:00').ok).toBe(false);
+  });
+
   it('o valor de partida do campo é o atual, no padrão da tela', () => {
     expect(initialValueText('decimal', '1500.00')).toBe('1.500,00');
     expect(initialValueText('boolean', true)).toBe('true');

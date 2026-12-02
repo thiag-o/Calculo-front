@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps } from 'react';
+import { useId, useRef, useState, type ComponentProps } from 'react';
 import { Button, Dialog, DialogClose, FieldMessage, Label, Notice, Select, TextField } from '../../design-system';
 import {
   scalarText,
@@ -9,7 +9,7 @@ import {
   type StateScalar,
   type StatementLine,
 } from '../api';
-import { REASON_MAX_LENGTH, REASON_REQUIRED_MESSAGE, SAME_VALUE_MESSAGE, adjustErrorMessage, adjustFieldErrors, readConflictCurrent } from './messages';
+import { REASON_MAX_LENGTH, REASON_REQUIRED_MESSAGE, SAME_VALUE_MESSAGE, adjustErrorMessage, adjustFieldErrors, lockedAdjustMessage, readConflictCurrent } from './messages';
 import { DATETIME_HELP, initialValueText, isSameValue, readNewValue } from './newValue';
 import { useAdjustState } from './queries';
 import './adjustment.css';
@@ -60,6 +60,7 @@ export function AdjustValueDialog({
   const formId = useId();
   const reasonId = useId();
   const reasonCountId = useId();
+  const reasonErrorId = useId();
   const mutation = useAdjustState(state.id);
   // What the modal shows as current: the target when it opened, then what a conflict says.
   const [current, setCurrent] = useState<AdjustTarget | null>(target);
@@ -81,40 +82,50 @@ export function AdjustValueDialog({
   const reading = readNewValue(type, state.scale, valueText);
   const trimmedReason = reason.trim();
 
-  // Why the main button is disabled (E9-28); the value comes before the reason.
+  // After a `409 state_locked` the button stays disabled, with the lock as the reason, until something is typed or the modal closes.
+  const lockedMessage = lockedAdjustMessage(mutation.error);
+
+  // Why the main button is disabled (E9-28); the lock of the last try, then the value, then the reason.
   let disabledReason: string | undefined;
-  if (!reading.ok) disabledReason = reading.message;
+  if (lockedMessage) disabledReason = lockedMessage;
+  else if (!reading.ok) disabledReason = reading.message;
   else if (current && isSameValue(type, reading.value, current.value)) disabledReason = SAME_VALUE_MESSAGE;
   else if (trimmedReason === '') disabledReason = REASON_REQUIRED_MESSAGE;
 
+  // Counts the closings: an answer that comes after the modal closed (or opened again) is not about what is on screen.
+  const closings = useRef(0);
+
   // Closing forgets the error of the last try, so the next opening starts clean.
   function close() {
+    closings.current += 1;
     mutation.reset();
     onClose();
   }
 
   function submit() {
     if (!current || !reading.ok || disabledReason || mutation.isPending) return;
-    mutation.mutate(
-      {
+    const startedAt = closings.current;
+    mutation
+      .mutateAsync({
         key: current.key,
         expected_version: current.version,
         value: reading.value,
         reason: trimmedReason,
         cascade_simulation_id: cascadeSimulationId ?? null,
-      },
-      {
-        onSuccess: (line) => {
+      })
+      .then(
+        (line) => {
+          // The adjustment was written, even if the modal was closed meanwhile: the screen still learns of the new line.
           onAdjusted?.(line);
-          close();
+          if (closings.current === startedAt) close();
         },
-        onError: (error) => {
+        (error: unknown) => {
+          if (closings.current !== startedAt) return;
           // The value changed meanwhile: what is shown as current, and the version of the next adjustment, are now the API's.
           const now = readConflictCurrent(error);
           if (now) setCurrent((previous) => (previous ? { ...previous, value: now.value, version: now.version } : previous));
         },
-      },
-    );
+      );
   }
 
   const fieldErrors = adjustFieldErrors(mutation.error);
@@ -126,7 +137,7 @@ export function AdjustValueDialog({
   function typed(change: () => void) {
     change();
     // What was typed again answers the message under the field.
-    if (fieldOnly) mutation.reset();
+    if (fieldOnly || lockedMessage) mutation.reset();
   }
 
   return (
@@ -199,10 +210,14 @@ export function AdjustValueDialog({
             value={reason}
             aria-required="true"
             aria-invalid={fieldErrors.reason ? true : undefined}
-            aria-describedby={reasonCountId}
+            aria-describedby={fieldErrors.reason ? `${reasonErrorId} ${reasonCountId}` : reasonCountId}
             onChange={(event) => typed(() => setReason(event.target.value))}
           />
-          {fieldErrors.reason ? <FieldMessage type="error">{fieldErrors.reason}</FieldMessage> : null}
+          {fieldErrors.reason ? (
+            <FieldMessage id={reasonErrorId} type="error">
+              {fieldErrors.reason}
+            </FieldMessage>
+          ) : null}
           <FieldMessage id={reasonCountId}>{`${reason.length}/${REASON_MAX_LENGTH} caracteres`}</FieldMessage>
         </div>
         {errorNote ? <Notice type="error">{adjustErrorMessage(mutation.error, type)}</Notice> : null}

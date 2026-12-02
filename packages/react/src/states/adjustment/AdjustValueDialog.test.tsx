@@ -226,6 +226,66 @@ describe('modal Ajustar valor', () => {
     expect(screen.getByRole('dialog', { name: 'Ajustar valor' })).toBeInTheDocument();
   });
 
+  it('fechar o modal durante o envio não perde o resultado: o ajuste gravado chama onAdjusted', async () => {
+    api = simulateApi();
+    let release: (response: Response) => void = () => {};
+    api.respond(POST_BUDGET, () => new Promise<Response>((resolve) => (release = resolve)));
+    const { user, dialog } = await open();
+    const value = within(dialog).getByLabelText('Novo valor');
+    await user.clear(value);
+    await user.paste('500,00');
+    await user.click(within(dialog).getByLabelText('Motivo'));
+    await user.paste('Aporte');
+    await user.click(submitButton(dialog));
+    await waitFor(() => expect(api.callsTo(POST_BUDGET)).toHaveLength(1));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    release(json(adjustmentLine(), 201));
+
+    await waitFor(() => expect(onAdjusted).toHaveBeenCalledWith(expect.objectContaining({ version: 50 })));
+    expect(onAdjusted).toHaveBeenCalledTimes(1);
+    expect(api.callsTo(POST_BUDGET)).toHaveLength(1);
+  });
+
+  it('a mensagem de erro do Motivo entra no aria-describedby do campo, antes do contador', async () => {
+    api = simulateApi();
+    api.respond(POST_BUDGET, problem(422, 'invalid_data', { fields: { reason: 'O motivo não pode ficar em branco.' } }));
+    const { user, dialog } = await open();
+    const value = within(dialog).getByLabelText('Novo valor');
+    await user.clear(value);
+    await user.paste('500,00');
+    const reason = within(dialog).getByLabelText('Motivo');
+    await user.click(reason);
+    await user.paste('Aporte');
+    await user.click(submitButton(dialog));
+
+    await within(dialog).findByText('O motivo não pode ficar em branco.');
+    expect(reason).toHaveAccessibleDescription('O motivo não pode ficar em branco. 6/500 caracteres');
+  });
+
+  it('depois de 409 state_locked o botão fica desabilitado com a trava como motivo, até mudar algo', async () => {
+    api = simulateApi();
+    api.respond(POST_BUDGET, problem(409, 'state_locked', { execution: { id: '3f2a1c9d-0e1f-4a2b-8c3d-4e5f6a7b8c22' } }));
+    const { user, dialog } = await open();
+    const value = within(dialog).getByLabelText('Novo valor');
+    await user.clear(value);
+    await user.paste('500,00');
+    const reason = within(dialog).getByLabelText('Motivo');
+    await user.click(reason);
+    await user.paste('Aporte');
+    await user.click(submitButton(dialog));
+    await within(dialog).findByRole('alert');
+
+    expect(submitButton(dialog)).toHaveAttribute('aria-disabled', 'true');
+    expect(submitButton(dialog)).toHaveAccessibleDescription('A execução 3f2a1c está aplicando este estado.');
+    await user.click(submitButton(dialog));
+    expect(api.callsTo(POST_BUDGET)).toHaveLength(1);
+
+    await user.type(reason, '!');
+    expect(submitButton(dialog)).not.toHaveAttribute('aria-disabled');
+  });
+
   it('422 com o campo: a mensagem da API aparece sob o campo e some quando ele é digitado de novo', async () => {
     api = simulateApi();
     api.respond(POST_BUDGET, problem(422, 'invalid_data', { fields: { reason: 'O motivo não pode ficar em branco.' } }));
