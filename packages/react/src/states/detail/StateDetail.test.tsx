@@ -87,7 +87,7 @@ describe('tela do orçamento (global)', () => {
     expect(onOpenWorkflow).toHaveBeenCalledWith(BUDGET_WORKFLOW_ID);
   });
 
-  it('Ajustar valor (principal) está habilitado; Simular cascata fica desabilitado com o motivo até a F164 ligá-lo', async () => {
+  it('Ajustar valor (principal) e Simular cascata (secundário) estão habilitados', async () => {
     renderScreen(<StateDetail stateId={BUDGET_ID} />);
 
     const adjust = await screen.findByRole('button', { name: 'Ajustar valor' });
@@ -97,8 +97,7 @@ describe('tela do orçamento (global)', () => {
     expect(adjust).not.toHaveAttribute('aria-disabled');
     const cascade = within(current).getByRole('button', { name: 'Simular cascata' });
     expect(cascade).toHaveClass('fc-button-secondary');
-    expect(cascade).toHaveAttribute('aria-disabled', 'true');
-    expect(cascade).toHaveAccessibleDescription('Ainda não disponível.');
+    expect(cascade).not.toHaveAttribute('aria-disabled');
   });
 
   it('com a trava presa: "● Aplicando" e Ajustar valor desabilitado com a execução que segura a trava', async () => {

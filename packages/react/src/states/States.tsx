@@ -18,20 +18,31 @@ export interface StatesProps {
 
 /**
  * The Estados screen (E9-27, E9-30): the list (`/states`) and the screen of a state (`/states/:id`), switched by the
- * `location` the module keeps in the route. A cascade simulation (`/states/:id/cascades/:cascadeId`) opens on the screen of its
- * state until F164 draws it. The links to workflows and executions go out through the callbacks: `states` imports neither
+ * `location` the module keeps in the route, and a cascade simulation (`/states/:id/cascades/:cascadeId`), which the screen of
+ * the state draws in its place (with "Voltar para o estado"). The links to workflows and executions go out through the callbacks: `states` imports neither
  * vertical's screens (ADR 0081). Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
 export function States({ location, onLocationChange, onOpenWorkflow, onOpenWorkflows, onOpenExecution }: StatesProps) {
   if (location.view === 'list') {
     return <StateList onOpenState={(id) => onLocationChange({ view: 'detail', id })} onOpenWorkflows={onOpenWorkflows} />;
   }
+  const id = location.id;
   return (
     <div className="fc-states-screen">
-      <Button variant="ghost" size="small" className="fc-states-back" onClick={() => onLocationChange({ view: 'list' })}>
-        Voltar para estados
-      </Button>
-      <StateDetail key={location.id} stateId={location.id} onOpenWorkflow={onOpenWorkflow} onOpenExecution={onOpenExecution} />
+      {location.view === 'detail' ? (
+        <Button variant="ghost" size="small" className="fc-states-back" onClick={() => onLocationChange({ view: 'list' })}>
+          Voltar para estados
+        </Button>
+      ) : null}
+      <StateDetail
+        key={id}
+        stateId={id}
+        onOpenWorkflow={onOpenWorkflow}
+        onOpenExecution={onOpenExecution}
+        cascadeId={location.view === 'cascade' ? location.cascadeId : undefined}
+        onOpenCascade={(cascadeId) => onLocationChange({ view: 'cascade', id, cascadeId })}
+        onCloseCascade={() => onLocationChange({ view: 'detail', id })}
+      />
     </div>
   );
 }

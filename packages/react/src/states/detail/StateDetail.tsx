@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Card, Loading, Notice, Skeleton, Text } from '../../design-system';
 import { isFinalError, readErrorMessage, shapeAndTypeText, stateKey, useStateDetail, type State, type StatementLine } from '../api';
+import { CascadeSimulationView } from '../cascade';
 import { Statement } from '../statement';
+import { adjustReason } from './actions';
 import { CurrentValue } from './CurrentValue';
 import { InitialValue } from './InitialValue';
 import { StateValues } from './StateValues';
@@ -14,6 +16,16 @@ export interface StateDetailProps {
   onOpenWorkflow?: (id: string) => void;
   /** Opens the panel of an execution (the origin "Execução 3f2a1c" of the statement). Without it, plain text. */
   onOpenExecution?: (id: string) => void;
+  /**
+   * The cascade simulation on screen (`/states/:id/cascades/:cascadeId`, E9-29): with it, the screen of the simulation takes
+   * the place of the screen of the state. Kept by the module in the route, with `onOpenCascade` and `onCloseCascade`.
+   * Without the callbacks, the screen keeps the open simulation by itself.
+   */
+  cascadeId?: string;
+  /** Opens a simulation: the one the dialog **Simular cascata** (or **Simular de novo**) started. */
+  onOpenCascade?: (cascadeId: string) => void;
+  /** Leaves the simulation, back to the screen of the state (also after the adjustment it proposed). */
+  onCloseCascade?: () => void;
 }
 
 /** "Global · Decimal, 2 casas · usado por Campanha de referência — orçamento", with the workflow as a link. */
@@ -63,7 +75,14 @@ function useRefreshAfterLock(state: State | undefined) {
  * atual** (with **Ajustar valor** and **Simular cascata**) and **Valor inicial**; in the per-key state, **Valores por chave**;
  * and the **Extrato**. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateDetailProps) {
+export function StateDetail({
+  stateId,
+  onOpenWorkflow,
+  onOpenExecution,
+  cascadeId,
+  onOpenCascade,
+  onCloseCascade,
+}: StateDetailProps) {
   const titleId = useId();
   const detail = useStateDetail(stateId);
   const state = detail.data;
@@ -71,6 +90,11 @@ export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateD
   // The line of the last adjustment: the statement highlights it (E9-28).
   const [adjustedLineId, setAdjustedLineId] = useState<string | undefined>(undefined);
   const onAdjusted = (line: StatementLine) => setAdjustedLineId(line.id);
+  // The simulation open on screen when the module does not keep it in the route.
+  const [ownCascadeId, setOwnCascadeId] = useState<string | undefined>(undefined);
+  const openCascadeId = cascadeId ?? ownCascadeId;
+  const openCascade = (id: string) => (onOpenCascade ? onOpenCascade(id) : setOwnCascadeId(id));
+  const closeCascade = () => (onCloseCascade ? onCloseCascade() : setOwnCascadeId(undefined));
   const now = new Date();
 
   if (detail.isPending) {
@@ -112,6 +136,28 @@ export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateD
     );
   }
 
+  if (openCascadeId) {
+    return (
+      <div className="fc-state-cascade">
+        <Button variant="ghost" size="small" className="fc-state-cascade-back" onClick={closeCascade}>
+          Voltar para o estado
+        </Button>
+        <CascadeSimulationView
+          key={openCascadeId}
+          state={state}
+          cascadeId={openCascadeId}
+          adjustDisabledReason={adjustReason(state)}
+          onAdjusted={(line) => {
+            // After the adjustment the simulation proposed, the screen of the state shows it, with the new line highlighted.
+            onAdjusted(line);
+            closeCascade();
+          }}
+          onOpenCascade={openCascade}
+        />
+      </div>
+    );
+  }
+
   return (
     <section className="fc-state" aria-labelledby={titleId}>
       <header className="fc-state-top">
@@ -141,7 +187,7 @@ export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateD
       ) : null}
 
       <div className="fc-state-boxes">
-        <CurrentValue state={state} now={now} onAdjusted={onAdjusted} />
+        <CurrentValue state={state} now={now} onAdjusted={onAdjusted} onOpenCascade={openCascade} />
         <InitialValue state={state} />
       </div>
 

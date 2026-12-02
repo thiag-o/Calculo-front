@@ -24,9 +24,15 @@ export function readErrorMessage(error: unknown): string {
   }
 }
 
-/** Errors with no point in trying again: the permission, a state that is gone, a filter the API refuses. */
+/**
+ * Errors with no point in trying again: the permission, a state (or a cascade simulation, or a step of it) that is gone, a
+ * filter the API refuses.
+ */
 export function isFinalError(error: unknown): boolean {
-  return error instanceof ApiError && ['no_permission', 'not_found', 'invalid_data'].includes(error.code);
+  return (
+    error instanceof ApiError &&
+    ['no_permission', 'not_found', 'invalid_data', 'cascade_simulation_not_found', 'cascade_step_not_found'].includes(error.code)
+  );
 }
 
 /** The cursor of the next page is no longer valid: the list has to start over. */

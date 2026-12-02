@@ -1,0 +1,259 @@
+/*
+ * Estados › simulação de cascata (estilos.md §3, §4, §7.2, §7.6, §7.7, §9, §11 and §14). Only fc- classes and --fc-*
+ * variables; no global reset and no full-window measurement (ADR 0002): everything wraps by the module width.
+ */
+
+.fc-cascade {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-32);
+  min-width: 0;
+}
+
+.fc-cascade-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}
+
+.fc-cascade-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-cascade-top h1,
+.fc-cascade-top p,
+.fc-cascade-box h2,
+.fc-cascade-box p,
+.fc-cascade-section h2,
+.fc-cascade-step p {
+  margin: 0;
+}
+
+.fc-cascade-subtitle,
+.fc-cascade-summary {
+  overflow-wrap: anywhere;
+}
+
+.fc-cascade-summary {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The status of the simulation and, while it runs, the meter of the steps redone. */
+.fc-cascade-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  max-width: 480px;
+}
+
+/* Meter (estilos.md §7.7): a 4px bar, gray-200 track, gray-1000 fill. */
+.fc-cascade-meter {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--fc-gray-200);
+}
+
+.fc-cascade-meter-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--fc-gray-1000);
+  transition: width 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-cascade-meter-fill {
+    transition: none;
+  }
+}
+
+.fc-cascade-box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-cascade-actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-12);
+  margin-top: var(--fc-space-8);
+}
+
+.fc-cascade-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+/* The steps: a box with a 1px divider between the rows (estilos.md §7.6). */
+.fc-cascade-steps {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--fc-radius-12);
+  background-color: var(--fc-background-100);
+  box-shadow: 0 0 0 1px var(--fc-border);
+}
+
+.fc-cascade-step {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-16);
+  padding: var(--fc-space-12) var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-cascade-step + .fc-cascade-step {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-cascade-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-cascade-numbers {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ver registros. */
+.fc-cascade-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-cascade-records-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+}
+
+.fc-cascade-records-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-cascade-records-title:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* The table scrolls sideways inside a region that takes the focus (estilos.md §11). */
+.fc-cascade-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: var(--fc-radius-12);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-cascade-scroll:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-cascade-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-cascade-nowrap {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fc-cascade-record-error {
+  color: var(--fc-danger-text);
+}
+
+.fc-cascade-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* The dialog Simular cascata. */
+.fc-cascade-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-cascade-execution {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-cascade-execution > .fc-field {
+  align-self: stretch;
+}
+
+.fc-cascade-field-label {
+  padding: 0;
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-sans);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.fc-cascade-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fc-cascade-key > legend {
+  margin-bottom: var(--fc-space-8);
+}
+
+.fc-cascade-trace-list {
+  margin: var(--fc-space-4) 0 0;
+  padding-left: var(--fc-space-16);
+}
+
+.fc-cascade-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

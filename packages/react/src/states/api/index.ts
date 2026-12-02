@@ -2,13 +2,18 @@
 // the permissions, how a state reads on screen and the read errors. The common piece of the sub-verticals: it imports none
 // of them.
 export {
+  CASCADE_REFRESH_MS,
   LOCK_REFRESH_MS,
   SIMULATIONS_RUN_PERMISSION,
   STATES_ADJUST_PERMISSION,
   STATES_KEY,
   STATES_VIEW_PERMISSION,
   STATE_LISTS_KEY,
+  TRACES_VIEW_PERMISSION,
   buildStateListQuery,
+  cascadeKey,
+  cascadeRecordsKey,
+  isCascadeRunning,
   buildStatementQuery,
   stateApplicationsKey,
   stateKey,
@@ -17,6 +22,8 @@ export {
   stateValuesListsKey,
   statementKey,
   statementListsKey,
+  useCascadeRecords,
+  useCascadeSimulation,
   useStateApplications,
   useStateDetail,
   useStateList,
@@ -24,6 +31,10 @@ export {
   useStatement,
 } from './queries';
 export type {
+  CascadeOutcome,
+  CascadeRecord,
+  CascadeSimulation,
+  CascadeStep,
   State,
   StateApplication,
   StateInitialValue,

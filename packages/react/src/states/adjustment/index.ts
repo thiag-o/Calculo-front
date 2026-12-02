@@ -4,3 +4,6 @@ export { AdjustValueDialog } from './AdjustValueDialog';
 export type { AdjustTarget, AdjustValueDialogProps } from './AdjustValueDialog';
 export { useAdjustState } from './queries';
 export type { AdjustmentBody, AdjustmentLine } from './queries';
+// How a value of the state is typed and read (the "Valor antes desta execução" of the cascade, F164, reads like "Novo valor").
+export { initialValueText, readNewValue } from './newValue';
+export type { NewValueReading } from './newValue';

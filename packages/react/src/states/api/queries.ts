@@ -235,3 +235,80 @@ export function useStateApplications(id: string, enabled = true) {
     enabled,
   });
 }
+
+/** A cascade simulation of the state, with the steps, the result and the proposal (generated from the contract). */
+export type CascadeSimulation = Schemas['CascadeSimulation'];
+/** One step of the chain: an execution or an adjustment (generated from the contract). */
+export type CascadeStep = Schemas['CascadeStep'];
+/** One record of an execution step, with the original and the simulated values (generated from the contract). */
+export type CascadeRecord = Schemas['CascadeRecord'];
+/** The result of a record in the recalculation: `changed`, `equal` or `failed` (generated from the contract). */
+export type CascadeOutcome = Schemas['CascadeOutcome'];
+
+/** **Ver registros** of a cascade step takes `traces.view` or `simulations.run` (E9-29): whoever sees the diff sees records. */
+export const TRACES_VIEW_PERMISSION = 'traces.view';
+
+/** While the simulation is `pending` or `running`, its screen asks the API again every 2 s, like the execution panel (E9-29). */
+export const CASCADE_REFRESH_MS = 2000;
+
+/** Whether the simulation has not finished yet (`pending` or `running`). */
+export function isCascadeRunning(status: CascadeSimulation['status']): boolean {
+  return status === 'pending' || status === 'running';
+}
+
+/** A cascade simulation of the state, under the state (`['states', id, 'cascades', cascadeId]`), so an adjustment refreshes it. */
+export function cascadeKey(stateId: string, cascadeId: string) {
+  return [...stateKey(stateId), 'cascades', cascadeId] as const;
+}
+
+/** The records of one step of a simulation, with the filter "Só os que mudam". */
+export function cascadeRecordsKey(stateId: string, cascadeId: string, index: number, changedOnly: boolean) {
+  return [...cascadeKey(stateId, cascadeId), 'steps', index, { changedOnly }] as const;
+}
+
+/**
+ * A cascade simulation (`GET /v1/cascade-simulations/{id}`), under the state it belongs to. While it is `pending` or
+ * `running`, it is fetched again every 2 s; it stops once it is `completed` or `failed`, or after a failed fetch (the screen
+ * says so and offers "Tentar de novo"). Errors are `ApiError`: `404 cascade_simulation_not_found`, `403 no_permission`.
+ */
+export function useCascadeSimulation(stateId: string, cascadeId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: cascadeKey(stateId, cascadeId),
+    queryFn: ({ signal }) =>
+      dataOrError(client.GET('/v1/cascade-simulations/{id}', { params: { path: { id: cascadeId } }, signal })),
+    refetchInterval: (query) => {
+      if (query.state.status === 'error') return false;
+      const simulation = query.state.data;
+      return simulation && isCascadeRunning(simulation.status) ? CASCADE_REFRESH_MS : false;
+    },
+  });
+}
+
+/**
+ * The records of an execution step of a finished simulation (`GET /v1/cascade-simulations/{id}/steps/{index}/records`), 50
+ * per page, in the order of the statement, with the original and the simulated values. `changedOnly` keeps the records whose
+ * outputs change (`?outcome=changed`). While a new filter loads, the previous rows stay (`isPlaceholderData`). Errors are
+ * `ApiError`: `409 cascade_not_finished`, `404 cascade_step_not_found`, `403 no_permission`.
+ */
+export function useCascadeRecords(stateId: string, cascadeId: string, index: number, changedOnly: boolean, enabled = true) {
+  const client = useApiClient();
+  return useInfiniteQuery({
+    queryKey: cascadeRecordsKey(stateId, cascadeId, index, changedOnly),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      dataOrError(
+        client.GET('/v1/cascade-simulations/{id}/steps/{index}/records', {
+          params: {
+            path: { id: cascadeId, index },
+            query: { ...(changedOnly ? { outcome: ['changed' as const] } : {}), ...(pageParam ? { cursor: pageParam } : {}) },
+          },
+          signal,
+        }),
+      ),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    select: (data) => data.pages.flatMap((page) => page.items),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}

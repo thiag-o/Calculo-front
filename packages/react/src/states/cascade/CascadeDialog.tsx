@@ -1,0 +1,254 @@
+import { useId, useState, type ComponentProps } from 'react';
+import { Button, Dialog, DialogClose, Notice, Select, Skeleton, TextField } from '../../design-system';
+import { readNewValue } from '../adjustment';
+import { readErrorMessage, shortExecutionId, useStateApplications, type CascadeSimulation, type State, type StateKey } from '../api';
+import { applicationText } from './format';
+import {
+  NO_BEFORE_VALUE_MESSAGE,
+  NO_EXECUTION_MESSAGE,
+  NO_KEY_MESSAGE,
+  readTraceExecutions,
+  simulateErrorMessage,
+  simulateFieldErrors,
+} from './messages';
+import { useSimulateCascade } from './queries';
+import './cascade.css';
+
+const TRACE_LEVEL_LABELS: Readonly<Record<string, string>> = { minimal: 'Mínimo', standard: 'Padrão', full: 'Completo' };
+
+export interface CascadeDialogProps {
+  state: Pick<State, 'id' | 'key' | 'value_type' | 'scale'>;
+  open: boolean;
+  /** Called when the dialog closes (Esc, "Cancelar", "Fechar" or after the simulation starts). */
+  onClose: () => void;
+  /** Called with the simulation the API accepted (`pending`), before the dialog closes: the screen opens it. */
+  onSimulated: (simulation: CascadeSimulation) => void;
+  /** Who gets the focus when the dialog closes: the button that opened it. */
+  focusOnClose?: ComponentProps<typeof Dialog>['focusOnClose'];
+}
+
+/** The key typed part by part, with the parts in the order of the state; `undefined` while some part is empty. */
+function typedKey(parts: State['key'], values: Readonly<Record<string, string>>): StateKey | undefined {
+  const key: StateKey = {};
+  for (const part of parts) {
+    const value = (values[part.name] ?? '').trim();
+    if (value === '') return undefined;
+    key[part.name] = value;
+  }
+  return key;
+}
+
+/**
+ * The dialog **Simular cascata** (E9-29): the **Execução de partida** (the executions that applied the state, "27/11 14:05 ·
+ * fev/2026 · 1.000,00 → 0,00"), the **Valor antes desta execução** (in the Brazilian pattern, with the places of the type)
+ * and, in the per-key state, the **Chave**, one field per part. **Simular cascata** says why it is disabled until everything is
+ * filled in. The `409 cascade_needs_trace` lists the executions without the trace values, with the text of the API. Needs
+ * `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
+ */
+export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose }: CascadeDialogProps) {
+  const formId = useId();
+  const perKey = state.key.length > 0;
+  const applications = useStateApplications(state.id, open);
+  const mutation = useSimulateCascade(state.id);
+  const [executionId, setExecutionId] = useState('');
+  const [beforeText, setBeforeText] = useState('');
+  const [keyValues, setKeyValues] = useState<Record<string, string>>({});
+  const [wasOpen, setWasOpen] = useState(false);
+
+  // Opening the dialog starts the form again.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setExecutionId('');
+      setBeforeText('');
+      setKeyValues({});
+    }
+  }
+
+  const key = perKey ? typedKey(state.key, keyValues) : null;
+  const reading = readNewValue(state.value_type, state.scale, beforeText);
+
+  // Why the main button is disabled, in the order of the fields.
+  let disabledReason: string | undefined;
+  if (executionId === '') disabledReason = NO_EXECUTION_MESSAGE;
+  else if (key === undefined) disabledReason = NO_KEY_MESSAGE;
+  else if (beforeText.trim() === '') disabledReason = NO_BEFORE_VALUE_MESSAGE;
+  else if (!reading.ok) disabledReason = reading.message;
+
+  function close() {
+    mutation.reset();
+    onClose();
+  }
+
+  function submit() {
+    if (disabledReason || !reading.ok || key === undefined || mutation.isPending) return;
+    mutation.mutate(
+      { from_execution_id: executionId, key, before_value: reading.value },
+      {
+        onSuccess: (simulation) => {
+          onSimulated(simulation);
+          close();
+        },
+      },
+    );
+  }
+
+  function typed(change: () => void) {
+    change();
+    if (mutation.isError) mutation.reset();
+  }
+
+  const fieldErrors = simulateFieldErrors(mutation.error);
+  const fieldOnly = fieldErrors.key !== undefined || fieldErrors.beforeValue !== undefined;
+  const errorNote = mutation.error !== null && (fieldErrors.others || !fieldOnly);
+  const traceExecutions = readTraceExecutions(mutation.error);
+  const options = (applications.data ?? []).map((application) => ({
+    value: application.execution_id,
+    label: applicationText(application, state.value_type),
+  }));
+
+  let executionField;
+  if (applications.isPending) {
+    executionField = (
+      <div className="fc-field" aria-busy="true">
+        <span className="fc-cascade-field-label">Execução de partida</span>
+        <Skeleton width="100%" />
+        <span className="fc-cascade-visually-hidden" role="status">
+          Carregando as execuções
+        </span>
+      </div>
+    );
+  } else if (applications.isError && options.length === 0) {
+    executionField = (
+      <Notice
+        type="error"
+        title="Não foi possível carregar as execuções"
+        actions={
+          <Button size="small" loading={applications.isFetching} onClick={() => void applications.refetch()}>
+            Tentar de novo
+          </Button>
+        }
+      >
+        {readErrorMessage(applications.error)}
+      </Notice>
+    );
+  } else if (options.length === 0) {
+    executionField = (
+      <Notice type="warning" title="Nenhuma execução aplicou este estado">
+        A simulação parte de uma execução de lote que aplicou o estado. Execute o lote e volte aqui.
+      </Notice>
+    );
+  } else {
+    executionField = (
+      <div className="fc-cascade-execution">
+        <Select
+          label="Execução de partida"
+          placeholder="Escolha a execução"
+          value={executionId}
+          onValueChange={(next) => typed(() => setExecutionId(next))}
+          options={options}
+        />
+        {applications.hasNextPage ? (
+          <Button size="small" variant="ghost" loading={applications.isFetchingNextPage} onClick={() => void applications.fetchNextPage()}>
+            Carregar mais execuções
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      title="Simular cascata"
+      description="Refaz, só como simulação, a execução escolhida e as que aplicaram o estado depois dela. Nada muda no estado."
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      focusOnClose={focusOnClose}
+      className="fc-cascade-dialog"
+      actions={
+        <>
+          <DialogClose>
+            <Button>Cancelar</Button>
+          </DialogClose>
+          <Button
+            variant="primary"
+            type="submit"
+            form={formId}
+            loading={mutation.isPending}
+            disabledReason={disabledReason}
+            showReason="beside"
+          >
+            Simular cascata
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        className="fc-cascade-form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        {executionField}
+        {perKey ? (
+          <fieldset className="fc-cascade-key">
+            <legend className="fc-cascade-field-label">Chave</legend>
+            {state.key.map((part) => (
+              <TextField
+                key={part.name}
+                label={part.name}
+                type={part.type === 'date' ? 'date' : 'text'}
+                inputMode={part.type === 'integer' ? 'numeric' : undefined}
+                autoComplete="off"
+                value={keyValues[part.name] ?? ''}
+                error={fieldErrors.key}
+                onChange={(event) => typed(() => setKeyValues({ ...keyValues, [part.name]: event.target.value }))}
+              />
+            ))}
+          </fieldset>
+        ) : null}
+        {state.value_type === 'boolean' ? (
+          <Select
+            label="Valor antes desta execução"
+            value={beforeText}
+            onValueChange={(next) => typed(() => setBeforeText(next))}
+            options={[
+              { value: 'true', label: 'Verdadeiro' },
+              { value: 'false', label: 'Falso' },
+            ]}
+            error={fieldErrors.beforeValue}
+          />
+        ) : (
+          <TextField
+            label="Valor antes desta execução"
+            type={state.value_type === 'date' ? 'date' : 'text'}
+            inputMode={state.value_type === 'integer' || state.value_type === 'decimal' ? 'decimal' : undefined}
+            autoComplete="off"
+            value={beforeText}
+            error={fieldErrors.beforeValue}
+            onChange={(event) => typed(() => setBeforeText(event.target.value))}
+          />
+        )}
+        {errorNote ? (
+          <Notice type="error">
+            {simulateErrorMessage(mutation.error)}
+            {traceExecutions.length > 0 ? (
+              <ul className="fc-cascade-trace-list" aria-label="Execuções sem os valores do trace">
+                {traceExecutions.map((execution) => (
+                  <li key={execution.id}>
+                    {`Execução ${shortExecutionId(execution.id)} · trace ${TRACE_LEVEL_LABELS[execution.trace_level] ?? execution.trace_level}`}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Notice>
+        ) : null}
+      </form>
+    </Dialog>
+  );
+}

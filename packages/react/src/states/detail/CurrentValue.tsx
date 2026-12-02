@@ -4,18 +4,32 @@ import { useSession } from '../../session';
 import { relativeTime } from '../../workflows';
 import { AdjustValueDialog, type AdjustTarget } from '../adjustment';
 import { hasValue, keysCountText, scalarText, versionText, type State, type StatementLine } from '../api';
+import { CascadeDialog } from '../cascade';
 import { adjustReason, canAdjust, canSimulateCascade, cascadeReason } from './actions';
 
 /**
  * The box **Valor atual** of the state (E9-27): the value in large mono with "versão 49 · atualizado há 2 h" (global) or the
  * count of keys (per key), "● Aplicando" while an execution holds the lock, and the actions **Ajustar valor** (main, only in
- * the global state: per key it is on each row, and it opens the modal of `adjustment/`) and **Simular cascata** (secondary), each
- * shown only with its permission.
+ * the global state: per key it is on each row, and it opens the modal of `adjustment/`) and **Simular cascata** (secondary, it
+ * opens the dialog of `cascade/`; the simulation the API accepts opens on its screen), each shown only with its permission.
  */
-export function CurrentValue({ state, now, onAdjusted }: { state: State; now: Date; onAdjusted?: (line: StatementLine) => void }) {
+export function CurrentValue({
+  state,
+  now,
+  onAdjusted,
+  onOpenCascade,
+}: {
+  state: State;
+  now: Date;
+  onAdjusted?: (line: StatementLine) => void;
+  /** Opens the screen of a simulation the dialog started. */
+  onOpenCascade?: (cascadeId: string) => void;
+}) {
   const titleId = useId();
   const adjustButton = useRef<HTMLButtonElement>(null);
+  const cascadeButton = useRef<HTMLButtonElement>(null);
   const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
+  const [simulating, setSimulating] = useState(false);
   const session = useSession();
   const global = state.key.length === 0;
   const showAdjust = global && canAdjust(session.hasPermission);
@@ -71,7 +85,7 @@ export function CurrentValue({ state, now, onAdjusted }: { state: State; now: Da
             </Button>
           ) : null}
           {showCascade ? (
-            <Button disabledReason={cascadeReason()} showReason="beside">
+            <Button ref={cascadeButton} disabledReason={cascadeReason(state)} showReason="beside" onClick={() => setSimulating(true)}>
               Simular cascata
             </Button>
           ) : null}
@@ -84,6 +98,15 @@ export function CurrentValue({ state, now, onAdjusted }: { state: State; now: Da
           onClose={() => setAdjusting(null)}
           onAdjusted={onAdjusted}
           focusOnClose={adjustButton}
+        />
+      ) : null}
+      {showCascade ? (
+        <CascadeDialog
+          state={state}
+          open={simulating}
+          onClose={() => setSimulating(false)}
+          onSimulated={(simulation) => onOpenCascade?.(simulation.id)}
+          focusOnClose={cascadeButton}
         />
       ) : null}
     </Card>

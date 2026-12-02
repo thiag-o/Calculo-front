@@ -1,10 +1,7 @@
 // When "Ajustar valor" and "Simular cascata" show and why they are disabled (E9-28 and E9-29). "Ajustar valor" opens the modal of
-// `states/adjustment/` (F163); the cascade dialog (F164, `states/cascade/`) is not wired yet: until then "Simular cascata"
-// stays disabled with `NOT_WIRED_REASON`.
+// `states/adjustment/` (F163); "Simular cascata" opens the dialog of `states/cascade/` (F164).
 import { SIMULATIONS_RUN_PERMISSION, STATES_ADJUST_PERMISSION, hasValue, shortExecutionId, type State } from '../api';
 
-/** Until F164 wires the cascade dialog. */
-export const NOT_WIRED_REASON = 'Ainda não disponível.';
 /** E9-28: the state has no value yet (global, or per key without any key). */
 export const NO_VALUE_REASON = 'O estado ainda não tem valor: ele nasce na primeira execução.';
 
@@ -30,7 +27,10 @@ export function adjustReason(state: State): string | undefined {
   return undefined;
 }
 
-/** Why "Simular cascata" is disabled: not wired yet (F164 decides its own rules in the dialog). */
-export function cascadeReason(): string {
-  return NOT_WIRED_REASON;
+/**
+ * Why "Simular cascata" is disabled: the state has no value yet, so no execution applied it to start from; `undefined` when it
+ * is enabled. The lock does not stop it: the simulation writes nothing in the state.
+ */
+export function cascadeReason(state: State): string | undefined {
+  return hasValue(state) ? undefined : NO_VALUE_REASON;
 }
