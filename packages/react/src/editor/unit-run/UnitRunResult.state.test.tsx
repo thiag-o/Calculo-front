@@ -104,3 +104,17 @@ describe('Resultado do Calcular: bloco de Estado', () => {
     expect(screen.queryByText('O Calcular não altera o estado.')).not.toBeInTheDocument();
   });
 });
+
+describe('Resultado de um trace guardado: bloco de Estado', () => {
+  it('com hideState, a linha do Estado e a nota do Calcular ficam de fora; as saídas do bloco ficam', () => {
+    const run: Schemas['UnitRunTrace'] = { ...RUN_OK, nodes: [BUDGET] };
+    render(
+      <FluxoRoot>
+        <UnitRunResult run={run} definition={DRAFT.definition} symbols={SYMBOLS} hideState />
+      </FluxoRoot>,
+    );
+    expect(blocks().queryByText(/Antes 1\.000,00/)).not.toBeInTheDocument();
+    expect(blocks().queryByText('O Calcular não altera o estado.')).not.toBeInTheDocument();
+    expect(blocks().getByText('pontos_concedidos')).toBeInTheDocument();
+  });
+});

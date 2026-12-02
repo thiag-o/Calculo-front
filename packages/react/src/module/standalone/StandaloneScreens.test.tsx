@@ -338,6 +338,8 @@ describe('Executions avulso e Workflows com execuções', () => {
       overlap_of: null,
       reference_file: null,
       comparison: null,
+      // The field of epic 9: a workflow without an Estado block has no state application.
+      state_application: null,
     };
     const DRAFT = {
       workflow_id: WORKFLOW.id,

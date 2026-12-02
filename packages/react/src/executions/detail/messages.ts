@@ -15,8 +15,7 @@ export const ABORT_GUIDANCE: Readonly<Record<Schemas['AbortReason'], string>> = 
   connection_not_allowed: 'Ajuste a conexão da fonte no catálogo (TLS ou destino) e execute o lote de novo.',
   excel_file_unreadable: 'Envie o arquivo Excel de novo no catálogo e execute o lote de novo.',
   duplicate_record_key: 'Corrija a origem ou a chave do registro no workflow e execute o lote de novo.',
-  // Provisional: the text of the Estado comes with F161.
-  state_initial_value: 'Defina o valor inicial do estado no workflow e execute o lote de novo.',
+  state_initial_value: 'Confira o valor inicial do estado (a consulta ao dataset ou o valor fixo) e execute o lote de novo. O estado não mudou.',
   internal_error: 'Execute o lote de novo. Se voltar a acontecer, avise o suporte com o id desta execução.',
 };
 

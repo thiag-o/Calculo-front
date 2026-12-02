@@ -210,7 +210,7 @@ export function RoutedWorkflows({ executions = false }: { executions?: boolean }
  * The trace of a stored record is the one of "Calcular", drawn by the editor with the definition the execution froze: the
  * module hands it to the panel, because `executions` never imports `editor` (ADR 0062). Outside the editor no block is selected.
  */
-const renderRecordTrace: RenderRecordTrace = ({ trace, definition }) => <RecordTrace trace={trace} definition={definition} />;
+const renderRecordTrace: RenderRecordTrace = ({ trace, definition, symbols }) => <RecordTrace trace={trace} definition={definition} symbols={symbols} />;
 
 type TraceProps = Parameters<RenderRecordTrace>[0];
 type TraceSymbols = NonNullable<UnitRunResultProps['symbols']>;
@@ -234,7 +234,7 @@ type TraceParts = Pick<TraceProps, 'trace' | 'definition'>;
  */
 function ItemTypes({ trace, definition, nodes, symbols }: TraceParts & { nodes: readonly MultipleNode[]; symbols: TraceSymbols }) {
   const [node, ...rest] = nodes;
-  if (node === undefined) return <UnitRunResult run={trace} definition={definition} symbols={symbols} />;
+  if (node === undefined) return <UnitRunResult run={trace} definition={definition} symbols={symbols} hideState />;
   return <DatasetTypes trace={trace} definition={definition} node={node} rest={rest} symbols={symbols} />;
 }
 
@@ -250,9 +250,9 @@ function DatasetTypes({ trace, definition, node, rest, symbols }: TraceParts & {
   return <ItemTypes trace={trace} definition={definition} nodes={rest} symbols={[...symbols, ...own]} />;
 }
 
-function RecordTrace({ trace, definition }: TraceParts) {
+function RecordTrace({ trace, definition, symbols }: TraceParts & { symbols: TraceSymbols }) {
   const nodes = useMemo(() => multipleNodes(definition.root.nodes), [definition]);
-  return <ItemTypes trace={trace} definition={definition} nodes={nodes} symbols={[]} />;
+  return <ItemTypes trace={trace} definition={definition} nodes={nodes} symbols={symbols} />;
 }
 
 /**

@@ -18,13 +18,13 @@ export function isRunning(status: ExecutionStatus): boolean {
 export interface StatusPresentation {
   label: string;
   tone: StatusTone;
-  /** The dot pulses only while "Na fila" or "Calculando" (estilos.md §5). */
+  /** The dot pulses only while "Na fila" or "Calculando" (estilos.md §5); a wait ("Aguardando …") never pulses. */
   pulsing: boolean;
 }
 
 /**
  * The label and the dot of each state (estilos.md §7.3): the phases `loading`, `pre_validating`, `calculating`, `delivering` and
- * `comparing` are all "Calculando" (E7-21); `awaiting_decision` is a wait, without pulse; a finished execution with delivery is "Entregue".
+ * `comparing` and `applying_state` are all "Calculando" (E7-21, E9-26); `awaiting_decision` is a wait, without pulse; a finished execution with delivery is "Entregue".
  */
 export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresentation>> = {
   pending: { label: 'Na fila', tone: 'gray', pulsing: true },
@@ -33,8 +33,8 @@ export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresent
   delivering: { label: 'Calculando', tone: 'amber', pulsing: true },
   pre_validating: { label: 'Calculando', tone: 'amber', pulsing: true },
   comparing: { label: 'Calculando', tone: 'amber', pulsing: true },
-  // Provisional, the same as "Calculando": the labels and dots of the Estado waits come with F161.
-  awaiting_state: { label: 'Calculando', tone: 'amber', pulsing: true },
+  // The Estado (E9-26): the wait for the lock is a wait, amber without pulse; the application is work, "Calculando".
+  awaiting_state: { label: 'Aguardando estado', tone: 'amber', pulsing: false },
   applying_state: { label: 'Calculando', tone: 'amber', pulsing: true },
   awaiting_decision: { label: 'Aguardando decisão', tone: 'amber', pulsing: false },
   awaiting_source: { label: 'Aguardando fonte', tone: 'amber', pulsing: false },
@@ -66,12 +66,13 @@ export interface StatusChoice {
   statuses: readonly ExecutionStatus[];
 }
 
-/** The status filter, one label at a time (as the audit type filter, D3): "Calculando" covers its five phases. */
+/** The status filter, one label at a time (as the audit type filter, D3): "Calculando" covers its six phases. */
 export const STATUS_CHOICES: readonly StatusChoice[] = [
   { value: 'pending', label: 'Na fila', statuses: ['pending'] },
-  { value: 'running', label: 'Calculando', statuses: ['loading', 'pre_validating', 'calculating', 'delivering', 'comparing'] },
+  { value: 'running', label: 'Calculando', statuses: ['loading', 'pre_validating', 'calculating', 'applying_state', 'delivering', 'comparing'] },
   { value: 'awaiting_decision', label: 'Aguardando decisão', statuses: ['awaiting_decision'] },
   { value: 'awaiting_source', label: 'Aguardando fonte', statuses: ['awaiting_source'] },
+  { value: 'awaiting_state', label: 'Aguardando estado', statuses: ['awaiting_state'] },
   { value: 'completed', label: 'Entregue', statuses: ['completed'] },
   { value: 'completed_with_errors', label: 'Com erros', statuses: ['completed_with_errors'] },
   { value: 'aborted', label: 'Abortada', statuses: ['aborted'] },

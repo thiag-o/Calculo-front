@@ -29,6 +29,7 @@ import { CheckIcon, ChevronIcon } from './icons';
 import { ABORT_GUIDANCE, canRetryExecution, executionErrorMessage, proceedErrorMessage } from './messages';
 import { DecisionNote, DuplicateKeyExamples, PreValidationSummary, duplicateKeysText } from './PreValidation';
 import { SourceCounts } from './SourceCounts';
+import { StateSection } from './StateSection';
 import './execution-panel.css';
 
 /** The permission of the records table and of the trace (E6-21). */
@@ -56,6 +57,11 @@ export interface ExecutionPanelProps {
    * confirmed overlap, E7-21). Without it, that execution is plain text.
    */
   onOpenExecution?: (id: string) => void;
+  /**
+   * Opens the screen of a state (`/states/:id` in the module): the "Abrir estado" of the Estado section, which shows only with
+   * `states.view`. The module passes it, because executions never imports `states` (ADR 0081). Without it, the link does not show.
+   */
+  onOpenState?: (stateId: string) => void;
 }
 
 /**
@@ -68,7 +74,7 @@ export interface ExecutionPanelProps {
  * "Cancelar execução" (with the permission of the mode, while it runs). Asks the API again every 2 s until a final state.
  * Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (portals).
  */
-export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution }: ExecutionPanelProps) {
+export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution, onOpenState }: ExecutionPanelProps) {
   const titleId = useId();
   const session = useSession();
   const query = useExecution(executionId);
@@ -201,7 +207,7 @@ export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution
         </Notice>
       ) : null}
 
-      <StatusNotes execution={execution} />
+      <StatusNotes execution={execution} onOpenExecution={onOpenExecution} />
 
       {/* A simulation with a reference file: the comparison goes at the top (E7-26). */}
       {execution.mode === 'simulation' && execution.reference_file ? (
@@ -220,6 +226,8 @@ export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution
       {execution.pre_validation ? <PreValidationSummary check={execution.pre_validation} /> : null}
 
       <SourceCounts execution={execution} canReadDefinition={canReadDefinition} />
+
+      <StateSection execution={execution} onOpenState={onOpenState} />
 
       <section className="fc-execution-box" aria-label="Totais">
         <Text as="h2" variant="heading-16">
@@ -247,8 +255,8 @@ export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution
   );
 }
 
-/** The abort reason, the cancel request and the wait for the source. */
-function StatusNotes({ execution }: { execution: Execution }) {
+/** The abort reason, the wait for the lock of the state, the cancel request and the wait for the source. */
+function StatusNotes({ execution, onOpenExecution }: { execution: Execution; onOpenExecution?: (id: string) => void }) {
   if (execution.status === 'aborted' && execution.abort_reason) {
     return (
       <Notice type="error" title="Execução abortada">
@@ -272,6 +280,7 @@ function StatusNotes({ execution }: { execution: Execution }) {
       </Notice>
     );
   }
+  if (execution.status === 'awaiting_state') return <StateWait execution={execution} onOpenExecution={onOpenExecution} />;
   if (isRunning(execution.status) && execution.cancel_requested_at) {
     return (
       <Notice type="warning" title="Cancelamento pedido">
@@ -280,6 +289,33 @@ function StatusNotes({ execution }: { execution: Execution }) {
     );
   }
   return null;
+}
+
+/** "Aguardando a execução 3f2a1c terminar de aplicar o estado Orçamento da campanha.", with the link to the one that holds the lock (E9-26). */
+function StateWait({ execution, onOpenExecution }: { execution: Execution; onOpenExecution?: (id: string) => void }) {
+  const holder = execution.state_application?.lock.waiting_for ?? null;
+  const names = execution.state_application?.states.map((item) => item.state_name) ?? [];
+  const what = names.length === 1 ? `o estado ${names[0]}` : names.length > 1 ? `os estados ${names.join(', ')}` : 'o estado';
+  return (
+    <Notice type="warning" title="Aguardando o estado">
+      {holder ? (
+        <>
+          {'Aguardando a execução '}
+          {onOpenExecution ? (
+            <button type="button" className="fc-execution-link fc-execution-code" onClick={() => onOpenExecution(holder.id)}>
+              {holder.id.slice(0, 6)}
+            </button>
+          ) : (
+            <span className="fc-execution-code">{holder.id.slice(0, 6)}</span>
+          )}
+          {` terminar de aplicar ${what}.`}
+        </>
+      ) : (
+        `Aguardando outra execução terminar de aplicar ${what}.`
+      )}{' '}
+      Quem espera há mais tempo começa primeiro; esta execução segue sozinha quando a trava soltar.
+    </Notice>
+  );
 }
 
 /** "Executada de novo sobre a execução de 03/11 às 02:00", with the link to it (a confirmed overlap, E7-21). */
@@ -311,7 +347,9 @@ function Phases({ execution }: { execution: Execution }) {
           <li
             key={phase.key}
             className={`fc-execution-phase fc-execution-phase-${phase.state}`}
-            aria-current={phase.state === 'current' || phase.state === 'waiting' || phase.state === 'deciding' ? 'step' : undefined}
+            aria-current={
+              phase.state === 'current' || phase.state === 'waiting' || phase.state === 'waiting_state' || phase.state === 'deciding' ? 'step' : undefined
+            }
           >
             {index > 0 ? (
               <span className="fc-execution-phase-arrow">
@@ -329,7 +367,7 @@ function Phases({ execution }: { execution: Execution }) {
           <div
             className="fc-execution-meter"
             role="progressbar"
-            aria-label="Registros calculados"
+            aria-label={progress.label}
             aria-valuemin={0}
             aria-valuemax={progress.total}
             aria-valuenow={progress.done}

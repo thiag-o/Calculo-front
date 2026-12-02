@@ -57,6 +57,11 @@ export interface UnitRunResultProps {
   currentDefinition?: WorkflowDefinition;
   /** Selects the block in the canvas. Without it (outside the editor), the block names are plain text. */
   onSelectNode?: (nodeId: string) => void;
+  /**
+   * The trace is a stored one (the drawer of an execution): the Estado line and the note "O Calcular não altera o estado." are
+   * left out, because the drawer shows the state itself, with the version. "Calcular" does not set it.
+   */
+  hideState?: boolean;
 }
 
 /** A hash shortened on screen (`sha256:77b0db21bf50…`); the whole one is copied. */
@@ -80,7 +85,7 @@ type Copy = (text: string, label: string) => Promise<void>;
  * and origin, the blocks in the run order (nested by group) with values, "Regra N", rows found, warnings and error, and the
  * output fields with the hashes. Numbers in the Brazilian pattern; inputs and hashes can be copied.
  */
-export function UnitRunResult({ run, definition, symbols, currentDefinition, onSelectNode }: UnitRunResultProps) {
+export function UnitRunResult({ run, definition, symbols, currentDefinition, onSelectNode, hideState }: UnitRunResultProps) {
   const types = useMemo(() => variableTypes(definition, symbols), [definition, symbols]);
   const outputTypes = useMemo(
     () => new Map(definition.root.output.fields.map((field) => [field.name, types.get(field.variable)])),
@@ -106,7 +111,7 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
   const recordError = run.error && (run.error.node_id === null || !traced.has(run.error.node_id)) ? run.error : null;
   const recordWarnings = run.warnings.filter((warning) => warning.node_id === null || !traced.has(warning.node_id));
   const nameOf = (nodeId: string | null) => (nodeId === null ? BATCH_SOURCE_NAME : (names.get(nodeId) ?? nodeId));
-  const context: NodeContext = { names, current, types, symbols: symbols ?? [], onSelectNode };
+  const context: NodeContext = { names, current, types, symbols: symbols ?? [], onSelectNode, hideState: hideState ?? false };
 
   return (
     <div className="fc-unit-run-result">
@@ -303,6 +308,7 @@ interface NodeContext {
   types: ReadonlyMap<string, DataType>;
   symbols: readonly DraftSymbol[];
   onSelectNode: ((nodeId: string) => void) | undefined;
+  hideState: boolean;
 }
 
 function NodeList({ nodes, context, label }: { nodes: readonly TraceNode[]; context: NodeContext; label?: string }) {
@@ -351,7 +357,7 @@ function StateLine({ state, type }: { state: NonNullable<Extract<TraceNode, { ty
 
 /** A block of the trace: status, name (selects it in the canvas), what it gave and, in a group, the blocks inside. */
 function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) {
-  const { names, current, types, symbols, onSelectNode } = context;
+  const { names, current, types, symbols, onSelectNode, hideState } = context;
   const name = names.get(node.node_id) ?? node.node_id;
   const { tone, word } = nodeStatus[node.status];
   const typeOf = (variable: string) => types.get(variable);
@@ -405,7 +411,7 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
       ) : Object.keys(node.values).length > 0 ? (
         <ValueList values={node.values} typeOf={typeOf} className="fc-unit-run-node-values" />
       ) : null}
-      {node.type === 'state' && node.state !== null ? <StateLine state={node.state} type={stateValueType(symbols, node.node_id)} /> : null}
+      {node.type === 'state' && node.state !== null && !hideState ? <StateLine state={node.state} type={stateValueType(symbols, node.node_id)} /> : null}
       {node.type === 'source' && node.mode === 'multiple' && node.items !== null && node.items.length > 0 ? (
         <RecordItemsTable
           items={node.items}

@@ -188,7 +188,7 @@ describe('Execuções: lista', () => {
 });
 
 describe('Execuções: filtros', () => {
-  it('filtra por status: "Calculando" pede as três fases', async () => {
+  it('filtra por status: "Calculando" pede as suas seis fases', async () => {
     api.respond(LIST, page([completed()]), page([execution({ status: 'calculating', workflow_name: 'Bônus de metas' })]));
     const { user } = renderScreen(<ExecutionList />);
     await screen.findByText('Entregue');
@@ -197,8 +197,19 @@ describe('Execuções: filtros', () => {
     await choose(user, 'Status', 'Calculando');
 
     expect(await screen.findByText('Bônus de metas')).toBeInTheDocument();
-    expect(listQueries().at(-1)!.getAll('status')).toEqual(['calculating', 'comparing', 'delivering', 'loading', 'pre_validating']);
+    expect(listQueries().at(-1)!.getAll('status')).toEqual(['applying_state', 'calculating', 'comparing', 'delivering', 'loading', 'pre_validating']);
     expect(screen.getByText('1 execução com esses filtros')).toBeInTheDocument();
+  });
+
+  it('filtra por "Aguardando estado", que pede só esse estado', async () => {
+    api.respond(LIST, page([completed()]), page([execution({ status: 'awaiting_state', workflow_name: 'Bônus de metas' })]));
+    const { user } = renderScreen(<ExecutionList />);
+    await screen.findByText('Entregue');
+
+    await choose(user, 'Status', 'Aguardando estado');
+
+    expect(await screen.findByText('Bônus de metas')).toBeInTheDocument();
+    expect(listQueries().at(-1)!.getAll('status')).toEqual(['awaiting_state']);
   });
 
   it('enquanto o filtro novo carrega, as linhas anteriores ficam marcadas como ocupadas', async () => {
@@ -471,6 +482,25 @@ describe('Execuções: estados do épico 7, agendada, simulação e modo', () =>
       expect(dotOf(word)).toBe(dot);
       expect(word.closest('.fc-status')!.classList.contains('fc-status-pulsing')).toBe(pulsing);
     }
+  });
+
+  it('aguardando estado é âmbar sem pulsar; aplicando o estado é "Calculando" e pulsa (E9-26)', async () => {
+    api.respond(
+      LIST,
+      page([
+        execution({ status: 'awaiting_state', workflow_name: 'Na espera do estado' }),
+        execution({ status: 'applying_state', workflow_name: 'Aplicando o estado' }),
+      ]),
+    );
+    renderScreen(<ExecutionList />);
+
+    await screen.findByText('Na espera do estado');
+    const waiting = within(rowOf('Na espera do estado')).getByText('Aguardando estado');
+    expect(dotOf(waiting)).toBe('fc-status-amber');
+    expect(waiting.closest('.fc-status')!.classList.contains('fc-status-pulsing')).toBe(false);
+    const applying = within(rowOf('Aplicando o estado')).getByText('Calculando');
+    expect(dotOf(applying)).toBe('fc-status-amber');
+    expect(applying.closest('.fc-status')!.classList.contains('fc-status-pulsing')).toBe(true);
   });
 
   it('a simulação que termina sem erros é "Sem entrega" (cinza); com erros continua "Com erros"', async () => {

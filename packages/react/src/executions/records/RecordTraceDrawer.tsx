@@ -1,9 +1,11 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef, type ReactNode } from 'react';
+import type { Schemas } from '../../api';
 import { Button, Loading, Notice, Skeleton, Status, Text, useFluxoPortal } from '../../design-system';
 import { useExecutionDefinition, useExecutionRecord, type ExecutionDefinition, type ExecutionRecord, type ExecutionRecordTrace } from '../api';
 import { CloseIcon } from './icons';
 import { MultipleItems, blockNames } from './MultipleItems';
+import { StateTrace, stateSymbols } from './StateTrace';
 import { RECORD_STATUS, recordKeyText } from './labels';
 import { traceErrorMessage } from './messages';
 
@@ -15,6 +17,11 @@ export interface RecordTraceRenderProps {
   record: ExecutionRecord;
   /** The definition the execution ran, frozen: it names the blocks and gives the types of the values (B154). */
   definition: ExecutionDefinition['definition'];
+  /**
+   * The state values of the trace (`origin: state_value`, one per Estado block that ran), with the type read from the value, for
+   * the trace component to show them in the Brazilian pattern as "Calcular" does. The module adds the symbols it knows (F165).
+   */
+  symbols: Schemas['Symbol'][];
 }
 
 /** Renders the trace of a record (blocks, values, rule, warnings, outputs and hashes). */
@@ -147,6 +154,7 @@ function DrawerContent({ executionId, resultKey, renderRecordTrace }: { executio
           ) : (
             <>
               <Outputs record={record} />
+              <StateTrace trace={record.trace} record={record} />
               <MultipleItems trace={record.trace} />
               <Hashes record={record} />
             </>
@@ -198,7 +206,8 @@ function FrozenTrace({
   }
   return (
     <>
-      {renderRecordTrace({ trace, record, definition: query.data.definition })}
+      {renderRecordTrace({ trace, record, definition: query.data.definition, symbols: stateSymbols(trace, query.data.definition) })}
+      <StateTrace trace={trace} record={record} definition={query.data.definition} />
       <MultipleItems trace={trace} names={blockNames(query.data.definition.root.nodes)} />
     </>
   );

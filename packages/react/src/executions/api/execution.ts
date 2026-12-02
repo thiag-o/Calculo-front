@@ -51,7 +51,8 @@ async function storeDecided(queryClient: QueryClient, id: string, execution: Exe
 /**
  * Asks to cancel the execution (`POST /v1/executions/{id}/cancel`, 202 with the execution as it is now: `cancelled` at
  * once from `pending`; otherwise with `cancel_requested_at`). The answer goes to the cache and the lists are fetched again.
- * `409 execution_finished`: it finished before the request; the execution is fetched again.
+ * `409 execution_finished`: it finished before the request; the execution is fetched again. So is `409 state_already_applied`
+ * (E9-8): the state was applied and the delivery registered, the panel then shows why "Cancelar execução" is disabled.
  */
 export function useCancelExecution(id: string) {
   const client = useApiClient();
@@ -62,7 +63,7 @@ export function useCancelExecution(id: string) {
     onSuccess: (execution, _variables, mark) => storeDecided(queryClient, id, execution, mark),
     onError: (error, _variables, mark) => {
       if (!isSameSessionData(queryClient, mark)) return;
-      if (error instanceof ApiError && error.code === 'execution_finished') {
+      if (error instanceof ApiError && (error.code === 'execution_finished' || error.code === 'state_already_applied')) {
         void queryClient.invalidateQueries({ queryKey: executionKey(id), exact: true });
       }
     },

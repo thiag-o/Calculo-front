@@ -7,6 +7,8 @@ import { CANCELLING_REASON, cancelDescription, cancelErrorMessage } from './mess
 
 /** The reason beside the disabled button once the cancel was asked. */
 export const CANCEL_REQUESTED_REASON = 'O cancelamento já foi pedido';
+/** The reason once the final transaction applied the state and registered the delivery: it cannot be cancelled (E9-8). */
+export const STATE_APPLIED_REASON = 'O estado já foi aplicado.';
 
 export interface CancelExecutionProps {
   execution: Execution;
@@ -30,7 +32,13 @@ export function CancelExecution({ execution, label = 'Cancelar execução', disa
   return (
     <Button
       ref={button}
-      disabledReason={execution.cancel_requested_at !== null ? CANCEL_REQUESTED_REASON : disabledReason}
+      disabledReason={
+        execution.state_application?.applied === true
+          ? STATE_APPLIED_REASON
+          : execution.cancel_requested_at !== null
+            ? CANCEL_REQUESTED_REASON
+            : disabledReason
+      }
       onClick={() => onRequest(button.current)}
     >
       {label}

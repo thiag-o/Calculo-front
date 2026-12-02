@@ -122,6 +122,7 @@
 
 .fc-execution-phase-current .fc-execution-phase-label,
 .fc-execution-phase-waiting .fc-execution-phase-label,
+.fc-execution-phase-waiting_state .fc-execution-phase-label,
 .fc-execution-phase-deciding .fc-execution-phase-label,
 .fc-execution-phase-stopped .fc-execution-phase-label {
   color: var(--fc-text);
@@ -129,6 +130,7 @@
 }
 
 .fc-execution-phase-waiting .fc-execution-phase-state,
+.fc-execution-phase-waiting_state .fc-execution-phase-state,
 .fc-execution-phase-deciding .fc-execution-phase-state {
   color: var(--fc-amber-900);
 }
@@ -453,4 +455,23 @@
   flex-wrap: wrap;
   gap: var(--fc-space-4) var(--fc-space-16);
   font-variant-numeric: tabular-nums;
+}
+
+/* The "Estado" section: one line per state, the value, the "provisório" badge and the link to the state. */
+.fc-execution-states {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-execution-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

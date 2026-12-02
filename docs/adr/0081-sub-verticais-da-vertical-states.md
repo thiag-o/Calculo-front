@@ -1,6 +1,6 @@
 # 0081. Sub-verticais de `states`: `api` comum, `list`, `detail`, `statement`, `adjustment` e `cascade`, com chaves sob `['states', …]`
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0084](0084-trace-guardado-com-estado-symbols-e-hide-state.md))
 - **Data:** 2026-12-02
 - **Quem decidiu:** orquestração (tarefa F162), pela E9-21 do plano
 - **Relacionadas:** plano E9-21, E9-27 a E9-30; ADRs 0003, 0015, 0033, 0063, 0067, 0070, 0075, 0076

@@ -276,3 +276,31 @@
 .fc-record-drawer-multiple-item p {
   margin: 0;
 }
+
+/* The Estado blocks of a record: the key, the values before and after, the version and "não aplicado". */
+.fc-record-drawer-states {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-record-drawer-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+}
+
+.fc-record-drawer-state p {
+  margin: 0;
+}
+
+.fc-record-drawer-state-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
