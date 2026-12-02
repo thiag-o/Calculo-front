@@ -103,7 +103,8 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0081](0081-sub-verticais-da-vertical-states.md) | Sub-verticais de `states` (`api` comum, `list`, `detail`, `statement`, `adjustment`, `cascade`), chaves sob `['states', …]`, `states` importa `workflows` (só `relativeTime`) e `catalog` (só os nomes do valor inicial) e sai por callbacks (complementa 0063, 0070 e 0076) | aceita, revisar no checkpoint (complementada por 0084) | 2026-12-02 |
 | [0082](0082-formula-editor-recebe-state-field-e-filtra-state-value.md) | `<FormulaEditor>` recebe `stateField` e filtra os `state_value` por `node_id` e `scope` (complementa 0041 e 0065) | aceita, revisar no checkpoint | 2026-12-02 |
 | [0083](0083-sub-vertical-editor-states-e-render-prop-state-block.md) | Sub-vertical `editor/states/` para o bloco de Estado (importa `properties`, `sources`, `sources/batch-source`, `groups` e `definition`, sem volta); o `PropertiesPanel` recebe `stateBlock` por render prop (complementa 0059 e 0072) | aceita, revisar no checkpoint | 2026-12-02 |
-| [0084](0084-trace-guardado-com-estado-symbols-e-hide-state.md) | Trace guardado com Estado: `symbols` na render prop, `hideState` no `UnitRunResult` e tipo do valor lido da definição congelada (complementa 0066 e 0081) | aceita, revisar no checkpoint | 2026-12-02 |
+| [0084](0084-trace-guardado-com-estado-symbols-e-hide-state.md) | Trace guardado com Estado: `symbols` na render prop, `hideState` no `UnitRunResult` e tipo do valor lido da definição congelada (complementa 0066 e 0081) | aceita, revisar no checkpoint (complementada por 0085) | 2026-12-02 |
+| [0085](0085-tipo-do-valor-do-estado-lido-do-proprio-estado-em-executions.md) | Tipo do valor do estado lido de `GET /v1/states/{id}` por `useStateValueTypes` em `executions/api`, sem importar `states` (complementa 0084) | aceita, revisar no checkpoint | 2026-12-02 |
 
 ## Pendentes (sem ADR ainda)
 

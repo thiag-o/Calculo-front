@@ -1,6 +1,6 @@
 # 0084. Trace guardado com Estado: `symbols` na render prop, `hideState` no `UnitRunResult` e tipo do valor lido da definição congelada
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (a regra do tipo do valor é complementada por [0085](0085-tipo-do-valor-do-estado-lido-do-proprio-estado-em-executions.md))
 - **Data:** 2026-12-02
 - **Quem decidiu:** orquestração (tarefa F161), com D58 da sessão global
 - **Relacionadas:** ADRs 0062, 0066, 0081; plano E9 (F161, F165)
