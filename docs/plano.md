@@ -2297,10 +2297,11 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 **F167 · Manutenção: acabamentos agrupados do épico 9 (achados médios e baixos)**
 - dep: F165
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), `e2e/epic-6/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só os comentários da versão)
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), `e2e/epic-6/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só os comentários da versão), `packages/react/src/editor/preview/` e `packages/react/src/editor/unit-run/` (só os itens da F160)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F156 a F166, um item por achado, com a tarefa de origem entre parênteses.
   - (D125 do back, épico 8) no exemplo `UnitRunIgnoredNoItems` de `e2e/support/contract.ts`, os `values` do aviso `no_items` do registro passam a `{ items_count: '0' }`, como o contrato corrigido pela B207.
   - (F156) comentários velhos em `e2e/epic-6/support/simulation.ts` (perto da linha 831) e `e2e/epic-7/support/simulation.ts` (perto da linha 1486): dizem "1 to 4 read as 5", mas o código aceita da v1 à v6; o texto passa a dizer isso.
+  - (revisão da F160) na linha do Estado do Calcular, o nome do estado não aparece repetido; num nó de Estado com erro, a nota "O Calcular não altera o estado" não aparece (ela só vale quando o nó foi aplicado na simulação).
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F168 · Portão do épico 9**
