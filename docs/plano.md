@@ -2245,7 +2245,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 **F163 · Estados: Ajustar valor**
 - dep: F162
 - modelo: sonnet
-- arquivos: `packages/react/src/states/adjustment/` (novo), `packages/react/src/states/detail/` (só ligar o botão e a ação por chave)
+- arquivos: `packages/react/src/states/adjustment/` (novo), `packages/react/src/states/detail/` (só ligar o botão e a ação por chave), e (D57, decidido pela global) `packages/react/src/states/statement/Statement.tsx` e `statement.css`, só para o destaque da linha do ajuste
 - Fazer (E9-28): o modal com o motivo, as regras de desabilitado com o motivo, o envio (`expected_version`, `value` com ponto, `reason`, `key` e `cascade_simulation_id` quando vem da cascata), os textos dos `409` e a atualização do valor e do extrato.
 - Aceite: testes do ajuste 0,00 → 500,00 com o motivo (o envio é `{"key": null, "expected_version": 49, "value": "500.00", "reason": "Aporte extra aprovado pela diretoria", "cascade_simulation_id": null}` e a linha v50 aparece destacada); do motivo vazio e só com espaços; do valor igual ao atual; de "500,001"; do `409 state_version_conflict` (texto com o valor e a versão novos, e o valor recarregado); do `409 state_locked`; do botão escondido sem `states.adjust`; do desabilitado com a trava presa; do ajuste de uma chave do teto; e do foco que volta ao botão ao fechar o modal.
 
