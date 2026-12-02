@@ -2232,6 +2232,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 - modelo: sonnet
 - arquivos: `packages/react/src/executions/api/`, `packages/react/src/executions/list/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/`
 - Fazer (E9-26): os rótulos e pontos dos dois estados novos; a fase "Aplicação do estado" com o andamento; a nota da espera com o link; a seção Estado (global e por chave, provisório, simulação, abortada); o Cancelar desabilitado depois da transação final; o nó de Estado na gaveta do trace (pela render prop da F160).
+  - (verificação da F160) a gaveta do trace das Execuções passa os `symbols` na render prop do nó de Estado, para o valor sair no padrão brasileiro, como no Calcular.
 - Aceite: testes do status "Aguardando estado" (âmbar, sem pulsar) e de "Calculando" no `applying_state`; da nota da espera com o link para a execução que segura a trava; da seção Estado com a primeira execução do orçamento ("Orçamento da campanha · 1.000,00 → 0,00 · 48 registros · versão 49"), com o teto ("8 chaves · 48 registros") e com uma simulação ("Simulação: o estado não mudou."); do link "Abrir estado" só com `states.view`; do Cancelar desabilitado com "O estado já foi aplicado."; da gaveta com (10, 2) ("29,95 → 0,00", versão 27) e com um registro com erro ("não aplicado"); e do filtro de status com os dois estados novos. Os testes da F118, da F125 e da F148 seguem verdes.
 
 **F162 · Estados: lista, tela do Estado, valores por chave e extrato**
