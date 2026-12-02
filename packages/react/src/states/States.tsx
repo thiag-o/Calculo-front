@@ -1,0 +1,37 @@
+import { Button } from '../design-system';
+import { StateDetail } from './detail';
+import { StateList } from './list';
+import type { StatesLocation } from './routes';
+import './states.css';
+
+export interface StatesProps {
+  /** The open view: the module keeps it in the route (`/states`, `/states/:id`, `/states/:id/cascades/:cascadeId`). */
+  location: StatesLocation;
+  onLocationChange: (location: StatesLocation) => void;
+  /** Opens the Overview of a workflow (`/workflows/:id`, outside this screen). Without it, the workflow names are text. */
+  onOpenWorkflow?: (id: string) => void;
+  /** Opens the workflow list (`/workflows`), from the empty list. Without it, the empty list has no action. */
+  onOpenWorkflows?: () => void;
+  /** Opens the panel of an execution (`/executions/:id`, outside this screen). Without it, the executions are text. */
+  onOpenExecution?: (id: string) => void;
+}
+
+/**
+ * The Estados screen (E9-27, E9-30): the list (`/states`) and the screen of a state (`/states/:id`), switched by the
+ * `location` the module keeps in the route. A cascade simulation (`/states/:id/cascades/:cascadeId`) opens on the screen of its
+ * state until F164 draws it. The links to workflows and executions go out through the callbacks: `states` imports neither
+ * vertical's screens (ADR 0081). Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
+ */
+export function States({ location, onLocationChange, onOpenWorkflow, onOpenWorkflows, onOpenExecution }: StatesProps) {
+  if (location.view === 'list') {
+    return <StateList onOpenState={(id) => onLocationChange({ view: 'detail', id })} onOpenWorkflows={onOpenWorkflows} />;
+  }
+  return (
+    <div className="fc-states-screen">
+      <Button variant="ghost" size="small" className="fc-states-back" onClick={() => onLocationChange({ view: 'list' })}>
+        Voltar para estados
+      </Button>
+      <StateDetail key={location.id} stateId={location.id} onOpenWorkflow={onOpenWorkflow} onOpenExecution={onOpenExecution} />
+    </div>
+  );
+}

@@ -1,0 +1,99 @@
+/*
+ * Estados › lista (estilos.md §3, §4, §7.3, §7.6, §9 and §14): the deploys style, rows with two lines of text. Only fc- classes
+ * and --fc-* variables; no global reset and no full-window measurement (ADR 0002).
+ */
+
+.fc-states {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-states-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-states-top h1,
+.fc-states-top p {
+  margin: 0;
+}
+
+.fc-states-filter {
+  max-width: 320px;
+}
+
+/* Two lines: the name (heading-14) and the shape, the type and the workflow (estilos.md §7.6). */
+.fc-states-what,
+.fc-states-value {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-states-value-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-4) var(--fc-space-12);
+}
+
+/* heading-14 (estilos.md §3). */
+.fc-states-name {
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.28px;
+  overflow-wrap: anywhere;
+}
+
+/* The name opens the state: a link (estilos.md §3: --fc-link, no underline, underline on hover). */
+.fc-states-link {
+  box-sizing: border-box;
+  display: inline;
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-states-link:hover {
+  text-decoration: underline;
+}
+
+.fc-states-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-states-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fc-states-nowrap {
+  white-space: nowrap;
+}
+
+.fc-states-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-states-more {
+  display: flex;
+  justify-content: center;
+}

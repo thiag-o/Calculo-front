@@ -1,0 +1,150 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef } from 'react';
+import { Button, Card, Loading, Notice, Skeleton, Text } from '../../design-system';
+import { isFinalError, readErrorMessage, shapeAndTypeText, stateKey, useStateDetail, type State } from '../api';
+import { Statement } from '../statement';
+import { CurrentValue } from './CurrentValue';
+import { InitialValue } from './InitialValue';
+import { StateValues } from './StateValues';
+import './state-detail.css';
+
+export interface StateDetailProps {
+  stateId: string;
+  /** Opens the Overview of the workflow that uses the state ("usado por …"). Without it, the name is plain text. */
+  onOpenWorkflow?: (id: string) => void;
+  /** Opens the panel of an execution (the origin "Execução 3f2a1c" of the statement). Without it, plain text. */
+  onOpenExecution?: (id: string) => void;
+}
+
+/** "Global · Decimal, 2 casas · usado por Campanha de referência — orçamento", with the workflow as a link. */
+function Subtitle({ state, onOpenWorkflow }: { state: State; onOpenWorkflow?: (id: string) => void }) {
+  const workflow = state.workflow;
+  return (
+    <Text as="p" variant="label-14" emphasis="secondary" className="fc-state-subtitle">
+      {shapeAndTypeText(state)}
+      {workflow ? (
+        <>
+          {' · usado por '}
+          {onOpenWorkflow ? (
+            <button type="button" className="fc-state-link" onClick={() => onOpenWorkflow(workflow.id)}>
+              {workflow.name}
+            </button>
+          ) : (
+            workflow.name
+          )}
+        </>
+      ) : null}
+    </Text>
+  );
+}
+
+/**
+ * When the lock is released, the execution has just written the statement and the new value: the values and the statement
+ * on screen are fetched again (the state itself already came with the release).
+ */
+function useRefreshAfterLock(state: State | undefined) {
+  const queryClient = useQueryClient();
+  const wasLocked = useRef(false);
+  const locked = Boolean(state?.lock);
+  const id = state?.id;
+  useEffect(() => {
+    if (wasLocked.current && !locked && id) {
+      void queryClient.invalidateQueries({
+        queryKey: stateKey(id),
+        predicate: (query) => query.queryKey.length > 2,
+      });
+    }
+    wasLocked.current = locked;
+  }, [id, locked, queryClient]);
+}
+
+/**
+ * The screen of a state (E9-27; design §15): the name, the shape, the type and the workflow that uses it; the boxes **Valor
+ * atual** (with **Ajustar valor** and **Simular cascata**) and **Valor inicial**; in the per-key state, **Valores por chave**;
+ * and the **Extrato**. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
+ */
+export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateDetailProps) {
+  const titleId = useId();
+  const detail = useStateDetail(stateId);
+  const state = detail.data;
+  useRefreshAfterLock(state);
+  const now = new Date();
+
+  if (detail.isPending) {
+    return (
+      <Loading label="Carregando o estado" className="fc-state">
+        <div className="fc-state-loading">
+          <Skeleton width={240} />
+          <Skeleton width={360} />
+          <div className="fc-state-boxes">
+            <Card className="fc-state-box">
+              <Skeleton width="40%" />
+              <Skeleton width="60%" />
+            </Card>
+            <Card className="fc-state-box">
+              <Skeleton width="40%" />
+              <Skeleton width="80%" />
+            </Card>
+          </div>
+        </div>
+      </Loading>
+    );
+  }
+
+  if (!state) {
+    return (
+      <Notice
+        type="error"
+        title="Não foi possível abrir o estado"
+        actions={
+          isFinalError(detail.error) ? undefined : (
+            <Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>
+              Tentar de novo
+            </Button>
+          )
+        }
+      >
+        {readErrorMessage(detail.error)}
+      </Notice>
+    );
+  }
+
+  return (
+    <section className="fc-state" aria-labelledby={titleId}>
+      <header className="fc-state-top">
+        <Text as="h1" variant="heading-24" id={titleId}>
+          {state.name}
+        </Text>
+        <Subtitle state={state} onOpenWorkflow={onOpenWorkflow} />
+        {state.description ? (
+          <Text as="p" variant="label-14" emphasis="secondary" className="fc-state-description">
+            {state.description}
+          </Text>
+        ) : null}
+      </header>
+
+      {detail.isError ? (
+        <Notice
+          type="error"
+          title="Não foi possível atualizar o estado"
+          actions={
+            <Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>
+              Tentar de novo
+            </Button>
+          }
+        >
+          {readErrorMessage(detail.error)}
+        </Notice>
+      ) : null}
+
+      <div className="fc-state-boxes">
+        <CurrentValue state={state} now={now} />
+        <InitialValue state={state} />
+      </div>
+
+      {state.key.length > 0 ? <StateValues state={state} now={now} /> : null}
+
+      <Statement state={state} onOpenExecution={onOpenExecution} />
+    </section>
+  );
+}

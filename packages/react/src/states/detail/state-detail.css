@@ -1,0 +1,156 @@
+/*
+ * Estados › tela do estado (estilos.md §3, §4, §7.6, §9, §14 and §15). Only fc- classes and --fc-* variables; no global
+ * reset and no full-window measurement (ADR 0002): the boxes wrap by the module width.
+ */
+
+.fc-state {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-32);
+  min-width: 0;
+}
+
+.fc-state-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}
+
+.fc-state-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-state-top h1,
+.fc-state-top p,
+.fc-state-box h2,
+.fc-state-box p,
+.fc-state-section h2 {
+  margin: 0;
+}
+
+.fc-state-subtitle,
+.fc-state-description {
+  overflow-wrap: anywhere;
+}
+
+/* The workflow that uses the state: a link (estilos.md §3: --fc-link, no underline, underline on hover). */
+.fc-state-link {
+  box-sizing: border-box;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-state-link:hover {
+  text-decoration: underline;
+}
+
+.fc-state-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* Valor atual and Valor inicial side by side; one over the other when the width runs out. */
+.fc-state-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-state-box {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-state-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+}
+
+/* The current value, large and in mono (E9-27). */
+.fc-state-value {
+  margin: 0;
+  color: var(--fc-text);
+  font-family: var(--fc-font-mono);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fc-state-actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-12);
+  margin-top: var(--fc-space-8);
+}
+
+.fc-state-initial {
+  overflow-wrap: anywhere;
+}
+
+.fc-state-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-state-filter {
+  max-width: 320px;
+}
+
+.fc-state-results {
+  min-width: 0;
+}
+
+.fc-state-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fc-state-nowrap {
+  white-space: nowrap;
+}
+
+.fc-state-more {
+  display: flex;
+  justify-content: center;
+}
+
+.fc-state-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

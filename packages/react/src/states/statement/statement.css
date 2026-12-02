@@ -1,0 +1,157 @@
+/*
+ * Estados › extrato (estilos.md §3, §4, §7.2, §7.6, §9, §11 and §14). Only fc- classes and --fc-* variables; no global reset
+ * and no full-window measurement (ADR 0002).
+ */
+
+.fc-statement {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-statement h2 {
+  margin: 0;
+}
+
+.fc-statement-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12) var(--fc-space-16);
+  min-width: 0;
+}
+
+/* Segmented control (estilos.md §7.2): track in --fc-hover with a border, the active option on background-100. */
+.fc-statement-segmented {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-self: flex-end;
+  gap: var(--fc-space-2);
+  padding: var(--fc-space-2);
+  border-radius: 6px;
+  background-color: var(--fc-hover);
+  box-shadow: 0 0 0 1px var(--fc-border);
+}
+
+.fc-statement-segmented-option {
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  padding: 0 var(--fc-space-12);
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-sans);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 400;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.fc-statement-segmented-option:hover {
+  color: var(--fc-text);
+}
+
+.fc-statement-segmented-option[aria-checked='true'] {
+  background-color: var(--fc-background-100);
+  box-shadow: 0 0 0 1px var(--fc-border);
+  color: var(--fc-text);
+  font-weight: 500;
+}
+
+.fc-statement-segmented-option:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-statement-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-statement-key-part {
+  width: 160px;
+}
+
+/* The region scrolls sideways; the table keeps its columns readable instead of squeezing them. */
+.fc-statement-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 12px;
+  outline: 2px solid transparent;
+}
+
+.fc-statement-scroll:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-statement-table {
+  min-width: 960px;
+}
+
+/* The origin "Execução 3f2a1c" opens the execution: a link (estilos.md §3: --fc-link, underline on hover). */
+.fc-statement-link {
+  box-sizing: border-box;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-statement-link:hover {
+  text-decoration: underline;
+}
+
+.fc-statement-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-statement-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fc-statement-nowrap {
+  white-space: nowrap;
+}
+
+.fc-statement-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-statement-more {
+  display: flex;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-statement-segmented-option {
+    transition: none;
+  }
+}

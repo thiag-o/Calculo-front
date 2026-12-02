@@ -1,0 +1,69 @@
+import { useId } from 'react';
+import { Button, Card, Status, Text } from '../../design-system';
+import { useSession } from '../../session';
+import { relativeTime } from '../../workflows';
+import { hasValue, keysCountText, scalarText, versionText, type State } from '../api';
+import { adjustReason, canAdjust, canSimulateCascade, cascadeReason } from './actions';
+
+/**
+ * The box **Valor atual** of the state (E9-27): the value in large mono with "versão 49 · atualizado há 2 h" (global) or the
+ * count of keys (per key), "● Aplicando" while an execution holds the lock, and the actions **Ajustar valor** (main, only in
+ * the global state: per key it is on each row) and **Simular cascata** (secondary), each shown only with its permission.
+ */
+export function CurrentValue({ state, now }: { state: State; now: Date }) {
+  const titleId = useId();
+  const session = useSession();
+  const global = state.key.length === 0;
+  const showAdjust = global && canAdjust(session.hasPermission);
+  const showCascade = canSimulateCascade(session.hasPermission);
+
+  let value;
+  if (!hasValue(state)) {
+    value = (
+      <Text as="p" variant="label-14" emphasis="secondary" className="fc-state-no-value">
+        Ainda sem valor
+      </Text>
+    );
+  } else if (global && state.current) {
+    value = (
+      <>
+        <p className="fc-state-value">{scalarText(state.current.value, state.value_type)}</p>
+        <Text as="p" variant="label-13" emphasis="secondary">
+          {`${versionText(state.current.version)} · atualizado ${relativeTime(state.current.updated_at, now)}`}
+        </Text>
+      </>
+    );
+  } else {
+    value = <p className="fc-state-value fc-state-value-count">{keysCountText(state.keys_count ?? 0)}</p>;
+  }
+
+  return (
+    <Card as="section" className="fc-state-box" aria-labelledby={titleId}>
+      <div className="fc-state-box-head">
+        <Text as="h2" variant="heading-16" id={titleId}>
+          Valor atual
+        </Text>
+        {state.lock ? (
+          <Status tone="amber" pulsing>
+            Aplicando
+          </Status>
+        ) : null}
+      </div>
+      {value}
+      {showAdjust || showCascade ? (
+        <div className="fc-state-actions">
+          {showAdjust ? (
+            <Button variant="primary" disabledReason={adjustReason(state)} showReason="beside">
+              Ajustar valor
+            </Button>
+          ) : null}
+          {showCascade ? (
+            <Button disabledReason={cascadeReason()} showReason="beside">
+              Simular cascata
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
