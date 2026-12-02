@@ -2266,7 +2266,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 **F166 · Testes ponta a ponta do épico 9**
 - dep: F165
 - modelo: opus
-- arquivos: `e2e/epic-9/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- arquivos: `e2e/epic-9/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, e (D61, decidido pela global) `e2e/epic-7/support/simulation.ts`, só para um `stateApplier` opcional que aplica o estado no lote simulado, sem mudar o comportamento dos épicos 7 e 8
 - Fazer: **todos** os fluxos do épico 9 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - abrir a "Campanha de referência — orçamento", ver o bloco "Orçamento" (`cat-state`), a regra `estado - MÍN(pontos, estado)` e as saídas; nas propriedades, o estado "Orçamento da campanha", global, com o valor inicial de `campanha.campanhas`;
   - criar um bloco de Estado com um estado novo por chave (`cliente_id`, fixo 200,00); ver `estado` oferecido só na regra; escrever `estado_antes` na regra e ver o problema;
