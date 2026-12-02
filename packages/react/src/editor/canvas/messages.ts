@@ -11,6 +11,10 @@ export const BLOCK_KIND_LABELS: Readonly<Record<NewBlockKind, string>> = {
 export const SOURCE_TOOL_LABEL = 'Fonte';
 /** The toolbar button that includes a Fonte Múltiplo: the same dialog, opened in the Múltiplo mode (E8-19). */
 export const MULTIPLE_SOURCE_TOOL_LABEL = 'Fonte Múltiplo';
+/** The toolbar button that includes an Estado block (it asks for the state first, in "Novo bloco de Estado", E9-24). */
+export const STATE_TOOL_LABEL = 'Estado';
+/** Why Agrupar and "Mover para o grupo…" are disabled with an Estado block among the chosen ones (E9-24, D60). */
+export const STATE_OUTSIDE_GROUPS_REASON = 'O bloco de Estado só vale fora dos grupos.';
 
 /** The dialog of the Fonte button. */
 export const NEW_SOURCE_TITLE = 'Incluir bloco Fonte';
@@ -33,13 +37,13 @@ const SOURCE_KIND_LABELS: Readonly<Record<Extract<Block, { type: 'source' }>['mo
 
 /**
  * The block type beside its name (11px, tertiary): "Cálculo", "Tabela de Decisão", "Fonte Linear", "Fonte Múltiplo",
- * "Fonte Filtro".
+ * "Fonte Filtro", "Estado".
  */
 export function blockKindLabel(block: Block): string {
   if (block.type === 'source') return SOURCE_KIND_LABELS[block.mode];
+  if (block.type === 'state') return STATE_TOOL_LABEL;
   return BLOCK_KIND_LABELS[block.type];
 }
-
 
 /** "1 problema", "3 problemas". */
 export function problemsText(count: number): string {

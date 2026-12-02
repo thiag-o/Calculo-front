@@ -14,7 +14,7 @@ import {
 import '@xyflow/react/dist/base.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Button, EmptyState, type MenuItem } from '../../design-system';
-import { READ_ONLY_REASON, WORKFLOW_ITEM, sameItem, useDraftEditor, type EditorItem } from '../draft';
+import { READ_ONLY_REASON, WORKFLOW_ITEM, sameItem, useDraftEditor, type EditorItem, type WorkflowDefinition } from '../draft';
 import {
   COLLAPSE_ACTION,
   EXPAND_ACTION,
@@ -52,13 +52,22 @@ import { usePanelWidths } from '../layout';
 import { useProblemCounts } from '../problems';
 import { BATCH_SOURCE_PATH, isBatchSourceCode } from '../sources/batch-source';
 import { withNewSourceSetup, type NewSourceSetup, type SourceMode } from '../sources';
+import { NewStateBlockDialog, type StateNode } from '../states';
 import { addBlock, freePosition, moveBlocks, newBlock, newSourceBlock, type Position } from './blocks';
 import { useBlockRemoval } from './BlockRemoval';
 import { useAnnouncement } from './announcement';
 import { keep, useStableList, type KeptObjects } from './keptObjects';
 import { INPUTS_ID, OUTPUT_ID, canvasGraph, type Block, type CanvasGraph, type NewBlockKind } from './graph';
 import { BlocksIcon, FitIcon, ZoomInIcon, ZoomOutIcon } from './icons';
-import { BLOCK_KEYS_HELP, BLOCK_KEYS_HELP_READ_ONLY, blockAddedText, blockLabel, linkLabel, movedText } from './messages';
+import {
+  BLOCK_KEYS_HELP,
+  BLOCK_KEYS_HELP_READ_ONLY,
+  STATE_OUTSIDE_GROUPS_REASON,
+  blockAddedText,
+  blockLabel,
+  linkLabel,
+  movedText,
+} from './messages';
 import { NODE_TYPES, type CanvasNode } from './nodes';
 import { NewSourceDialog } from './NewSourceDialog';
 import { FIT_MIN_ZOOM, FIT_VIEW, MIN_ZOOM, fitViewport } from './fitView';
@@ -97,7 +106,7 @@ export interface WorkflowCanvasProps {
 }
 
 /**
- * The workflow canvas (React Flow; estilos.md §8, §11 and §15): the Calculation, Decision Table and Fonte blocks and the
+ * The workflow canvas (React Flow; estilos.md §8, §11 and §15): the Calculation, Decision Table, Fonte and Estado blocks and the
  * groups (E5-19), with groups inside groups, the Entradas and Saída bars and the links derived from the analysis
  * (`symbols`, `dependencies` and the `groups` of the analysis, never drawn by hand); the floating toolbar that includes
  * blocks and groups them; the zoom and, from 1281px of module width up, the minimap.
@@ -141,6 +150,19 @@ function focusProperties(from: HTMLElement | null) {
     'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
   );
   target?.focus();
+}
+
+/**
+ * Why the nodes `ids` cannot go into a group: an Estado block among them only holds in the root group (E9-24, D60). The
+ * analysis still says `state_outside_root` for a definition that comes from the API with one inside a group.
+ */
+function stateInGroupReason(definition: WorkflowDefinition, ids: readonly string[]): string | null {
+  return ids.some((id) => findNode(definition, id)?.type === 'state') ? STATE_OUTSIDE_GROUPS_REASON : null;
+}
+
+/** Why Agrupar is disabled for `ids`: an Estado block among them, or the reasons of the groups. */
+function groupingReason(definition: WorkflowDefinition, ids: readonly string[]): string | null {
+  return stateInGroupReason(definition, ids) ?? groupReason(definition, ids);
 }
 
 type CanvasGraphInput = Parameters<typeof canvasGraph>;
@@ -208,10 +230,12 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(NO_PICK);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
-  // The "Fonte" button asks for the dataset first, in a dialog.
   // The Fonte dialog, open in the mode of the tool that opened it (Fonte: Linear; Fonte Múltiplo: Múltiplo).
   const [addingSource, setAddingSource] = useState<SourceMode | null>(null);
-  const sourceButton = useRef<HTMLElement | null>(null);
+  // The toolbar button that opened a dialog (Fonte, Fonte Múltiplo, Estado): the focus goes back to it.
+  const toolButton = useRef<HTMLElement | null>(null);
+  // The "Estado" button asks for the state first, in "Novo bloco de Estado" (E9-24), with the center of the view then.
+  const [addingState, setAddingState] = useState<Position | null>(null);
   // The selection came from the canvas itself (no need to bring the block into view).
   const selectedHere = useRef(false);
   const lasso = useRef<Set<string> | null>(null);
@@ -572,6 +596,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     (ids: readonly string[]) => {
       let made: GroupNode | null = null;
       change((current) => {
+        if (stateInGroupReason(current, ids)) return current;
         const grouped = groupNodes(current, ids, latest.current.dependencies);
         if (!grouped) return current;
         made = grouped.group;
@@ -613,7 +638,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     const node = findNode(definition, id);
     const target = findGroup(definition, groupId);
     setMoving(null);
-    if (!node || !target) return;
+    if (!node || !target || node.type === 'state') return;
     change((current) => moveToGroup(current, id, groupId));
     setAnnouncement(movedToGroupText(node.name || id, target.name || groupId));
   };
@@ -632,12 +657,12 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         const { collapsed } = entry.node;
         items.push({ label: collapsed ? EXPAND_ACTION : COLLAPSE_ACTION, onSelect: () => toggleCollapsed(id, !collapsed) });
       }
-      items.push({ label: GROUP_ACTION, onSelect: () => groupThese(ids), disabledReason: groupReason(current, ids) ?? undefined });
+      items.push({ label: GROUP_ACTION, onSelect: () => groupThese(ids), disabledReason: groupingReason(current, ids) ?? undefined });
       if (isGroup(entry.node)) items.push({ label: UNGROUP_ACTION, onSelect: () => ungroupThis(id) });
       items.push({
         label: MOVE_TO_GROUP_ACTION,
         onSelect: () => setMoving(id),
-        disabledReason: moveTargets(current, id).length > 0 ? undefined : NO_TARGET_GROUP_REASON,
+        disabledReason: stateInGroupReason(current, [id]) ?? (moveTargets(current, id).length > 0 ? undefined : NO_TARGET_GROUP_REASON),
       });
       items.push({ label: TAKE_OUT_OF_GROUP_ACTION, onSelect: () => takeOut(id), disabledReason: entry.parent ? undefined : NOT_IN_GROUP_REASON });
       return items;
@@ -710,9 +735,14 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     }
   };
 
-  const addAtCenter = (kind: NewBlockKind) => {
+  /** The center of the visible area, in the canvas coordinates: where a new block goes. */
+  const viewCenter = (): Position => {
     const box = frame.current?.getBoundingClientRect();
-    const center = flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
+    return flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
+  };
+
+  const addAtCenter = (kind: NewBlockKind) => {
+    const center = viewCenter();
     let added: Block | null = null;
     // The id, the output name and the place come from the latest definition (two includes faster than the screen
     // still get different names and places).
@@ -727,10 +757,27 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     setAnnouncement(blockAddedText(block.name));
   };
 
+  /**
+   * The state is chosen in "Novo bloco de Estado": the block the dialog made goes at the end of the root group (where it
+   * is valid, E9-24), at a free place near the center the view had when the button was pressed.
+   */
+  const addState = (block: StateNode, center: Position) => {
+    let added: StateNode | null = null;
+    change((current) => {
+      const placed: StateNode = { ...block, position: freePosition(current, center) };
+      added = placed;
+      return addBlock(current, placed);
+    });
+    setAddingState(null);
+    const done = added as StateNode | null;
+    if (!done) return;
+    choose({ type: 'node', id: done.id });
+    setAnnouncement(blockAddedText(done.name));
+  };
+
   /** The dataset is chosen in the "Fonte" dialog: the block is included over its variables, at the center of the view. */
   const addSource = (datasetId: string, variables: readonly { id: string; name: string }[], setup: NewSourceSetup) => {
-    const box = frame.current?.getBoundingClientRect();
-    const center = flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
+    const center = viewCenter();
     let added: Block | null = null;
     change((current) => {
       const linear = newSourceBlock(current, datasetId, variables, freePosition(current, center));
@@ -847,12 +894,16 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
               <CanvasToolbar
                 onAdd={addAtCenter}
                 onAddSource={(mode) => {
-                  sourceButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  toolButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
                   setAddingSource(mode);
+                }}
+                onAddState={() => {
+                  toolButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  setAddingState(viewCenter());
                 }}
                 compact={compact}
                 onGroup={() => groupThese(toGroup)}
-                groupReason={groupReason(definition, toGroup) ?? undefined}
+                groupReason={groupingReason(definition, toGroup) ?? undefined}
               />
             </Panel>
           )}
@@ -866,7 +917,15 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
             initialMode={addingSource}
             onCreate={(dataset, variables, setup) => addSource(dataset.id, variables, setup)}
             onClose={() => setAddingSource(null)}
-            focusOnClose={() => sourceButton.current ?? frame.current}
+            focusOnClose={() => toolButton.current ?? frame.current}
+          />
+        ) : null}
+        {addingState !== null && !readOnly ? (
+          <NewStateBlockDialog
+            position={addingState}
+            onCreate={(block) => addState(block, addingState)}
+            onClose={() => setAddingState(null)}
+            focusOnClose={() => toolButton.current ?? frame.current}
           />
         ) : null}
         {movingNode ? (

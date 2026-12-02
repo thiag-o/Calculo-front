@@ -90,6 +90,10 @@
   background-color: var(--fc-cat-multi);
 }
 
+.fc-layers-category[data-kind='state'] {
+  background-color: var(--fc-cat-state);
+}
+
 .fc-layers-category[data-kind='group'] {
   background-color: var(--fc-cat-group);
 }

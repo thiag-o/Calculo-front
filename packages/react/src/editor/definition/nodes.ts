@@ -3,7 +3,7 @@
 // and no state; a function that changes the definition belongs to the sub-vertical that owns that edit.
 import type { WorkflowDefinition } from '../draft';
 
-/** Any node of the definition, at any depth: a Calculation, a Decision Table, a Fonte or a group. */
+/** Any node of the definition, at any depth: a Calculation, a Decision Table, a Fonte, an Estado block or a group. */
 export type DefinitionNode = WorkflowDefinition['root']['nodes'][number];
 export type GroupNode = Extract<DefinitionNode, { type: 'group' }>;
 
@@ -15,8 +15,9 @@ export interface NodePlace {
 }
 
 /**
- * The names a node produces: a Calculation's output, a Decision Table's results, a linear Fonte's outputs, a group's Output.
- * A Fonte Múltiplo's list and fields are in `nodeVariableNames`.
+ * The names a node produces: a Calculation's output, a Decision Table's results, a linear Fonte's outputs, an Estado block's
+ * outputs (E9-24; Contratos, `StateNode`), a group's Output. A Fonte Múltiplo's list and fields are in `nodeVariableNames`.
+ * The names of the value of a state (`estado`, `estado_antes`, `estado_depois`) are not variables: they never count.
  */
 export function producedNames(node: DefinitionNode): string[] {
   switch (node.type) {
@@ -29,8 +30,7 @@ export function producedNames(node: DefinitionNode): string[] {
     case 'group':
       return [...node.outputs];
     case 'state':
-      // The Estado block's names are not read yet (F158 and F159).
-      return [];
+      return node.outputs.map((output) => output.name);
   }
 }
 
@@ -60,7 +60,7 @@ export function nodeVariableNames(node: DefinitionNode): string[] {
 
 /**
  * Each name that is a variable of the workflow (E4-10), once per use: inputs, list fields, the batch source and what each
- * Calculation, Decision Table and Fonte produces (a Múltiplo's list and fields too), in groups too. A group's Output
+ * Calculation, Decision Table, Fonte and Estado block produces (a Múltiplo's list and fields too), in groups too. A group's Output
  * repeats names declared inside it, so it adds nothing.
  */
 export function declaredVariableNames(definition: WorkflowDefinition): string[] {

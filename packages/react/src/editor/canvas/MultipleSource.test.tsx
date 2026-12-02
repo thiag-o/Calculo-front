@@ -128,6 +128,7 @@ describe('bloco Fonte Múltiplo no canvas', () => {
       'Tabela de Decisão',
       'Fonte',
       'Fonte Múltiplo',
+      'Estado',
     ]);
     const tool = within(toolbar).getByRole('button', { name: 'Fonte Múltiplo' });
     expect(tool.querySelector('.fc-canvas-category')).toHaveAttribute('data-kind', 'multiple');

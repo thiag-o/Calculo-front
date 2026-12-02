@@ -18,7 +18,7 @@ export interface RunValue {
 
 /** What a node of the canvas shows after the last run. */
 export interface NodeRunView {
-  /** The node of the trace: a Calculation, a Decision Table, a Fonte or a group. */
+  /** The node of the trace: a Calculation, a Decision Table, a Fonte, an Estado block or a group. */
   kind: TraceNode['type'];
   status: NodeRunStatus;
   /** A block: its outputs. A group: its Output. */
@@ -29,6 +29,8 @@ export interface NodeRunView {
   rowsFound?: number;
   /** A Fonte Múltiplo that ran: how many items its list has, shown in place of the values (E8-19). */
   itemsCount?: number;
+  /** An Estado block: the value of the state before and after the record, "1.000,00 → 976,66", in place of the values (E9-24). */
+  stateChange?: string;
   /** The failure of the block, in pt-BR (from the trace). */
   error: string | null;
 }
@@ -58,6 +60,14 @@ export function runViews(run: LastUnitRun): RunViews {
       if (node.type === 'source' && ran) {
         if (node.mode === 'multiple' && node.items_count !== null) view.itemsCount = node.items_count;
         else view.rowsFound = node.rows_found;
+      }
+      if (node.type === 'state') {
+        // The numbers come from the API, never recalculated (E4-24), with the type of the state the analysis gives.
+        view.values = [];
+        if (node.state !== null) {
+          const type = run.symbols.find((symbol) => symbol.origin === 'state_value' && symbol.node_id === node.node_id)?.type;
+          view.stateChange = `${formatValue(node.state.before, type)} → ${formatValue(node.state.after, type)}`;
+        }
       }
       nodes.set(node.node_id, view);
     }

@@ -8,9 +8,6 @@ import { useProblemCounts, type ProblemCounts } from '../problems';
 import { AlertIcon, ChevronDownIcon, ChevronRightIcon } from './icons';
 import './layers.css';
 
-/** The nodes the layers draw: every type but the Estado block. */
-type DrawnNode = Exclude<DefinitionNode, { type: 'state' }>;
-
 type RowKind =
   | 'inputs'
   | 'input'
@@ -20,6 +17,7 @@ type RowKind =
   | 'source'
   | 'multiple'
   | 'list-field'
+  | 'state'
   | 'group'
   | 'output'
   | 'output-field';
@@ -50,6 +48,7 @@ const KIND_TEXT: Partial<Record<RowKind, string>> = {
   source: 'Fonte',
   multiple: 'Fonte Múltiplo',
   'list-field': 'campo da lista',
+  state: 'Estado',
   group: 'Grupo',
 };
 
@@ -58,18 +57,13 @@ function hasSquare(row: Row): boolean {
   return row.own || row.kind === 'list-field';
 }
 
-/** The kind of a node's row: a Fonte Múltiplo has its own category (`cat-multi`, E8-19). */
-function nodeKind(node: DrawnNode): RowKind {
+/** The kind of a node's row: a Fonte Múltiplo has its own category (`cat-multi`, E8-19); an Estado block, `cat-state` (E9-24). */
+function nodeKind(node: DefinitionNode): RowKind {
   return node.type === 'source' && node.mode === 'multiple' ? 'multiple' : node.type;
 }
 
 function problemsText(count: number): string {
   return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
-}
-
-/** The nodes the layers draw: every type but the Estado block, which gets its row with the canvas (F159). */
-function isKnownNode(node: DefinitionNode): node is DrawnNode {
-  return node.type !== 'state';
 }
 
 /**
@@ -80,7 +74,7 @@ function isKnownNode(node: DefinitionNode): node is DrawnNode {
 function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] {
   const rows: Row[] = [];
   const { inputs, nodes, output, batch_source: batchSource } = definition.root;
-  const top = 2 + nodes.filter(isKnownNode).length;
+  const top = 2 + nodes.length;
   const inputsItem: EditorItem = { type: 'inputs' };
   const outputItem: EditorItem = { type: 'output' };
 
@@ -146,9 +140,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
       );
     }
   });
-  // The Estado block has no row yet (F159): the layers only know the other types.
-  const addNodes = (all: readonly DefinitionNode[], level: number, parent: string | null) => {
-    const list = all.filter(isKnownNode);
+  const addNodes = (list: readonly DefinitionNode[], level: number, parent: string | null) => {
     list.forEach((node, index) => {
       const key = `node:${node.id}`;
       const inside = isGroup(node) ? node.nodes : [];

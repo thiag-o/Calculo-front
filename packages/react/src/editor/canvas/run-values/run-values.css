@@ -77,6 +77,16 @@
   margin-left: auto;
 }
 
+/* The state of an Estado block, before → after (E9-24): in place of the values, the numbers aligned. */
+.fc-run-state {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--fc-text);
+}
+
 .fc-run-error {
   margin: 0;
   color: var(--fc-danger-text);

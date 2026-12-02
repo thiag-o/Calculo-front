@@ -270,6 +270,95 @@ export function multipleDraft(): Schemas['Draft'] {
   };
 }
 
+/** The global state "Orçamento da campanha" (decimal, 2 places) of the contract (`StateDefinitionList`). */
+export const BUDGET_STATE: Schemas['StateDefinition'] = {
+  id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a01',
+  name: 'Orçamento da campanha',
+  description: null,
+  value_type: 'decimal',
+  scale: 2,
+  key: [],
+  initial_value: { kind: 'fixed', value: '1000.00' },
+  workflow: { id: WORKFLOW_ID, name: 'Pontuação' },
+  created_by: BRUNO,
+  created_at: '2026-11-27T13:00:00Z',
+  updated_at: '2026-11-27T13:00:00Z',
+};
+
+/** "Orçamento", an Estado block over `BUDGET_STATE`: the rule `estado - MÍN(pontos, estado)` and two outputs. */
+export function budgetBlock(): Extract<WorkflowDefinition['root']['nodes'][number], { type: 'state' }> {
+  return {
+    id: 'orcamento',
+    type: 'state',
+    name: 'Orçamento',
+    description: null,
+    position: { x: 480, y: 0 },
+    state_id: BUDGET_STATE.id,
+    key: [],
+    update: 'estado - MÍN(pontos, estado)',
+    outputs: [
+      { name: 'pontos_concedidos', type: 'decimal', scale: 2, expression: 'estado_antes - estado_depois' },
+      { name: 'orcamento_restante', type: 'decimal', scale: 2, expression: 'estado_depois' },
+    ],
+    rounding_mode: null,
+  };
+}
+
+/**
+ * The example with "Orçamento" (an Estado block that reads `pontos`) and the Calculation "Pontos finais", which reads its
+ * output `pontos_concedidos`. The analysis also gives the names of the value of the state (`state_value`).
+ */
+export function stateDraft(): Schemas['Draft'] {
+  const base = exampleDraft();
+  const symbol = (name: string, origin: Schemas['SymbolOrigin'], node: string, scope: Schemas['Symbol']['scope'] = null): Schemas['Symbol'] => ({
+    name,
+    type: 'decimal',
+    scale: 2,
+    cardinality: 'linear',
+    list: null,
+    origin,
+    node_id: node,
+    group_id: null,
+    scope,
+  });
+  return {
+    ...base,
+    definition: {
+      ...base.definition,
+      root: {
+        ...base.definition.root,
+        nodes: [
+          ...base.definition.root.nodes,
+          budgetBlock(),
+          {
+            id: 'calc_final',
+            type: 'calculation',
+            name: 'Pontos finais',
+            description: null,
+            position: { x: 720, y: 0 },
+            expression: 'pontos_concedidos',
+            output: { name: 'pontos_finais', type: 'decimal', scale: 2 },
+            rounding_mode: null,
+            error_policy: null,
+            default_value: null,
+          },
+        ],
+      },
+    },
+    symbols: [
+      ...base.symbols,
+      symbol('pontos_concedidos', 'state', 'orcamento'),
+      symbol('orcamento_restante', 'state', 'orcamento'),
+      symbol('estado', 'state_value', 'orcamento', 'update'),
+      symbol('estado_antes', 'state_value', 'orcamento', 'outputs'),
+      symbol('estado_depois', 'state_value', 'orcamento', 'outputs'),
+      symbol('pontos_finais', 'calculation', 'calc_final'),
+    ],
+    dependencies: [...base.dependencies, { node_id: 'orcamento', reads: ['pontos'] }, { node_id: 'calc_final', reads: ['pontos_concedidos'] }],
+    order: [...base.order, 'orcamento', 'calc_final'],
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }

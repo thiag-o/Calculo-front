@@ -1,6 +1,6 @@
 // The values of the last "Calcular" drawn on the canvas (E5-21; estilos.md §8, "Debug"): under the name of each block, the
 // status (dot + word) and the values in mono-12, the rule of a Decision Table highlighted, the lines a Fonte found (the
-// items of a Fonte Múltiplo, "2 itens") and the failure; in a group, the status in the header and, collapsed, the value of each Output; and the banner with "Limpar".
+// items of a Fonte Múltiplo, "2 itens"), the state before and after of an Estado block ("1.000,00 → 976,66") and the failure; in a group, the status in the header and, collapsed, the value of each Output; and the banner with "Limpar".
 import type { ReactNode } from 'react';
 import { Button, Status, textClasses } from '../../../design-system';
 import type { GroupBoxData } from '../../groups';
@@ -50,6 +50,11 @@ export function BlockRunValues({ name, run }: { name: string; run: NodeRunView }
           <span className={`fc-run-note ${textClasses({ variant: 'label-12', emphasis: 'secondary' })}`}>{itemsCountText(run.itemsCount)}</span>
         ) : null}
       </div>
+      {run.stateChange !== undefined ? (
+        <p className={`fc-run-state ${textClasses({ variant: 'mono-12' })}`} title={run.stateChange}>
+          {run.stateChange}
+        </p>
+      ) : null}
       {run.values.length > 0 ? (
         <ul className="fc-run-values" aria-label={runValuesLabel(name)}>
           {run.values.map((value) => (

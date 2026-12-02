@@ -17,21 +17,27 @@ import {
 
 export { BLOCK_WIDTH };
 
-/** The blocks the canvas draws as a box with ports: Calculation, Decision Table and Fonte. */
-export type Block = Extract<DefinitionNode, { type: 'calculation' | 'decision_table' | 'source' }>;
+/** The blocks the canvas draws as a box with ports: Calculation, Decision Table, Fonte and Estado. */
+export type Block = Extract<DefinitionNode, { type: 'calculation' | 'decision_table' | 'source' | 'state' }>;
 
 /** Whether a definition node is a block (not a group). */
 export function isBlock(node: DefinitionNode): node is Block {
-  return node.type === 'calculation' || node.type === 'decision_table' || node.type === 'source';
+  return node.type !== 'group';
 }
 export type BlockKind = Block['type'];
-/** The category of a block (its square, estilos §2.4): a Fonte Múltiplo has its own (`cat-multi`). */
+/**
+ * The category of a block (its square, estilos §2.4): a Fonte Múltiplo has its own (`cat-multi`); an Estado block, its
+ * type (`cat-state`, E9-24).
+ */
 export function blockCategory(block: Block): Block['type'] | 'multiple' {
   return block.type === 'source' && block.mode === 'multiple' ? 'multiple' : block.type;
 }
 
-/** The blocks the toolbar includes. A Fonte needs a dataset, chosen in its properties. */
-export type NewBlockKind = Exclude<BlockKind, 'source'>;
+/**
+ * The blocks the toolbar includes empty. A Fonte needs a dataset and an Estado block a state, each chosen in its dialog
+ * first.
+ */
+export type NewBlockKind = Exclude<BlockKind, 'source' | 'state'>;
 type DeclaredInput = WorkflowDefinition['root']['inputs'][number];
 type DataType = NonNullable<DraftSymbol['type']>;
 
@@ -71,7 +77,7 @@ export interface BlockView {
   reads: Port[];
   /**
    * What the block produces: the output of a Calculation, the result columns of a Decision Table, a Fonte Linear's outputs;
-   * a Fonte Múltiplo's list (`pontuacoes[]`) and the fields of the list (`valor_compra[]`).
+   * a Fonte Múltiplo's list (`pontuacoes[]`) and the fields of the list (`valor_compra[]`); an Estado block's outputs.
    */
   outputs: Port[];
 }
@@ -171,6 +177,10 @@ function blockOutputs(block: Block, byName: ReadonlyMap<string, DraftSymbol>): P
   if (block.type === 'decision_table') {
     return block.results.map((result) => ({ handle: outputHandle(result.name), label: result.name, type: typeCode(result.type, result.scale) }));
   }
+  if (block.type === 'state') {
+    // Each output declares its type, as a Calculation's (E9-24).
+    return block.outputs.map((output) => ({ handle: outputHandle(output.name), label: output.name, type: typeCode(output.type, output.scale) }));
+  }
   if (block.mode === 'multiple') {
     // The list and its fields always show `[]` (as in the formula, design §8), before the analysis sees them too.
     const list: Port = { handle: outputHandle(block.list_name), label: `${block.list_name}[]`, type: LIST_TYPE };
@@ -216,10 +226,19 @@ function batchSourceRows(source: NonNullable<WorkflowDefinition['root']['batch_s
   });
 }
 
+/**
+ * Whether a symbol is a variable of the workflow. The names of the value of a state (`origin` `state_value`: `estado`,
+ * `estado_antes`, `estado_depois`) only exist inside the formulas of their Estado block: outside it, the same name is a
+ * common variable (E9-3), so they never name a port, a link nor what a block gives out.
+ */
+function isVariable(symbol: DraftSymbol): boolean {
+  return symbol.origin !== 'state_value';
+}
+
 /** The first symbol of each name (a repeated name is already a problem; the first one wins, as in the analysis). */
 function symbolsByName(symbols: readonly DraftSymbol[]): Map<string, DraftSymbol> {
   const byName = new Map<string, DraftSymbol>();
-  for (const symbol of symbols) if (!byName.has(symbol.name)) byName.set(symbol.name, symbol);
+  for (const symbol of symbols) if (isVariable(symbol) && !byName.has(symbol.name)) byName.set(symbol.name, symbol);
   return byName;
 }
 
@@ -457,8 +476,9 @@ export function canvasGraph(
 
 /**
  * How many other nodes read what the node produces (the count of the Delete confirmation), by the `dependencies`. The
- * names produced are those of the current definition (a group's Output; a Fonte Múltiplo's list and fields) and, while an analysis is on the way, those the
- * `symbols` still give to the node. The nodes inside a group being removed go with it and do not count.
+ * names produced are those of the current definition (a group's Output; a Fonte Múltiplo's list and fields; an Estado
+ * block's outputs) and, while an analysis is on the way, those the `symbols` still give to the node (never the names of the
+ * value of a state, which nobody outside the block reads). The nodes inside a group being removed go with it and do not count.
  */
 export function readersOf(
   blockId: string,
@@ -469,7 +489,7 @@ export function readersOf(
   const entries = treeEntries(definition);
   const entry = findEntry(definition, blockId);
   const names = new Set<string>(entry ? nodeVariableNames(entry.node) : []);
-  for (const symbol of symbols) if (symbol.node_id === blockId) names.add(symbol.name);
+  for (const symbol of symbols) if (symbol.node_id === blockId && isVariable(symbol)) names.add(symbol.name);
   const present = new Set(entries.map((candidate) => candidate.node.id));
   const removed = new Set<string>([blockId]);
   if (entry && isGroup(entry.node)) for (const inner of entries) if (inner.path.startsWith(`${entry.path}.`)) removed.add(inner.node.id);

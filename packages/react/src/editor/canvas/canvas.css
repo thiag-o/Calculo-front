@@ -105,6 +105,10 @@
   background-color: var(--fc-cat-multi);
 }
 
+.fc-canvas-category[data-kind='state'] {
+  background-color: var(--fc-cat-state);
+}
+
 .fc-canvas-category[data-kind='group'] {
   background-color: var(--fc-cat-group);
 }
