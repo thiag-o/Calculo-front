@@ -2298,11 +2298,13 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 **F167 · Manutenção: acabamentos agrupados do épico 9 (achados médios e baixos)**
 - dep: F165
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), `e2e/epic-6/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só os comentários da versão), `packages/react/src/editor/preview/` e `packages/react/src/editor/unit-run/` (só os itens da F160)
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), `e2e/epic-6/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só os comentários da versão), `packages/react/src/editor/preview/` e `packages/react/src/editor/unit-run/` (só os itens da F160), `packages/react/src/formula/FormulaEditor.state.test.tsx` (item da F157) e `packages/react/src/states/statement/`, `states/detail/StateValues.tsx` e `states/list/StateList.tsx` (itens da F162)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F156 a F166, um item por achado, com a tarefa de origem entre parênteses.
   - (D125 do back, épico 8) no exemplo `UnitRunIgnoredNoItems` de `e2e/support/contract.ts`, os `values` do aviso `no_items` do registro passam a `{ items_count: '0' }`, como o contrato corrigido pela B207.
   - (F156) comentários velhos em `e2e/epic-6/support/simulation.ts` (perto da linha 831) e `e2e/epic-7/support/simulation.ts` (perto da linha 1486): dizem "1 to 4 read as 5", mas o código aceita da v1 à v6; o texto passa a dizer isso.
   - (revisão da F160) na linha do Estado do Calcular, o nome do estado não aparece repetido; num nó de Estado com erro, a nota "O Calcular não altera o estado" não aparece (ela só vale quando o nó foi aplicado na simulação).
+  - (revisão da F157) `formula/FormulaEditor.state.test.tsx`: troque o `parentElement!.querySelectorAll('.fc-formula-problem')` por consultas do Testing Library (regra `.claude/rules/testes.md`), e teste o sublinhado de `state_symbol_shadows_variable` também no campo simples, não só no Monaco.
+  - (revisão da F162, acessibilidade) o foco não se perde ao limpar os filtros (`states/statement/Statement.tsx`, `states/detail/StateValues.tsx`, `states/list/StateList.tsx`: vai para o primeiro filtro); a mudança de filtro é anunciada por uma região de status (`role="status"`, com o total de linhas); o filtro por chave incompleta não é ignorado calado (`states/statement/KeyFilter.tsx`: diz "Preencha todas as partes da chave para filtrar").
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F168 · Portão do épico 9**
