@@ -57,6 +57,10 @@
   background-color: var(--fc-cat-output);
 }
 
+.fc-properties-square-state {
+  background-color: var(--fc-cat-state);
+}
+
 /* Ids and variable names: mono-13. */
 .fc-properties-id,
 .fc-properties-code {

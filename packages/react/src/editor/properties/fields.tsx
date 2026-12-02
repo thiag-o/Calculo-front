@@ -30,7 +30,7 @@ export function useFieldsState(): PropertiesContextValue {
   return useContext(PropertiesContext);
 }
 
-export type PropertiesCategory = 'calc' | 'decision' | 'output' | 'source';
+export type PropertiesCategory = 'calc' | 'decision' | 'output' | 'source' | 'state';
 
 export interface PropertiesFrameProps {
   /** A noun: "Cálculo", "Entradas", "Saída", "Workflow". */

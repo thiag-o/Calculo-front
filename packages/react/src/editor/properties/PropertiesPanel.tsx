@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDraftEditor } from '../draft';
 import { CalculationProperties } from './CalculationProperties';
-import { locateNode, type DecisionTableNode, type GroupNode, type SourceBlockNode } from './definition';
+import { locateNode, type DecisionTableNode, type GroupNode, type SourceBlockNode, type StateBlockNode } from './definition';
 import { InputsProperties } from './InputsProperties';
 import { OutputProperties } from './OutputProperties';
 import { WorkflowProperties, type WorkflowPropertiesProps } from './workflow';
@@ -13,6 +13,8 @@ export interface PropertiesPanelProps extends WorkflowPropertiesProps {
   sourceBlock?: (node: SourceBlockNode) => ReactNode;
   /** The properties of a group (F65). Without it, a selected group shows nothing. */
   group?: (node: GroupNode) => ReactNode;
+  /** The properties of an Estado block (E9-22, F158). Without it, a selected Estado block shows nothing. */
+  stateBlock?: (node: StateBlockNode) => ReactNode;
   /**
    * The properties of the batch source, for the Fonte do lote bar (it takes the place of the Entradas bar, E5-17). Without
    * it, the bar shows the declared inputs form, which is empty.
@@ -22,10 +24,10 @@ export interface PropertiesPanelProps extends WorkflowPropertiesProps {
 
 /**
  * The Propriedades panel: the form of the selected item, wherever the node is (also inside groups). Nothing selected shows
- * the workflow settings; the inputs, the output, each Calculation, Decision Table, Fonte and group have their own form.
+ * the workflow settings; the inputs, the output, each Calculation, Decision Table, Fonte, Estado and group have their own form.
  * With a batch source, the Entradas item is the Fonte do lote bar and shows its properties.
  */
-export function PropertiesPanel({ decisionTable, sourceBlock, group, batchSource, renderFilters }: PropertiesPanelProps) {
+export function PropertiesPanel({ decisionTable, sourceBlock, group, stateBlock, batchSource, renderFilters }: PropertiesPanelProps) {
   const { definition, selection } = useDraftEditor();
   const { item } = selection;
   if (item.type === 'inputs') {
@@ -39,6 +41,7 @@ export function PropertiesPanel({ decisionTable, sourceBlock, group, batchSource
     if (node?.type === 'decision_table') return <>{decisionTable?.(node) ?? null}</>;
     if (node?.type === 'source') return <>{sourceBlock?.(node) ?? null}</>;
     if (node?.type === 'group') return <>{group?.(node) ?? null}</>;
+    if (node?.type === 'state') return <>{stateBlock?.(node) ?? null}</>;
   }
   return <WorkflowProperties renderFilters={renderFilters} />;
 }

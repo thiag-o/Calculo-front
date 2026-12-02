@@ -1,0 +1,171 @@
+/*
+ * Editor › states (estilos.md §2.4, §3, §4, §7.2 and §7.7): the Estado block form and the "Novo bloco de Estado", "Novo
+ * estado" and "Editar estado" dialogs. Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-state-dialog {
+  width: min(560px, calc(100% - var(--fc-space-32)));
+}
+
+.fc-state-form,
+.fc-state-form-section,
+.fc-state-dataset,
+.fc-state-block-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-state-form {
+  gap: var(--fc-space-16);
+}
+
+/* The fields of the form, disabled together while saving: a fieldset without its own border or spacing. */
+.fc-state-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Type and places side by side. */
+.fc-state-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--fc-space-8);
+  align-items: start;
+}
+
+.fc-state-form-help,
+.fc-state-help {
+  margin: 0;
+}
+
+.fc-state-outputs-help {
+  margin-top: calc(-1 * var(--fc-space-4));
+}
+
+/* The type and the key of a state that exists: label/value pairs (estilos §7.6). */
+.fc-state-form-fixed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-state-pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--fc-space-8);
+  margin: 0;
+}
+
+.fc-state-pairs dt,
+.fc-state-pairs dd {
+  margin: 0;
+}
+
+.fc-state-pairs dd {
+  color: var(--fc-text);
+}
+
+.fc-state-mono-parts {
+  overflow-wrap: anywhere;
+}
+
+/* The parts of the key: name, type and "Remover parte" in one row. */
+.fc-state-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0 0 0 var(--fc-space-12);
+  border-left: 1px solid var(--fc-border);
+  list-style: none;
+}
+
+.fc-state-part {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  gap: var(--fc-space-8);
+  align-items: end;
+}
+
+.fc-state-part-remove {
+  margin-bottom: var(--fc-space-2);
+}
+
+.fc-state-number .fc-field-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-state-dataset-chosen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+}
+
+.fc-state-dataset-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-8);
+}
+
+.fc-state-filters {
+  gap: var(--fc-space-8);
+}
+
+.fc-state-block-shape {
+  margin: 0;
+}
+
+.fc-state-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-12);
+}
+
+/* "Abrir estado": a link (estilos §3: --fc-link, no underline, underlined on hover). */
+.fc-state-block-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fc-link);
+  font-family: var(--fc-font-sans);
+  cursor: pointer;
+  border-radius: 4px;
+  outline: 2px solid transparent;
+}
+
+.fc-state-block-link:hover {
+  text-decoration: underline;
+}
+
+.fc-state-block-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* A part of the key: `cliente_id ←` beside the variable it is linked to. */
+.fc-state-key-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--fc-space-8);
+  align-items: end;
+}
+
+.fc-state-key-part {
+  padding-bottom: var(--fc-space-6);
+  color: var(--fc-text);
+}
+
+.fc-state-key {
+  gap: var(--fc-space-8);
+}

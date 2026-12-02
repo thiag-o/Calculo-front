@@ -32,5 +32,12 @@ export {
   NAME_RULE_MESSAGE,
   NAME_TOOLTIP,
 } from './labels';
-export { NAME_PATTERN, withType } from './definition';
-export type { DecisionTableNode, DefinitionNode, GroupNode, SourceBlockNode } from './definition';
+export { NAME_PATTERN, NODE_NAME_MAX, DESCRIPTION_MAX, withType, replaceItem, removeItem } from './definition';
+export type { DecisionTableNode, DefinitionNode, GroupNode, SourceBlockNode, StateBlockNode } from './definition';
+
+// The pieces the Estado block form reuses (E9-22, F158): who is who in a list (ADR 0044), the messages of the names and of
+// the places, the accessible name of a repeated control, the problems of the items still on screen and the list icons.
+export { itemKey, indexOfItem } from './itemIdentity';
+export { SCALE_RULE_MESSAGE, DUPLICATE_VARIABLE_MESSAGE, duplicateWarning, scopedName } from './labels';
+export { isUnder, ofPresentItems } from './problemPaths';
+export { InfoIcon, PlusIcon, TrashIcon } from './icons';

@@ -16,6 +16,8 @@ export type DecisionTableNode = Schemas['DecisionTableNode'];
 export type WorkflowNode = CalculationNode | DecisionTableNode;
 export type { DefinitionNode, GroupNode } from '../definition';
 export type SourceBlockNode = Extract<DefinitionNode, { type: 'source' }>;
+/** The Estado block (E9-22). */
+export type StateBlockNode = Extract<DefinitionNode, { type: 'state' }>;
 export type OutputField = Schemas['OutputField'];
 export type NodeOutput = Schemas['NodeOutput'];
 
