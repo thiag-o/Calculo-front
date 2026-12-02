@@ -2315,9 +2315,22 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
   - (revisão da F162, acessibilidade) o foco não se perde ao limpar os filtros (`states/statement/Statement.tsx`, `states/detail/StateValues.tsx`, `states/list/StateList.tsx`: vai para o primeiro filtro); a mudança de filtro é anunciada por uma região de status (`role="status"`, com o total de linhas); o filtro por chave incompleta não é ignorado calado (`states/statement/KeyFilter.tsx`: diz "Preencha todas as partes da chave para filtrar").
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
+**F186 · Manutenção: médios da revisão da F163 (Ajustar valor)**
+- dep: F167
+- modelo: sonnet
+- arquivos: `packages/react/src/states/adjustment/`, `packages/react/src/states/detail/StateValues.tsx`, `packages/react/src/states/detail/StateDetail.tsx`, `packages/react/src/states/statement/Statement.tsx`
+- Fazer (revisão React da F163, decidido pela global em 2026-12-02; os itens não chegaram à F167):
+  1. fechar o modal durante o envio não perde o resultado: se o ajuste for gravado, o `onAdjusted` dispara e a linha nova fica destacada (`adjustment/AdjustValueDialog.tsx`);
+  2. a mensagem de erro do Motivo entra no `aria-describedby` do campo;
+  3. uma linha com `key` nula num estado por chave não abre o ajuste como se fosse o valor global (`detail/StateValues.tsx`): o botão fica desabilitado com o motivo;
+  4. data e data e hora são validadas de verdade (`2026-13-45` é recusada), não só pela regex (`adjustment/newValue.ts`);
+  5. o destaque da linha nova sai depois de um tempo ou na próxima navegação (`detail/StateDetail.tsx`, `statement/Statement.tsx`), com `prefers-reduced-motion` respeitado;
+  6. depois de um `409 state_locked`, o botão do modal fica desabilitado com o motivo até o usuário mudar algo ou fechar.
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build` verdes.
+
 **F168 · Portão do épico 9**
 - tipo: portao
-- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167, F185
+- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167, F185, F186
 - modelo: sonnet
 - Aceite: o mesmo da F152, com as telas do épico 9 provadas pelo `pnpm e2e:visual`.
 
