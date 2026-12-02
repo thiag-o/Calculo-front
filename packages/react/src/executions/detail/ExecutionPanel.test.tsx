@@ -482,6 +482,11 @@ describe('Painel da execução: gaveta do trace', () => {
 });
 
 describe('Painel da execução: Baixar CSV', () => {
+  beforeEach(() => {
+    // The delivered fixture expires on 2026-11-28; a fixed clock keeps it valid whatever the real date is.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-21T15:05:00Z') });
+  });
+
   const disabled: [string, Execution, string][] = [
     ['rodando', withId({ status: 'calculating' }), 'O CSV fica disponível quando a execução terminar'],
     ['na fila', withId({ status: 'pending' }), 'O CSV fica disponível quando a execução terminar'],
@@ -536,7 +541,7 @@ describe('Painel da execução: Baixar CSV', () => {
     const revokeObjectURL = vi.fn();
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => urls.shift()!), revokeObjectURL }));
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true, now: new Date('2026-11-21T15:05:00Z') });
     const { user } = renderPanel({}, { advanceTimers: vi.advanceTimersByTime });
 
     await user.click(await screen.findByRole('button', { name: 'Baixar CSV' }));
