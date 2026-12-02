@@ -1,6 +1,9 @@
 // The values of a state in an execution (E9-26). The contract sends them as text (`"1000.00"`, `"2026-02-01"`) or as a
-// boolean, without the type of the state, and executions never imports `states` (ADR 0081): the type is read from the shape.
-import type { Schemas } from '../../api';
+// boolean, without the type of the state, and executions never imports `states` (ADR 0081). The type comes from the state
+// itself (`useStateValueTypes`, its own read of `GET /v1/states/{id}`) or from the frozen definition; only when neither is
+// known (no `states.view`, or the state is gone) is it read from the shape of the value, as a last resort.
+import { useQueries } from '@tanstack/react-query';
+import { dataOrError, useApiClient, type Schemas } from '../../api';
 import { formatApiNumber, formatDate, formatDateTime } from '../../design-system';
 
 /** A count in the Brazilian pattern ("1.180"). */
@@ -17,7 +20,36 @@ const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
-/** The type a value looks like: a number, a date, a date and time, a boolean or, otherwise, a text. */
+/** The type of the value of a state: `scale` only in a `decimal`. */
+export interface StateValueType {
+  type: DataType;
+  scale: number | null;
+}
+
+/** How long the type of a state is kept: it never changes after the state is created (`value_type` and `scale` are fixed). */
+const STATE_TYPE_STALE_MS = 5 * 60 * 1000;
+
+/**
+ * The type of the value of each state, by its id (`GET /v1/states/{id}`, read by executions itself: it never imports
+ * `states`). Without `states.view`, or when the state is gone, the state has no entry and the caller falls back to the shape
+ * of the value; no error shows for that.
+ */
+export function useStateValueTypes(stateIds: readonly string[]): ReadonlyMap<string, StateValueType> {
+  const client = useApiClient();
+  const unique = [...new Set(stateIds)];
+  return useQueries({
+    queries: unique.map((id) => ({
+      queryKey: ['executions', 'state-value-type', id] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => dataOrError(client.GET('/v1/states/{id}', { params: { path: { id } }, signal })),
+      staleTime: STATE_TYPE_STALE_MS,
+      retry: false,
+    })),
+    combine: (results) =>
+      new Map(results.flatMap((result, index): [string, StateValueType][] => (result.data ? [[unique[index]!, { type: result.data.value_type, scale: result.data.scale }]] : []))),
+  });
+}
+
+/** The type a value looks like: a number, a date, a date and time, a boolean or, otherwise, a text. The last resort only. */
 export function stateScalarType(value: StateScalar): DataType {
   if (typeof value === 'boolean') return 'boolean';
   if (NUMBER.test(value)) return value.includes('.') ? 'decimal' : 'integer';

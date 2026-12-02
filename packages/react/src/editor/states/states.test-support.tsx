@@ -252,6 +252,8 @@ export interface Simulation {
   create?: (body: Schemas['NewState']) => Answer;
   /** The answer of `PUT /v1/states/{id}` (default: the state as changed). */
   updateState?: (id: string, body: Schemas['StateUpdate']) => Answer;
+  /** `GET /v1/datasets/{id}/variables` fails (the variables of the dataset never load). */
+  variablesFail?: boolean;
   /** The problems of each analysis. */
   analysis?: (definition: WorkflowDefinition) => Schemas['WorkflowProblem'][];
 }
@@ -265,7 +267,7 @@ function answer(result: Answer): Response | Promise<Response> {
 }
 
 /** The editor's API: the session, the states of the workflow, their creation and edit, the catalog and the draft. */
-export function simulateApi({ states = [ORCAMENTO, TETO], permissions = ['workflows.view', 'workflows.edit', 'states.view'], create, updateState, analysis }: Simulation = {}) {
+export function simulateApi({ states = [ORCAMENTO, TETO], permissions = ['workflows.view', 'workflows.edit', 'states.view'], create, updateState, analysis, variablesFail = false }: Simulation = {}) {
   const sent: { route: string; body: unknown }[] = [];
   let listed = states;
   const simulatedFetch = vi.fn(async (request: Request) => {
@@ -292,6 +294,7 @@ export function simulateApi({ states = [ORCAMENTO, TETO], permissions = ['workfl
     }
     if (route === 'GET /v1/datasets') return json({ items: DATASETS });
     const variables = /^GET \/v1\/datasets\/([^/]+)\/variables$/.exec(route);
+    if (variables && variablesFail) return problemResponse(500, 'internal_error', 'Erro.');
     if (variables) return json({ items: VARIABLES[variables[1]!] ?? [] });
     if (route.endsWith('/draft/analysis')) {
       return json({ problems: analysis?.(body.definition) ?? [], symbols: stateDraft().symbols, dependencies: [], order: [], groups: [] });

@@ -38,7 +38,7 @@ function summaryText(simulation: CascadeSimulation, type: State['value_type']): 
  * and the difference, with **Ajustar valor** already filled in (the proposed value and the reason "Correção pela simulação de
  * cascata de 27/11/2026.", editable, sent with `cascade_simulation_id` and the version of the `base`). Without a difference,
  * "O valor atual já é o da simulação.", with no action. When the state changed after the simulation (`stale`), the note and
- * **Simular de novo** in place of the adjustment.
+ * **Simular de novo** in place of the adjustment. A simulation that failed offers **Simular cascata**, the same one again.
  */
 export function CascadeResult({
   state,
@@ -55,18 +55,31 @@ export function CascadeResult({
   const type = state.value_type;
   const proposal = simulation.proposed_adjustment;
 
-  if (simulation.status === 'failed') {
-    return (
-      <Notice type="error" title="A simulação falhou">
-        {simulation.failure?.message ?? 'A simulação parou antes de terminar. Simule de novo.'}
-      </Notice>
-    );
-  }
-
   function simulateAgain() {
     again.mutate(
       { from_execution_id: simulation.from_execution.id, key: simulation.key, before_value: simulation.before_value },
       { onSuccess: (next) => onSimulated(next) },
+    );
+  }
+
+  if (simulation.status === 'failed') {
+    return (
+      <>
+        <Notice
+          type="error"
+          title="A simulação falhou"
+          actions={
+            canSimulate ? (
+              <Button size="small" loading={again.isPending} onClick={simulateAgain}>
+                Simular cascata
+              </Button>
+            ) : undefined
+          }
+        >
+          {simulation.failure?.message ?? 'A simulação parou antes de terminar. Simule de novo.'}
+        </Notice>
+        {again.isError ? <Notice type="error">{simulateErrorMessage(again.error)}</Notice> : null}
+      </>
     );
   }
 

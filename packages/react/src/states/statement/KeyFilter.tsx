@@ -1,4 +1,5 @@
-import { TextField } from '../../design-system';
+import { useId } from 'react';
+import { Text, TextField } from '../../design-system';
 import type { StateKeyPart } from '../api';
 
 export interface KeyFilterProps {
@@ -15,8 +16,10 @@ export interface KeyFilterProps {
  * uses the browser date picker. The filter applies once every part has a value.
  */
 export function KeyFilter({ parts, values, onChange, onSubmit }: KeyFilterProps) {
+  const hintId = useId();
+  const incomplete = isIncomplete(parts, values);
   return (
-    <div role="group" aria-label="Filtrar o extrato pela chave" className="fc-statement-key">
+    <div role="group" aria-label="Filtrar o extrato pela chave" aria-describedby={incomplete ? hintId : undefined} className="fc-statement-key">
       {parts.map((part) => (
         <TextField
           key={part.name}
@@ -32,8 +35,22 @@ export function KeyFilter({ parts, values, onChange, onSubmit }: KeyFilterProps)
           }}
         />
       ))}
+      {incomplete ? (
+        <Text as="p" variant="label-13" emphasis="secondary" id={hintId} className="fc-statement-key-hint">
+          {INCOMPLETE_KEY_HINT}
+        </Text>
+      ) : null}
     </div>
   );
+}
+
+/** Said while some parts of the key are typed and others are not: the filter waits for all of them. */
+export const INCOMPLETE_KEY_HINT = 'Preencha todas as partes da chave para filtrar.';
+
+/** Some part has text and some part has none: the filter by the key does not apply yet. */
+function isIncomplete(parts: readonly StateKeyPart[], values: Readonly<Record<string, string>>): boolean {
+  const filled = parts.filter((part) => (values[part.name] ?? '').trim() !== '').length;
+  return filled > 0 && filled < parts.length;
 }
 
 /** The key of the filter, with the parts in the order of the state; `undefined` while some part is empty. */

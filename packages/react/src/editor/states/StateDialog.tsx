@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../../api';
+import type { Variable } from '../../catalog';
 import { Button, Dialog, DialogClose, Notice, Select, Text, TextField, textClasses } from '../../design-system';
 import { useDraftEditor } from '../draft';
 import { SegmentedControl, scopedName, PlusIcon, TrashIcon } from '../properties';
@@ -23,7 +24,7 @@ import {
   keyShapeText,
   typeText,
 } from './labels';
-import { useCreateState, useUpdateState, type WorkflowState } from './queries';
+import { useCreateState, useUpdateState, type StateKeyType, type WorkflowState } from './queries';
 import {
   emptyForm,
   formField,
@@ -32,6 +33,8 @@ import {
   newPart,
   readNewState,
   readStateUpdate,
+  withPartType,
+  withoutStaleValueVariable,
   type FormErrors,
   type InitialKind,
   type KeyPartForm,
@@ -79,6 +82,22 @@ export function StateDialog({ state, onSaved, onClose, focusOnClose }: StateDial
   const [submitted, setSubmitted] = useState(false);
   const [apiErrors, setApiErrors] = useState<FormErrors>({});
   const [apiMessage, setApiMessage] = useState<string | null>(null);
+  // The variables of the chosen dataset once they loaded (the fields of the dataset write them here).
+  const loadedVariables = useRef<readonly Variable[] | null>(null);
+  const formElement = useRef<HTMLFormElement>(null);
+  const noteElement = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  // After a refused save the focus goes back to the first field with an error, or to the note.
+  const focusAfterAnswer = useRef(false);
+
+  useEffect(() => {
+    if (saving || !focusAfterAnswer.current) return;
+    const target = formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? noteElement.current;
+    // The answer may come before the errors are on screen: the focus waits for a target (the next submit starts over).
+    if (!target) return;
+    focusAfterAnswer.current = false;
+    target.focus();
+  }, [saving, apiErrors, apiMessage]);
 
   const reading = state ? readStateUpdate(form, state) : readNewState(form);
   const errors = reading.ok ? {} : reading.errors;
@@ -95,8 +114,10 @@ export function StateDialog({ state, onSaved, onClose, focusOnClose }: StateDial
   }
 
   function failed(error: unknown) {
+    focusAfterAnswer.current = true;
     if (error instanceof ApiError && error.code === 'state_name_taken') {
       setApiErrors({ name: error.message });
+      setApiMessage(null);
       return;
     }
     if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
@@ -105,7 +126,7 @@ export function StateDialog({ state, onSaved, onClose, focusOnClose }: StateDial
       for (const [field, message] of Object.entries(error.fields)) {
         const target = formField(field, form);
         // A field that is not on screen (the places of a type that has none, the key of a state being edited): the note.
-        if (target === null || !isShownField(target, form, state !== undefined)) loose.push(message);
+        if (target === null || !isShownField(target, form, state !== undefined, loadedVariables.current !== null)) loose.push(message);
         else byField[target] = byField[target] ? `${byField[target]} ${message}` : message;
       }
       setApiErrors(byField);
@@ -118,12 +139,19 @@ export function StateDialog({ state, onSaved, onClose, focusOnClose }: StateDial
   function submit() {
     setSubmitted(true);
     if (saving) return;
+    focusAfterAnswer.current = false;
+    // The fields are disabled while saving: the focus waits on "Salvar" (which only shows the progress) instead of being lost.
+    const keepFocus = () => saveButton.current?.focus();
     if (state) {
       const read = readStateUpdate(form, state);
-      if (read.ok) update.mutate({ id: state.id, body: read.body }, { onSuccess: onSaved, onError: failed });
+      if (!read.ok) return;
+      keepFocus();
+      update.mutate({ id: state.id, body: read.body }, { onSuccess: onSaved, onError: failed });
     } else {
       const read = readNewState(form);
-      if (read.ok) create.mutate(read.body, { onSuccess: onSaved, onError: failed });
+      if (!read.ok) return;
+      keepFocus();
+      create.mutate(read.body, { onSuccess: onSaved, onError: failed });
     }
   }
 
@@ -146,13 +174,14 @@ export function StateDialog({ state, onSaved, onClose, focusOnClose }: StateDial
               <Button>Cancelar</Button>
             </DialogClose>
           )}
-          <Button type="submit" form={formId} variant="primary" loading={saving}>
+          <Button ref={saveButton} type="submit" form={formId} variant="primary" loading={saving}>
             {SAVE}
           </Button>
         </>
       }
     >
       <form
+        ref={formElement}
         id={formId}
         className="fc-state-form"
         noValidate
@@ -163,83 +192,95 @@ export function StateDialog({ state, onSaved, onClose, focusOnClose }: StateDial
       >
         {/* While saving, nothing changes what is being sent (ADR 0064). */}
         <fieldset className="fc-state-form-fields" disabled={saving}>
-        <TextField
-          label="Nome"
-          autoComplete="off"
-          maxLength={STATE_NAME_MAX}
-          value={form.name}
-          error={errorOf('name')}
-          onChange={(event) => {
-            const name = event.target.value;
-            edit((current) => ({ ...current, name }));
-          }}
-        />
+          <TextField
+            label="Nome"
+            autoComplete="off"
+            maxLength={STATE_NAME_MAX}
+            value={form.name}
+            error={errorOf('name')}
+            onChange={(event) => {
+              const name = event.target.value;
+              edit((current) => ({ ...current, name }));
+            }}
+          />
 
-        {state ? (
-          <FixedShape state={state} />
-        ) : (
-          <>
-            <div className="fc-state-form-row">
-              <Select
-                label="Tipo"
-                value={form.valueType}
-                options={TYPE_OPTIONS}
-                onValueChange={(value) => {
-                  const valueType = VALUE_TYPES.find((type) => type === value);
-                  // A value typed for another type does not serve the new one.
-                  if (valueType) edit((current) => ({ ...current, valueType, fixed: '', variableId: '' }));
-                }}
-              />
-              {form.valueType === 'decimal' ? (
-                <TextField
-                  label="Casas decimais"
-                  autoComplete="off"
-                  inputMode="numeric"
-                  maxLength={2}
-                  value={form.scale}
-                  error={errorOf('scale', form.scale !== '')}
-                  onChange={(event) => {
-                    const scale = event.target.value;
-                    edit((current) => ({ ...current, scale }));
+          {state ? (
+            <FixedShape state={state} />
+          ) : (
+            <>
+              <div className="fc-state-form-row">
+                <Select
+                  label="Tipo"
+                  value={form.valueType}
+                  options={TYPE_OPTIONS}
+                  onValueChange={(value) => {
+                    const valueType = VALUE_TYPES.find((type) => type === value);
+                    // A value typed for another type does not serve the new one.
+                    if (valueType) edit((current) => ({ ...current, valueType, fixed: '', variableId: '' }));
                   }}
                 />
+                {form.valueType === 'decimal' ? (
+                  <TextField
+                    label="Casas decimais"
+                    autoComplete="off"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={form.scale}
+                    error={errorOf('scale', form.scale !== '')}
+                    onChange={(event) => {
+                      const scale = event.target.value;
+                      // The variable chosen for the value may have more places than the state now accepts: it goes.
+                      edit((current) => withoutStaleValueVariable({ ...current, scale }, loadedVariables.current));
+                    }}
+                  />
+                ) : null}
+              </div>
+              <SegmentedControl<StateShape>
+                label="Chave"
+                options={SHAPE_OPTIONS}
+                value={form.shape}
+                onChange={(shape) => edit((current) => ({ ...current, shape, parts: shape === 'keyed' && current.parts.length === 0 ? [newPart()] : current.parts }))}
+              />
+              {form.shape === 'keyed' ? (
+                <KeyParts
+                  parts={form.parts}
+                  errorOf={errorOf}
+                  onChange={(parts) => edit((current) => ({ ...current, parts }))}
+                  onTypeChange={(partId, type) => edit((current) => withPartType(current, partId, type))}
+                />
               ) : null}
-            </div>
-            <SegmentedControl<StateShape>
-              label="Chave"
-              options={SHAPE_OPTIONS}
-              value={form.shape}
-              onChange={(shape) => edit((current) => ({ ...current, shape, parts: shape === 'keyed' && current.parts.length === 0 ? [newPart()] : current.parts }))}
-            />
-            {form.shape === 'keyed' ? <KeyParts parts={form.parts} errorOf={errorOf} onChange={(parts) => edit((current) => ({ ...current, parts }))} /> : null}
-          </>
-        )}
-
-        <div className="fc-state-form-section">
-          <SegmentedControl<InitialKind>
-            label="Valor inicial"
-            options={KIND_OPTIONS}
-            value={form.initialKind}
-            onChange={(initialKind) => edit((current) => ({ ...current, initialKind }))}
-          />
-          <Text as="p" variant="label-12" emphasis="tertiary" className="fc-state-form-help">
-            {INITIAL_VALUE_HELP}
-          </Text>
-          {form.initialKind === 'fixed' ? (
-            <FixedValueField
-              type={form.valueType}
-              scale={form.scale}
-              value={form.fixed}
-              error={errorOf('fixed', form.fixed.trim() !== '')}
-              onChange={(fixed) => edit((current) => ({ ...current, fixed }))}
-            />
-          ) : (
-            <InitialDatasetFields form={form} errorOf={errorOf} onChange={edit} />
+            </>
           )}
-        </div>
+
+          <div className="fc-state-form-section">
+            <SegmentedControl<InitialKind>
+              label="Valor inicial"
+              options={KIND_OPTIONS}
+              value={form.initialKind}
+              onChange={(initialKind) => edit((current) => ({ ...current, initialKind }))}
+            />
+            <Text as="p" variant="label-12" emphasis="tertiary" className="fc-state-form-help">
+              {INITIAL_VALUE_HELP}
+            </Text>
+            {form.initialKind === 'fixed' ? (
+              <FixedValueField
+                type={form.valueType}
+                scale={form.scale}
+                value={form.fixed}
+                error={errorOf('fixed', form.fixed.trim() !== '')}
+                onChange={(fixed) => edit((current) => ({ ...current, fixed }))}
+              />
+            ) : (
+              <InitialDatasetFields form={form} errorOf={errorOf} onChange={edit} loadedVariables={loadedVariables} />
+            )}
+          </div>
         </fieldset>
 
-        {apiMessage ? <Notice type="error">{apiMessage}</Notice> : null}
+        {apiMessage ? (
+          <div ref={noteElement} tabIndex={-1} className="fc-state-form-note">
+            <Notice type="error">{apiMessage}</Notice>
+          </div>
+        ) : null}
       </form>
     </Dialog>
   );
@@ -271,10 +312,12 @@ interface KeyPartsProps {
   parts: readonly KeyPartForm[];
   errorOf: (field: string, typed?: boolean) => string | undefined;
   onChange: (parts: KeyPartForm[]) => void;
+  /** A part got another type: the variable chosen for it, of the old type, goes. */
+  onTypeChange: (partId: number, type: StateKeyType) => void;
 }
 
 /** The parts of the key, up to 3: the name (mono, the variable name rule) and the type (Texto, Inteiro or Data). */
-function KeyParts({ parts, errorOf, onChange }: KeyPartsProps) {
+function KeyParts({ parts, errorOf, onChange, onTypeChange }: KeyPartsProps) {
   const full = parts.length >= KEY_PARTS_MAX;
   return (
     <ol className="fc-state-parts" aria-label="Partes da chave">
@@ -307,7 +350,7 @@ function KeyParts({ parts, errorOf, onChange }: KeyPartsProps) {
               options={KEY_TYPE_OPTIONS}
               onValueChange={(value) => {
                 const type = KEY_TYPES.find((candidate) => candidate === value);
-                if (type) onChange(parts.map((item) => (item.id === part.id ? { ...item, type } : item)));
+                if (type) onTypeChange(part.id, type);
               }}
             />
             <Button

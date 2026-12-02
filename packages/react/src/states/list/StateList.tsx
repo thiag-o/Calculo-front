@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button, EmptyState, Notice, Status, Table, Text, TextField, type TableColumn } from '../../design-system';
 import { useSession } from '../../session';
 import { relativeTime } from '../../workflows';
@@ -58,6 +58,7 @@ export function StateList({ onOpenState, onOpenWorkflows }: StateListProps = {})
   const session = useSession();
   const list = useStateList();
   const [typed, setTyped] = useState('');
+  const filterField = useRef<HTMLInputElement>(null);
   const name = typed.trim();
   const states = list.data;
   const shown = states && name ? states.filter((state) => normalized(state.name).includes(normalized(name))) : states;
@@ -143,8 +144,13 @@ export function StateList({ onOpenState, onOpenWorkflows }: StateListProps = {})
         <Text as="h1" variant="heading-24" id={titleId}>
           Estados
         </Text>
-        <Text as="p" variant="label-14" emphasis="secondary">
-          {states && states.length > 0 ? count(states.length, list.hasNextPage) : 'Os valores guardados entre execuções, por nome'}
+        {/* A status region once loaded: when the filter changes the rows, the total shown is said. */}
+        <Text as="p" variant="label-14" emphasis="secondary" role={states ? 'status' : undefined}>
+          {states && states.length > 0 && shown
+            ? shown.length === 0
+              ? 'Nenhum estado'
+              : count(shown.length, list.hasNextPage && !name)
+            : 'Os valores guardados entre execuções, por nome'}
         </Text>
       </header>
 
@@ -154,6 +160,7 @@ export function StateList({ onOpenState, onOpenWorkflows }: StateListProps = {})
           label="Filtrar por nome"
           className="fc-states-filter"
           autoComplete="off"
+          ref={filterField}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
         />
@@ -203,7 +210,14 @@ export function StateList({ onOpenState, onOpenWorkflows }: StateListProps = {})
               title={`Nenhum estado com “${name}” no nome`}
               description={list.hasNextPage ? 'O filtro olha só os estados já carregados: carregue mais para procurar nos outros.' : 'Mude o filtro ou limpe-o para ver todos os estados.'}
               action={
-                <Button size="small" onClick={() => setTyped('')}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    // The button goes away with the filter: the focus goes to the filter field.
+                    filterField.current?.focus();
+                    setTyped('');
+                  }}
+                >
                   Limpar filtro
                 </Button>
               }

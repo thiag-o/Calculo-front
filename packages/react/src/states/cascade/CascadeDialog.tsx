@@ -65,17 +65,27 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
     }
   }
 
+  const options = (applications.data ?? []).map((application) => ({
+    value: application.execution_id,
+    label: applicationText(application, state.value_type),
+  }));
+  // An execution that is no longer in the list (it was reloaded without it) is no longer chosen, nor sent.
+  const chosenId = options.some((option) => option.value === executionId) ? executionId : '';
+
   const key = perKey ? typedKey(state.key, keyValues) : null;
   const reading = readNewValue(state.value_type, state.scale, beforeText);
 
   // Why the main button is disabled, in the order of the fields.
   let disabledReason: string | undefined;
-  if (executionId === '') disabledReason = NO_EXECUTION_MESSAGE;
+  if (chosenId === '') disabledReason = NO_EXECUTION_MESSAGE;
   else if (key === undefined) disabledReason = NO_KEY_MESSAGE;
   else if (beforeText.trim() === '') disabledReason = NO_BEFORE_VALUE_MESSAGE;
   else if (!reading.ok) disabledReason = reading.message;
 
+  // The dialog stays open while the request is on its way: closing it would let the form be sent again and start a second
+  // simulation. Esc, the overlay and "Cancelar" wait for the answer.
   function close() {
+    if (mutation.isPending) return;
     mutation.reset();
     onClose();
   }
@@ -83,11 +93,12 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
   function submit() {
     if (disabledReason || !reading.ok || key === undefined || mutation.isPending) return;
     mutation.mutate(
-      { from_execution_id: executionId, key, before_value: reading.value },
+      { from_execution_id: chosenId, key, before_value: reading.value },
       {
         onSuccess: (simulation) => {
           onSimulated(simulation);
-          close();
+          mutation.reset();
+          onClose();
         },
       },
     );
@@ -102,10 +113,6 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
   const fieldOnly = fieldErrors.key !== undefined || fieldErrors.beforeValue !== undefined;
   const errorNote = mutation.error !== null && (fieldErrors.others || !fieldOnly);
   const traceExecutions = readTraceExecutions(mutation.error);
-  const options = (applications.data ?? []).map((application) => ({
-    value: application.execution_id,
-    label: applicationText(application, state.value_type),
-  }));
 
   let executionField;
   if (applications.isPending) {
@@ -144,7 +151,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
         <Select
           label="Execução de partida"
           placeholder="Escolha a execução"
-          value={executionId}
+          value={chosenId}
           onValueChange={(next) => typed(() => setExecutionId(next))}
           options={options}
         />
@@ -198,7 +205,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
         {perKey ? (
           <fieldset className="fc-cascade-key">
             <legend className="fc-cascade-field-label">Chave</legend>
-            {state.key.map((part) => (
+            {state.key.map((part, index) => (
               <TextField
                 key={part.name}
                 label={part.name}
@@ -206,7 +213,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
                 inputMode={part.type === 'integer' ? 'numeric' : undefined}
                 autoComplete="off"
                 value={keyValues[part.name] ?? ''}
-                error={fieldErrors.key}
+                error={index === 0 ? fieldErrors.key : undefined}
                 onChange={(event) => typed(() => setKeyValues({ ...keyValues, [part.name]: event.target.value }))}
               />
             ))}

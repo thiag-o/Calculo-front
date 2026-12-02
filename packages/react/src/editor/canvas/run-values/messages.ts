@@ -52,6 +52,11 @@ export function runValuesLabel(name: string): string {
 export const RUN_CLEARED_TEXT = 'Valores do último cálculo limpos';
 export const RUN_SHOWN_TEXT = 'Os valores do último cálculo estão no canvas';
 
+/** The accessible name of the state of an Estado block after a run: "Estado de 1.000,00 para 976,66". */
+export function stateChangeLabel(before: string, after: string): string {
+  return `Estado de ${before} para ${after}`;
+}
+
 /** The record of the run, in the banner: "Registro ok", "Registro filtrado". */
 export function recordText(status: RecordRunStatus): string {
   return `Registro ${RECORD_RUN_STATUS[status].word}`;

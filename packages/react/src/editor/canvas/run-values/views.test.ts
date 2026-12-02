@@ -70,4 +70,26 @@ describe('valores do último cálculo por nó', () => {
     expect(views.nodes.get('td_elegibilidade')).not.toHaveProperty('matchedRule');
     expect(views.nodes.get('produto')).toMatchObject({ rowsFound: 1 });
   });
+
+  it('o bloco de Estado mostra só o estado antes e depois, no tipo do estado, e não lista as saídas que entrega', () => {
+    const symbols: LastUnitRun['symbols'] = [
+      { name: 'estado', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'state_value', node_id: 'orcamento', group_id: null, scope: 'update' },
+    ];
+    const run = lastRun({
+      ...TRACE,
+      nodes: [
+        {
+          type: 'state',
+          node_id: 'orcamento',
+          status: 'ok',
+          state: { state_id: 's1', state_name: 'Orçamento', key: null, before: '1000.00', after: '976.66', version: null, initial: false, applied: false },
+          values: { pontos_concedidos: '23.34' },
+          warnings: [],
+          error: null,
+        },
+      ],
+    });
+    const view = runViews({ ...run, symbols }).nodes.get('orcamento');
+    expect(view).toMatchObject({ values: [], stateChange: '1.000,00 → 976,66', stateLabel: 'Estado de 1.000,00 para 976,66' });
+  });
 });

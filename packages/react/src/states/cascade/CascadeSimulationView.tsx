@@ -23,6 +23,8 @@ import { CascadeSteps, stepTitle } from './CascadeSteps';
 import { dayMonthTimeText, progressText } from './format';
 import './cascade.css';
 
+/** The simulation that belongs to another state. */
+export const NOT_FOUND_MESSAGE = 'Simulação não encontrada.';
 /** "Ver registros" before the simulation finishes: the API only gives the records of a finished one. */
 export const RECORDS_NOT_FINISHED_REASON = 'A simulação ainda não terminou.';
 /** "Ver registros" of a simulation that failed: the records were not all redone. */
@@ -147,6 +149,16 @@ export function CascadeSimulationView({ state, cascadeId, adjustDisabledReason, 
         }
       >
         {readErrorMessage(error)}
+      </Notice>
+    );
+  }
+
+  // A simulation of another state (a link to the screen of this one with someone else's id) is not found here: the screen
+  // never shows it, and **Ajustar valor** never sends its `cascade_simulation_id`.
+  if (simulation.state_id !== state.id) {
+    return (
+      <Notice type="error" title="Não foi possível abrir a simulação">
+        {NOT_FOUND_MESSAGE}
       </Notice>
     );
   }

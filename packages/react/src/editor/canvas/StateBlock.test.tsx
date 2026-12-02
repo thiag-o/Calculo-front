@@ -276,6 +276,7 @@ describe('bloco de Estado depois de um Calcular', () => {
     const { user } = await renderWithRun(trace(budget('976.66')));
     const block = node('Orçamento, Estado, ok no último cálculo');
     expect(within(block).getByText('1.000,00 → 976,66')).toBeInTheDocument();
+    expect(within(block).getByRole('group', { name: 'Estado de 1.000,00 para 976,66' })).toBeInTheDocument();
     expect(within(block).queryByRole('list', { name: 'Valores de Orçamento' })).not.toBeInTheDocument();
     expect(within(node(/^Pontos, Cálculo/)).getByRole('list', { name: 'Valores de Pontos' })).toHaveTextContent('pontos23,34');
 

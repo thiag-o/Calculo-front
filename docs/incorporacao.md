@@ -45,7 +45,7 @@ export function FluxoScreenOnHost({ token, onExpire }: { token: string; onExpire
 |---|---|---|
 | `apiUrl` | `string` (obrigatória) | Endereço da API, **sem** o `/v1`. |
 | `token` | `string` | Token de incorporação (seção 3). Com ele, o módulo usa `Authorization: Bearer` e o layout incorporado (abas, sem menu lateral). Sem ele, usa o cookie de sessão (modo do app casca). |
-| `screen` | `FluxoScreen` | Tela em que o módulo abre: `'home'`, `'catalog'`, `'workflows'`, `'audit'`, `'admin'`, `'users'`, `'roles'`, `'integration'` ou `'security'`. Sem a permissão da tela, abre na primeira tela permitida. |
+| `screen` | `FluxoScreen` | Tela em que o módulo abre: `'home'`, `'catalog'`, `'workflows'`, `'executions'`, `'states'`, `'audit'`, `'admin'`, `'users'`, `'roles'`, `'integration'` ou `'security'`. Sem a permissão da tela, abre na primeira tela permitida. |
 | `theme` | `'light' \| 'dark' \| 'system'` | Padrão `'system'`. Veja a seção 5. |
 | `navigation` | `'url' \| 'memory'` | Padrão `'memory'` com `token`, `'url'` sem. Veja a seção 7. |
 | `onEvent` | `(event: FluxoEvent) => void` | Avisos ao hospedeiro. Nenhum evento é emitido hoje (`FluxoEvent` é `never`); cada épico acrescenta os seus. |

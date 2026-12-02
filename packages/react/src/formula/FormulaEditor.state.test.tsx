@@ -219,8 +219,16 @@ describe('nomes do Estado no campo simples de reserva', () => {
       <Controlled initial="estado - pontos" problems={[problem]} stateField={{ nodeId: 'orcamento', scope: 'outputs' }} aria-label="Fórmula de pontos_concedidos" />,
     );
     const field = await screen.findByRole('textbox', { name: 'Fórmula de pontos_concedidos' });
-    const marked = field.parentElement!.querySelectorAll('.fc-formula-problem');
-    expect([...marked].map((element) => element.textContent)).toEqual(['estado']);
+    expect(screen.getByText('estado')).toHaveClass('fc-formula-problem');
     expect(field).toHaveAccessibleDescription(NOT_ALLOWED_MESSAGE);
+  });
+
+  it('sublinha o trecho de state_symbol_shadows_variable no campo simples', async () => {
+    const message = 'estado é um nome do bloco de Estado Orçamento e esconde a variável estado. Renomeie a variável.';
+    const problem = stateProblem('state_symbol_shadows_variable', message, 'root.nodes[6].update', 13, 19);
+    renderWithProviders(<Controlled initial="valor_item + estado" problems={[problem]} stateField={{ nodeId: 'orcamento', scope: 'update' }} />);
+    const field = await screen.findByRole('textbox', { name: 'Regra de atualização de Orçamento' });
+    expect(screen.getByText('estado')).toHaveClass('fc-formula-problem');
+    expect(field).toHaveAccessibleDescription(message);
   });
 });

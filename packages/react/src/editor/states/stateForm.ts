@@ -1,6 +1,7 @@
 // The "Novo estado" and "Editar estado" form (E9-22): what is typed (always text, as on screen) and the body it becomes
 // (`NewState` or `StateUpdate`), or why it cannot go yet. A value is never rounded: more places than the state has are
 // refused here, like the API (E4-14).
+import type { Variable } from '../../catalog';
 import { formatApiNumber, formatDateTime, readBrazilianNumber } from '../../design-system';
 import { NAME_PATTERN, NAME_RULE_MESSAGE, SCALE_RULE_MESSAGE, parseScale } from '../properties';
 import {
@@ -259,17 +260,47 @@ export function formField(apiField: string, form: StateForm): string | null {
 /**
  * Whether the form shows `field` now (the targets of `formField`): the places only in a new `decimal`, the parts only in a
  * new per-key state (editing, the key only shows as text), the fixed value or the dataset fields by the kind of the initial
- * value. An API error for a field that is not on screen goes to the note above the actions, never to a hidden field.
+ * value. The variable of the value, of each part and the filters only show once the variables of the dataset loaded (before
+ * that, or when loading failed, they are not on screen). An API error for a field that is not on screen goes to the note
+ * above the actions, never to a hidden field.
  */
-export function isShownField(field: string, form: StateForm, editing: boolean): boolean {
+export function isShownField(field: string, form: StateForm, editing: boolean, variablesLoaded: boolean): boolean {
   if (field === 'name') return true;
   if (field === 'scale') return !editing && form.valueType === 'decimal';
   if (field.startsWith('part:')) return !editing && form.shape === 'keyed' && form.parts.some((part) => `part:${part.id}` === field);
   if (field === 'fixed') return form.initialKind === 'fixed';
   if (form.initialKind !== 'dataset') return false;
   if (field === 'dataset') return true;
-  if (form.datasetId === null) return false;
+  if (form.datasetId === null || !variablesLoaded) return false;
   if (field === 'variable' || field === 'filters') return true;
   if (field.startsWith('keyVariable:')) return partsOf(form).some((part) => `keyVariable:${part.id}` === field);
   return false;
+}
+
+/**
+ * Whether a dataset variable can give the value of the state (Contratos, `DatasetStateInitialValue`): the same type, or an
+ * `integer` in a `decimal`; a `decimal` with no more places than the state.
+ */
+export function servesValue(variable: Variable, form: StateForm): boolean {
+  if (form.valueType !== 'decimal') return variable.type === form.valueType;
+  if (variable.type === 'integer') return true;
+  if (variable.type !== 'decimal') return false;
+  const scale = parseScale(form.scale);
+  return scale === null || variable.scale === null || variable.scale <= scale;
+}
+
+/** The form without the variable of the value when it no longer serves (the places of the state changed). */
+export function withoutStaleValueVariable(form: StateForm, variables: readonly Variable[] | null): StateForm {
+  if (variables === null || form.variableId === '') return form;
+  const chosen = variables.find((variable) => variable.id === form.variableId);
+  return chosen && servesValue(chosen, form) ? form : { ...form, variableId: '' };
+}
+
+/** The form with another type for a part of the key: the variable chosen for it was of the old type, so it goes. */
+export function withPartType(form: StateForm, partId: number, type: StateKeyType): StateForm {
+  const part = form.parts.find((item) => item.id === partId);
+  if (!part || part.type === type) return form;
+  const keyVariableIds = { ...form.keyVariableIds };
+  delete keyVariableIds[partId];
+  return { ...form, parts: form.parts.map((item) => (item.id === partId ? { ...item, type } : item)), keyVariableIds };
 }

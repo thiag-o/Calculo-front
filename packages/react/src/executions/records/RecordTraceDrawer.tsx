@@ -1,11 +1,11 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import type { Schemas } from '../../api';
 import { Button, Loading, Notice, Skeleton, Status, Text, useFluxoPortal } from '../../design-system';
-import { useExecutionDefinition, useExecutionRecord, type ExecutionDefinition, type ExecutionRecord, type ExecutionRecordTrace } from '../api';
+import { useExecutionDefinition, useExecutionRecord, useStateValueTypes, type ExecutionDefinition, type ExecutionRecord, type ExecutionRecordTrace } from '../api';
 import { CloseIcon } from './icons';
 import { MultipleItems, blockNames } from './MultipleItems';
-import { StateTrace, stateSymbols } from './StateTrace';
+import { StateTrace, stateNodes, stateSymbols } from './StateTrace';
 import { RECORD_STATUS, recordKeyText } from './labels';
 import { traceErrorMessage } from './messages';
 
@@ -18,7 +18,7 @@ export interface RecordTraceRenderProps {
   /** The definition the execution ran, frozen: it names the blocks and gives the types of the values (B154). */
   definition: ExecutionDefinition['definition'];
   /**
-   * The state values of the trace (`origin: state_value`, one per Estado block that ran), with the type read from the value, for
+   * The state values of the trace (`origin: state_value`, one per Estado block that ran), with the type of the state (the frozen definition or the state itself), for
    * the trace component to show them in the Brazilian pattern as "Calcular" does. The module adds the symbols it knows (F165).
    */
   symbols: Schemas['Symbol'][];
@@ -178,6 +178,9 @@ function FrozenTrace({
   renderRecordTrace: RenderRecordTrace;
 }) {
   const query = useExecutionDefinition(executionId);
+  const stateTypes = useStateValueTypes(stateNodes(trace.nodes).map((node) => node.state!.state_id));
+  const definition = query.data?.definition;
+  const symbols = useMemo(() => (definition ? stateSymbols(trace, definition, stateTypes) : []), [trace, definition, stateTypes]);
   if (query.isPending) {
     return (
       <Loading label="Carregando a definição da execução">
@@ -206,7 +209,7 @@ function FrozenTrace({
   }
   return (
     <>
-      {renderRecordTrace({ trace, record, definition: query.data.definition, symbols: stateSymbols(trace, query.data.definition) })}
+      {renderRecordTrace({ trace, record, definition: query.data.definition, symbols })}
       <StateTrace trace={trace} record={record} definition={query.data.definition} />
       <MultipleItems trace={trace} names={blockNames(query.data.definition.root.nodes)} />
     </>

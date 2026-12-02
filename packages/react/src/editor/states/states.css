@@ -169,3 +169,8 @@
 .fc-state-key {
   gap: var(--fc-space-8);
 }
+
+/* The note of an error of the API takes the focus after a refused save (it is not a control: no ring of its own). */
+.fc-state-form-note:focus {
+  outline: none;
+}

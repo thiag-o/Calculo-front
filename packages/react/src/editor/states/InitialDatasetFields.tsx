@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import { DATASET_TYPE_LABELS, useDatasetList, useDatasetVariables, type Variable } from '../../catalog';
 import { Badge, Button, FieldMessage, Loading, Notice, Select, Text, textClasses } from '../../design-system';
-import { itemKey, parseScale, removeItem, replaceItem } from '../properties';
+import { itemKey, removeItem, replaceItem } from '../properties';
 import { FilterList, type FilterEntry, type FilterVariable } from '../sources';
 import { DatasetSearch } from '../sources/batch-source';
 import { INITIAL_PARAMETER_REFUSAL, VALUE_TYPE_LABELS } from './labels';
 import type { InitialValueFilter } from './queries';
-import type { StateForm } from './stateForm';
+import { servesValue, type StateForm } from './stateForm';
 
 export interface InitialDatasetFieldsProps {
   form: StateForm;
   errorOf: (field: string, typed?: boolean) => string | undefined;
   onChange: (next: (current: StateForm) => StateForm) => void;
+  /** Where the variables of the dataset go once they loaded (`null` before, or when loading failed), for the dialog to read. */
+  loadedVariables: MutableRefObject<readonly Variable[] | null>;
 }
 
 /** A dataset variable as an option: "orcamento_total · Decimal". */
@@ -20,23 +22,11 @@ function optionOf(variable: Variable) {
 }
 
 /**
- * Whether a dataset variable can give the value of the state (Contratos, `DatasetStateInitialValue`): the same type, or an
- * `integer` in a `decimal`; a `decimal` with no more places than the state.
- */
-function servesValue(variable: Variable, form: StateForm): boolean {
-  if (form.valueType !== 'decimal') return variable.type === form.valueType;
-  if (variable.type === 'integer') return true;
-  if (variable.type !== 'decimal') return false;
-  const scale = parseScale(form.scale);
-  return scale === null || variable.scale === null || variable.scale <= scale;
-}
-
-/**
  * The initial value read from a dataset (E9-22): the dataset of the catalog, the variable of the value (only the ones of the
  * state's type), one variable of the dataset per part of the key (of the part's type) and the filters, with fixed values
  * only: the value is read before any run, so a run parameter is refused (`AllowedValuesFilter`).
  */
-export function InitialDatasetFields({ form, errorOf, onChange }: InitialDatasetFieldsProps) {
+export function InitialDatasetFields({ form, errorOf, onChange, loadedVariables }: InitialDatasetFieldsProps) {
   const datasets = useDatasetList();
   const [searching, setSearching] = useState(false);
   const datasetError = errorOf('dataset');
@@ -86,7 +76,7 @@ export function InitialDatasetFields({ form, errorOf, onChange }: InitialDataset
         </div>
         {datasetError ? <FieldMessage type="error">{datasetError}</FieldMessage> : null}
       </div>
-      <DatasetVariables datasetId={form.datasetId} form={form} errorOf={errorOf} onChange={onChange} />
+      <DatasetVariables datasetId={form.datasetId} form={form} errorOf={errorOf} onChange={onChange} loadedVariables={loadedVariables} />
     </div>
   );
 }
@@ -96,29 +86,17 @@ interface DatasetVariablesProps extends InitialDatasetFieldsProps {
 }
 
 /** What needs the dataset's variables: the variable of the value, the variable of each part and the filters. */
-function DatasetVariables({ datasetId, form, errorOf, onChange }: DatasetVariablesProps) {
+function DatasetVariables({ datasetId, form, errorOf, onChange, loadedVariables }: DatasetVariablesProps) {
   const variables = useDatasetVariables(datasetId);
   const loaded = variables.data;
 
-  // A choice that no longer serves (the type or the places of the state, or the type of a part, changed) is dropped, so an
-  // id that does not fit never goes to the API: the field asks for the variable again.
+  // The StateDialog reads the variables that loaded when a type or the places change, to drop a choice that no longer serves.
   useEffect(() => {
-    if (!loaded) return;
-    const fits = (id: string, test: (variable: Variable) => boolean) => loaded.some((variable) => variable.id === id && test(variable));
-    const valueStale = form.variableId !== '' && !fits(form.variableId, (variable) => servesValue(variable, form));
-    const stale = (form.shape === 'global' ? [] : form.parts)
-      .filter((part) => {
-        const id = form.keyVariableIds[part.id] ?? '';
-        return id !== '' && !fits(id, (variable) => variable.type === part.type);
-      })
-      .map((part) => String(part.id));
-    if (!valueStale && stale.length === 0) return;
-    onChange((current) => ({
-      ...current,
-      variableId: valueStale ? '' : current.variableId,
-      keyVariableIds: Object.fromEntries(Object.entries(current.keyVariableIds).filter(([id]) => !stale.includes(id))),
-    }));
-  }, [loaded, form, onChange]);
+    loadedVariables.current = loaded ?? null;
+    return () => {
+      loadedVariables.current = null;
+    };
+  }, [loaded, loadedVariables]);
 
   if (variables.isPending) return <Loading label="Carregando as variáveis do dataset" rows={2} />;
   if (variables.isError) {

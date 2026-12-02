@@ -187,7 +187,10 @@ export function statePath(id: string): string {
 export function RoutedWorkflows({ executions = false, states = false }: { executions?: boolean; states?: boolean }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const canViewExecutions = useSession().hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  const session = useSession();
+  const canViewExecutions = session.hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  // The screen of a state takes `states.view`: without it the editor has no way to open it.
+  const canOpenStates = states && session.hasPermission(STATES_VIEW_PERMISSION);
   // The panel remembers where it was opened from, so the standalone screen can go back there.
   const openExecution = executions ? (id: string) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined;
   // `/workflows/:id/tests` is the module's own screen, not the workflows' one: `workflows` does not import `test-cases`.
@@ -206,7 +209,11 @@ export function RoutedWorkflows({ executions = false, states = false }: { execut
       onOpenExecution={openExecution}
       renderEditor={(props) => (
         <div className="fc-module-fill">
-          <Editor {...props} onOpenExecution={openExecution} onOpenState={states ? (id) => void navigate(statePath(id)) : undefined} />
+          <Editor
+            {...props}
+            onOpenExecution={openExecution}
+            onOpenState={canOpenStates ? (id) => void navigate(statePath(id), { state: openedFrom(pathname) }) : undefined}
+          />
         </div>
       )}
       renderUnsavedNotice={(props) => <UnsavedChangesNotice {...props} />}
@@ -280,10 +287,21 @@ export function WorkflowsWithExecutions() {
  * (a loop A, B, A) do not count: it goes to its own list. The standalone `<Workflows>` goes back to the workflow screens.
  */
 function panelOrigin(state: unknown, standalone: boolean): string | null {
-  const from = typeof state === 'object' && state !== null ? (state as { from?: unknown }).from : undefined;
-  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || isPanelPath(from)) return null;
+  const from = originOf(state);
+  if (from === null || isPanelPath(from)) return null;
   if (standalone) return from.startsWith(`/${WORKFLOWS_PATH}`) ? from : null;
   return from.startsWith(`/${WORKFLOWS_PATH}`) ? null : from;
+}
+
+/** The address the screen was opened from (`state.from`), when it is one of the module: it starts with one `/`. */
+function originOf(state: unknown): string | null {
+  const from = typeof state === 'object' && state !== null ? (state as { from?: unknown }).from : undefined;
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : null;
+}
+
+/** The first segment of an address of the module (`/states/1/cascades/2` is `states`): what the origin is compared by. */
+function firstSegment(path: string): string {
+  return path.split('/')[1] ?? '';
 }
 
 /** `/executions/:id`: the panel of one execution (not the list nor the Agendamentos tab). */
@@ -302,7 +320,7 @@ function originLabel(from: string): string {
   if (from.startsWith(`/${EXECUTIONS_PATH}/${SCHEDULES_SEGMENT}`)) return 'Voltar para os agendamentos';
   // The standalone `<Executions>` has its list at the root of the in-memory router.
   if (from === '/' || from === `/${EXECUTIONS_PATH}`) return 'Voltar para execuções';
-  if (from.startsWith(`/${STATES_PATH}`)) return 'Voltar para o estado';
+  if (firstSegment(from) === STATES_PATH) return 'Voltar para o estado';
   if (!from.startsWith(`/${WORKFLOWS_PATH}`)) return 'Voltar';
   if (from.endsWith(`/${EDITOR_SEGMENT}`)) return 'Voltar para o editor';
   if (from.endsWith(`/${TESTS_SEGMENT}`)) return 'Voltar para os testes';
@@ -365,22 +383,38 @@ export function RoutedExecutions({ standalone = false, states = false }: { stand
 }
 
 /**
+ * Where the screen of a state was opened from, to go back there: the panel of an execution ("Voltar para a execução") or the
+ * editor of a workflow ("Voltar para o editor"). Any other origin, or none, is the list of states.
+ */
+function stateOrigin(state: unknown): { path: string; label: string } | null {
+  const from = originOf(state);
+  if (from === null) return null;
+  if (isPanelPath(from)) return { path: from, label: 'Voltar para a execução' };
+  const [, root, id, segment] = from.split('/');
+  if (root === WORKFLOWS_PATH && id && segment === EDITOR_SEGMENT) return { path: from, label: 'Voltar para o editor' };
+  return null;
+}
+
+/**
  * The Estados inside the module: the list at `/states`, the screen of a state at `/states/:id` and a cascade simulation at
  * `/states/:id/cascades/:cascadeId`, all in the route. The links to a workflow and to an execution go out through the
  * callbacks, and only with the permission of the screen they open (without it the name stays text); the standalone
  * `<States>` has neither route and goes without (`links` false).
  */
 export function RoutedStates({ links = true }: { links?: boolean }) {
-  const { pathname } = useLocation();
+  const { pathname, state: routeState } = useLocation();
   const navigate = useNavigate();
   const session = useSession();
   const location: StatesLocation = statesLocation(pathname);
   const canOpenWorkflows = links && session.hasPermission(WORKFLOWS_VIEW_PERMISSION);
   const canOpenExecutions = links && session.hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  const origin = links ? stateOrigin(routeState) : null;
   return (
     <States
       location={location}
-      onLocationChange={(next) => void navigate(statesPath(next))}
+      // Inside a state (its cascades too) the origin stays; the list has none.
+      onLocationChange={(next) => void navigate(statesPath(next), next.view === 'list' ? undefined : { state: routeState })}
+      origin={origin ? { label: origin.label, onBack: () => void navigate(origin.path) } : undefined}
       onOpenWorkflow={canOpenWorkflows ? (id) => void navigate(workflowsPath({ view: 'overview', id })) : undefined}
       onOpenWorkflows={canOpenWorkflows ? () => void navigate(workflowsPath({ view: 'list' })) : undefined}
       onOpenExecution={canOpenExecutions ? (id) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined}

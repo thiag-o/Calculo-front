@@ -71,6 +71,7 @@ for (const theme of THEMES) {
         await page.keyboard.press('Control+Space');
         const suggestions = page.getByRole('listbox');
         await expect(suggestions.getByLabel(/^campanha_id /)).toBeVisible();
+        await expectSuggestionsSettled(page, suggestions);
         // The text cursor blinks (Monaco's own timer, not a CSS animation): painted over.
         await inspect(page, 'epic8-where-autocomplete', theme, width, { mask: [page.locator('.fc-formula-monaco .cursors-layer .cursor')] });
         await page.keyboard.press('Escape');
@@ -109,4 +110,27 @@ for (const theme of THEMES) {
       });
     });
   }
+}
+
+/**
+ * Waits for the suggestion list of the formula editor to stop moving, so the capture is the same at every run: the list is shown
+ * (it fades in), the editor still has the focus (Monaco gives it back to the text after opening the list) and, over two frames in
+ * a row, the list keeps its box and nothing but the blinking cursor is animating.
+ */
+async function expectSuggestionsSettled(page: Page, suggestions: Locator): Promise<void> {
+  await expect(suggestions).toHaveCSS('opacity', '1');
+  await expect(page.locator('.fc-formula-monaco textarea:focus, .fc-formula-monaco .inputarea:focus')).toHaveCount(1);
+  await page.waitForFunction(() => {
+    const box = (): string => JSON.stringify(document.querySelector('.suggest-widget')?.getBoundingClientRect());
+    const animating = (): boolean =>
+      document.getAnimations().some((animation) => {
+        const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+        return animation.playState === 'running' && !(target instanceof Element && target.closest('.cursors-layer'));
+      });
+    const state = window as unknown as { __suggestBox?: string };
+    const now = box();
+    const still = state.__suggestBox === now && !animating();
+    state.__suggestBox = now;
+    return still;
+  });
 }

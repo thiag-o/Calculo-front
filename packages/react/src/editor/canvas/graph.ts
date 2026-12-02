@@ -22,7 +22,19 @@ export type Block = Extract<DefinitionNode, { type: 'calculation' | 'decision_ta
 
 /** Whether a definition node is a block (not a group). */
 export function isBlock(node: DefinitionNode): node is Block {
-  return node.type !== 'group';
+  switch (node.type) {
+    case 'calculation':
+    case 'decision_table':
+    case 'source':
+    case 'state':
+      return true;
+    case 'group':
+      return false;
+    default: {
+      const unreachable: never = node;
+      return unreachable;
+    }
+  }
 }
 export type BlockKind = Block['type'];
 /**
@@ -330,8 +342,22 @@ export function canvasGraph(
 ): CanvasGraph {
   const entries = treeEntries(definition);
   const byName = symbolsByName(symbols);
+  // The names of the state value of an Estado block (`estado`, `estado_antes`, `estado_depois`) are read from inside the
+  // block itself: they are not variables of the workflow, so they are no read port and no link (a common variable with
+  // the same name, produced elsewhere, is not read by the block).
+  const ownStateNames = new Map<string, Set<string>>();
+  for (const symbol of symbols) {
+    if (symbol.origin !== 'state_value' || symbol.node_id === null) continue;
+    const names = ownStateNames.get(symbol.node_id) ?? new Set<string>();
+    names.add(symbol.name);
+    ownStateNames.set(symbol.node_id, names);
+  }
   const readsByNode = new Map<string, readonly string[]>();
-  for (const dependency of dependencies) if (!readsByNode.has(dependency.node_id)) readsByNode.set(dependency.node_id, dependency.reads);
+  for (const dependency of dependencies) {
+    if (readsByNode.has(dependency.node_id)) continue;
+    const own = ownStateNames.get(dependency.node_id);
+    readsByNode.set(dependency.node_id, own ? dependency.reads.filter((name) => !own.has(name)) : dependency.reads);
+  }
   const inputsByGroup = new Map<string, readonly string[]>();
   for (const entry of interfaces) if (!inputsByGroup.has(entry.node_id)) inputsByGroup.set(entry.node_id, entry.inputs);
 

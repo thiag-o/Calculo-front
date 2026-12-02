@@ -1,9 +1,12 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StateDialog } from './StateDialog';
 import {
   CAMPANHAS,
   CAMPANHA_ID,
+  CLIENTES,
+  CLIENTE_ID,
+  TETO_INICIAL,
   CREATE_ROUTE,
   ORCAMENTO,
   ORCAMENTO_TOTAL,
@@ -191,6 +194,117 @@ describe('Novo estado', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
     expect(within(dialog()).getByRole('combobox', { name: 'Variável do valor' })).toHaveAccessibleDescription(/Escolha a variável do valor\./);
     expect(api.bodies(CREATE_ROUTE)).toEqual([]);
+  });
+
+  it('a variável da parte escolhida para outro tipo de parte é limpa: voltar ao tipo antigo pede a variável de novo', async () => {
+    simulateApi();
+    const { user } = renderDialog();
+
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome' }), 'Teto');
+    await user.click(within(dialog()).getByRole('radio', { name: 'Por chave' }));
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome da parte (parte 1)' }), 'cliente_id');
+    await choose(user, 'Tipo da parte (parte 1)', 'Inteiro');
+    await user.click(within(dialog()).getByRole('radio', { name: 'De um dataset' }));
+    await user.click(await within(dialog()).findByRole('button', { name: /campanha\.clientes/ }));
+    await within(dialog()).findByRole('combobox', { name: 'Variável de cliente_id' });
+    await choose(user, 'Variável de cliente_id', 'cliente_id · Inteiro');
+    expect(within(dialog()).getByRole('combobox', { name: 'Variável de cliente_id' })).toHaveTextContent('cliente_id · Inteiro');
+
+    await choose(user, 'Tipo da parte (parte 1)', 'Texto');
+    await choose(user, 'Tipo da parte (parte 1)', 'Inteiro');
+    expect(within(dialog()).getByRole('combobox', { name: 'Variável de cliente_id' })).toHaveTextContent('Escolha a variável');
+  });
+
+  it('o 422 de initial_value.key_variable_ids[0] vai para o campo da parte quando as variáveis carregaram, e para a nota quando não', async () => {
+    const keyed = {
+      ...TETO,
+      initial_value: { kind: 'dataset' as const, dataset_id: CLIENTES, variable_id: TETO_INICIAL, key_variable_ids: [CLIENTE_ID], filters: [] },
+    };
+    const refused = () => ({
+      status: 422,
+      code: 'invalid_data',
+      detail: 'Dados inválidos.',
+      fields: { 'initial_value.key_variable_ids[0]': 'A variável não é do tipo da parte.' },
+    });
+
+    simulateApi({ updateState: refused });
+    const loaded = renderDialog(keyed);
+    await within(dialog()).findByRole('combobox', { name: 'Variável de cliente_id' });
+    await loaded.user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(within(dialog()).getByRole('combobox', { name: 'Variável de cliente_id' })).toHaveAccessibleDescription('A variável não é do tipo da parte.'));
+    cleanup();
+
+    simulateApi({ updateState: refused, variablesFail: true });
+    const notLoaded = renderDialog(keyed);
+    await within(dialog()).findByText(/Não foi possível carregar as variáveis do dataset/);
+    await notLoaded.user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+    const note = await within(dialog()).findByText('A variável não é do tipo da parte.');
+    expect(note.closest('.fc-state-form-note')).not.toBeNull();
+  });
+
+  it('o 409 de nome repetido tira a nota do erro anterior', async () => {
+    let attempt = 0;
+    simulateApi({
+      create: () => {
+        attempt += 1;
+        return attempt === 1
+          ? { status: 422, code: 'invalid_data', detail: 'Dados inválidos.', fields: { value_type: 'O tipo não é aceito.' } }
+          : { status: 409, code: 'state_name_taken', detail: 'Já existe um estado com esse nome.' };
+      },
+    });
+    const { user } = renderDialog();
+
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome' }), 'Categoria');
+    await choose(user, 'Tipo', 'Texto');
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Valor' }), 'A');
+    await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+    expect(await within(dialog()).findByText('O tipo não é aceito.')).toBeInTheDocument();
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(within(dialog()).getByRole('textbox', { name: 'Nome' })).toHaveAccessibleDescription('Já existe um estado com esse nome.'));
+    expect(within(dialog()).queryByText('O tipo não é aceito.')).not.toBeInTheDocument();
+  });
+
+  it('salvando, o Salvar fica ocupado e não envia de novo, e Enter não deixa o foco se perder: ele fica em Salvar', async () => {
+    const api = simulateApi({ create: () => 'pending' });
+    const { user } = renderDialog();
+
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome' }), 'Teto');
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Valor' }), '5');
+    // Enter in the field submits the form (user-event does not do it for a button outside the form: the same event, by hand).
+    fireEvent.submit(within(dialog()).getByRole('textbox', { name: 'Valor' }).closest('form')!);
+
+    const save = within(dialog()).getByRole('button', { name: 'Salvar' });
+    await waitFor(() => expect(save).toHaveAttribute('aria-busy', 'true'));
+    expect(save).toHaveFocus();
+    await user.click(save);
+    expect(api.bodies(CREATE_ROUTE)).toHaveLength(1);
+  });
+
+  it('no 422 o foco volta ao campo com erro; no erro sem campo, à nota', async () => {
+    let attempt = 0;
+    simulateApi({
+      create: () => {
+        attempt += 1;
+        return {
+          status: 422,
+          code: 'invalid_data',
+          detail: 'Dados inválidos.',
+          fields: attempt === 1 ? { 'initial_value.value': 'O valor não cabe no tipo do estado.' } : ({ description: 'A descrição não é aceita.' } as Record<string, string>),
+        };
+      },
+    });
+    const { user } = renderDialog();
+
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome' }), 'Teto');
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Valor' }), '5');
+    fireEvent.submit(within(dialog()).getByRole('textbox', { name: 'Valor' }).closest('form')!);
+    await waitFor(() => expect(within(dialog()).getByRole('textbox', { name: 'Valor' })).toHaveFocus());
+    expect(within(dialog()).getByRole('textbox', { name: 'Valor' })).toHaveAccessibleDescription(/O valor não cabe no tipo do estado\./);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+    const note = (await within(dialog()).findByText('A descrição não é aceita.')).closest<HTMLElement>('.fc-state-form-note')!;
+    await waitFor(() => expect(note).toHaveFocus());
   });
 
   it('fica aberto enquanto salva: Cancelar fica desabilitado com o motivo', async () => {

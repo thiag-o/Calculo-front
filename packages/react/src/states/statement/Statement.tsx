@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, EmptyState, Notice, Table, Text, type TableColumn } from '../../design-system';
 import {
   isFinalError,
@@ -35,6 +35,13 @@ export interface StatementProps {
   highlightedLineId?: string;
 }
 
+/** "Nenhuma linha", "1 linha", "12 linhas", "Mais de 50 linhas". */
+function linesText(total: number, hasMore: boolean): string {
+  if (hasMore) return `Mais de ${total.toLocaleString('pt-BR')} linhas`;
+  if (total === 0) return 'Nenhuma linha';
+  return total === 1 ? '1 linha' : `${total.toLocaleString('pt-BR')} linhas`;
+}
+
 /** The origin of a line as people read it (E9-27). */
 function originText(line: StatementLine): string {
   switch (line.origin.kind) {
@@ -66,6 +73,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
   const [origin, setOrigin] = useState<OriginChoice>('all');
   const [typedKey, setTypedKey] = useState<Record<string, string>>({});
   const [appliedKey, setAppliedKey] = useState<Record<string, string> | undefined>(undefined);
+  const firstFilter = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setAppliedKey(filterKey(state.key, typedKey)), KEY_FILTER_DELAY_MS);
@@ -79,6 +87,8 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
   const noDataError = statement.isError && lines === undefined ? statement.error : null;
 
   function clearFilters() {
+    // The button that clears goes away with the filter: the focus goes to the first filter, not to the page.
+    firstFilter.current?.focus();
     setOrigin('all');
     setTypedKey({});
     setAppliedKey(undefined);
@@ -96,6 +106,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
       key: 'version',
       title: 'Versão',
       align: 'end',
+      width: '88px',
       skeletonWidth: 32,
       cell: (line) => (
         <Text variant="mono-13" className="fc-statement-number">
@@ -116,6 +127,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
           {
             key: 'key',
             title: 'Chave',
+            width: '128px',
             skeletonWidth: 48,
             cell: (line: StatementLine) => (line.key ? <Text variant="mono-13">{stateKeyText(line.key, state.key)}</Text> : null),
           },
@@ -124,6 +136,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
     {
       key: 'origin',
       title: 'Origem',
+      width: '160px',
       skeletonWidth: 120,
       cell: (line) => {
         const executionId = line.origin.kind === 'record' ? line.origin.execution_id : null;
@@ -144,14 +157,16 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
     {
       key: 'record',
       title: 'Registro',
+      width: '152px',
       skeletonWidth: 56,
       cell: (line) => (line.origin.record_key ? <Text variant="mono-13">{recordKeyText(line.origin.record_key)}</Text> : null),
     },
-    { key: 'before', title: 'Antes', align: 'end', skeletonWidth: 64, cell: (line) => value(line.before) },
-    { key: 'after', title: 'Depois', align: 'end', skeletonWidth: 64, cell: (line) => value(line.after) },
+    { key: 'before', title: 'Antes', align: 'end', width: '120px', skeletonWidth: 64, cell: (line) => value(line.before) },
+    { key: 'after', title: 'Depois', align: 'end', width: '120px', skeletonWidth: 64, cell: (line) => value(line.after) },
     {
       key: 'when',
       title: 'Quando',
+      width: '136px',
       skeletonWidth: 96,
       cell: (line) => (
         <Text variant="label-14" className="fc-statement-nowrap">
@@ -162,6 +177,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
     {
       key: 'who',
       title: 'Quem',
+      width: '144px',
       skeletonWidth: 96,
       cell: (line) => (
         <Text variant="label-14" className="fc-statement-wrap">
@@ -194,7 +210,7 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
         Extrato
       </Text>
       <div className="fc-statement-filters" role="group" aria-label="Filtros do extrato">
-        <OriginFilter value={origin} onChange={setOrigin} />
+        <OriginFilter value={origin} onChange={setOrigin} firstRef={firstFilter} />
         {perKey ? (
           <KeyFilter
             parts={state.key}
@@ -204,6 +220,10 @@ export function Statement({ state, onOpenExecution, highlightedLineId }: Stateme
           />
         ) : null}
       </div>
+      {/* Said when the filter changes the rows: the total of the lines shown. */}
+      <p role="status" className="fc-visually-hidden">
+        {lines === undefined ? '' : linesText(lines.length, statement.hasNextPage)}
+      </p>
       {/* The region scrolls sideways and takes the focus: the arrows scroll it (estilos.md §11). */}
       <div
         className="fc-statement-scroll"

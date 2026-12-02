@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowDefinition } from '../draft';
-import { EXAMPLE_DEPENDENCIES, EXAMPLE_SYMBOLS, exampleDefinition } from './canvas.test-support';
+import { EXAMPLE_DEPENDENCIES, EXAMPLE_SYMBOLS, exampleDefinition, stateDraft } from './canvas.test-support';
 import { moveBlocks } from './blocks';
 import { INPUTS_ID, OUTPUT_ID, canvasGraph, readersOf } from './graph';
 
@@ -174,5 +174,17 @@ describe('canvasGraph com a fonte do lote', () => {
     const graph = canvasGraph(withBatchSource(), [], []);
     expect(graph.inputs).toEqual([{ kind: 'linear', handle: 'var:valor_item', label: 'valor_item', type: null }]);
     expect(graph.links.map((link) => link.source)).not.toContain(INPUTS_ID);
+  });
+
+  it('os nomes do valor do estado lidos pelo próprio bloco não viram porta Lê nem elo, mesmo com uma variável comum de mesmo nome', () => {
+    const draft = stateDraft();
+    const symbols = [...draft.symbols, { ...draft.symbols[0]!, name: 'estado_depois', origin: 'calculation' as const, node_id: 'calc_final' }];
+    const dependencies = draft.dependencies.map((entry) =>
+      entry.node_id === 'orcamento' ? { ...entry, reads: ['pontos', 'estado_depois', 'estado'] } : entry,
+    );
+    const graph = canvasGraph(draft.definition, symbols, dependencies);
+    const state = graph.blocks.find((view) => view.block.id === 'orcamento')!;
+    expect(state.reads.map((port) => port.label)).toEqual(['pontos']);
+    expect(graph.links.map((link) => `${link.source}.${link.name} -> ${link.target}`)).not.toContain('calc_final.estado_depois -> orcamento');
   });
 });

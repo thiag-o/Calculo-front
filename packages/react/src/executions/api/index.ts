@@ -22,8 +22,8 @@ export {
 } from './status';
 export type { ExecutionMode, ExecutionStatus, StatusChoice, StatusPresentation } from './status';
 // The values of a state in an execution, in the Brazilian pattern (F161).
-export { countText, stateScalarText, stateScalarType } from './state';
-export type { StateScalar } from './state';
+export { countText, stateScalarText, stateScalarType, useStateValueTypes } from './state';
+export type { StateScalar, StateValueType } from './state';
 // The panel of one execution (F102): the execution refreshed every 2 s until a final state, the cancel, the decision on
 // the pre-validation alert (F125) and the CSV download.
 export {

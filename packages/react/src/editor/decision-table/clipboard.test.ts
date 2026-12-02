@@ -1,3 +1,6 @@
+// @vitest-environment node
+// Pure text functions: no DOM needed. In the node environment the worker does not boot jsdom, which under the load of the
+// whole `pnpm test` was what ran past the time (the tests themselves take a few milliseconds).
 import { describe, expect, it } from 'vitest';
 import { cleanCell, isBlock, parseClipboard } from './clipboard';
 

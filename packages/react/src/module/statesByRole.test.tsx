@@ -11,10 +11,58 @@ import { API, json, sessionWith, simulateApi, simulateWidth } from './module.tes
 // estado" of the execution panel; and the standalone `<States>`. The screens themselves have their own tests in `states/`; the
 // editor ones in `editor/states/`; the whole flow on the simulated API is `e2e/support/states-module.spec.ts`.
 
+// The editor has its own tests; here it is only the screen of the `/workflows/:id/editor` route, which also receives the way to
+// open the screen of a state ("Abrir estado" of the properties of an Estado block, only with `states.view`).
+vi.mock('../editor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../editor')>()),
+  Editor: ({ workflowId, onOpenState }: { workflowId: string; onOpenState?: (id: string) => void }) => (
+    <section aria-label="Editor de teste">
+      <p>Editando {workflowId}</p>
+      {onOpenState ? (
+        <button type="button" onClick={() => onOpenState('8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a01')}>
+          Abrir estado pelo editor
+        </button>
+      ) : null}
+    </section>
+  ),
+}));
+
 const ANA = { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' };
 const STATE_ID = '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a01';
 const WORKFLOW_ID = '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81';
 const EXECUTION_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c21';
+const CASCADE_ID = '9f0a1b2c-3d4e-4f5a-9b6c-7d8e9f0a1b01';
+
+/** The simulation of the contract example `CascadeSimulationSecond`: completed, with a proposed adjustment (+585,60). */
+const CASCADE: Schemas['CascadeSimulation'] = {
+  id: CASCADE_ID,
+  state_id: STATE_ID,
+  state_name: 'Orçamento da campanha',
+  key: null,
+  from_execution: { id: EXECUTION_ID, created_at: '2026-11-27T15:00:00Z' },
+  before_value: '2500.00',
+  status: 'completed',
+  progress: { steps_done: 1, steps_total: 1 },
+  created_by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },
+  created_at: '2026-11-27T16:00:00Z',
+  finished_at: '2026-11-27T16:00:09Z',
+  base: { value: '0.00', version: 98 },
+  steps: [
+    {
+      index: 1,
+      kind: 'execution',
+      execution: { id: EXECUTION_ID, workflow_name: 'Campanha de referência — orçamento', created_at: '2026-11-27T15:00:00Z', parameters: {} },
+      adjustment: null,
+      original: { before: '500.00', after: '0.00' },
+      simulated: { before: '2500.00', after: '585.60' },
+      records: { applied: 48, changed: 48, equal: 0, failed: 0 },
+    },
+  ],
+  simulated_final: '585.60',
+  proposed_adjustment: { value: '585.60', delta: '585.60' },
+  stale: false,
+  failure: null,
+};
 
 const VIEWER = ['workflows.view', 'executions.view', 'states.view', 'traces.view'];
 const OPERATOR = ['workflows.view', 'executions.view', 'states.view', 'states.adjust'];
@@ -124,6 +172,7 @@ function simulateStates(permissions: string[]) {
     'GET /v1/states': json({ items: [STATE], next_cursor: null } satisfies Schemas['StateList']),
     [`GET /v1/states/${STATE_ID}`]: json(STATE),
     [`GET /v1/states/${STATE_ID}/statement`]: json({ items: [LINE], next_cursor: null } satisfies Schemas['StatementLineList']),
+    [`GET /v1/cascade-simulations/${CASCADE_ID}`]: json(CASCADE),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(EXECUTION),
     [`GET /v1/executions/${EXECUTION_ID}/records`]: json({ items: [], next_cursor: null }),
   });
@@ -227,8 +276,11 @@ describe('o painel da execução e o estado', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Orçamento da campanha' }, SLOW)).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe(`/states/${STATE_ID}`));
-    // The state screen goes back to the list of states.
-    expect(screen.getByRole('button', { name: 'Voltar para estados' })).toBeInTheDocument();
+    // Opened from the execution, the state screen goes back to it, not to the list of states.
+    expect(screen.queryByRole('button', { name: 'Voltar para estados' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Voltar para a execução' }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/executions/${EXECUTION_ID}`));
+    expect(await screen.findByRole('region', { name: 'Estado' }, SLOW)).toBeInTheDocument();
   });
 
   it('sem states.view, a seção Estado não tem Abrir estado', async () => {
@@ -238,6 +290,64 @@ describe('o painel da execução e o estado', () => {
 
     const section = await screen.findByRole('region', { name: 'Estado' }, SLOW);
     expect(within(section).queryByRole('button', { name: 'Abrir estado' })).not.toBeInTheDocument();
+  });
+});
+
+describe('o editor e o estado', () => {
+  const EDITOR = ['workflows.view', 'workflows.edit', 'states.view'];
+
+  it('Abrir estado do editor leva a /states/:id, e o Voltar volta ao editor', async () => {
+    window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}/editor`);
+    simulateStates(EDITOR);
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Abrir estado pelo editor' }, SLOW));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orçamento da campanha' }, SLOW)).toBeInTheDocument();
+    expect(window.location.pathname).toBe(`/states/${STATE_ID}`);
+    expect(screen.queryByRole('button', { name: 'Voltar para estados' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Voltar para o editor' }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/workflows/${WORKFLOW_ID}/editor`));
+    expect(await screen.findByRole('region', { name: 'Editor de teste' }, SLOW)).toBeInTheDocument();
+  });
+
+  it('sem states.view, o editor não recebe o caminho do estado', async () => {
+    window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}/editor`);
+    simulateStates(CONFIGURATOR);
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    expect(await screen.findByRole('region', { name: 'Editor de teste' }, SLOW)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir estado pelo editor' })).not.toBeInTheDocument();
+  });
+
+  it('vinda da lista de estados (sem origem), o Voltar leva à lista', async () => {
+    simulateStates(VIEWER);
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+    await initiallyOpen();
+
+    await user.click(within(mainNavigation()).getByRole('link', { name: 'Estados' }));
+    await user.click(await screen.findByText('Orçamento da campanha', undefined, SLOW));
+    await user.click(await screen.findByRole('button', { name: 'Voltar para estados' }, SLOW));
+    await waitFor(() => expect(window.location.pathname).toBe('/states'));
+  });
+});
+
+describe('a simulação de cascata na rota, por papel', () => {
+  it('o Auditor abre /states/:id/cascades/:cascadeId para ler, sem Ajustar valor nem Simular de novo', async () => {
+    window.history.replaceState(null, '', `/states/${STATE_ID}/cascades/${CASCADE_ID}`);
+    const api = simulateStates(VIEWER);
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, SLOW)).toBeInTheDocument();
+    const result = await screen.findByRole('region', { name: 'Resultado' }, SLOW);
+    expect(result).toHaveTextContent('Valor atual 0,00 · pela simulação 585,60 · diferença +585,60');
+    expect(within(result).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajustar valor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Simular de novo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Simular cascata' })).not.toBeInTheDocument();
+    expect(api.calls().filter((call) => !call.startsWith('GET '))).toEqual([]);
   });
 });
 

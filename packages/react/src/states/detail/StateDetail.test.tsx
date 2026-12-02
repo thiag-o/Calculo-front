@@ -32,6 +32,9 @@ const LOCKED = `GET /v1/states/${LOCKED_ID}`;
 const DATASETS = 'GET /v1/datasets';
 const VARIABLES = `GET /v1/datasets/${DATASET_ID}/variables`;
 
+/** The text of every status region on screen (the empty state and loading are some too). */
+const statusTexts = () => screen.getAllByRole('status').map((region) => region.textContent);
+
 let api: SimulatedApi;
 
 function prepare(permissions: readonly string[] = ADMIN_PERMISSIONS) {
@@ -260,8 +263,12 @@ describe('tela do teto por cliente (por chave)', () => {
     await user.clear(screen.getByRole('searchbox', { name: 'Filtrar por chave' }));
     await user.type(screen.getByRole('searchbox', { name: 'Filtrar por chave' }), '99{Enter}');
     expect(await screen.findByText('Nenhuma chave começa com “99”')).toBeInTheDocument();
+    expect(statusTexts()).toContain('Nenhuma chave');
     await user.click(screen.getByRole('button', { name: 'Limpar filtro' }));
+    // The button goes away with the filter: the focus goes to the filter field.
+    expect(screen.getByRole('searchbox', { name: 'Filtrar por chave' })).toHaveFocus();
     await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Filtrar por chave' })).toHaveValue(''));
+    await waitFor(() => expect(statusTexts()).toContain('8 chaves'));
   });
 
   it('"Carregar mais" das chaves pede a página seguinte pelo cursor', async () => {

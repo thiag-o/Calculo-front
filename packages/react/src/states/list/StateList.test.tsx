@@ -17,6 +17,9 @@ import { StateList } from '.';
 
 const LIST = 'GET /v1/states';
 
+/** The text of every status region on screen (the empty state and loading are some too). */
+const statusTexts = () => screen.getAllByRole('status').map((region) => region.textContent);
+
 let api: SimulatedApi;
 
 beforeEach(() => {
@@ -150,8 +153,12 @@ describe('lista de estados', () => {
     await user.clear(screen.getByRole('searchbox', { name: 'Filtrar por nome' }));
     await user.type(screen.getByRole('searchbox', { name: 'Filtrar por nome' }), 'bônus');
     expect(screen.getByText('Nenhum estado com “bônus” no nome')).toBeInTheDocument();
+    expect(statusTexts()).toContain('Nenhum estado');
     await user.click(screen.getByRole('button', { name: 'Limpar filtro' }));
+    // The button goes away with the filter: the focus goes to the filter field, and the total is said again.
+    expect(screen.getByRole('searchbox', { name: 'Filtrar por nome' })).toHaveFocus();
     expect(rows()).toHaveLength(2);
+    expect(statusTexts()).toContain('2 estados');
   });
 
   it('"Carregar mais" pede a página seguinte pelo cursor', async () => {

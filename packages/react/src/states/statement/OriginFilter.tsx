@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type Ref } from 'react';
 import type { StatementOriginKind } from '../api';
 
 /** The choices of the segmented filter of the statement (E9-27): Tudo | Execuções | Ajustes. */
@@ -23,13 +23,15 @@ const OPTIONS: readonly { value: OriginChoice; label: string }[] = [
 export interface OriginFilterProps {
   value: OriginChoice;
   onChange: (value: OriginChoice) => void;
+  /** The first option, for the screen to give it the focus (after clearing the filters). */
+  firstRef?: Ref<HTMLButtonElement>;
 }
 
 /**
  * Segmented control (estilos.md §7.2) as a radio group: Tab enters on the chosen option; the arrows, Home and End move and
  * choose.
  */
-export function OriginFilter({ value, onChange }: OriginFilterProps) {
+export function OriginFilter({ value, onChange, firstRef }: OriginFilterProps) {
   const buttons = useRef(new Map<OriginChoice, HTMLButtonElement>());
 
   function choose(next: OriginChoice) {
@@ -59,6 +61,9 @@ export function OriginFilter({ value, onChange }: OriginFilterProps) {
             ref={(element) => {
               if (element) buttons.current.set(option.value, element);
               else buttons.current.delete(option.value);
+              if (index !== 0 || !firstRef) return;
+              if (typeof firstRef === 'function') firstRef(element);
+              else (firstRef as { current: HTMLButtonElement | null }).current = element;
             }}
             type="button"
             role="radio"

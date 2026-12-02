@@ -633,7 +633,3 @@ button.fc-unit-run-node-name:focus-visible {
   line-height: 20px;
   color: var(--fc-text);
 }
-
-.fc-unit-run-state-name {
-  font-weight: 500;
-}

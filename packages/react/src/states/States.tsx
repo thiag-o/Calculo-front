@@ -14,6 +14,11 @@ export interface StatesProps {
   onOpenWorkflows?: () => void;
   /** Opens the panel of an execution (`/executions/:id`, outside this screen). Without it, the executions are text. */
   onOpenExecution?: (id: string) => void;
+  /**
+   * Where the screen of a state was opened from (the execution panel or the editor, kept by the module): "Voltar" goes there,
+   * with its own label. Without it, "Voltar para estados" goes to the list.
+   */
+  origin?: { label: string; onBack: () => void };
 }
 
 /**
@@ -22,7 +27,7 @@ export interface StatesProps {
  * the state draws in its place (with "Voltar para o estado"). The links to workflows and executions go out through the callbacks: `states` imports neither
  * vertical's screens (ADR 0081). Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function States({ location, onLocationChange, onOpenWorkflow, onOpenWorkflows, onOpenExecution }: StatesProps) {
+export function States({ location, onLocationChange, onOpenWorkflow, onOpenWorkflows, onOpenExecution, origin }: StatesProps) {
   if (location.view === 'list') {
     return <StateList onOpenState={(id) => onLocationChange({ view: 'detail', id })} onOpenWorkflows={onOpenWorkflows} />;
   }
@@ -30,8 +35,8 @@ export function States({ location, onLocationChange, onOpenWorkflow, onOpenWorkf
   return (
     <div className="fc-states-screen">
       {location.view === 'detail' ? (
-        <Button variant="ghost" size="small" className="fc-states-back" onClick={() => onLocationChange({ view: 'list' })}>
-          Voltar para estados
+        <Button variant="ghost" size="small" className="fc-states-back" onClick={origin ? origin.onBack : () => onLocationChange({ view: 'list' })}>
+          {origin ? origin.label : 'Voltar para estados'}
         </Button>
       ) : null}
       <StateDetail

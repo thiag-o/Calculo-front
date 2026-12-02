@@ -80,9 +80,8 @@
 /* The state of an Estado block, before → after (E9-24): in place of the values, the numbers aligned. */
 .fc-run-state {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Never cut with an ellipsis: the two numbers are the point; a long pair wraps at the arrow. */
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   color: var(--fc-text);
 }

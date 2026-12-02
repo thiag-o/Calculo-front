@@ -397,8 +397,29 @@ describe('Painel da execução (épico 9): o Estado na gaveta do trace', () => {
     };
   }
 
-  function answer(record: Schemas['ExecutionRecord'], status: Schemas['UnitRunStatus'] = 'ok') {
+  /** The state of the block, as `GET /v1/states/{id}` gives it: the type the drawer reads its values by. */
+  function stateOf(valueType: Schemas['DataType'], scale: number | null): Schemas['State'] {
+    return {
+      id: STATE_ID,
+      name: 'Teto por cliente',
+      description: null,
+      value_type: valueType,
+      scale,
+      key: [],
+      initial_value: { kind: 'fixed', value: '0' },
+      workflow: null,
+      created_by: { id: HOLDER_ID, name: 'Ana Souza' },
+      created_at: '2026-02-01T10:00:00Z',
+      updated_at: '2026-02-01T10:00:00Z',
+      current: null,
+      keys_count: null,
+      lock: null,
+    };
+  }
+
+  function answer(record: Schemas['ExecutionRecord'], status: Schemas['UnitRunStatus'] = 'ok', state: Schemas['State'] | null = stateOf('decimal', 2)) {
     api = simulateApi([...OPERATOR_PERMISSIONS, 'traces.view']);
+    if (state) api.respond(`GET /v1/states/${STATE_ID}`, json(state));
     api.respond(GET, json(withState()));
     api.respond(
       RECORDS,
@@ -435,18 +456,29 @@ describe('Painel da execução (épico 9): o Estado na gaveta do trace', () => {
     expect(within(section).queryByText(/versão/)).not.toBeInTheDocument();
   });
 
-  it('passa os símbolos do valor do estado ao componente do trace, com o tipo lido do valor', async () => {
+  it('o tipo do valor vem do estado, não da forma: um estado de texto com "1.5" sai como veio', async () => {
+    answer(stored('standard', stateNode({ before: '1.5', after: '2' })), 'ok', stateOf('text', null));
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: OPEN_TRACE }));
+
+    const drawer = await screen.findByRole('dialog', { name: 'Trace do registro' });
+    const section = await within(drawer).findByRole('region', { name: 'Estado' });
+    expect(await within(section).findByText('1.5 → 2')).toBeInTheDocument();
+  });
+
+  it('passa os símbolos do valor do estado ao componente do trace, com o tipo do estado', async () => {
     answer(stored('standard', stateNode({})));
     const renderRecordTrace = vi.fn(() => <p>trace do editor</p>);
     const { user } = renderPanel({ renderRecordTrace });
     await user.click(await screen.findByRole('button', { name: OPEN_TRACE }));
 
     expect(await screen.findByText('trace do editor')).toBeInTheDocument();
+    await waitFor(() =>
     expect(renderRecordTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         symbols: [expect.objectContaining({ origin: 'state_value', node_id: 'teto', type: 'decimal', scale: 2, scope: 'outputs' })],
       }),
-    );
+    ));
   });
 
   it('no nível mínimo, só a nota de sempre (o trace não foi guardado)', async () => {

@@ -1,8 +1,8 @@
 // Embed test page (local use only; not part of the production build).
 // Plays the host app backend: exchanges the API key for a token and mounts <FluxoCalculo token> or, to
-// test standalone use, only the <Admin token>, <Catalog token>, <Workflows token> or <Executions token> screen (own root, API and
+// test standalone use, only the <Admin token>, <Catalog token>, <Workflows token>, <Executions token> or <States token> screen (own root, API and
 // cache; in-memory navigation).
-import { Admin, Catalog, Executions, FluxoCalculo, Workflows } from '@fluxo/react';
+import { Admin, Catalog, Executions, FluxoCalculo, States, Workflows } from '@fluxo/react';
 import '@fluxo/react/styles.css';
 import { StrictMode, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -34,7 +34,7 @@ async function exchangeApiKey(apiKey: string, body: object): Promise<State> {
 }
 
 /** What the page mounts with the token: the whole module or only one standalone screen. */
-type Mount = 'module' | 'admin' | 'catalog' | 'workflows' | 'executions';
+type Mount = 'module' | 'admin' | 'catalog' | 'workflows' | 'executions' | 'states';
 
 function EmbedTestPage() {
   const [state, setState] = useState<State>({ phase: 'home' });
@@ -105,6 +105,7 @@ function EmbedTestPage() {
             <option value="catalog">Só o Catálogo, avulso (&lt;Catalog&gt;)</option>
             <option value="workflows">Só os Workflows, avulsos (&lt;Workflows&gt;)</option>
             <option value="executions">Só as Execuções, avulsas (&lt;Executions&gt;)</option>
+            <option value="states">Só os Estados, avulsos (&lt;States&gt;)</option>
           </select>
         </label>
         <button type="submit" disabled={switching || apiKey.trim() === ''}>
@@ -125,6 +126,8 @@ function EmbedTestPage() {
           <Workflows apiUrl={apiUrl} token={state.token} onSessionExpired={() => setState({ phase: 'home' })} />
         ) : mount === 'executions' ? (
           <Executions apiUrl={apiUrl} token={state.token} onSessionExpired={() => setState({ phase: 'home' })} />
+        ) : mount === 'states' ? (
+          <States apiUrl={apiUrl} token={state.token} onSessionExpired={() => setState({ phase: 'home' })} />
         ) : (
           <FluxoCalculo
             apiUrl={apiUrl}

@@ -20,6 +20,9 @@ import { Statement } from '.';
 const BUDGET_STATEMENT = `GET /v1/states/${BUDGET_ID}/statement`;
 const CAP_STATEMENT = `GET /v1/states/${CAP_ID}/statement`;
 
+/** The text of every status region on screen (the empty state and loading are some too). */
+const statusTexts = () => screen.getAllByRole('status').map((region) => region.textContent);
+
 let api: SimulatedApi;
 
 beforeEach(() => {
@@ -153,9 +156,51 @@ describe('extrato do orçamento', () => {
     await waitFor(() => expect(rows()).toHaveLength(1));
     await user.click(screen.getByRole('radio', { name: 'Ajustes' }));
     expect(await screen.findByText('Nenhuma linha no extrato com esse filtro')).toBeInTheDocument();
+    expect(statusTexts()).toContain('Nenhuma linha');
     await user.click(screen.getByRole('button', { name: 'Ver tudo' }));
+    // The button goes away with the filter: the focus goes to the first filter, not to the page.
+    expect(screen.getByRole('radio', { name: 'Tudo' })).toHaveFocus();
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(screen.getByRole('radio', { name: 'Tudo' })).toBeChecked();
+    expect(statusTexts()).toContain('1 linha');
+  });
+
+  it('as colunas têm largura própria, e a última (Motivo) leva o que sobra: a tabela não muda com o conteúdo', async () => {
+    api.respond(BUDGET_STATEMENT, page([statementLine(27)]));
+    renderScreen(<Statement state={budget()} />);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    const widths = within(table()).getAllByRole('columnheader').map((header) => [header.textContent, header.style.width]);
+    expect(widths).toEqual([
+      ['Versão', '88px'],
+      ['Origem', '160px'],
+      ['Registro', '152px'],
+      ['Antes', '120px'],
+      ['Depois', '120px'],
+      ['Quando', '136px'],
+      ['Quem', '144px'],
+      ['Motivo', ''],
+    ]);
+  });
+
+  it('o filtro pela chave com só uma parte preenchida diz que falta o resto, em vez de ser ignorado', async () => {
+    const twoParts = cap({
+      key: [
+        { name: 'cliente_id', type: 'integer', scale: null },
+        { name: 'produto', type: 'text', scale: null },
+      ],
+    });
+    api.respond(CAP_STATEMENT, page([]));
+    const { user } = renderScreen(<Statement state={twoParts} />);
+    const group = await screen.findByRole('group', { name: 'Filtrar o extrato pela chave' });
+
+    expect(within(group).queryByText('Preencha todas as partes da chave para filtrar.')).not.toBeInTheDocument();
+    await user.type(within(group).getByRole('searchbox', { name: 'cliente_id' }), '1');
+    expect(within(group).getByText('Preencha todas as partes da chave para filtrar.')).toBeInTheDocument();
+    expect(group).toHaveAccessibleDescription('Preencha todas as partes da chave para filtrar.');
+
+    await user.type(within(group).getByRole('searchbox', { name: 'produto' }), 'P05');
+    expect(within(group).queryByText('Preencha todas as partes da chave para filtrar.')).not.toBeInTheDocument();
   });
 
   it('carregando e erro, com "Tentar de novo"', async () => {

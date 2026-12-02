@@ -8,9 +8,9 @@
 // Pixel comparison (F134, D45 option C): the screens are compared with the baseline. The texts that come from the clock of the
 // simulated server (dates and hours, "há instantes") and the ids of the executions vary from run to run, so `clockAreas` paints
 // them over; the note of the wait is painted over whole, because the id in the middle of it moves the words after it, and the
-// title of a step of the cascade gets a fixed width under the paint, for the same reason. Save-only (read by eye), with the
-// reason: `epic9-state-detail` and `epic9-adjust` (the modal over the same screen), because the widths of the columns of the
-// statement follow the id of the execution and the hour of each line, which change at every run.
+// title of a step of the cascade gets a fixed width under the paint, for the same reason. The statement has fixed column widths
+// (statement.css), so `epic9-state-detail` and `epic9-adjust` (the modal over the same screen) are compared too: every capture of
+// this spec is compared.
 import type { Locator, Page } from '@playwright/test';
 import { openBottomTab, openEditor, previewPanel, runPreview, traceBlock } from '../epic-5/support/screens';
 import { fixPeriod } from '../epic-6/support/screens';
@@ -56,6 +56,13 @@ function clockAreas(page: Page): Locator[] {
     page.getByRole('button', { name: /^[0-9a-f]{6}$/ }),
   ];
 }
+
+/**
+ * The Origem ("Execução 3f2a1c") and Quando cells of the statement, whole: the column widths are fixed, but the button and the
+ * time inside them are as wide as their text, and the paint over the text alone would change width with the id and the hour. By
+ * class, not by role: behind the modal the table is out of the accessibility tree.
+ */
+const statementVaryingCells = (page: Page): Locator => page.locator('.fc-statement-table tbody td:nth-child(2), .fc-statement-table tbody td:nth-child(6)');
 
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
@@ -141,13 +148,13 @@ for (const theme of THEMES) {
         // The screen of the state, with the statement.
         await stateRow(page, stateName).getByRole('button', { name: stateName, exact: true }).click();
         await expect(currentValueBox(page)).toContainText('versão 97');
-        await inspect(page, 'epic9-state-detail', theme, width, { capture: 'save' });
+        await inspect(page, 'epic9-state-detail', theme, width, { mask: [...clockAreas(page), statementVaryingCells(page)] });
 
         // The modal "Ajustar valor", filled in (nothing is sent).
         await currentValueBox(page).getByRole('button', { name: 'Ajustar valor', exact: true }).click();
         await adjustDialog(page).getByRole('textbox', { name: 'Novo valor', exact: true }).fill('500,00');
         await adjustDialog(page).getByRole('textbox', { name: 'Motivo', exact: true }).fill('Aporte extra aprovado pela diretoria');
-        await inspect(page, 'epic9-adjust', theme, width, { capture: 'save' });
+        await inspect(page, 'epic9-adjust', theme, width, { mask: [...clockAreas(page), statementVaryingCells(page)] });
         await adjustDialog(page).getByRole('button', { name: 'Cancelar', exact: true }).click();
         await expect(adjustDialog(page)).toHaveCount(0);
 

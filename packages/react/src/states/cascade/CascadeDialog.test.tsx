@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ADMIN_PERMISSIONS,
@@ -163,5 +163,68 @@ describe('Simular cascata: o diálogo', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Simular cascata' })).toHaveFocus();
+  });
+
+  it('fechar durante o envio não deixa reenviar: Esc espera a resposta e só uma simulação é criada', async () => {
+    let answer: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    api.respond(POST_BUDGET, pending);
+    const onOpenCascade = vi.fn();
+    const { user } = renderScreen(<StateDetail stateId={BUDGET_ID} onOpenCascade={onOpenCascade} />);
+    const dialog = await openDialog(user);
+
+    await chooseExecution(user, dialog, /500,00 → 0,00$/);
+    await user.click(within(dialog).getByLabelText('Valor antes desta execução'));
+    await user.paste('2500');
+    await user.click(submitButton(dialog));
+    await waitFor(() => expect(api.callsTo(POST_BUDGET)).toHaveLength(1));
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Simular cascata' })).toBeInTheDocument();
+    await user.click(submitButton(dialog));
+    expect(api.callsTo(POST_BUDGET)).toHaveLength(1);
+
+    answer(json(pendingSimulation(), 202));
+    await waitFor(() => expect(onOpenCascade).toHaveBeenCalledWith(pendingSimulation().id));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.callsTo(POST_BUDGET)).toHaveLength(1);
+  });
+
+  it('a Chave recusada (422) mostra a mensagem uma vez, não em cada parte', async () => {
+    api.respond(POST_CAP, problem(422, 'invalid_data', { fields: { key: 'A chave não tem valor neste estado.' } }));
+    const { user } = renderScreen(<StateDetail stateId={CAP_ID} />);
+    const dialog = await openDialog(user);
+
+    await chooseExecution(user, dialog, /fev\/2026 · 8 chaves$/);
+    const group = within(dialog).getByRole('group', { name: 'Chave' });
+    for (const input of within(group).getAllByRole('textbox')) {
+      await user.click(input);
+      await user.paste('2');
+    }
+    await user.click(within(dialog).getByLabelText('Valor antes desta execução'));
+    await user.paste('200,00');
+    await user.click(submitButton(dialog));
+
+    expect(await within(dialog).findAllByText('A chave não tem valor neste estado.')).toHaveLength(1);
+  });
+
+  it('uma execução que sumiu da lista recarregada deixa de estar escolhida e não é enviada', async () => {
+    const { user, queryClient } = renderScreen(<StateDetail stateId={BUDGET_ID} />);
+    const dialog = await openDialog(user);
+
+    await chooseExecution(user, dialog, /500,00 → 0,00$/);
+    await user.click(within(dialog).getByLabelText('Valor antes desta execução'));
+    await user.paste('2500');
+    expect(submitButton(dialog)).not.toHaveAttribute('aria-disabled');
+
+    api.respond(APPLICATIONS, page(budgetApplications().filter((item) => item.execution_id !== SECOND_EXECUTION_ID)));
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['states', BUDGET_ID, 'applications'] });
+    });
+
+    await waitFor(() => expect(submitButton(dialog)).toHaveAttribute('aria-disabled', 'true'));
+    expect(submitButton(dialog)).toHaveAccessibleDescription('Escolha a execução de partida.');
   });
 });

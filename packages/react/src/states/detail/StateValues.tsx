@@ -22,6 +22,13 @@ import { KeyIcon } from './icons';
 /** How long the filter waits after the last key before asking the API (ms). */
 export const FILTER_DELAY_MS = 300;
 
+/** "Nenhuma chave", "1 chave", "8 chaves", "Mais de 50 chaves". */
+function keysText(total: number, hasMore: boolean): string {
+  if (hasMore) return `Mais de ${total.toLocaleString('pt-BR')} chaves`;
+  if (total === 0) return 'Nenhuma chave';
+  return total === 1 ? '1 chave' : `${total.toLocaleString('pt-BR')} chaves`;
+}
+
 /**
  * **Valores por chave** of a per-key state (E9-27): Chave (mono) · Valor · Versão · Atualizado · **Ajustar valor** on each row
  * (with `states.adjust`), 50 keys per page with "Carregar mais", and **Filtrar por chave** ("começa com", asked to the API
@@ -39,6 +46,7 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
   const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
   const adjustButtons = useRef(new Map<string, HTMLButtonElement>());
   const lastAdjusted = useRef('');
+  const filterField = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(typed.trim()), FILTER_DELAY_MS);
@@ -128,6 +136,7 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
         label="Filtrar por chave"
         className="fc-state-filter"
         autoComplete="off"
+        ref={filterField}
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={(event) => {
@@ -135,6 +144,10 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
           if (event.key === 'Enter') setSearch(typed.trim());
         }}
       />
+      {/* Said when the filter changes the rows: the total of the keys shown. */}
+      <p role="status" className="fc-visually-hidden">
+        {rows === undefined ? '' : keysText(rows.length, values.hasNextPage)}
+      </p>
       <div className="fc-state-results" aria-busy={values.isPlaceholderData || undefined}>
         <Table
           caption="Valores por chave"
@@ -170,6 +183,8 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
                   <Button
                     size="small"
                     onClick={() => {
+                      // The button goes away with the filter: the focus goes to the filter field.
+                      filterField.current?.focus();
                       setTyped('');
                       setSearch('');
                     }}

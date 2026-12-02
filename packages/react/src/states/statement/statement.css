@@ -100,8 +100,14 @@
     0 0 0 4px var(--fc-focus);
 }
 
+/*
+ * Fixed layout: the widths of the columns are the ones the screen gives them (the last one, Motivo, takes what is left), not
+ * what the id of the execution or the hour of each line happens to measure in a proportional font. The same statement draws the
+ * same table at every run (F166, F167).
+ */
 .fc-statement-table {
-  min-width: 960px;
+  table-layout: fixed;
+  min-width: 1200px;
 }
 
 /* The origin "Execução 3f2a1c" opens the execution: a link (estilos.md §3: --fc-link, underline on hover). */

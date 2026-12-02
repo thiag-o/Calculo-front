@@ -828,7 +828,7 @@ function isDefinition(value: unknown): value is Definition {
   );
 }
 
-/** What the backend stores: versions 1 to 4 are read as 5, with `parameters` and the new `settings` at their defaults. */
+/** What the backend stores: versions 1 to 5 are read as 6, with `parameters` and the new `settings` at their defaults. */
 function toVersion6(definition: Definition): Definition {
   return {
     ...definition,

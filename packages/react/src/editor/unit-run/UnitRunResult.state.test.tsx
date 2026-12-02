@@ -53,7 +53,7 @@ const blocks = () => within(screen.getByRole('region', { name: 'Blocos' }));
 describe('Resultado do Calcular: bloco de Estado', () => {
   it('mostra antes e depois, o badge "valor inicial", as saídas e a nota', () => {
     renderNode(BUDGET);
-    expect(blocks().getByText('Orçamento da campanha')).toBeInTheDocument();
+    expect(blocks().queryByText('Orçamento da campanha')).not.toBeInTheDocument();
     expect(blocks().getByText('Antes 1.000,00 · depois 976,66')).toBeInTheDocument();
     expect(blocks().getByText('valor inicial')).toBeInTheDocument();
     expect(blocks().getByText('O Calcular não altera o estado.')).toBeInTheDocument();
@@ -83,6 +83,7 @@ describe('Resultado do Calcular: bloco de Estado', () => {
     expect(blocks().getByText('state_no_initial_value')).toBeInTheDocument();
     expect(blocks().getByText('A chave cliente_id 7 do estado Teto não tem valor inicial.')).toBeInTheDocument();
     expect(blocks().getByText('Antes — · depois —')).toBeInTheDocument();
+    expect(blocks().queryByText('O Calcular não altera o estado.')).not.toBeInTheDocument();
     expect(blocks().queryByText('valor inicial')).not.toBeInTheDocument();
   });
 

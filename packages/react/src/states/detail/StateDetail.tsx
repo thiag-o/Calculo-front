@@ -94,7 +94,18 @@ export function StateDetail({
   const [ownCascadeId, setOwnCascadeId] = useState<string | undefined>(undefined);
   const openCascadeId = cascadeId ?? ownCascadeId;
   const openCascade = (id: string) => (onOpenCascade ? onOpenCascade(id) : setOwnCascadeId(id));
-  const closeCascade = () => (onCloseCascade ? onCloseCascade() : setOwnCascadeId(undefined));
+  // Leaving the simulation unmounts its screen, with the focus on it: the title of the state takes the focus back.
+  const [focusTitle, setFocusTitle] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const closeCascade = () => {
+    setFocusTitle(true);
+    return onCloseCascade ? onCloseCascade() : setOwnCascadeId(undefined);
+  };
+  useEffect(() => {
+    if (!focusTitle || openCascadeId || !state) return;
+    section.current?.querySelector<HTMLElement>('h1')?.focus();
+    setFocusTitle(false);
+  }, [focusTitle, openCascadeId, state]);
   const now = new Date();
 
   if (detail.isPending) {
@@ -159,9 +170,9 @@ export function StateDetail({
   }
 
   return (
-    <section className="fc-state" aria-labelledby={titleId}>
+    <section className="fc-state" aria-labelledby={titleId} ref={section}>
       <header className="fc-state-top">
-        <Text as="h1" variant="heading-24" id={titleId}>
+        <Text as="h1" variant="heading-24" id={titleId} tabIndex={-1}>
           {state.name}
         </Text>
         <Subtitle state={state} onOpenWorkflow={onOpenWorkflow} />

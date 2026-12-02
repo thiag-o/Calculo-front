@@ -51,7 +51,7 @@ export function BlockRunValues({ name, run }: { name: string; run: NodeRunView }
         ) : null}
       </div>
       {run.stateChange !== undefined ? (
-        <p className={`fc-run-state ${textClasses({ variant: 'mono-12' })}`} title={run.stateChange}>
+        <p className={`fc-run-state ${textClasses({ variant: 'mono-12' })}`} role="group" aria-label={run.stateLabel}>
           {run.stateChange}
         </p>
       ) : null}

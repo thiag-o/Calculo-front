@@ -3,9 +3,11 @@
 import type { Schemas } from '../../../api';
 import type { LastUnitRun, UnitRun } from '../../unit-run';
 import { formatValue, variableTypes } from '../../values';
+import { stateChangeLabel } from './messages';
 
 type Value = Schemas['Value'];
 type TraceNode = UnitRun['nodes'][number];
+type DataType = NonNullable<Schemas['Symbol']['type']>;
 
 export type NodeRunStatus = Schemas['NodeRunStatus'];
 export type RecordRunStatus = UnitRun['status'];
@@ -31,6 +33,8 @@ export interface NodeRunView {
   itemsCount?: number;
   /** An Estado block: the value of the state before and after the record, "1.000,00 → 976,66", in place of the values (E9-24). */
   stateChange?: string;
+  /** The accessible name of `stateChange`: "Estado de 1.000,00 para 976,66". */
+  stateLabel?: string;
   /** The failure of the block, in pt-BR (from the trace). */
   error: string | null;
 }
@@ -46,6 +50,8 @@ export function runViews(run: LastUnitRun): RunViews {
   const types = variableTypes(run.definition, run.symbols);
   const values = (entries: Record<string, Value>): RunValue[] =>
     Object.entries(entries).map(([name, value]) => ({ name, text: formatValue(value, types.get(name)) }));
+  const stateTypes = new Map<string, DataType | null>();
+  for (const symbol of run.symbols) if (symbol.origin === 'state_value' && symbol.node_id !== null && !stateTypes.has(symbol.node_id)) stateTypes.set(symbol.node_id, symbol.type);
   const nodes = new Map<string, NodeRunView>();
   const visit = (list: readonly TraceNode[]) => {
     for (const node of list) {
@@ -62,11 +68,16 @@ export function runViews(run: LastUnitRun): RunViews {
         else view.rowsFound = node.rows_found;
       }
       if (node.type === 'state') {
-        // The numbers come from the API, never recalculated (E4-24), with the type of the state the analysis gives.
+        // The rule of the values of an Estado block after a run: the outputs it gives to the workflow (the `values` of the
+        // trace) are not listed, because the block shows the state itself, before → after, in their place. The numbers
+        // come from the API, never recalculated (E4-24), with the type of the state the analysis gives.
         view.values = [];
         if (node.state !== null) {
-          const type = run.symbols.find((symbol) => symbol.origin === 'state_value' && symbol.node_id === node.node_id)?.type;
-          view.stateChange = `${formatValue(node.state.before, type)} → ${formatValue(node.state.after, type)}`;
+          const type = stateTypes.get(node.node_id);
+          const before = formatValue(node.state.before, type);
+          const after = formatValue(node.state.after, type);
+          view.stateChange = `${before} → ${after}`;
+          view.stateLabel = stateChangeLabel(before, after);
         }
       }
       nodes.set(node.node_id, view);

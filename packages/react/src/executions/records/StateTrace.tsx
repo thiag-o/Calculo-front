@@ -2,8 +2,17 @@
 // and, in a record that failed, that the state did not change. The values are the API's, only formatted (E4-24); executions
 // never imports the editor (ADR 0062), so the drawer draws this itself and also hands the types to the trace component.
 import type { Schemas } from '../../api';
+import { useMemo } from 'react';
 import { Badge, Text } from '../../design-system';
-import { countText, stateScalarText, stateScalarType, type ExecutionDefinition, type ExecutionRecord, type ExecutionRecordTrace } from '../api';
+import {
+  countText,
+  stateScalarText,
+  useStateValueTypes,
+  type ExecutionDefinition,
+  type ExecutionRecord,
+  type ExecutionRecordTrace,
+  type StateValueType,
+} from '../api';
 
 type TraceNode = ExecutionRecordTrace['nodes'][number];
 type TraceStateNode = Extract<TraceNode, { type: 'state' }>;
@@ -48,20 +57,19 @@ export function stateNodes(nodes: readonly TraceNode[], found: TraceStateNode[] 
 /**
  * The symbols of the state values of the trace (`origin: state_value`), for the trace component to show them in the Brazilian
  * pattern like "Calcular" does. The type is the one of the block's output that is just `estado_depois` in the frozen definition
- * (the "Saída padrão" of a new block); without it, it is read from the shape of the value.
+ * (the "Saída padrão" of a new block) or, when the block has none, the one of the state itself (`stateTypes`, by state id);
+ * a block with neither gets no symbol, and its value is shown by its shape.
  */
-export function stateSymbols(trace: ExecutionRecordTrace, definition?: Definition): Schemas['Symbol'][] {
+export function stateSymbols(trace: ExecutionRecordTrace, definition?: Definition, stateTypes?: ReadonlyMap<string, StateValueType>): Schemas['Symbol'][] {
   const symbols: Schemas['Symbol'][] = [];
   for (const node of stateNodes(trace.nodes)) {
-    const declared = definition ? declaredType(definition.root.nodes, node.node_id) : null;
-    const value = node.state?.before ?? node.state?.after ?? null;
-    if (declared === null && value === null) continue;
-    const type = declared?.type ?? stateScalarType(value!);
-    const scale = declared ? (declared.scale ?? null) : type === 'decimal' && typeof value === 'string' ? (value.split('.')[1]?.length ?? null) : null;
+    const resolved: DeclaredType | StateValueType | null =
+      (definition ? declaredType(definition.root.nodes, node.node_id) : null) ?? stateTypes?.get(node.state!.state_id) ?? null;
+    if (resolved === null) continue;
     symbols.push({
       name: 'estado_depois',
-      type,
-      scale,
+      type: resolved.type,
+      scale: resolved.scale ?? null,
       cardinality: 'linear',
       list: null,
       origin: 'state_value',
@@ -92,8 +100,9 @@ export interface StateTraceProps {
 
 /** The "Estado" section of the drawer: one line per block, "29,95 → 0,00", "versão 27"; "não aplicado" in a record with error. */
 export function StateTrace({ trace, record, definition }: StateTraceProps) {
-  const nodes = stateNodes(trace.nodes);
-  const types = new Map(stateSymbols(trace, definition).map((symbol) => [symbol.node_id, symbol.type ?? undefined]));
+  const nodes = useMemo(() => stateNodes(trace.nodes), [trace]);
+  const stateTypes = useStateValueTypes(nodes.map((node) => node.state!.state_id));
+  const types = useMemo(() => new Map(stateSymbols(trace, definition, stateTypes).map((symbol) => [symbol.node_id, symbol.type ?? undefined])), [trace, definition, stateTypes]);
   if (nodes.length === 0) return null;
   return (
     <section className="fc-record-drawer-section" aria-label={STATE_TRACE_TEXT.title}>

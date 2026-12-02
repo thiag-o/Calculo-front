@@ -336,21 +336,23 @@ export function rowsFoundText(count: number): string {
 
 /**
  * The state of an Estado block in the record (E9-25): "Antes 1.000,00 · depois 976,66", the chave in the state by key, the
- * neutral "valor inicial" when the state had no value yet and the note that "Calcular" changes nothing. The numbers are the
+ * neutral "valor inicial" when the state had no value yet and, when the block ran, the note that "Calcular" changes nothing. The name
+ * of the state is not repeated: the block already carries it. The numbers are the
  * API's, only formatted; a missing one (an error of the record) is a dash.
  */
-function StateLine({ state, type }: { state: NonNullable<Extract<TraceNode, { type: 'state' }>['state']>; type: DataType | undefined }) {
+function StateLine({ state, type, showNote }: { state: NonNullable<Extract<TraceNode, { type: 'state' }>['state']>; type: DataType | undefined; showNote: boolean }) {
   return (
     <div className="fc-unit-run-state">
       <div className="fc-unit-run-state-line">
-        <span className="fc-unit-run-state-name">{state.state_name}</span>
         {state.key ? <span className="fc-unit-run-name">{keyText(state.key)}</span> : null}
         <span>{`Antes ${formatValue(state.before, type)} · depois ${formatValue(state.after, type)}`}</span>
         {state.initial ? <Badge>{INITIAL_VALUE_BADGE}</Badge> : null}
       </div>
-      <Text as="p" variant="label-12" emphasis="secondary" className="fc-unit-run-none">
-        {STATE_NOTE}
-      </Text>
+      {showNote ? (
+        <Text as="p" variant="label-12" emphasis="secondary" className="fc-unit-run-none">
+          {STATE_NOTE}
+        </Text>
+      ) : null}
     </div>
   );
 }
@@ -411,7 +413,7 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
       ) : Object.keys(node.values).length > 0 ? (
         <ValueList values={node.values} typeOf={typeOf} className="fc-unit-run-node-values" />
       ) : null}
-      {node.type === 'state' && node.state !== null && !hideState ? <StateLine state={node.state} type={stateValueType(symbols, node.node_id)} /> : null}
+      {node.type === 'state' && node.state !== null && !hideState ? <StateLine state={node.state} type={stateValueType(symbols, node.node_id)} showNote={node.status === 'ok' || node.status === 'warning'} /> : null}
       {node.type === 'source' && node.mode === 'multiple' && node.items !== null && node.items.length > 0 ? (
         <RecordItemsTable
           items={node.items}

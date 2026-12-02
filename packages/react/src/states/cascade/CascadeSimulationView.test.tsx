@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ADMIN_PERMISSIONS,
@@ -52,6 +53,12 @@ beforeEach(() => prepare());
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** The module's route in miniature: the simulation open by id, and leaving it clears the id. */
+function RouteOfSimulation() {
+  const [cascadeId, setCascadeId] = useState<string | undefined>(SECOND_SIMULATION_ID);
+  return <StateDetail stateId={BUDGET_ID} cascadeId={cascadeId} onOpenCascade={setCascadeId} onCloseCascade={() => setCascadeId(undefined)} />;
+}
 
 const stepItems = () => within(screen.getByRole('region', { name: 'Passos' })).getAllByRole('listitem');
 const resultBox = () => screen.getByRole('region', { name: 'Resultado' });
@@ -164,6 +171,46 @@ describe('a tela da simulação de cascata', () => {
     expect(alert).toHaveTextContent('A simulação falhou');
     expect(alert).toHaveTextContent('O trace da execução 6a7b8c não está mais disponível.');
     expect(screen.getByText('Falhou')).toBeInTheDocument();
+  });
+
+  it('a falha oferece Simular cascata de novo, com a mesma execução, chave e valor, e abre a nova', async () => {
+    const failed = secondSimulation({
+      status: 'failed',
+      simulated_final: null,
+      proposed_adjustment: null,
+      failure: { code: 'trace_unavailable', message: 'O trace da execução 6a7b8c não está mais disponível.' },
+    });
+    api.respond(SECOND, json(failed));
+    api.respond(POST_SIMULATION, json({ ...pendingSimulation(), id: 'a0b1c2d3-0000-4000-8000-000000000002' }, 202));
+    const onOpenCascade = vi.fn();
+    const { user } = renderScreen(<StateDetail stateId={BUDGET_ID} cascadeId={SECOND_SIMULATION_ID} onOpenCascade={onOpenCascade} />);
+
+    await user.click(await within(await waitFor(() => resultBox())).findByRole('button', { name: 'Simular cascata' }));
+
+    await waitFor(() => expect(onOpenCascade).toHaveBeenCalledWith('a0b1c2d3-0000-4000-8000-000000000002'));
+    expect(await api.callsTo(POST_SIMULATION)[0]!.json()).toEqual({ from_execution_id: SECOND_EXECUTION_ID, key: null, before_value: '2500.00' });
+  });
+
+  it('uma simulação de outro estado não é mostrada: "não encontrada", sem Ajustar valor', async () => {
+    api.respond(SECOND, json({ ...secondSimulation(), state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1aff' }));
+    renderScreen(<StateDetail stateId={BUDGET_ID} cascadeId={SECOND_SIMULATION_ID} />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Simulação não encontrada.');
+    expect(screen.queryByRole('button', { name: 'Ajustar valor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Resultado' })).not.toBeInTheDocument();
+  });
+
+  it('depois do Ajustar valor da proposta, o foco vai para o título do estado, não se perde', async () => {
+    api.respond(POST_ADJUSTMENT, json(adjustmentLine({ version: 99, before: '0.00', after: '585.60' }), 201));
+    const { user } = renderScreen(<RouteOfSimulation />);
+
+    await user.click(await within(await waitFor(() => resultBox())).findByRole('button', { name: 'Ajustar valor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajustar valor' });
+    await user.click(within(dialog).getByRole('button', { name: 'Ajustar valor' }));
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Orçamento da campanha' });
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it('o andamento: "Simulando o passo 2 de 3", consultado a cada 2 s até terminar', async () => {
