@@ -2399,7 +2399,7 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 - **E10-33, Revisões, Início e sino:**
   - **Revisões** (menu do tenant, entre Estados e Auditoria, com `workflows.view`; design §15): duas seções, **Em revisão** e **Aprovadas sem publicar**, no estilo dos deploys (workflow, "v2" e a mensagem, quem enviou e quando, o resumo dos testes) e a ação **Revisar versão** (com `versions.approve`) ou **Publicar versão** (com `versions.publish`), que abre a tela da versão; e **Decididas recentemente** (as 20 últimas publicadas ou devolvidas); vazio: "Nenhuma versão esperando revisão";
   - **Precisa de você** (estilos §16): com `versions.approve`, um item por versão em revisão ("● Em revisão · Campanha de referência — versões v2 · enviada por Carla há 2 h · **Revisar versão**"); com `versions.publish`, as aprovadas ("**Publicar versão**"); o vazio de hoje continua quando não há nada; os alertas de execução ficam para o épico 11;
-  - **sino:** os tipos `version_submitted` e `version_returned`, com o ícone de versão, o texto da API e o destino na tela da versão.
+  - **sino:** os tipos `version_submitted`, `version_returned` e `execution_delivery_stalled` (D147: ícone de execução, destino o painel da execução), com o ícone de versão, o texto da API e o destino na tela da versão.
 - **E10-34, Auditoria › Configuração** (D31; design §12):
   - a Auditoria ganha as abas internas **Acessos** (a de hoje) e **Configuração**;
   - a lista: quando (data e hora, `dd/mm HH:mm`), quem (avatar + nome; "Pessoa removida"), o evento em palavras ("Versão publicada", "Teste alterado", "Conexão criada", "Aceite de mais de uma linha"…, um rótulo por tipo, nunca o código), a entidade ("Workflow · Campanha de referência — versões" pelo `entity_label`, ou o tipo e o id curto em mono) e **Ver detalhe**;
@@ -2486,7 +2486,7 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 - modelo: sonnet
 - arquivos: `packages/react/src/home/`, `packages/react/src/notifications/`
 - Fazer (E10-33): o "Precisa de você" com as versões em revisão e as aprovadas, por permissão, e os dois tipos novos no sino, com o destino na tela da versão.
-- Aceite: testes do "Precisa de você" com a v2 em revisão para quem tem `versions.approve` ("**Revisar versão**") e vazio para o Operador; com uma aprovada para quem tem `versions.publish`; do sino com `version_submitted` e `version_returned` (texto da API, ícone e destino). Os testes do Início e do sino (épicos 1 e 7) seguem verdes.
+- Aceite: testes do "Precisa de você" com a v2 em revisão para quem tem `versions.approve` ("**Revisar versão**") e vazio para o Operador; com uma aprovada para quem tem `versions.publish`; do sino com `version_submitted`, `version_returned` e `execution_delivery_stalled` (D147: ícone de execução, destino o painel da execução) (texto da API, ícone e destino). Os testes do Início e do sino (épicos 1 e 7) seguem verdes.
 
 **F180 · Auditoria › Configuração**
 - dep: F169
