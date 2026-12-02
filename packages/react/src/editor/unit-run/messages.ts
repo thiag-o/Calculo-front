@@ -43,6 +43,9 @@ export function runErrorMessage(error: unknown): { title: string; message: strin
             : 'Resolva os problemas na aba Problemas e calcule de novo.',
       };
     }
+    case 'state_initial_value':
+      // The API's message names the state and says what the query brought (E9-13).
+      return { title: 'O valor inicial do estado não está disponível', message: error.message || UNKNOWN_MESSAGE };
     case 'no_permission':
       return { title: 'Não foi possível calcular', message: 'Você não tem permissão para calcular este workflow. Peça acesso a um Admin.' };
     case 'not_found':
@@ -65,3 +68,8 @@ export function isConflict(error: unknown): boolean {
 export function invalidInputs(error: unknown): Readonly<Record<string, string>> | null {
   return error instanceof ApiError && error.code === 'invalid_inputs' ? error.fields : null;
 }
+
+/** The note of a block of Estado in the result: the run changed nothing (E9-25). */
+export const STATE_NOTE = 'O Calcular não altera o estado.';
+/** The neutral badge of a state with no value yet: the "before" came from the initial value. */
+export const INITIAL_VALUE_BADGE = 'valor inicial';

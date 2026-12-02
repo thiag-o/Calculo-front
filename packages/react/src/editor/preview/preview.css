@@ -104,6 +104,7 @@
 
 .fc-preview-item-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--fc-space-8);
   min-width: 0;
@@ -300,4 +301,15 @@ button.fc-preview-name:focus-visible {
 .fc-preview-loading-counts {
   display: flex;
   gap: var(--fc-space-16);
+}
+
+/* The line of an Estado block: the state name, then its start, end and records (E9-25). */
+.fc-preview-state-name {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fc-text);
+}
+
+.fc-preview-state-line {
+  min-width: 0;
 }

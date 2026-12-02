@@ -50,6 +50,18 @@ export const countText = {
   maxItems: (max: number | null) => `máximo de ${max === null ? '—' : formatCount(max)}`,
 };
 
+/** The note of the preview about the Estado blocks (E9-25): the rule ran in memory and nothing was written. */
+export const STATE_NOTE = 'A prévia não altera o estado.';
+/** The badge of a state with no value yet: the start came from the initial value. */
+export const INITIAL_VALUE_BADGE = 'valor inicial';
+
+export const stateText = {
+  start: (value: string) => `começa em ${value}`,
+  end: (value: string) => `termina em ${value}`,
+  keys: (count: number) => counted(count, 'chave', 'chaves'),
+  applied: (count: number) => counted(count, 'registro aplicado', 'registros aplicados'),
+};
+
 type ReadErrorCode = Extract<Schemas['FailureCode'], 'schema_drift' | 'source_read_denied' | 'parameter_table_rows'>;
 
 /** The title of a read error of the preview (E5-11); the message is the API's, with the names of the case. */
@@ -88,6 +100,9 @@ export function previewErrorMessage(error: unknown): { title: string; message: s
             : 'Resolva os problemas na aba Problemas e rode a prévia de novo.',
       };
     }
+    case 'state_initial_value':
+      // The API's message names the state and says what the query brought (E9-13).
+      return { title: 'O valor inicial do estado não está disponível', message: error.message || UNKNOWN_MESSAGE };
     case 'no_batch_source':
       return { title, message: 'Este workflow não tem fonte do lote. Escolha a fonte do lote no painel do workflow e rode a prévia de novo.' };
     case 'no_permission':

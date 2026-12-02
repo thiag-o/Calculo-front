@@ -612,3 +612,28 @@ button.fc-unit-run-node-name:focus-visible {
 .fc-unit-run-items-note {
   margin: 0;
 }
+
+/* The state of an Estado block in the result: the name, the chave, "Antes … · depois …" and the badge (E9-25). */
+.fc-unit-run-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+  padding-left: var(--fc-space-4);
+}
+
+.fc-unit-run-state-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-8);
+  min-width: 0;
+  font-family: var(--fc-font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fc-text);
+}
+
+.fc-unit-run-state-name {
+  font-weight: 500;
+}

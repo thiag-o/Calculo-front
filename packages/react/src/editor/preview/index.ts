@@ -3,7 +3,7 @@
 // through useDraftEditor (ADR 0042). The last preview of each workflow stays in memory for the "Calcular" tab
 // (useLastPreview: "Escolher registro" by the sample, F67).
 export { PreviewPanel } from './PreviewPanel';
-export { PreviewResult } from './PreviewResult';
+export { PreviewResult, stateValueType } from './PreviewResult';
 export type { PreviewResultProps } from './PreviewResult';
 export { PREVIEW_LABEL, RUN_PREVIEW_LABEL, COUNT_NOTE } from './messages';
 export { useLastPreview, PREVIEW_SAMPLE_SIZE } from './queries';

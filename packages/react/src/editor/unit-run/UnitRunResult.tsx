@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Schemas } from '../../api';
-import { Button, Status, Text, type StatusTone } from '../../design-system';
+import { Badge, Button, Status, Text, type StatusTone } from '../../design-system';
 import type { DraftSymbol, WorkflowDefinition } from '../draft';
 import { CopyIcon } from './icons';
+import { stateValueType } from '../preview';
+import { INITIAL_VALUE_BADGE, STATE_NOTE } from './messages';
 import { itemsCountText, RecordItemsTable } from './RecordItemsTable';
 import type { UnitRun } from './queries';
 import { keyText } from './recordKey';
@@ -326,6 +328,27 @@ export function rowsFoundText(count: number): string {
   return count === 1 ? '1 linha encontrada' : `${count.toLocaleString('pt-BR')} linhas encontradas`;
 }
 
+/**
+ * The state of an Estado block in the record (E9-25): "Antes 1.000,00 · depois 976,66", the chave in the state by key, the
+ * neutral "valor inicial" when the state had no value yet and the note that "Calcular" changes nothing. The numbers are the
+ * API's, only formatted; a missing one (an error of the record) is a dash.
+ */
+function StateLine({ state, type }: { state: NonNullable<Extract<TraceNode, { type: 'state' }>['state']>; type: DataType | undefined }) {
+  return (
+    <div className="fc-unit-run-state">
+      <div className="fc-unit-run-state-line">
+        <span className="fc-unit-run-state-name">{state.state_name}</span>
+        {state.key ? <span className="fc-unit-run-name">{keyText(state.key)}</span> : null}
+        <span>{`Antes ${formatValue(state.before, type)} · depois ${formatValue(state.after, type)}`}</span>
+        {state.initial ? <Badge>{INITIAL_VALUE_BADGE}</Badge> : null}
+      </div>
+      <Text as="p" variant="label-12" emphasis="secondary" className="fc-unit-run-none">
+        {STATE_NOTE}
+      </Text>
+    </div>
+  );
+}
+
 /** A block of the trace: status, name (selects it in the canvas), what it gave and, in a group, the blocks inside. */
 function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) {
   const { names, current, types, symbols, onSelectNode } = context;
@@ -382,6 +405,7 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
       ) : Object.keys(node.values).length > 0 ? (
         <ValueList values={node.values} typeOf={typeOf} className="fc-unit-run-node-values" />
       ) : null}
+      {node.type === 'state' && node.state !== null ? <StateLine state={node.state} type={stateValueType(symbols, node.node_id)} /> : null}
       {node.type === 'source' && node.mode === 'multiple' && node.items !== null && node.items.length > 0 ? (
         <RecordItemsTable
           items={node.items}

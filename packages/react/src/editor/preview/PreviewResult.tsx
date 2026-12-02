@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import type { Schemas } from '../../api';
-import { Notice, Status, Text, type StatusTone } from '../../design-system';
+import { Badge, Notice, Status, Text, type StatusTone } from '../../design-system';
 import type { DraftSymbol, WorkflowDefinition } from '../draft';
-import { BATCH_SOURCE_NAME, COUNT_NOTE, ROOT_GROUP_NAME, countText, readErrorTitle } from './messages';
+import { BATCH_SOURCE_NAME, COUNT_NOTE, INITIAL_VALUE_BADGE, ROOT_GROUP_NAME, STATE_NOTE, countText, readErrorTitle, stateText } from './messages';
 import type { LastPreview, PreviewGroup, PreviewSource } from './queries';
 import { formatValue, variableTypes } from '../values';
 import { columnsOf, nodesById, outputFieldTypes, recordKeyText, type RecordKey, type Value } from './values';
@@ -126,6 +126,20 @@ export function PreviewResult({ last, currentDefinition, symbols, onSelectNode, 
             )}
           </section>
 
+          {preview.state_blocks.length > 0 ? (
+            <section className="fc-preview-section" aria-label="Estados">
+              <h4 className="fc-preview-subtitle">Estados</h4>
+              <Text as="p" variant="label-13" emphasis="secondary" className="fc-preview-note">
+                {STATE_NOTE}
+              </Text>
+              <ul className="fc-preview-items">
+                {preview.state_blocks.map((block) => (
+                  <StateItem key={block.node_id} block={block} name={<BlockName name={block.state_name} onSelect={current.has(block.node_id) ? () => onSelectNode(block.node_id) : null} />} type={stateValueType(symbols, block.node_id)} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <section className="fc-preview-section" aria-label="Grupos">
             <h4 className="fc-preview-subtitle">Grupos</h4>
             <ul className="fc-preview-items">
@@ -148,6 +162,46 @@ export function PreviewResult({ last, currentDefinition, symbols, onSelectNode, 
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * The type of the value of an Estado block, from the symbols of the analysis (`origin: state_value`, E9-23): the API sends
+ * the values as text and the type decides how they show (`1.000,00`).
+ */
+export function stateValueType(symbols: readonly DraftSymbol[], nodeId: string): DataType | undefined {
+  const found = symbols.find((symbol) => symbol.origin === 'state_value' && symbol.node_id === nodeId);
+  return found?.type ?? undefined;
+}
+
+interface StateItemProps {
+  block: Schemas['PreviewStateBlock'];
+  name: ReactNode;
+  type: DataType | undefined;
+}
+
+/**
+ * One line per Estado block (E9-25): "começa em 1.000,00 · termina em 0,00 · 48 registros aplicados" for a global state,
+ * "8 chaves · 48 registros aplicados" for one by key, with the neutral "valor inicial" when a start came from the initial
+ * value. The numbers are the API's, only formatted.
+ */
+function StateItem({ block, name, type }: StateItemProps) {
+  const parts = block.keyed
+    ? [stateText.keys(block.keys ?? 0), stateText.applied(block.records_applied)]
+    : [stateText.start(formatValue(block.start, type)), stateText.end(formatValue(block.end, type)), stateText.applied(block.records_applied)];
+  return (
+    <li className="fc-preview-item fc-preview-state">
+      <div className="fc-preview-item-head">
+        <span className="fc-preview-state-name">
+          {name}
+          <span>:</span>
+        </span>
+        <Text as="span" variant="label-13" className="fc-preview-state-line">
+          {parts.join(' · ')}
+        </Text>
+        {block.initial_used ? <Badge>{INITIAL_VALUE_BADGE}</Badge> : null}
+      </div>
+    </li>
   );
 }
 
