@@ -11,6 +11,8 @@ export type FormulaContext = Schemas['FormulaContext'];
 export type WorkflowProblem = Schemas['WorkflowProblem'];
 /** A variable the definition offers (generated from the contract). */
 export type FormulaSymbol = Schemas['Symbol'];
+/** Where a name of the state value is valid: the update rule or the output formulas of its block (generated from the contract). */
+export type StateSymbolScope = Schemas['StateSymbolScope'];
 /** A run parameter of the draft, used as `@nome` (generated from the contract). */
 export type WorkflowParameter = Schemas['WorkflowParameter'];
 

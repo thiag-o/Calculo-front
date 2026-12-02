@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Loading, Notice, Skeleton, useFluxoPortal } from '../design-system';
+import { fieldSymbols, type StateFormulaField } from './completions';
 import { AlertIcon } from './icons';
 import { markedText, markerRange } from './language';
 import { loadMonaco, type Monaco } from './loadMonaco';
@@ -32,12 +33,21 @@ export interface FormulaEditorProps {
    * stop being marked at the first change of the text until a different list arrives.
    */
   analyzedValue?: string;
-  /** The variables the autocomplete offers (the `symbols` of the analysis). */
+  /**
+   * The variables the autocomplete offers (the `symbols` of the analysis). The names of the state value (`origin: state_value`)
+   * are only offered in the field of their block and `scope` (`stateField`); they may come in the list everywhere.
+   */
   symbols?: readonly FormulaSymbol[];
   /** The run parameters of the draft (`definition.parameters`): `@` offers them, and `@nome` is highlighted (E6-18). */
   parameters?: readonly WorkflowParameter[];
   /** Where the formula is: the autocomplete offers only the functions allowed there. */
   context: FormulaContext;
+  /**
+   * The field of a State block the formula is in (E9-23): `{ nodeId, scope: 'update' }` in the update rule (offers `estado`),
+   * `{ nodeId, scope: 'outputs' }` in an output formula (offers `estado_antes` and `estado_depois`). Without it (any other
+   * formula), no name of the state value is offered.
+   */
+  stateField?: StateFormulaField;
   /** Without edit permission: the text can be read and selected, not changed. */
   readOnly?: boolean;
   /** Accessible name of the field (there is no visible `<label>` inside the editor). */
@@ -64,6 +74,7 @@ export function FormulaEditor({
   symbols = NO_SYMBOLS,
   parameters = NO_PARAMETERS,
   context,
+  stateField,
   readOnly = false,
   'aria-label': ariaLabel,
   className,
@@ -71,6 +82,12 @@ export function FormulaEditor({
   const language = useFormulaLanguage();
   const [monaco, setMonaco] = useState<MonacoStatus>({ status: 'loading' });
   const portal = useFluxoPortal();
+  const stateNode = stateField?.nodeId;
+  const stateScope = stateField?.scope;
+  const offered = useMemo(
+    () => fieldSymbols(symbols, stateNode === undefined || stateScope === undefined ? undefined : { nodeId: stateNode, scope: stateScope }),
+    [symbols, stateNode, stateScope],
+  );
   const editorRef = useRef<FormulaCodeEditor | null>(null);
   const plainRef = useRef<HTMLTextAreaElement>(null);
   // Positions are only valid on the text that was analysed (see `analyzedValue`).
@@ -123,7 +140,7 @@ export function FormulaEditor({
           onChange={onChange}
           parameters={parameters}
           language={language.data}
-          symbols={symbols}
+          symbols={offered}
           problems={current ? problems : NO_PROBLEMS}
           readOnly={readOnly}
           ariaLabel={ariaLabel}
@@ -150,7 +167,7 @@ export function FormulaEditor({
         onChange={onChange}
         problems={current ? problems : NO_PROBLEMS}
         invalid={problems.length > 0}
-        symbols={symbols}
+        symbols={offered}
         parameters={parameters}
         context={context}
         readOnly={readOnly}

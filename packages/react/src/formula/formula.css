@@ -217,8 +217,9 @@
 /*
  * Autocomplete: the symbols show the 8px square of their block category (estilos.md §2.4) in place of Monaco's icon. Each
  * category is a completion kind (language.ts): Variable = linear input, Field = multiple input, Constant = Calculation,
- * EnumMember = Decision Table.
+ * EnumMember = Decision Table, Struct = State (E9-23).
  */
+.fc-formula-widgets .suggest-widget .codicon-symbol-struct::before,
 .fc-formula-widgets .suggest-widget .codicon-symbol-variable::before,
 .fc-formula-widgets .suggest-widget .codicon-symbol-field::before,
 .fc-formula-widgets .suggest-widget .codicon-symbol-constant::before,
@@ -245,6 +246,10 @@
 
 .fc-formula-widgets .suggest-widget .codicon-symbol-enum-member::before {
   background-color: var(--fc-cat-decision);
+}
+
+.fc-formula-widgets .suggest-widget .codicon-symbol-struct::before {
+  background-color: var(--fc-cat-state);
 }
 
 /* A run parameter has no block category: its item (the `Value` kind, language.ts) has no square and no Monaco icon. Neither

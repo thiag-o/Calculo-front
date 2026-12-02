@@ -100,6 +100,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0078](0078-vertical-test-cases-e-path-params-no-upload.md) | Vertical `test-cases/` depende de `executions`, chaves sob `['test-cases', …]` e `pathParams` no `client.upload` (complementa 0035 e 0073) | aceita, revisar no checkpoint | 2026-11-25 |
 | [0079](0079-sino-do-incorporado-entra-na-barra-do-tabs-por-portal.md) | Sino do incorporado entra na barra do `Tabs` por portal e `querySelector('.fc-tabs-bar')`, como paliativo até haver slot de ações (complementa 0076) | aceita, revisar no checkpoint | 2026-11-25 |
 | [0080](0080-contribuicoes-do-monaco-e-fonte-codicon-sob-demanda.md) | Só as contribuições do Monaco que o campo de fórmula usa (sugestões, snippet, correção rápida, hover) e a fonte codicon no pedaço `monaco`, fora do `styles.css` (complementa 0037) | aceita, revisar no checkpoint | 2026-11-27 |
+| [0082](0082-formula-editor-recebe-state-field-e-filtra-state-value.md) | `<FormulaEditor>` recebe `stateField` e filtra os `state_value` por `node_id` e `scope` (complementa 0041 e 0065) | aceita, revisar no checkpoint | 2026-12-02 |
 
 ## Pendentes (sem ADR ainda)
 

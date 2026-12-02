@@ -86,12 +86,12 @@ export function setModelState(uri: string, state: ModelState | null): void {
 }
 
 /**
- * Completion kind per category. Monaco draws the icon of each kind with a `codicon-symbol-*` class; formula.css turns these four
+ * Completion kind per category. Monaco draws the icon of each kind with a `codicon-symbol-*` class; formula.css turns these five
  * into the 8px square of the category colour (estilos.md §2.4).
  */
 export function completionKind(monaco: Monaco, category: SymbolCategory): MonacoApi.languages.CompletionItemKind {
   const kinds = monaco.languages.CompletionItemKind;
-  return { source: kinds.Variable, multi: kinds.Field, calc: kinds.Constant, decision: kinds.EnumMember }[category];
+  return { source: kinds.Variable, multi: kinds.Field, calc: kinds.Constant, decision: kinds.EnumMember, state: kinds.Struct }[category];
 }
 
 /**

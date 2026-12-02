@@ -1,9 +1,30 @@
 // What the autocomplete offers (estilos.md §8, "Editor de fórmula"), without Monaco: the provider in language.ts only maps
 // these descriptions to Monaco items. Symbols and functions come from the API; nothing here knows the language rules.
-import type { FormulaContext, FormulaFunction, FormulaSymbol } from './queries';
+import type { FormulaContext, FormulaFunction, FormulaSymbol, StateSymbolScope } from './queries';
 
 /** Category of the block the symbol comes from: the colour of its square (estilos.md §2.4). */
-export type SymbolCategory = 'source' | 'multi' | 'calc' | 'decision';
+export type SymbolCategory = 'source' | 'multi' | 'calc' | 'decision' | 'state';
+
+/**
+ * The field of a State block the formula is in (E9-23): its update rule (`update`) or the formula of one of its outputs
+ * (`outputs`), in the block `nodeId`. Only there the names of the state value are offered.
+ */
+export interface StateFormulaField {
+  nodeId: string;
+  scope: StateSymbolScope;
+}
+
+/**
+ * The symbols a field offers (E9-23): the names of the state value (`origin: state_value`: `estado`, `estado_antes`,
+ * `estado_depois`) only in the field of their block and `scope`, read from the analysis and never fixed here; everywhere else,
+ * none of them. The other symbols pass as they came.
+ */
+export function fieldSymbols(symbols: readonly FormulaSymbol[], field: StateFormulaField | undefined): readonly FormulaSymbol[] {
+  if (!symbols.some((symbol) => symbol.origin === 'state_value')) return symbols;
+  return symbols.filter(
+    (symbol) => symbol.origin !== 'state_value' || (field !== undefined && symbol.node_id === field.nodeId && symbol.scope === field.scope),
+  );
+}
 
 export interface SymbolCompletion {
   type: 'symbol';
@@ -41,10 +62,14 @@ const DATA_TYPE_LABEL: Record<string, string> = {
   boolean: 'booleano',
 };
 
-/** The category of a symbol: linear input, multiple input (the list and its fields), Calculation or Decision Table. */
+/**
+ * The category of a symbol: linear input, multiple input (the list and its fields), Calculation, Decision Table or State (an
+ * output of the block and the names of its value).
+ */
 export function categoryOf(symbol: FormulaSymbol): SymbolCategory {
   if (symbol.origin === 'calculation') return 'calc';
   if (symbol.origin === 'decision_table') return 'decision';
+  if (symbol.origin === 'state' || symbol.origin === 'state_value') return 'state';
   return symbol.cardinality === 'multiple' ? 'multi' : 'source';
 }
 
@@ -58,6 +83,7 @@ export function typeLabelOf(symbol: FormulaSymbol): string {
 function originLabelOf(symbol: FormulaSymbol): string {
   if (symbol.origin === 'calculation') return 'Cálculo';
   if (symbol.origin === 'decision_table') return 'Tabela de Decisão';
+  if (symbol.origin === 'state' || symbol.origin === 'state_value') return 'Estado';
   if (symbol.cardinality === 'linear') return 'Entrada';
   return symbol.list === null ? 'Entrada múltipla' : `Campo de ${symbol.list}`;
 }

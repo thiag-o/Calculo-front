@@ -54,6 +54,41 @@ export const WHERE_SYMBOLS: FormulaSymbol[] = [
   { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null, scope: null },
 ];
 
+/** A symbol of a State block (E9-23): a name of its value (`state_value`, with the `scope`) or one of its outputs (`state`). */
+function stateSymbol(name: string, type: 'decimal' | 'integer', node: string, scope: 'update' | 'outputs' | null): FormulaSymbol {
+  return {
+    name,
+    type,
+    scale: type === 'decimal' ? 2 : null,
+    cardinality: 'linear',
+    list: null,
+    origin: scope === null ? 'state' : 'state_value',
+    node_id: node,
+    group_id: null,
+    scope,
+  };
+}
+
+/**
+ * The symbols of a draft with two State blocks, as in the contract example `AnalysisStateProblems`: an input, a Calculation,
+ * the list `pontuacoes` with a field, and the names of the value of each block (`orcamento`, decimal; `reserva`, integer, so
+ * the two `estado` differ by type) with an output of each.
+ */
+export const STATE_SYMBOLS: FormulaSymbol[] = [
+  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'pontos_item', type: 'integer', scale: null, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null, scope: null },
+  stateSymbol('estado', 'decimal', 'orcamento', 'update'),
+  stateSymbol('estado_antes', 'decimal', 'orcamento', 'outputs'),
+  stateSymbol('estado_depois', 'decimal', 'orcamento', 'outputs'),
+  stateSymbol('pontos_concedidos', 'decimal', 'orcamento', null),
+  stateSymbol('estado', 'integer', 'reserva', 'update'),
+  stateSymbol('estado_antes', 'integer', 'reserva', 'outputs'),
+  stateSymbol('estado_depois', 'integer', 'reserva', 'outputs'),
+  stateSymbol('reserva_restante', 'integer', 'reserva', null),
+];
+
 function parameter(name: string, type: WorkflowParameter['type'], changes: Partial<WorkflowParameter> = {}): WorkflowParameter {
   return { name, type, required: false, list: false, scale: null, default: null, allowed_values: null, description: null, ...changes };
 }
@@ -297,7 +332,7 @@ class FakeRange implements RangeLike {
 }
 
 /** Monaco's numbers for the kinds the editor uses (`languages.CompletionItemKind`). */
-const COMPLETION_KIND = { Function: 1, Field: 3, Variable: 4, Value: 13, Constant: 14, EnumMember: 16, Keyword: 17 };
+const COMPLETION_KIND = { Function: 1, Field: 3, Variable: 4, Struct: 6, Value: 13, Constant: 14, EnumMember: 16, Keyword: 17 };
 
 export interface CompletionProvider {
   triggerCharacters?: string[];
