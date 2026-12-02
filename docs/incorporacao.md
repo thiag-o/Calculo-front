@@ -62,6 +62,8 @@ No modo incorporado, as abas são as telas a que o usuário tem permissão; as s
 | Início | nenhuma | `home` |
 | Catálogo | `connections.view` | `catalog` |
 | Workflows | `workflows.view` | `workflows` |
+| Execuções | `executions.view` | `executions` |
+| Estados | `states.view` | `states` |
 | Auditoria | `audit.view` | `audit` |
 | Administração | a de cada área | `admin` (primeira área permitida), `users`, `roles`, `integration`, `security` |
 
@@ -69,11 +71,13 @@ A aba Catálogo tem as sub-abas Conexões, Datasets e Arquivos (cada uma com a s
 
 A aba Workflows tem a lista, a Visão geral de cada workflow e o editor. No modo `url`, as rotas são `/workflows`, `/workflows/:id` e `/workflows/:id/editor`. O **editor ocupa a área inteira do módulo**: no app casca, sem o menu lateral; incorporado, sem as abas (a seta ← volta à Visão geral). Quem só tem `workflows.view` (Operador, Auditor) vê a lista, a Visão geral e o editor para leitura, sem a aba Calcular; "Novo workflow", a edição do rascunho e o "Calcular" pedem `workflows.edit` (o Calcular também aceita `simulations.run`, caso do Aprovador, que não edita). No app casca, com um workflow aberto, o seletor de contexto mostra "cliente › workflow" e o menu do workflow tem só "Visão geral".
 
+A aba Estados (épico 9) mostra os valores que os blocos de Estado guardam entre as execuções. No modo `url`, as rotas são `/states` (a lista), `/states/:id` (um estado, com o valor atual, o valor inicial, os valores por chave e o extrato) e `/states/:id/cascades/:cascadeId` (uma simulação de cascata). Quem tem só `states.view` (o Auditor) lê o valor e o extrato; **Ajustar valor** pede `states.adjust` e **Simular cascata** pede `states.adjust` ou `simulations.run`; **Ver registros**, nos passos da simulação, pede `traces.view` ou `simulations.run`. Os links para o workflow e para a execução de origem só aparecem com `workflows.view` e `executions.view`. No editor, o bloco de Estado traz **Abrir estado**, que leva a essa tela (com `states.view`); no painel de uma execução, a seção Estado também. No `<States>` avulso, o nome do workflow e a execução de origem ficam como texto, porque o componente não tem as rotas deles.
+
 A aba Administração tem sub-abas, cada uma com a sua permissão, e some se o usuário não tem nenhuma. Quais permissões o usuário tem vem dos papéis que o hospedeiro informa ao pedir o token.
 
 ### Componentes por tela
 
-Para mostrar só uma parte do produto, sem as abas do módulo, o pacote exporta `<Home>`, `<Catalog>`, `<Workflows>`, `<Audit>` e `<Admin>`. Cada um funciona sozinho, fora do `<FluxoCalculo>`: monta a própria raiz (tokens, tema e portais), o cliente da API e o cache.
+Para mostrar só uma parte do produto, sem as abas do módulo, o pacote exporta `<Home>`, `<Catalog>`, `<Workflows>`, `<Executions>`, `<States>`, `<Audit>` e `<Admin>`. Cada um funciona sozinho, fora do `<FluxoCalculo>`: monta a própria raiz (tokens, tema e portais), o cliente da API e o cache.
 
 ```tsx
 import { Admin } from '@fluxo/react';
@@ -84,7 +88,7 @@ export function FluxoSettings({ token, onExpire }: { token: string; onExpire: ()
 }
 ```
 
-Props, iguais às do `<FluxoCalculo>` (tipos `HomeProps`, `CatalogProps`, `WorkflowsProps`, `AuditProps`, `AdminProps` e `StandaloneScreenProps`):
+Props, iguais às do `<FluxoCalculo>` (tipos `HomeProps`, `CatalogProps`, `WorkflowsProps`, `ExecutionsProps`, `StatesProps`, `AuditProps`, `AdminProps` e `StandaloneScreenProps`):
 
 | Prop | Tipo | O que faz |
 |---|---|---|
@@ -96,7 +100,7 @@ Props, iguais às do `<FluxoCalculo>` (tipos `HomeProps`, `CatalogProps`, `Workf
 
 Não há `screen` nem `navigation`:
 
-- **A navegação é sempre em memória.** As sub-abas da Administração e do Catálogo, e a lista, a Visão geral e o editor dos Workflows, trocam sem mexer na URL nem no histórico do hospedeiro. Se o hospedeiro usa `react-router`, o componente pode ficar dentro de uma rota dele sem interferir no roteador.
+- **A navegação é sempre em memória.** As sub-abas da Administração e do Catálogo, a lista, a Visão geral e o editor dos Workflows e a lista e a tela de cada estado trocam sem mexer na URL nem no histórico do hospedeiro. Se o hospedeiro usa `react-router`, o componente pode ficar dentro de uma rota dele sem interferir no roteador.
 - **Sem permissão para a tela**, aparece o aviso "Você não tem acesso à Auditoria" ("ao Catálogo", "a Workflows" ou "à Administração"), com o pedido para falar com o administrador do cliente, e nada da tela é buscado na API.
 
 | Componente | Permissão |
@@ -104,6 +108,8 @@ Não há `screen` nem `navigation`:
 | `<Home>` | nenhuma |
 | `<Catalog>` | `connections.view` |
 | `<Workflows>` | `workflows.view` |
+| `<Executions>` | `executions.view` |
+| `<States>` | `states.view` |
 | `<Audit>` | `audit.view` |
 | `<Admin>` | pelo menos uma de `users.manage`, `roles.manage`, `integration.manage` e `security.manage`; só as sub-abas permitidas aparecem |
 

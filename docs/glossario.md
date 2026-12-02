@@ -283,6 +283,35 @@ Nomes nascidos já em inglês no épico 8, pelo vocabulário do back (`backend/d
 | API simulada do histórico (e2e) | `HistorySimulation`, `historyPreview`, `historyUnitRun`, `analyze` (`e2e/support/history-*.ts`); fixture `history` |
 | versão do esquema do rascunho | `schema_version: 5` (constante única do editor; lê de 1 a 5) |
 
+## Bloco de Estado e extrato (épico 9, F156 a F165)
+
+Nomes nascidos já em inglês no épico 9, pelo vocabulário do back (`backend/docs/glossario.md`). A coluna da esquerda é o conceito. A vertical nova é `states` (ADR 0081), com as sub-verticais `api`, `list`, `detail`, `statement`, `adjustment` e `cascade`; o bloco no editor fica em `editor/states` (ADR 0083).
+
+| Conceito | Nome no código |
+|---|---|
+| estado (valor guardado entre as execuções, global ou por chave) | `State` (a tela, com `current`, `keys_count` e `lock`) e `StateDefinition` (o que o editor lê, sem o valor); `NewState`, `StateUpdate`; vertical `states`; rota `/states` |
+| bloco de Estado | `StateNode` (`type: 'state'`: `state_id`, `key`, `update`, `outputs`, `rounding_mode`); categoria `--fc-cat-state` (`data-kind="state"`); rótulo "Estado"; `StateBlockProperties`, `NewStateBlockDialog`, `StateDialog` (`editor/states`) |
+| chave do estado (até 3 partes: texto, inteiro ou data) | `State.key` (`StateKeyPart`: `name`, `type`); no bloco, `key: [{ part, variable }]` (`StateKeyLink`) |
+| valor inicial (fixo ou de um dataset; só vale enquanto o estado ou a chave não tem valor) | `initial_value`: `kind: 'fixed'` (`value`) ou `kind: 'dataset'` (`dataset_id`, `variable_id`, `key_variable_ids`, `filters`) |
+| valor atual (o último valor guardado, com a versão) | `current` (`StateCurrent`: `value`, `version`, `updated_at`); `<CurrentValue>` (`states/detail`) |
+| valores por chave | `GET /v1/states/{id}/values` (`StateValue`: `key`, `value`, `version`); `useStateValues`; `<StateValues>` |
+| nomes do valor do estado na fórmula | `estado` (regra de atualização), `estado_antes` e `estado_depois` (saídas); `Symbol.origin: 'state_value'` com `scope: 'update' \| 'outputs'`; as saídas do bloco têm `origin: 'state'`; `StateFormulaField` (`stateField`, `formula/`) |
+| extrato (o histórico de linhas de um estado, da mais nova para a mais velha) | `StatementLine` (`version`, `origin`, `before`, `after`, `by`, `reason`); `GET /v1/states/{id}/statement`; `useStatement`; `<Statement>` (`states/statement`) |
+| origem de uma linha do extrato | `StatementOrigin.kind`: `initial` (Valor inicial), `record` (Execução 3f2a1c), `adjustment` (Ajuste; "Ajuste pela cascata" quando há `cascade_simulation_id`) |
+| ajuste (mudar o valor à mão, com motivo) | `NewStateAdjustment` (`key`, `expected_version`, `value`, `reason`, `cascade_simulation_id`); `POST /v1/states/{id}/adjustments`; `<AdjustValueDialog>` (`states/adjustment`); permissão `states.adjust`; rótulo "Ajustar valor" |
+| conflito de versão no ajuste | `409 state_version_conflict` (`current`); `409 state_locked`; `409 state_not_initialized` |
+| trava (a execução que segura o estado enquanto o aplica) | `lock` (`StateLockRef`: `execution_id`, `acquired_at`) no estado; `state_application.lock` (`StateApplicationLock`) na execução; "● Aplicando" |
+| aplicação do estado (a fase da execução que grava os valores) | `state_application` (`StateApplicationSummary`); status `applying_state` e `awaiting_state` (Aguardando estado); `<StateSection>`, `<StateTrace>` (`executions`) |
+| simulação de cascata (refaz as execuções seguintes com outro valor de partida) | `CascadeSimulation` (`status`: `pending`, `running`, `completed`, `failed`); `POST /v1/states/{id}/cascade-simulations`; `GET /v1/cascade-simulations/{id}`; `<CascadeDialog>`, `<CascadeSimulationView>` (`states/cascade`); rota `/states/:id/cascades/:cascadeId`; rótulo "Simular cascata" |
+| passo da simulação (uma execução ou um ajuste da cadeia) | `CascadeStep` (`index`, `kind`: `execution` \| `adjustment`, `original`, `simulated`, `records`); `<CascadeSteps>`; "Ver registros" (`GET …/steps/{index}/records`, `CascadeRecord`) |
+| proposta (o ajuste que a simulação sugere) | `proposed_adjustment` (`value`, `delta`) e `simulated_final`; `stale` quando o estado mudou depois da simulação ("Simular de novo") |
+| execução de partida | `from_execution` e `from_execution_id`; `GET /v1/states/{id}/applications` (`StateApplication`) |
+| Prévia do bloco de Estado | `Preview.state_blocks` (`PreviewStateBlock`: `keyed`, `start`, `end`, `keys`, `records_applied`, `initial_used`) |
+| Calcular com o bloco de Estado | `TraceStateNode` (`state`: `TraceState` com `before`, `after`, `initial`, `applied`); prop `hideState` do `<UnitRunResult>` (a gaveta do trace mostra o Estado uma vez só) |
+| ligações do módulo | `onOpenState` (`<ExecutionPanel>` e `<Editor>`); `<RoutedStates>`; `STATES_VIEW_PERMISSION` (`states.view`) |
+| API simulada do épico 9 (e2e) | `StatesSimulation`, `analyzeWithStates`, `previewWithStates`, `unitRunWithStates` (`e2e/support/states-*.ts`); fixture `states` |
+| versão do esquema do rascunho | `schema_version: 6` (constante única do editor; lê de 1 a 6) |
+
 ## Chaves de cache (TanStack Query)
 
 | Português | Inglês |
@@ -295,6 +324,7 @@ Nomes nascidos já em inglês no épico 8, pelo vocabulário do back (`backend/d
 | `['administracao', 'seguranca']` | `['admin', 'security']` |
 | `['auditoria', 'acessos', …]` | `['audit', 'access-events', …]` |
 | `['redefinicao', token]` | `['password-reset', token]` |
+| `['estados', …]` | `['states', …]`: `['states', 'list', filtro]`, `['states', id]` e, sob ele, `'values'`, `'statement'`, `'applications'` e `'cascades'` |
 
 ## Scripts e projetos
 

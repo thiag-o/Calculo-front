@@ -4,8 +4,9 @@ import { Audit as AuditScreen } from '../../audit';
 import { Catalog as CatalogScreen, CATALOG_PERMISSION } from '../../catalog';
 import { Home as HomeScreen } from '../../home';
 import { useSession, useSessionGeneration } from '../../session';
+import { STATES_VIEW_PERMISSION } from '../../states';
 import { EXECUTIONS_VIEW_PERMISSION } from '../../workflows';
-import { RoutedExecutions, WORKFLOWS_VIEW_PERMISSION, WorkflowsWithExecutions } from '../screens';
+import { RoutedExecutions, RoutedStates, WORKFLOWS_VIEW_PERMISSION, WorkflowsWithExecutions } from '../screens';
 import { ModuleLoading, ModuleError, NoAccess } from '../ModuleStates';
 import type { FluxoCalculoProps } from '../FluxoCalculo';
 import { ModuleProvider } from '../ModuleProvider';
@@ -23,6 +24,7 @@ export type AuditProps = StandaloneScreenProps;
 export type CatalogProps = StandaloneScreenProps;
 export type WorkflowsProps = StandaloneScreenProps;
 export type ExecutionsProps = StandaloneScreenProps;
+export type StatesProps = StandaloneScreenProps;
 
 interface StandaloneDefinition {
   /** Screen name: label of the region that wraps it. */
@@ -129,6 +131,17 @@ const EXECUTIONS_SCREEN: StandaloneDefinition = {
   content: <RoutedExecutions />,
 };
 
+const STATES_SCREEN: StandaloneDefinition = {
+  name: 'Estados',
+  target: 'os Estados',
+  access: {
+    allowed: (hasPermission) => hasPermission(STATES_VIEW_PERMISSION),
+    noAccess: 'Você não tem acesso aos Estados',
+  },
+  // The workflow and execution screens are not in this router: the names stay text.
+  content: <RoutedStates links={false} />,
+};
+
 const ADMIN_SCREEN: StandaloneDefinition = {
   name: 'Administração',
   target: 'a Administração',
@@ -180,4 +193,13 @@ export function Workflows(props: WorkflowsProps) {
  */
 export function Executions(props: ExecutionsProps) {
   return <StandaloneScreen {...props} definition={EXECUTIONS_SCREEN} />;
+}
+
+/**
+ * The States, on its own, outside `<FluxoCalculo>`: the list of states, the screen of each one (current value, statement,
+ * "Ajustar valor") and its cascade simulations, switched without touching the URL. Requires `states.view`; without it,
+ * shows the "no access" state.
+ */
+export function States(props: StatesProps) {
+  return <StandaloneScreen {...props} definition={STATES_SCREEN} />;
 }

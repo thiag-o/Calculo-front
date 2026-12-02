@@ -10,6 +10,7 @@ import { PREVIEW_LABEL, PREVIEW_TAB, PreviewPanel, canRunPreview } from './previ
 import { PropertiesPanel } from './properties';
 import { FilterList, SourceBlockProperties, type FilterEntry, type FilterVariable } from './sources';
 import { BatchSourceProperties, type BatchSourceFilter, type BatchSourceFiltersProps } from './sources/batch-source';
+import { StateBlockProperties } from './states';
 import { UNIT_RUN_LABEL, UNIT_RUN_TAB, UnitRunPanel, canRunUnit } from './unit-run';
 import './editor.css';
 
@@ -22,19 +23,24 @@ export interface EditorProps {
   onOpenWorkflows?: () => void;
   /** Opens the panel of an execution (`/executions/:id`). With it, the bar has "Executar lote" (E6-19). */
   onOpenExecution?: (id: string) => void;
+  /**
+   * Opens the screen of a state (`/states/:id`, E9-30). With it and `states.view`, the properties of an Estado block have
+   * "Abrir estado".
+   */
+  onOpenState?: (stateId: string) => void;
 }
 
 /**
  * The workflow editor (E4-20): the full-screen layout with Camadas, the canvas, Propriedades and the bottom panel, where
  * Problemas is always there, and Prévia (E5-20) and Calcular come with `workflows.edit` or `simulations.run` (the Auditor
  * sees neither). Propriedades shows the form of what is selected: the batch source (the Fonte do lote bar), a Fonte block,
- * a group, a Calculation or a Decision Table, at any depth of the groups. With a batch source, Calcular asks for a record
+ * a group, an Estado block, a Calculation or a Decision Table, at any depth of the groups. With a batch source, Calcular asks for a record
  * of it instead of the values, and the values of the last run show on the canvas. "Abrir tabela" (in the
  * properties of a Decision Table) and a problem inside a table cell open the grid in place of the canvas (E4-22); "Voltar ao
  * canvas" and Esc close it. Without `workflows.edit` the draft opens read only. Needs the module root, the API and the
  * cache (`<FluxoCalculo>` and the standalone screens mount them).
  */
-export function Editor({ workflowId, onBack, onOpenWorkflows, onOpenExecution }: EditorProps) {
+export function Editor({ workflowId, onBack, onOpenWorkflows, onOpenExecution, onOpenState }: EditorProps) {
   const session = useSession();
   const canRun = canRunUnit(session.hasPermission);
   const canPreview = canRunPreview(session.hasPermission);
@@ -71,6 +77,7 @@ export function Editor({ workflowId, onBack, onOpenWorkflows, onOpenExecution }:
           decisionTable={(node) => <DecisionTableProperties nodeId={node.id} onOpenTable={() => openGrid(node.id)} />}
           sourceBlock={(node) => <SourceBlockProperties key={node.id} node={node} />}
           group={(node) => <GroupProperties key={node.id} node={node} />}
+          stateBlock={(node) => <StateBlockProperties key={node.id} node={node} onOpenState={onOpenState} />}
           batchSource={() => <BatchSourceProperties renderFilters={renderBatchSourceFilters} />}
           renderFilters={renderBatchSourceFilters}
         />

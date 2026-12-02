@@ -15,10 +15,11 @@ import {
 } from '../executions';
 import { Home } from '../home';
 import { useSession } from '../session';
+import { STATES_VIEW_PERMISSION, States, statesLocation, statesPath, type StatesLocation } from '../states';
 import { TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, type WorkflowsLocation } from '../workflows';
 import { ExecutionsTabs } from './ExecutionsTabs';
-import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, WorkflowsIcon } from './icons';
+import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, StatesIcon, WorkflowsIcon } from './icons';
 
 /** Sidebar sections (estilos.md §9). Screens without a section stay at the top of the menu. */
 export type MenuSection = 'admin';
@@ -41,12 +42,13 @@ export const SECTIONS: Record<MenuSection, { label: string; path: string; icon: 
  * - `catalog`: Catálogo (`connections.view`);
  * - `workflows`: Workflows, with the list, the Overview, the workflow executions and the editor (`workflows.view`);
  * - `executions`: Execuções, the tenant list and the panel of each one (`executions.view`);
+ * - `states`: Estados, the list, the screen of each state and its cascade simulations (`states.view`);
  * - `audit`: Auditoria (`audit.view`);
  * - `admin`: Administração, on the first allowed area;
  * - `users`, `roles`, `integration` and `security`: Administração already on one area, each with its own permission.
  * Without the permission, the module opens on the first allowed screen.
  */
-export type FluxoScreen = 'home' | 'catalog' | 'workflows' | 'executions' | 'audit' | MenuSection | AdminTab;
+export type FluxoScreen = 'home' | 'catalog' | 'workflows' | 'executions' | 'states' | 'audit' | MenuSection | AdminTab;
 
 /** A module screen: internal route and sidebar item (shell) or tab (embedded). */
 export interface ScreenDefinition {
@@ -128,6 +130,7 @@ export const WORKFLOWS_VIEW_PERMISSION = 'workflows.view';
 /** Route path of the workflow editor. */
 export const WORKFLOW_EDITOR_PATH = `${WORKFLOWS_PATH}/:id/${EDITOR_SEGMENT}`;
 
+const STATES_PATH = 'states';
 const EXECUTIONS_SEGMENT = 'executions';
 const EXECUTIONS_PATH = 'executions';
 const SCHEDULES_SEGMENT = 'schedules';
@@ -169,14 +172,19 @@ export function schedulesPath(workflowId: string, workflowsAllowed: boolean): st
   return workflowsAllowed ? workflowsPath({ view: 'executions', id: workflowId, tab: 'schedules' }) : `/${EXECUTIONS_PATH}/${SCHEDULES_SEGMENT}`;
 }
 
+/** Route path of the screen of a state (the Estados screen, E9-30). */
+export function statePath(id: string): string {
+  return statesPath({ view: 'detail', id });
+}
 
 /**
  * The `<Workflows>` inside the module: the list, the Overview, the workflow executions and the editor are the route. The
  * editor fills the module (the router mounts it outside the sidebar and the tabs) and the module hands it over, so `workflows`
  * does not depend on `editor`. With `executions`, the screens also trigger a batch ("Executar lote") and open the panel of the
- * execution (`/executions/:id`); the standalone `<Workflows>` has no executions route and goes without.
+ * execution (`/executions/:id`); the standalone `<Workflows>` has no executions route and goes without. With `states`, the editor
+ * also opens the screen of a state ("Abrir estado", `/states/:id`); only the module has that route.
  */
-export function RoutedWorkflows({ executions = false }: { executions?: boolean }) {
+export function RoutedWorkflows({ executions = false, states = false }: { executions?: boolean; states?: boolean }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const canViewExecutions = useSession().hasPermission(EXECUTIONS_VIEW_PERMISSION);
@@ -198,7 +206,7 @@ export function RoutedWorkflows({ executions = false }: { executions?: boolean }
       onOpenExecution={openExecution}
       renderEditor={(props) => (
         <div className="fc-module-fill">
-          <Editor {...props} onOpenExecution={openExecution} />
+          <Editor {...props} onOpenExecution={openExecution} onOpenState={states ? (id) => void navigate(statePath(id)) : undefined} />
         </div>
       )}
       renderUnsavedNotice={(props) => <UnsavedChangesNotice {...props} />}
@@ -294,6 +302,7 @@ function originLabel(from: string): string {
   if (from.startsWith(`/${EXECUTIONS_PATH}/${SCHEDULES_SEGMENT}`)) return 'Voltar para os agendamentos';
   // The standalone `<Executions>` has its list at the root of the in-memory router.
   if (from === '/' || from === `/${EXECUTIONS_PATH}`) return 'Voltar para execuções';
+  if (from.startsWith(`/${STATES_PATH}`)) return 'Voltar para o estado';
   if (!from.startsWith(`/${WORKFLOWS_PATH}`)) return 'Voltar';
   if (from.endsWith(`/${EDITOR_SEGMENT}`)) return 'Voltar para o editor';
   if (from.endsWith(`/${TESTS_SEGMENT}`)) return 'Voltar para os testes';
@@ -312,9 +321,10 @@ function executionId(pathname: string): string | null {
  * E7-24) and the panel of one at `/executions/:id`, with the trace of the record drawn by the editor. The workflow of each row
  * and a new batch open the panel; the panel goes back to the list. In the standalone `<Workflows>` (`standalone`) there is no
  * tenant list nor schedules: the panel goes back to where it was opened from (the Overview, the workflow executions or the
- * editor) or, without that, to the workflow list.
+ * editor) or, without that, to the workflow list. With `states` (only in the module, which has the route), the panel opens the
+ * screen of the state an execution applied ("Abrir estado", `/states/:id`).
  */
-export function RoutedExecutions({ standalone = false }: { standalone?: boolean }) {
+export function RoutedExecutions({ standalone = false, states = false }: { standalone?: boolean; states?: boolean }) {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const id = executionId(pathname);
@@ -348,8 +358,33 @@ export function RoutedExecutions({ standalone = false }: { standalone?: boolean 
         executionId={id}
         renderRecordTrace={renderRecordTrace}
         onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
+        onOpenState={states ? (stateId) => void navigate(statePath(stateId), { state: openedFrom(pathname) }) : undefined}
       />
     </div>
+  );
+}
+
+/**
+ * The Estados inside the module: the list at `/states`, the screen of a state at `/states/:id` and a cascade simulation at
+ * `/states/:id/cascades/:cascadeId`, all in the route. The links to a workflow and to an execution go out through the
+ * callbacks, and only with the permission of the screen they open (without it the name stays text); the standalone
+ * `<States>` has neither route and goes without (`links` false).
+ */
+export function RoutedStates({ links = true }: { links?: boolean }) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const session = useSession();
+  const location: StatesLocation = statesLocation(pathname);
+  const canOpenWorkflows = links && session.hasPermission(WORKFLOWS_VIEW_PERMISSION);
+  const canOpenExecutions = links && session.hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  return (
+    <States
+      location={location}
+      onLocationChange={(next) => void navigate(statesPath(next))}
+      onOpenWorkflow={canOpenWorkflows ? (id) => void navigate(workflowsPath({ view: 'overview', id })) : undefined}
+      onOpenWorkflows={canOpenWorkflows ? () => void navigate(workflowsPath({ view: 'list' })) : undefined}
+      onOpenExecution={canOpenExecutions ? (id) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined}
+    />
   );
 }
 
@@ -377,9 +412,9 @@ function adminArea(id: AdminTab, label: string): ScreenDefinition & { id: FluxoS
 }
 
 /**
- * The module screens, in menu order (design.md §15): Início, Catálogo, Workflows, Execuções and Auditoria; then the Administração
+ * The module screens, in menu order (design.md §15): Início, Catálogo, Workflows, Execuções, Estados and Auditoria; then the Administração
  * section, with Usuários, Papéis, Integração and Segurança, each with its area's permission. The sidebar items and the
- * embedded mode tabs are the same: Início, Catálogo, Workflows, Execuções, Auditoria and Administração.
+ * embedded mode tabs are the same: Início, Catálogo, Workflows, Execuções, Estados, Auditoria and Administração.
  */
 export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
   { id: 'home', label: 'Início', path: 'home', icon: <HomeIcon />, content: <RoutedHome /> },
@@ -400,7 +435,7 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     permission: WORKFLOWS_VIEW_PERMISSION,
     nested: true,
     fullScreenPath: WORKFLOW_EDITOR_PATH,
-    content: <RoutedWorkflows executions />,
+    content: <RoutedWorkflows executions states />,
   },
   {
     id: 'executions',
@@ -409,7 +444,16 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     icon: <ExecutionsIcon />,
     permission: EXECUTIONS_VIEW_PERMISSION,
     nested: true,
-    content: <RoutedExecutions />,
+    content: <RoutedExecutions states />,
+  },
+  {
+    id: 'states',
+    label: 'Estados',
+    path: STATES_PATH,
+    icon: <StatesIcon />,
+    permission: STATES_VIEW_PERMISSION,
+    nested: true,
+    content: <RoutedStates />,
   },
   {
     id: 'audit',
