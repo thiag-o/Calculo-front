@@ -38,6 +38,8 @@ import { HISTORY_CATALOG, historyVariablesOf } from './campaign';
 type Definition = Schemas['WorkflowDefinition'];
 type WorkflowNode = Definition['root']['nodes'][number];
 type GroupNode = Extract<WorkflowNode, { type: 'group' }>;
+/** The simulation does not know the Estado block yet (F157 to F164): it stays in the base and never reads the history. */
+type StateNode = Extract<WorkflowNode, { type: 'state' }>;
 type MultipleNode = Schemas['MultipleSourceNode'];
 type FormulaNode = Extract<WorkflowNode, { type: 'calculation' | 'decision_table' }>;
 type Analysis = Schemas['Analysis'];
@@ -67,7 +69,7 @@ const isMultiple = (node: WorkflowNode): node is MultipleNode => node.type === '
 
 /** A node of the history, with the group it is in (null: the root) and its path in the whole definition. */
 interface HistoryNode {
-  node: Exclude<WorkflowNode, GroupNode>;
+  node: Exclude<WorkflowNode, GroupNode | StateNode>;
   groupId: string | null;
   path: string;
 }
@@ -110,6 +112,9 @@ function produced(node: WorkflowNode): string[] {
       return node.mode === 'multiple' ? [node.list_name, ...node.outputs.map((output) => output.name)] : node.mode === 'linear' ? node.outputs.map((output) => output.name) : [];
     case 'group':
       return [...node.outputs];
+    case 'state':
+      // The simulation does not know the Estado block yet (F157 to F164).
+      return [];
   }
 }
 
@@ -132,12 +137,12 @@ export function splitHistory(definition: Definition): Split {
     size = names.size;
     taint(definition.root.nodes);
   }
-  const isHistory = (node: WorkflowNode) => node.type !== 'group' && (isMultiple(node) || formulasOf(node).some((formula) => namesIn(formula).some((name) => names.has(name))));
+  const isHistory = (node: WorkflowNode): node is Exclude<WorkflowNode, GroupNode | StateNode> => node.type !== 'group' && node.type !== 'state' && (isMultiple(node) || formulasOf(node).some((formula) => namesIn(formula).some((name) => names.has(name))));
   const strip = (nodes: readonly WorkflowNode[], groupId: string | null, fullBase: string, baseBase: string): WorkflowNode[] => {
     const kept: WorkflowNode[] = [];
     nodes.forEach((node, index) => {
       const full = `${fullBase}[${index}]`;
-      if (node.type !== 'group' && isHistory(node)) {
+      if (isHistory(node)) {
         history.push({ node, groupId, path: full });
         return;
       }
@@ -176,15 +181,15 @@ function historySymbols(history: readonly HistoryNode[]): Symbol[] {
   const linear = { cardinality: 'linear' as const, list: null };
   for (const { node, groupId } of history) {
     if (isMultiple(node)) {
-      symbols.push({ name: node.list_name, type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: node.id, group_id: groupId });
+      symbols.push({ name: node.list_name, type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: node.id, group_id: groupId, scope: null });
       for (const output of node.outputs) {
         const variable = scoresColumn(output.variable_id);
-        symbols.push({ name: output.name, type: variable?.type ?? null, scale: variable?.scale ?? null, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: groupId });
+        symbols.push({ name: output.name, type: variable?.type ?? null, scale: variable?.scale ?? null, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: groupId, scope: null });
       }
     } else if (node.type === 'calculation') {
-      symbols.push({ ...linear, name: node.output.name, type: node.output.type, scale: node.output.scale ?? null, origin: 'calculation', node_id: node.id, group_id: groupId });
+      symbols.push({ ...linear, name: node.output.name, type: node.output.type, scale: node.output.scale ?? null, origin: 'calculation', node_id: node.id, group_id: groupId, scope: null });
     } else if (node.type === 'decision_table') {
-      for (const result of node.results) symbols.push({ ...linear, name: result.name, type: result.type, scale: result.scale ?? null, origin: 'decision_table', node_id: node.id, group_id: groupId });
+      for (const result of node.results) symbols.push({ ...linear, name: result.name, type: result.type, scale: result.scale ?? null, origin: 'decision_table', node_id: node.id, group_id: groupId, scope: null });
     }
   }
   return symbols;
@@ -522,7 +527,7 @@ function outputValue(value: RuntimeValue, type: Schemas['DataType'], scale: numb
   return value;
 }
 
-function notRun(node: Exclude<WorkflowNode, GroupNode>): TraceNode {
+function notRun(node: Exclude<WorkflowNode, GroupNode | StateNode>): TraceNode {
   if (node.type === 'source') {
     return { type: 'source', node_id: node.id, status: 'not_run', values: {}, rows_found: 0, mode: node.mode, items_count: null, items_hash: null, items_truncated: null, items: null, warnings: [], error: null };
   }

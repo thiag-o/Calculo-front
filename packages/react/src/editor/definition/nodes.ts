@@ -28,6 +28,9 @@ export function producedNames(node: DefinitionNode): string[] {
       return (node.mode === 'linear' ? node.outputs : []).map((output) => output.name);
     case 'group':
       return [...node.outputs];
+    case 'state':
+      // The Estado block's names are not read yet (F158 and F159).
+      return [];
   }
 }
 

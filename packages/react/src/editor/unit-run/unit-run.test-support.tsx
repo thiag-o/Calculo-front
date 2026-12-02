@@ -364,7 +364,7 @@ export function renderTab(
 const ORIGIN_ROW = { nf_id: '10', item_seq: '1' };
 
 function batchSymbol(name: string, type: Schemas['DataType'], origin: Schemas['Symbol']['origin'] = 'batch_source'): Schemas['Symbol'] {
-  return { name, type, scale: type === 'decimal' ? 2 : null, cardinality: 'linear', list: null, origin, node_id: null, group_id: null };
+  return { name, type, scale: type === 'decimal' ? 2 : null, cardinality: 'linear', list: null, origin, node_id: null, group_id: null, scope: null };
 }
 
 /** A workflow whose records come from "Itens NF" (key nf_id + item_seq), with a Source block and a group. */
@@ -484,6 +484,7 @@ export const DRAFT_WITH_SOURCES: Schemas['Draft'] = {
 export const PREVIEW: Schemas['Preview'] = {
   counted_records: 500,
   total_known: false,
+  state_blocks: [],
   sources: [],
   groups: [
     {

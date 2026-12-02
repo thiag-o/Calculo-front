@@ -101,11 +101,11 @@ function definition(nodes: Node[]): WorkflowDefinition {
 
 function symbols(pointsGroup: string | null): Schemas['Symbol'][] {
   return [
-    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-    { name: 'categoria', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-    { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: pointsGroup },
-    { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: pointsGroup },
-    { name: 'bonus', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_bonus', group_id: null },
+    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+    { name: 'categoria', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+    { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: pointsGroup, scope: null },
+    { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: pointsGroup, scope: null },
+    { name: 'bonus', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_bonus', group_id: null, scope: null },
   ];
 }
 
@@ -179,7 +179,7 @@ export function withSourceAndEmptyGroup(): Draft {
     definition: definition([...base.definition.root.nodes, product(), group('grp_bonus', 'Grupo de bônus', [], [], { x: 0, y: 400 })]),
     symbols: [
       ...base.symbols,
-      { name: 'limite', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'source', node_id: 'produto', group_id: null },
+      { name: 'limite', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'source', node_id: 'produto', group_id: null, scope: null },
     ],
     dependencies: [...base.dependencies, { node_id: 'produto', reads: ['categoria'] }],
     groups: [{ node_id: 'grp_bonus', inputs: [], outputs: [], order: [] }],

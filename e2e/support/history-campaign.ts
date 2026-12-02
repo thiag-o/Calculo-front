@@ -205,6 +205,9 @@ function producedNames(node: WorkflowNode): string[] {
       return [];
     case 'group':
       return [...node.outputs];
+    case 'state':
+      // The simulation does not know the Estado block yet (F157 to F164).
+      return [];
   }
 }
 
@@ -216,21 +219,21 @@ function symbolsOf(definition: Definition): Symbol[] {
   const linear = { cardinality: 'linear' as const, list: null };
   const typed = (variable: string) => ({ type: VARIABLES.get(variable)?.type ?? null, scale: VARIABLES.get(variable)?.scale ?? null });
   for (const output of definition.root.batch_source?.outputs ?? []) {
-    add({ ...linear, name: output.name, ...typed(output.variable_id), origin: 'batch_source', node_id: null, group_id: null });
+    add({ ...linear, name: output.name, ...typed(output.variable_id), origin: 'batch_source', node_id: null, group_id: null, scope: null });
   }
   for (const { node, groupId } of placed(definition.root.nodes)) {
     if (node.type === 'source' && node.mode === 'linear') {
-      for (const output of node.outputs) add({ ...linear, name: output.name, ...typed(output.variable_id), origin: 'source', node_id: node.id, group_id: groupId });
+      for (const output of node.outputs) add({ ...linear, name: output.name, ...typed(output.variable_id), origin: 'source', node_id: node.id, group_id: groupId, scope: null });
     } else if (node.type === 'source' && node.mode === 'multiple') {
-      add({ name: node.list_name, type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: node.id, group_id: groupId });
+      add({ name: node.list_name, type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: node.id, group_id: groupId, scope: null });
       for (const output of node.outputs) {
-        add({ name: output.name, ...typed(output.variable_id), cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: groupId });
+        add({ name: output.name, ...typed(output.variable_id), cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: groupId, scope: null });
       }
     } else if (node.type === 'calculation') {
-      add({ ...linear, name: node.output.name, type: node.output.type, scale: node.output.scale ?? null, origin: 'calculation', node_id: node.id, group_id: groupId });
+      add({ ...linear, name: node.output.name, type: node.output.type, scale: node.output.scale ?? null, origin: 'calculation', node_id: node.id, group_id: groupId, scope: null });
     } else if (node.type === 'decision_table') {
       for (const result of node.results) {
-        add({ ...linear, name: result.name, type: result.type, scale: result.scale ?? null, origin: 'decision_table', node_id: node.id, group_id: groupId });
+        add({ ...linear, name: result.name, type: result.type, scale: result.scale ?? null, origin: 'decision_table', node_id: node.id, group_id: groupId, scope: null });
       }
     }
   }

@@ -40,6 +40,7 @@ const CREATED: Schemas['Execution'] = {
   overlap_of: null,
   reference_file: null,
   comparison: null,
+  state_application: null,
 };
 
 let api: SimulatedApi;

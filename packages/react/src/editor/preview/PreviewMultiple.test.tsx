@@ -84,7 +84,7 @@ describe('aba Prévia: bloco Fonte no modo Múltiplo', () => {
   });
 
   function listSymbol(name: string, type: Schemas['DataType'], scale: number | null): Schemas['Symbol'] {
-    return { name, type, scale, cardinality: 'multiple', list: 'pontuacoes', origin: 'source', node_id: 'pontuacoes', group_id: null };
+    return { name, type, scale, cardinality: 'multiple', list: 'pontuacoes', origin: 'source', node_id: 'pontuacoes', group_id: null, scope: null };
   }
 
   it('a amostra de itens traz a chave do registro na primeira coluna, com os valores pelo tipo do campo', async () => {

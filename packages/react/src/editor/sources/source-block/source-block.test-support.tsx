@@ -114,7 +114,7 @@ function symbol(
   nodeId: string | null = null,
   groupId: string | null = null,
 ): Schemas['Symbol'] {
-  return { name, type, scale: type === 'decimal' ? 2 : null, cardinality: 'linear', list: null, origin, node_id: nodeId, group_id: groupId };
+  return { name, type, scale: type === 'decimal' ? 2 : null, cardinality: 'linear', list: null, origin, node_id: nodeId, group_id: groupId, scope: null };
 }
 
 /** The Linear "Produto": linked by `cod_prod`, ordered by the start of validity (newest first), bringing `categoria`. */

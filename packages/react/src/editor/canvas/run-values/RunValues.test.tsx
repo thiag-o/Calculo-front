@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 type Trace = Schemas['UnitRunTrace'];
-type TraceNode = Trace['nodes'][number];
+type TraceNode = Schemas['TraceGroupNode']['nodes'][number];
 type FormulaNode = Schemas['TraceFormulaNode'];
 
 const ELIGIBILITY_OK: FormulaNode = {

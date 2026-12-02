@@ -1104,7 +1104,9 @@ export interface paths {
          *     Um workflow com agendamento responde `409 workflow_has_schedules`
          *     (E7-16): o agendamento só some pelo próprio `DELETE`. A conferência
          *     é feita sob a mesma trava do workflow que a criação do agendamento
-         *     usa.
+         *     usa. Um workflow com estados responde `409 workflow_has_states`
+         *     (épico 9, o padrão da E7-16): os estados só somem pelo próprio
+         *     `DELETE`.
          */
         delete: operations["delete_workflow"];
         options?: never;
@@ -1215,6 +1217,11 @@ export interface paths {
          *     - Erro de leitura (`schema_drift`, `source_read_denied`,
          *       `parameter_table_rows`): `200`, com o erro em `error` (o bloco em
          *       `node_id`, nulo na fonte do lote) e as listas vazias.
+         *     - Bloco de Estado (épico 9, E9-13): a regra é aplicada em memória, na
+         *       ordem, a partir do valor confirmado do estado (sem valor, o inicial,
+         *       lido na hora), sem gravar nada e sem pedir a trava; o resumo vem em
+         *       `state_blocks`. O valor inicial sem exatamente uma linha com valor:
+         *       `409 state_initial_value`.
          *     - Conexão com o banco do cliente que falha: `422 connection_failed`;
          *       destino bloqueado: `422 connection_target_not_allowed`.
          *     - Corpo acima de 1 MB: `413 definition_too_large`; outro `Content-Type`:
@@ -1285,6 +1292,13 @@ export interface paths {
          *     (`"1500.00"`). Chaves repetidas, campos que o corpo não declara e corpo
          *     que não é JSON também dão `invalid_data`; outro `Content-Type` que não
          *     seja `application/json` dá `415`.
+         *
+         *     Bloco de Estado (épico 9, E9-13): o valor antes é o valor confirmado
+         *     do estado (ou da chave); sem valor, o inicial, lido na hora (sem
+         *     exatamente uma linha com valor: `409 state_initial_value`). Nada é
+         *     gravado no estado nem no extrato, e a trava não é pedida: o nó vem no
+         *     trace com `applied` falso. Quem calcula vê o valor do estado sem
+         *     `states.view`, porque o antes é uma entrada do registro.
          *
          *     A resposta é o `UnitRunTrace`: o status do registro, a origem de cada
          *     entrada, por nó os valores, a regra que casou, as linhas achadas, os
@@ -1378,7 +1392,8 @@ export interface paths {
          * @description As execuções do tenant atual, paginadas, da mais nova para a mais velha:
          *     por `created_at` decrescente e, no empate, por `id` decrescente.
          *     - `workflow_id` filtra pelas execuções de um workflow;
-         *     - `status` aceita vários valores (`?status=completed&status=aborted`);
+         *     - `status` aceita vários valores (`?status=completed&status=aborted`),
+         *       também os do épico 9 (`awaiting_state` e `applying_state`);
          *     - `mode` (épico 7) separa o lote da simulação;
          *     - `schedule_id` (épico 7) traz só as execuções de um agendamento.
          */
@@ -1471,6 +1486,13 @@ export interface paths {
          *     - A permissão segue o modo da execução: `executions.trigger` no lote e
          *       `simulations.run` na simulação (requisitos alternativos, ADR 0046).
          *       Com só a permissão do outro modo: `403 no_permission`.
+         *
+         *     Épico 9 (E9-8):
+         *     - Em `awaiting_state`, cancela na hora e sai da fila da trava.
+         *     - Em `applying_state`, o worker para no fim do chunk em andamento,
+         *       apaga o extrato pendente e solta a trava; o estado não muda.
+         *     - Depois da transação final (em `delivering`, com
+         *       `state_application.applied` verdadeiro): `409 state_already_applied`.
          */
         post: operations["cancel_execution"];
         delete?: never;
@@ -1967,6 +1989,294 @@ export interface paths {
          *     marcar nada; basta tentar de novo.
          */
         post: operations["mark_notifications_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os estados do tenant
+         * @description Os estados do tenant atual (E9-1), 50 por página, em ordem de nome (e,
+         *     no empate, de `id`), com o valor atual, a contagem das chaves e a
+         *     trava. `workflow_id` filtra pelos de um workflow.
+         */
+        get: operations["list_states"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as definições dos estados de um workflow
+         * @description As definições (`StateDefinition`) dos estados do workflow, até 5, em
+         *     ordem de nome, sem o valor nem a trava: é o que o editor lê com
+         *     `workflows.view` para montar o bloco de Estado.
+         */
+        get: operations["list_workflow_states"];
+        put?: never;
+        /**
+         * Cria um estado ligado ao workflow
+         * @description Cria um estado (E9-1) ligado ao workflow, que fica sendo o dono dele.
+         *     Auditado como `state_created`. Nasce ainda sem valor (`current` nulo).
+         *     - `name`: de 1 a 100 caracteres, sem texto em branco (ADR 0121), único
+         *       no tenant (`409 state_name_taken`).
+         *     - Até 5 estados por workflow: `409 too_many_states`.
+         *     - O catálogo é conferido na hora: dataset e variáveis do valor inicial
+         *       existem, são do mesmo dataset e têm os tipos certos; senão
+         *       `422 invalid_data` com `fields` (como `initial_value.variable_id`:
+         *       "A variável não é do dataset escolhido.").
+         *     - Corpo acima de 1 MB: `413 definition_too_large`; outro
+         *       `Content-Type`: `415`.
+         */
+        post: operations["create_state"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve um estado
+         * @description O estado, com o valor atual (no global), a contagem das chaves (no
+         *     estado por chave) e a trava.
+         */
+        get: operations["get_state"];
+        /**
+         * Altera um estado
+         * @description Substitui o nome, a descrição e o valor inicial, com as regras da
+         *     criação. Auditado como `state_updated`. `value_type`, `scale` e `key`
+         *     não mudam (campo a mais é `422 invalid_data`). Mudar o valor inicial
+         *     de um estado que já tem valor não muda nada do que existe: vale só
+         *     para as chaves novas (por chave) ou não vale mais (global).
+         */
+        put: operations["update_state"];
+        post?: never;
+        /**
+         * Apaga um estado
+         * @description Apaga o estado. Auditado como `state_deleted`. Recusado, sem apagar
+         *     nada:
+         *     - com `409 state_in_use` quando o rascunho do workflow aponta o estado
+         *       (tire o bloco antes);
+         *     - com `409 state_has_statement` quando há alguma linha no extrato.
+         */
+        delete: operations["delete_state"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os valores das chaves do estado
+         * @description Os valores do estado, 50 por página, na ordem do texto canônico da
+         *     chave, com a versão de cada um. No estado global, 0 ou 1 item, com
+         *     `key` nulo. `search` filtra por "começa com" sobre o texto canônico da
+         *     chave, até 100 caracteres.
+         */
+        get: operations["list_state_values"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista o extrato do estado
+         * @description As linhas do extrato (E9-10), 50 por página, da mais nova para a mais
+         *     velha (pela ordem de gravação no estado).
+         *     - `key`: só as linhas de uma chave, como o JSON da chave
+         *       (`{"cliente_id":"1"}`);
+         *     - `origin` aceita vários valores (`?origin=record&origin=adjustment`);
+         *     - `execution_id`: só as linhas de uma execução.
+         */
+        get: operations["list_statement_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states/{id}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as execuções que aplicaram o estado
+         * @description As execuções de lote que aplicaram o estado, 20 por página, da mais
+         *     nova para a mais velha, com o antes, o depois e as versões (no
+         *     global) ou as chaves tocadas (no estado por chave).
+         */
+        get: operations["list_state_applications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states/{id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ajusta o valor do estado (ou de uma chave) com motivo
+         * @description O ajuste (E9-11; design §8, "Edição manual: só por ajuste com motivo
+         *     obrigatório"). Numa transação, grava a linha do extrato
+         *     (`adjustment`, versão + 1), o valor novo e o evento de auditoria
+         *     `state_adjusted` (sem os valores). Uma execução que ainda espera a
+         *     trava verá o valor ajustado.
+         *     - `expected_version` diferente da atual: `409 state_version_conflict`,
+         *       com `current` (o valor e a versão atuais).
+         *     - Trava presa por uma execução: `409 state_locked`, com `execution`.
+         *     - Estado global ainda sem valor: `409 state_not_initialized`.
+         *     - Chave sem valor: `404 state_key_not_found`.
+         *     - `value` com casas a mais ("Use no máximo 2 casas.") ou igual ao
+         *       atual ("O novo valor é igual ao atual."), `reason` vazio, `key`
+         *       fora da forma do estado ou `cascade_simulation_id` de outro estado
+         *       ou de outra chave: `422 invalid_data`, com `fields`.
+         */
+        post: operations["adjust_state"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/states/{id}/cascade-simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as simulações de cascata do estado
+         * @description As simulações de cascata do estado, 20 por página, da mais nova para a
+         *     mais velha.
+         */
+        get: operations["list_cascade_simulations"];
+        put?: never;
+        /**
+         * Dispara uma simulação de cascata
+         * @description Aceita `states.adjust` **ou** `simulations.run` (requisitos
+         *     alternativos, ADR 0046).
+         *
+         *     Congela a cadeia (as linhas do extrato do estado, e da chave, desde a
+         *     primeira linha da execução de partida até a versão atual, agrupadas
+         *     em passos) e o `base`, e responde `202` com a simulação `pending`. O
+         *     worker a processa numa fila própria, depois das execuções; sem
+         *     checkpoint (depois de uma queda, recomeça do zero). Nada é entregue
+         *     nem gravado no estado.
+         *     - A execução de partida não aplicou o estado (ou a chave):
+         *       `409 execution_not_applied`.
+         *     - Alguma execução da cadeia guardou o trace no nível `minimal`:
+         *       `409 cascade_needs_trace`, com `executions`.
+         *     - A cadeia passa de 100 passos: `409 cascade_too_long`.
+         *     - `key` faltando no estado por chave, ou presente no global:
+         *       `422 invalid_data`.
+         */
+        post: operations["simulate_cascade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cascade-simulations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve uma simulação de cascata
+         * @description A simulação, com os passos, o valor simulado e a proposta de ajuste.
+         *     A tela a consulta enquanto ela roda (`progress`). `stale` é calculado
+         *     na leitura.
+         */
+        get: operations["get_cascade_simulation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cascade-simulations/{id}/steps/{index}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os registros de um passo da simulação de cascata
+         * @description Aceita `traces.view` **ou** `simulations.run` (requisitos
+         *     alternativos, ADR 0046): quem vê o diff vê valores de registros, como
+         *     o trace.
+         *
+         *     Os registros de um passo de execução, 50 por página, na ordem do
+         *     extrato, com o original e o simulado. `outcome` aceita vários valores
+         *     (`?outcome=changed&outcome=failed`).
+         *     - Antes de `completed`: `409 cascade_not_finished`.
+         *     - Passo de ajuste ou índice que não existe: `404 cascade_step_not_found`.
+         */
+        get: operations["list_cascade_records"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2626,9 +2936,13 @@ export interface components {
          * @description De onde vem a variável: entrada declarada (`input`), Cálculo
          *     (`calculation`), Tabela de Decisão (`decision_table`), fonte do lote
          *     (`batch_source`) ou bloco Fonte (`source`).
+         *
+         *     Do épico 9: a saída de um bloco de Estado (`state`) e os nomes do
+         *     valor do estado dentro do bloco (`state_value`: `estado`,
+         *     `estado_antes` e `estado_depois`, com o `scope` onde valem).
          * @enum {string}
          */
-        SymbolOrigin: "input" | "calculation" | "decision_table" | "batch_source" | "source";
+        SymbolOrigin: "input" | "calculation" | "decision_table" | "batch_source" | "source" | "state" | "state_value";
         /**
          * @description `scalar` (um valor por registro) ou `aggregation` (sobre um múltiplo).
          * @enum {string}
@@ -2680,9 +2994,31 @@ export interface components {
          *     `unknown_variable` e `filter_type_mismatch`; na âncora da data
          *     relativa, `parameter_type_mismatch`, `period_without_part` e
          *     `unknown_parameter`.
+         *
+         *     Do épico 9 (Contratos, "Bloco de Estado e extrato"), no fim da lista,
+         *     os do bloco de Estado:
+         *     - `unknown_state`: "O estado não existe mais neste tenant.";
+         *     - `state_from_other_workflow`: "O estado {estado} é do workflow
+         *       {workflow}. Neste épico, cada estado é usado por um só workflow.";
+         *     - `duplicate_state`: dois blocos com o mesmo `state_id` (no segundo);
+         *     - `state_key_mismatch`: as partes de `key` não são as do estado
+         *       (quantidade, nomes ou ordem);
+         *     - `state_key_type_mismatch`: a variável da chave não é do tipo da parte;
+         *     - `state_symbol_not_allowed`: `estado` numa saída, ou `estado_antes` e
+         *       `estado_depois` na regra ("Na regra de atualização, use estado. Nas saídas, use estado_antes e estado_depois.");
+         *     - `state_symbol_shadows_variable`: uma variável visível com um desses
+         *       nomes, usada numa fórmula do bloco (renomeie a variável);
+         *     - `state_update_uses_state`: a regra, a chave ou uma saída usa, direta
+         *       ou indiretamente, a saída de outro bloco de Estado;
+         *     - `state_outside_root`: o bloco fora do grupo raiz.
+         *
+         *     No bloco também valem os problemas de fórmula, `not_visible`,
+         *     `unknown_variable`, `multiple_in_link` (chave com campo de lista) e
+         *     `output_type_mismatch` (a regra que não cabe no tipo do estado, com o
+         *     caminho `update`, ou a saída que não cabe no tipo dela).
          * @enum {string}
          */
-        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link";
+        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link" | "unknown_state" | "state_from_other_workflow" | "duplicate_state" | "state_key_mismatch" | "state_key_type_mismatch" | "state_symbol_not_allowed" | "state_symbol_shadows_variable" | "state_update_uses_state" | "state_outside_root";
         /**
          * @description Falhas de dado de um registro (Contratos, "Execução unitária"). O aviso de
          *     uma política tem o mesmo código da falha. `multiple_rules_matched` é
@@ -2710,9 +3046,21 @@ export interface components {
          *       trouxe mais de <row_limit> itens para este registro. Aumente o limite
          *       do bloco ou filtre mais.", com o `items_count` lido nos `values` do
          *       erro (até `row_limit + 1`).
+         *
+         *     Do épico 9 (Contratos, "Aplicação na ordem" e "Valor inicial"), no fim
+         *     da lista, os dois do bloco de Estado, sempre erro do registro (sem
+         *     política, como o `no_match` com `error`):
+         *     - `null_state_key`: alguma variável da chave do estado ficou nula: "A chave do estado {estado} ficou vazia neste registro ({partes}).";
+         *     - `state_no_initial_value`: a chave do registro ainda não tem valor e
+         *       o valor inicial do dataset não trouxe exatamente uma linha com valor
+         *       para ela: "O estado {estado} não tem valor inicial para a chave deste registro.".
+         *
+         *     A falha da regra ou de uma saída do bloco (`division_by_zero`,
+         *     `numeric_overflow`, `null_result`) também é sempre erro do registro, no
+         *     nó de Estado.
          * @enum {string}
          */
-        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded";
+        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded" | "null_state_key" | "state_no_initial_value";
         /**
          * @description Status do registro. `ignored`: um bloco Fonte com `no_match: discard`
          *     não achou linha (o motivo vem nos `warnings`); `filtered`: o registro
@@ -2838,7 +3186,7 @@ export interface components {
          *     forma: voltam em `problems`, e o rascunho é salvo mesmo assim. O corpo
          *     que a leva tem até 1 MB (`413 definition_too_large`).
          *
-         *     O workflow novo é `{"schema_version": 5, "kind": "batch", "settings":
+         *     O workflow novo é `{"schema_version": 6, "kind": "batch", "settings":
          *     {"error_policy": "error", "rounding": {"scale": 2, "mode": "half_up"}},
          *     "root": {"inputs": [], "nodes": [], "output": {"fields": []}}}`.
          *
@@ -2859,15 +3207,18 @@ export interface components {
          *     e, nos filtros do bloco Fonte (`SourceFilter`), o operador `last_days`
          *     com a âncora (`anchor`) e a variável do registro nos `values`. O filtro
          *     da fonte do lote (`BatchSourceFilter`) não muda. Definições nas versões
-         *     1 a 4 são aceitas e lidas como 5, sem mudar nada; a gravação sai sempre
-         *     na 5.
+         *     1 a 4 eram lidas como 5.
+         *
+         *     Versão 6 (E9-2): o bloco de Estado (nó `state`, `StateNode`), só no
+         *     grupo raiz e até 5 por workflow. Definições nas versões 1 a 5 são
+         *     aceitas e lidas como 6, sem mudar nada; a gravação sai sempre na 6.
          */
         WorkflowDefinition: {
             /**
-             * @description `5` é a versão atual; `1` a `4` são lidas como 5.
+             * @description `6` é a versão atual; `1` a `5` são lidas como 6.
              * @enum {integer}
              */
-            schema_version: 1 | 2 | 3 | 4 | 5;
+            schema_version: 1 | 2 | 3 | 4 | 5 | 6;
             kind: components["schemas"]["WorkflowKind"];
             settings: components["schemas"]["WorkflowSettings"];
             /**
@@ -2912,7 +3263,8 @@ export interface components {
         /**
          * @description O grupo raiz do workflow. Com a fonte do lote, `inputs` tem de estar
          *     vazio (o problema `inputs_with_batch_source`). Os 200 nós contam os de
-         *     dentro dos grupos; até 20 blocos Fonte e 5 níveis de grupo.
+         *     dentro dos grupos; até 20 blocos Fonte, 5 níveis de grupo e 5 blocos
+         *     de Estado (épico 9; o sexto é erro de forma).
          */
         WorkflowRoot: {
             /**
@@ -2924,7 +3276,7 @@ export interface components {
             /** @description As entradas declaradas (E4-1), até 100. */
             inputs: (components["schemas"]["LinearInput"] | components["schemas"]["MultipleInput"])[];
             /** @description Os nós, até 200. A ordem desfaz o empate da ordem topológica. */
-            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"])[];
+            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"] | components["schemas"]["StateNode"])[];
             output: components["schemas"]["WorkflowOutput"];
         };
         /** @description Entrada declarada linear (um valor por registro). */
@@ -3100,7 +3452,20 @@ export interface components {
              *     Output do grupo (o problema `not_visible`).
              */
             group_id: string | null;
+            /**
+             * @description Onde vale um nome do valor do estado (`origin: state_value`, épico
+             *     9): `update` para `estado` e `outputs` para `estado_antes` e
+             *     `estado_depois`, só no bloco do `node_id`. Nulo nos outros símbolos.
+             */
+            scope: components["schemas"]["StateSymbolScope"] | null;
         };
+        /**
+         * @description Onde vale um nome do valor do estado no bloco de Estado: na regra de
+         *     atualização (`update`) ou nas fórmulas das saídas (`outputs`). Usado no
+         *     lugar errado: o problema `state_symbol_not_allowed`.
+         * @enum {string}
+         */
+        StateSymbolScope: "update" | "outputs";
         /**
          * @description Os nomes que um nó lê em todas as suas fórmulas (expressão, condições,
          *     resultados e valor padrão). É daqui que o canvas tira as portas, as
@@ -3623,10 +3988,91 @@ export interface components {
             position: components["schemas"]["NodePosition"];
             /** @description O grupo recolhido no canvas. */
             collapsed: boolean;
-            /** @description Os nós de dentro do grupo, com a mesma forma dos do grupo raiz. */
-            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"])[];
+            /**
+             * @description Os nós de dentro do grupo, com a mesma forma dos do grupo raiz. Um
+             *     bloco de Estado aqui não é erro de forma: é o problema
+             *     `state_outside_root` (épico 9).
+             */
+            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"] | components["schemas"]["StateNode"])[];
             /** @description Os nomes das variáveis que o grupo entrega para fora. */
             outputs: string[];
+        };
+        /**
+         * @description O bloco de Estado (épico 9, E9-2; design §8 e §14): aplica a regra de
+         *     atualização (`update`) ao valor do estado apontado por `state_id`,
+         *     registro a registro, na ordem do lote, e entrega as saídas. Só vale no
+         *     grupo raiz (em outro grupo, o problema `state_outside_root`); até 5 por
+         *     workflow (o sexto é erro de forma).
+         *     - `key`: uma entrada por parte da chave do estado, na ordem, ligando a
+         *       parte a uma variável **linear** visível naquele ponto; `[]` no estado
+         *       global.
+         *     - `update`: a regra, texto da linguagem, que devolve o **novo valor**
+         *       do estado. Nela, `estado` é o valor antes do registro. O resultado é
+         *       arredondado às casas do estado; a regra que dá nulo é o erro
+         *       `null_result` no nó, e o estado nunca fica nulo.
+         *     - `outputs`: de 1 a 20 saídas, como as de um Cálculo; nelas,
+         *       `estado_antes` e `estado_depois` são o valor antes e depois do
+         *       registro. `estado`, `estado_antes` e `estado_depois` são do tipo do
+         *       estado e não são palavras reservadas: fora do bloco, um desses nomes
+         *       é uma variável comum.
+         *     - `rounding_mode`: como no Cálculo; nulo vale o do workflow (E4-5).
+         *     - Não há `error_policy`: a falha da regra ou de uma saída é sempre erro
+         *       do registro, e o registro com erro não muda o estado (E9-6). Um
+         *       `error_policy` no nó é erro de forma.
+         */
+        StateNode: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "state";
+            name: string;
+            description: string | null;
+            position: components["schemas"]["NodePosition"];
+            /**
+             * Format: uuid
+             * @description O estado do tenant (`State`). Que não existe mais: o problema
+             *     `unknown_state`; de outro workflow: `state_from_other_workflow`; o
+             *     mesmo estado em dois blocos: `duplicate_state` no segundo.
+             */
+            state_id: string;
+            /**
+             * @description As partes da chave do estado, na ordem (`state_key_mismatch` se não
+             *     forem as do estado; `state_key_type_mismatch` se a variável não for
+             *     do tipo da parte). Vazia no estado global.
+             */
+            key: components["schemas"]["StateKeyLink"][];
+            /**
+             * @description A regra de atualização, como `estado - MÍN(pontos, estado)`. Vazia não
+             *     é erro de forma (é o problema `formula_empty`).
+             */
+            update: string;
+            outputs: components["schemas"]["StateOutput"][];
+            rounding_mode: components["schemas"]["RoundingMode"] | null;
+        };
+        /**
+         * @description Uma parte da chave do estado ligada a uma variável linear do workflow
+         *     (`{"part": "cliente_id", "variable": "cliente_id"}`).
+         */
+        StateKeyLink: {
+            /** @description O nome da parte, como no `key` do estado. */
+            part: string;
+            /** @description A variável do workflow, linear e visível no bloco. */
+            variable: string;
+        };
+        /**
+         * @description Uma saída do bloco de Estado, com a fórmula que a calcula (nela valem
+         *     `estado_antes` e `estado_depois`). O nome segue a regra de variável e é
+         *     único no workflow (E4-10).
+         */
+        StateOutput: {
+            name: string;
+            type: components["schemas"]["DataType"];
+            /** @description Casas decimais; obrigatória no `decimal` e só nele. */
+            scale?: number | null;
+            /** @description Fórmula da linguagem, como `estado_antes - estado_depois`. */
+            expression: string;
         };
         /** @description O Input derivado, o Output e a ordem de dentro de um grupo, calculados pelo motor. */
         GroupInterface: {
@@ -3663,6 +4109,12 @@ export interface components {
          * @description A prévia sobre os primeiros 500 registros da fonte do lote (nada é
          *     guardado). Com `error` (erro de leitura), `sources` e `groups` vêm
          *     vazias e `counted_records`, 0.
+         *
+         *     Épico 9 (E9-13): com bloco de Estado, a prévia aplica a regra em
+         *     memória, na ordem, sobre os registros contados, a partir do valor
+         *     confirmado do estado (ou do inicial, lido na hora), sem gravar nada e
+         *     sem pedir a trava. Por bloco, o resumo em `state_blocks`; nas
+         *     amostras, as saídas do bloco já com o valor aplicado.
          */
         Preview: {
             /** @description Os registros lidos e contados (até 500). */
@@ -3676,6 +4128,11 @@ export interface components {
             sources: components["schemas"]["PreviewSource"][];
             /** @description O grupo raiz (`node_id` nulo) e depois cada grupo, na ordem de execução. */
             groups: components["schemas"]["PreviewGroup"][];
+            /**
+             * @description Um item por bloco de Estado, na ordem de execução (épico 9); vazia
+             *     sem bloco de Estado e com `error`.
+             */
+            state_blocks: components["schemas"]["PreviewStateBlock"][];
             error: components["schemas"]["TraceMessage"] | null;
         };
         /**
@@ -3743,6 +4200,36 @@ export interface components {
              */
             item_rows: components["schemas"]["PreviewItem"][];
         };
+        /**
+         * @description O resumo de um bloco de Estado na prévia (E9-13). No estado global,
+         *     `start` e `end` são o valor antes do primeiro registro e depois do
+         *     último, e `keys` vem nulo; no estado por chave, `start` e `end` vêm
+         *     nulos e `keys` conta as chaves tocadas. `initial_used`: algum valor de
+         *     partida veio do valor inicial (o estado, ou alguma chave, ainda não
+         *     tinha valor).
+         */
+        PreviewStateBlock: {
+            node_id: string;
+            /** Format: uuid */
+            state_id: string;
+            state_name: string;
+            /** @description O estado é por chave. */
+            keyed: boolean;
+            start: components["schemas"]["StateScalar"] | null;
+            end: components["schemas"]["StateScalar"] | null;
+            initial_used: boolean;
+            keys: number | null;
+            /** @description Os registros que aplicaram a regra (os que chegaram ao bloco sem erro). */
+            records_applied: number;
+        };
+        /**
+         * @description Um valor do estado (E4-14), no tipo do estado: `integer` e `decimal`
+         *     como texto com as casas do estado (`"976.66"`), `date` como
+         *     `AAAA-MM-DD`, `datetime` em ISO 8601 (UTC), `text` como texto e
+         *     `boolean` como booleano. Número JSON é `422 invalid_data`; no pedido,
+         *     casas a mais também (nunca arredonda).
+         */
+        StateScalar: string | boolean;
         /** @description Um item de exemplo de um bloco Fonte `multiple`, com o registro a que ele pertence. */
         PreviewItem: {
             record_key: components["schemas"]["RecordKey"];
@@ -3806,8 +4293,11 @@ export interface components {
              *     execução.
              */
             inputs: components["schemas"]["TraceInput"][];
-            /** @description Os nós do grupo raiz, na ordem de execução; o grupo traz os de dentro. */
-            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"])[];
+            /**
+             * @description Os nós do grupo raiz, na ordem de execução; o grupo traz os de
+             *     dentro. O bloco de Estado (épico 9) só existe no grupo raiz.
+             */
+            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"] | components["schemas"]["TraceStateNode"])[];
             /**
              * @description Os campos de saída do workflow, por nome, com as casas do tipo
              *     declarado. Vazio com `status` `error`, `ignored` ou `filtered`.
@@ -3934,6 +4424,62 @@ export interface components {
                 [key: string]: components["schemas"]["Value"];
             };
             nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"])[];
+        };
+        /**
+         * @description Um bloco de Estado no trace (épico 9, E9-13): no Calcular, na prévia e
+         *     no trace guardado. `state` traz o valor antes e depois do registro;
+         *     `values`, as saídas do bloco. Nulo só quando o nó não rodou
+         *     (`not_run`).
+         *
+         *     O `input_hash` do registro (`UnitRunTrace`) passa a incluir o valor
+         *     antes de cada estado: cada bloco de Estado que rodou entra no JSON
+         *     canônico das entradas com a chave `state.<node_id>` (que não pode ser
+         *     nome de variável) e o `before` como valor (nulo quando o antes não
+         *     existe, em `null_state_key` e `state_no_initial_value`).
+         */
+        TraceStateNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "state";
+            node_id: string;
+            status: components["schemas"]["NodeRunStatus"];
+            state: components["schemas"]["TraceState"] | null;
+            /** @description As saídas do bloco, por nome, com as casas do tipo declarado (vazio com erro). */
+            values: {
+                [key: string]: components["schemas"]["Value"];
+            };
+            warnings: components["schemas"]["Message"][];
+            error: components["schemas"]["Message"] | null;
+        };
+        /**
+         * @description O estado de um bloco no trace de um registro.
+         *     - `key`: a chave do registro no estado por chave; nula no global.
+         *     - `before`: o valor antes do registro; nulo quando não há (a chave
+         *       ficou nula, `null_state_key`, ou não tem valor inicial,
+         *       `state_no_initial_value`).
+         *     - `after`: o valor depois da regra; nulo quando o registro deu erro.
+         *     - `version`: a versão da chave depois do registro; nula no Calcular,
+         *       na prévia, na simulação e no registro com erro.
+         *     - `initial`: o antes veio do valor inicial (o estado, ou a chave, ainda
+         *       não tinha valor).
+         *     - `applied`: o registro mudou o estado; falso no Calcular, na prévia,
+         *       na simulação e no registro com erro (a tela diz "O registro deu erro, e o estado não mudou.").
+         *
+         *     Nos níveis do trace guardado (design §12): `minimal` não guarda o
+         *     trace; `standard` e `full` guardam tudo.
+         */
+        TraceState: {
+            /** Format: uuid */
+            state_id: string;
+            state_name: string;
+            key: components["schemas"]["StateKey"] | null;
+            before: components["schemas"]["StateScalar"] | null;
+            after: components["schemas"]["StateScalar"] | null;
+            version: number | null;
+            initial: boolean;
+            applied: boolean;
         };
         /**
          * @description Uma falha ou um aviso no trace ou na prévia, com o nó e os valores
@@ -4125,10 +4671,23 @@ export interface components {
          *       de novo depois de 30 s, 2 min e 10 min e, na quarta falha, termina
          *       `aborted` com `source_unavailable`.
          *
+         *     Épico 9 (E9-8), num workflow com bloco de Estado: `calculating` →
+         *     (`awaiting_state`) → `applying_state` → `delivering` (lote) ou
+         *     `comparing` (simulação com arquivo). O `calculating` é a preparação.
+         *     - `awaiting_state`: a execução pediu a trava de todos os estados do
+         *       workflow e algum estava preso; ela fica fora do worker, na fila da
+         *       trava (`state_application.lock.waiting_for` diz quem a segura), até
+         *       a trava ser solta. A simulação nunca espera;
+         *     - `applying_state`: com a trava, aplica a regra chunk a chunk, na
+         *       ordem do lote, e termina com a transação final (o extrato, os
+         *       valores e as entregas numa transação só). Sem registro que
+         *       aplique, a execução vai de `calculating` direto para `delivering`,
+         *       sem pedir a trava.
+         *
          *     Um estado final não muda mais.
          * @enum {string}
          */
-        ExecutionStatus: "pending" | "loading" | "pre_validating" | "awaiting_decision" | "awaiting_source" | "calculating" | "delivering" | "comparing" | "completed" | "completed_with_errors" | "aborted" | "cancelled";
+        ExecutionStatus: "pending" | "loading" | "pre_validating" | "awaiting_decision" | "awaiting_source" | "calculating" | "awaiting_state" | "applying_state" | "delivering" | "comparing" | "completed" | "completed_with_errors" | "aborted" | "cancelled";
         /**
          * @description Por que a execução abortou, com a mensagem fixa em pt-BR de cada um (a
          *     `message` do `ExecutionAbort`):
@@ -4150,6 +4709,13 @@ export interface components {
          *       de novo.
          *     - `duplicate_record_key`: A chave do registro se repete no lote. Nada
          *       foi calculado: corrija a origem ou a chave do registro.
+         *     - `state_initial_value` (épico 9): o valor inicial de um estado global,
+         *       lido de um dataset no `loading`, não veio de exatamente uma linha com
+         *       valor. A mensagem traz o nome do estado e o que a consulta trouxe:
+         *       "O valor inicial do estado {estado} precisa vir de uma linha só, com
+         *       valor. A consulta trouxe {n} linhas." ou "O valor inicial do estado
+         *       {estado} precisa vir de uma linha só, com valor. A consulta trouxe a
+         *       linha com o valor vazio.".
          *
          *     `schema_drift`, `source_read_denied`, `parameter_table_rows`,
          *     `connection_not_allowed` e `excel_file_unreadable` abortam na hora, sem nova tentativa. O `internal_error` nunca leva o texto da
@@ -4157,7 +4723,7 @@ export interface components {
          *     calcular qualquer registro (`pre_validation.status` `blocked`).
          * @enum {string}
          */
-        AbortReason: "error_limit_exceeded" | "source_unavailable" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "internal_error" | "connection_not_allowed" | "excel_file_unreadable" | "duplicate_record_key";
+        AbortReason: "error_limit_exceeded" | "source_unavailable" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "internal_error" | "connection_not_allowed" | "excel_file_unreadable" | "duplicate_record_key" | "state_initial_value";
         /** @description O motivo do aborto e a mensagem fixa dele. */
         ExecutionAbort: {
             code: components["schemas"]["AbortReason"];
@@ -4235,6 +4801,10 @@ export interface components {
          *     Fonte (`source_counts`), a sobreposição confirmada (`overlap_of`) e o
          *     resumo da comparação (`comparison`) também ficam aqui; a decisão sobre
          *     o alerta, com quem e quando, fica em `pre_validation.decision`.
+         *
+         *     Épico 9: a aplicação do Estado, com a trava, o progresso e o antes e o
+         *     depois de cada estado, fica em `state_application` (nulo num workflow
+         *     sem bloco de Estado).
          */
         Execution: {
             /**
@@ -4323,6 +4893,78 @@ export interface components {
             reference_file: components["schemas"]["ReferenceFileRef"] | null;
             /** @description O resumo da comparação; nulo no lote e até o fim do `comparing`. */
             comparison: components["schemas"]["ComparisonSummary"] | null;
+            /**
+             * @description A aplicação do Estado (épico 9); nulo num workflow sem bloco de
+             *     Estado.
+             */
+            state_application: components["schemas"]["StateApplicationSummary"] | null;
+        };
+        /**
+         * @description A aplicação do Estado numa execução (E9-7 a E9-9). `applied` só vira
+         *     verdadeiro depois da transação final de um lote; até lá, o `after` e o
+         *     `version_after` de cada estado são os provisórios (os do último chunk
+         *     confirmado). Abortar ou cancelar antes da transação final descarta o
+         *     provisório: o estado não muda.
+         */
+        StateApplicationSummary: {
+            applied: boolean;
+            lock: components["schemas"]["StateApplicationLock"];
+            /** @description O avanço da aplicação, atualizado no fim de cada chunk confirmado. */
+            progress: components["schemas"]["ExecutionProgress"];
+            /** @description Um item por bloco de Estado, na ordem de execução. */
+            states: components["schemas"]["StateApplicationItem"][];
+        };
+        /**
+         * @description A trava dos estados da execução (tudo ou nada, E9-7): `not_needed`
+         *     (simulação, lote sem registro que aplique ou aborto antes de pedir a
+         *     trava), `waiting` (na fila, em `awaiting_state`), `held` (segura a
+         *     trava, em `applying_state`) ou `released` (soltou na transação final,
+         *     no aborto ou no cancelamento).
+         * @enum {string}
+         */
+        StateLockStatus: "not_needed" | "waiting" | "held" | "released";
+        /**
+         * @description A trava na execução. `waiting_since` é quando ela entrou na fila (quem
+         *     espera há mais tempo pega primeiro); `waiting_for`, só em `waiting`, é
+         *     a execução que segura a trava.
+         */
+        StateApplicationLock: {
+            status: components["schemas"]["StateLockStatus"];
+            waiting_since: string | null;
+            acquired_at: string | null;
+            released_at: string | null;
+            waiting_for: components["schemas"]["StateLockHolder"] | null;
+        };
+        /** @description A execução que segura a trava de um estado, para a tela de quem espera. */
+        StateLockHolder: {
+            /** Format: uuid */
+            id: string;
+            workflow_name: string;
+            status: components["schemas"]["ExecutionStatus"];
+        };
+        /**
+         * @description A aplicação de um estado na execução. No estado global, `before` e
+         *     `after` são o valor no começo e no fim da aplicação, com as versões
+         *     (`version_before` nulo quando o estado nasceu nesta execução), e
+         *     `initial` diz se o antes veio do valor inicial; `keys_touched` vem
+         *     nulo. No estado por chave, `keys_touched` conta as chaves tocadas, e
+         *     `before`, `after`, `initial` e as versões vêm nulos. Antes de a
+         *     aplicação começar (em `awaiting_state`), `before`, `after`, `initial`
+         *     e as versões também vêm nulos.
+         */
+        StateApplicationItem: {
+            /** Format: uuid */
+            state_id: string;
+            state_name: string;
+            node_id: string;
+            keyed: boolean;
+            before: components["schemas"]["StateScalar"] | null;
+            after: components["schemas"]["StateScalar"] | null;
+            initial: boolean | null;
+            version_before: number | null;
+            version_after: number | null;
+            keys_touched: number | null;
+            records_applied: number;
         };
         /**
          * @description A definição congelada de uma execução (E6-1): a cópia do rascunho que
@@ -4937,6 +5579,535 @@ export interface components {
             /** @constant */
             all: true;
         };
+        /**
+         * @description O tipo de uma parte da chave do estado: só os tipos com forma canônica
+         *     exata (`text`, `integer` e `date`).
+         * @enum {string}
+         */
+        StateKeyType: "text" | "integer" | "date";
+        /**
+         * @description Uma parte da chave de um estado por chave, com o nome pela regra de
+         *     nome de variável (`{"name": "cliente_id", "type": "integer", "scale":
+         *     null}`). `scale` é sempre nulo: nenhuma parte é `decimal`.
+         */
+        StateKeyPart: {
+            name: string;
+            type: components["schemas"]["StateKeyType"];
+            scale: null;
+        };
+        /**
+         * @description A chave de um estado por chave: o valor de cada parte, por nome,
+         *     sempre como texto (E4-14; `{"cliente_id": "1"}`). O texto canônico é
+         *     exato: maiúsculas contam, a data vai em `AAAA-MM-DD`.
+         */
+        StateKey: {
+            [key: string]: string;
+        };
+        /**
+         * @description O valor inicial do estado (design §8, E9-4): fixo ou lido de um
+         *     dataset. Vale só quando o estado global, ou a chave do registro, ainda
+         *     não tem valor; depois, o valor só muda pela aplicação ou pelo ajuste.
+         *     Ele é lido na carga, uma vez: mudar o dataset depois não muda o
+         *     estado.
+         */
+        StateInitialValue: components["schemas"]["FixedStateInitialValue"] | components["schemas"]["DatasetStateInitialValue"];
+        /**
+         * @description O valor inicial fixo, no tipo do estado (E4-14), sem arredondar: casas
+         *     a mais dão `422 invalid_data`.
+         */
+        FixedStateInitialValue: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "fixed";
+            value: components["schemas"]["StateScalar"];
+        };
+        /**
+         * @description O valor inicial lido de um dataset do catálogo, conferido na criação e
+         *     na edição (dataset e variáveis existem, são do mesmo dataset e têm os
+         *     tipos certos; senão `422 invalid_data` com `fields`, como
+         *     `initial_value.variable_id`).
+         *     - `variable_id`: a variável do valor, do tipo do estado (um `integer`
+         *       cabe num `decimal`; casas da variável acima da `scale` do estado dão
+         *       `422 invalid_data`).
+         *     - `key_variable_ids`: uma variável do dataset por parte da chave, na
+         *       ordem e do mesmo tipo; vazia no estado global.
+         *     - `filters`: de 0 a 20, só com literais, como a consulta dos valores
+         *       permitidos (`AllowedValuesFilter`, D122-global): `@parametro`,
+         *       `last_days` e a variável do registro são erro de forma.
+         *
+         *     Global: depois dos filtros, o dataset precisa ter exatamente uma
+         *     linha, com o valor não nulo; senão a execução aborta com
+         *     `state_initial_value` (e a prévia e o Calcular dão
+         *     `409 state_initial_value`). Por chave: a chave sem exatamente uma linha
+         *     com valor deixa o registro com o erro `state_no_initial_value`.
+         */
+        DatasetStateInitialValue: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "dataset";
+            /** Format: uuid */
+            dataset_id: string;
+            /** Format: uuid */
+            variable_id: string;
+            key_variable_ids: string[];
+            filters: components["schemas"]["AllowedValuesFilter"][];
+        };
+        /** @description O valor atual de um estado global, com a versão e quando mudou. */
+        StateCurrent: {
+            value: components["schemas"]["StateScalar"];
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description A execução que segura a trava do estado e desde quando. */
+        StateLockRef: {
+            /** Format: uuid */
+            execution_id: string;
+            /** Format: date-time */
+            acquired_at: string;
+        };
+        /**
+         * @description A definição de um estado (E9-1): o `State` sem o valor, sem a contagem
+         *     das chaves e sem a trava. É o que o editor do workflow lê, com
+         *     `workflows.view`.
+         */
+        StateDefinition: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            value_type: components["schemas"]["DataType"];
+            scale: number | null;
+            key: components["schemas"]["StateKeyPart"][];
+            initial_value: components["schemas"]["StateInitialValue"];
+            workflow: components["schemas"]["WorkflowRef"] | null;
+            created_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /**
+         * @description Um Estado (E9-1): um recurso do tenant, criado a partir do editor de
+         *     um workflow e ligado a ele (o `workflow` dono, fixo desde a criação;
+         *     nulo se o workflow foi apagado). Neste épico, um estado é usado por um
+         *     workflow só.
+         *     - `name`: de 1 a 100 caracteres, sem texto em branco (ADR 0121), único
+         *       no tenant (`409 state_name_taken`); `description` até 500.
+         *     - `value_type`: um dos tipos de valor (`DataType`); `scale`
+         *       obrigatória no `decimal` (0 a 18) e proibida nos outros.
+         *     - `key`: `[]` é o estado global (um valor só); por chave, de 1 a 3
+         *       partes (`StateKeyPart`).
+         *     - `value_type`, `scale` e `key` não mudam depois de criados (erro de
+         *       forma no `PUT`): para mudar o tipo, cria-se outro estado.
+         *     - `current`: só no global; nulo enquanto o estado está ainda sem valor
+         *       (ele nasce na primeira aplicação).
+         *     - `keys_count`: só no estado por chave, quantas chaves têm valor; nulo
+         *       no global.
+         *     - `lock`: a execução que segura a trava; nulo sem trava.
+         */
+        State: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            value_type: components["schemas"]["DataType"];
+            scale: number | null;
+            key: components["schemas"]["StateKeyPart"][];
+            initial_value: components["schemas"]["StateInitialValue"];
+            workflow: components["schemas"]["WorkflowRef"] | null;
+            created_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            current: components["schemas"]["StateCurrent"] | null;
+            keys_count: number | null;
+            lock: components["schemas"]["StateLockRef"] | null;
+        };
+        StateList: {
+            items: components["schemas"]["State"][];
+            next_cursor: string | null;
+        };
+        StateDefinitionList: {
+            items: components["schemas"]["StateDefinition"][];
+        };
+        /** @description Corpo da criação de um estado no workflow. */
+        NewState: {
+            /**
+             * @description Único no tenant (`409 state_name_taken`), sem texto em branco (ADR
+             *     0121); guardado sem os espaços das pontas.
+             */
+            name: string;
+            description: string | null;
+            value_type: components["schemas"]["DataType"];
+            /** @description Obrigatória no `decimal` e só nele. */
+            scale: number | null;
+            key: components["schemas"]["StateKeyPart"][];
+            initial_value: components["schemas"]["StateInitialValue"];
+        };
+        /**
+         * @description Corpo da edição de um estado: o nome, a descrição e o valor inicial.
+         *     `value_type`, `scale` e `key` não mudam (campo a mais é erro de forma).
+         *     Mudar o valor inicial de um estado que já tem valor não muda nada do
+         *     que existe: vale só para as chaves novas (por chave) ou não vale mais
+         *     (global).
+         */
+        StateUpdate: {
+            name: string;
+            description: string | null;
+            initial_value: components["schemas"]["StateInitialValue"];
+        };
+        /**
+         * @description O valor de uma chave (ou o do estado global, com `key` nulo), com a
+         *     versão: a da última linha do extrato da chave.
+         */
+        StateValue: {
+            key: components["schemas"]["StateKey"] | null;
+            value: components["schemas"]["StateScalar"];
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        StateValueList: {
+            items: components["schemas"]["StateValue"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description De onde veio uma linha do extrato: o valor inicial (`initial`, com
+         *     `before` nulo, criado pela execução que aplicou a chave pela primeira
+         *     vez), um registro aplicado (`record`) ou um ajuste (`adjustment`).
+         * @enum {string}
+         */
+        StatementOriginKind: "initial" | "record" | "adjustment";
+        /**
+         * @description A origem da linha. `execution_id`, `result_key` e `record_key` vêm
+         *     nulos no ajuste (e `result_key` e `record_key`, também no `initial`);
+         *     `cascade_simulation_id` só no ajuste feito a partir da proposta de uma
+         *     simulação de cascata.
+         */
+        StatementOrigin: {
+            kind: components["schemas"]["StatementOriginKind"];
+            execution_id: string | null;
+            /** @description O `result_key` do registro (o mesmo do CSV e do trace guardado). */
+            result_key: string | null;
+            record_key: components["schemas"]["RecordKey"] | null;
+            cascade_simulation_id: string | null;
+        };
+        /**
+         * @description Uma linha do extrato (E9-10; design §8, "Extrato"): uma por registro
+         *     aplicado, inclusive quando o valor não muda, mais a do valor inicial e
+         *     a de cada ajuste. A versão é por chave (no global, uma sequência só): a
+         *     linha `initial` é a versão 1, e cada linha seguinte da mesma chave soma
+         *     1. O extrato é só de inclusão.
+         *     - `key`: nula no global; no estado por chave, a chave (`StateKey`).
+         *     - `before` e `after`: no tipo do estado; `before` nulo só no `initial`.
+         *     - `at`: quando a linha entrou no extrato (as linhas de uma execução
+         *       entram juntas, na transação final).
+         *     - `by`: no `record` e no `initial`, quem disparou a execução (nulo na
+         *       agendada); no `adjustment`, quem ajustou.
+         *     - `reason`: só no ajuste.
+         */
+        StatementLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            state_id: string;
+            key: components["schemas"]["StateKey"] | null;
+            version: number;
+            origin: components["schemas"]["StatementOrigin"];
+            before: components["schemas"]["StateScalar"] | null;
+            after: components["schemas"]["StateScalar"];
+            /** Format: date-time */
+            at: string;
+            by: components["schemas"]["UserRef"] | null;
+            reason: string | null;
+        };
+        StatementLineList: {
+            items: components["schemas"]["StatementLine"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description Uma execução de lote que aplicou o estado (a lista de aplicações).
+         *     `applied_at` é a transação final. No estado global, `before`, `after`
+         *     e as versões (`first_version` é a primeira linha da execução no
+         *     extrato, a `initial` quando o estado nasceu nela) e `keys_touched`
+         *     nulo; no estado por chave, `keys_touched` conta as chaves tocadas, e
+         *     `before`, `after` e as versões vêm nulos.
+         */
+        StateApplication: {
+            /** Format: uuid */
+            execution_id: string;
+            workflow_name: string;
+            mode: components["schemas"]["ExecutionMode"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            applied_at: string;
+            /** @description Os valores resolvidos dos parâmetros da execução, por nome. */
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+            records_applied: number;
+            keys_touched: number | null;
+            before: components["schemas"]["StateScalar"] | null;
+            after: components["schemas"]["StateScalar"] | null;
+            first_version: number | null;
+            last_version: number | null;
+        };
+        StateApplicationList: {
+            items: components["schemas"]["StateApplication"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description Corpo do ajuste (E9-11; design §8, "Edição manual: só por ajuste com
+         *     motivo obrigatório").
+         *     - `key`: nula no global; a chave inteira no estado por chave.
+         *     - `expected_version`: a versão que a pessoa viu; outra dá
+         *       `409 state_version_conflict`, com `current`.
+         *     - `value`: no tipo do estado, sem arredondar (casas a mais dão
+         *       `422 invalid_data`), nunca nulo; igual ao atual dá `422 invalid_data`.
+         *     - `reason`: de 1 a 500 caracteres, sem texto em branco.
+         *     - `cascade_simulation_id`: opcional; a simulação tem de ser deste
+         *       estado e desta chave.
+         */
+        NewStateAdjustment: {
+            key: components["schemas"]["StateKey"] | null;
+            expected_version: number;
+            value: components["schemas"]["StateScalar"];
+            reason: string;
+            /** @default null */
+            cascade_simulation_id: string | null;
+        };
+        /** @description Um valor do estado (ou de uma chave) com a versão dele. */
+        StateVersionedValue: {
+            value: components["schemas"]["StateScalar"];
+            version: number;
+        };
+        /** @description Uma execução da cadeia que guardou o trace num nível sem os valores. */
+        CascadeTraceExecution: {
+            /** Format: uuid */
+            id: string;
+            trace_level: components["schemas"]["TraceLevel"];
+        };
+        /**
+         * @description O `Problem` do `409` do ajuste e da simulação de cascata. `current`
+         *     (o valor e a versão atuais) só vem no `state_version_conflict`;
+         *     `execution`, só no `state_locked` (a execução que segura a trava);
+         *     `executions`, só no `cascade_needs_trace`.
+         */
+        StateConflictProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            current?: components["schemas"]["StateVersionedValue"];
+            execution?: components["schemas"]["ExecutionRef"];
+            executions?: components["schemas"]["CascadeTraceExecution"][];
+        };
+        /**
+         * @description Corpo da simulação de cascata (E9-12): "e se o estado valesse
+         *     `before_value` antes da execução `from_execution_id`?".
+         *     - `from_execution_id`: uma execução de lote que aplicou o estado (e a
+         *       chave); senão `409 execution_not_applied`.
+         *     - `key`: obrigatória no estado por chave (só aquela chave é refeita);
+         *       nula no global. Fora disso, `422 invalid_data`.
+         *     - `before_value`: no tipo do estado, sem arredondar.
+         */
+        NewCascadeSimulation: {
+            /** Format: uuid */
+            from_execution_id: string;
+            key: components["schemas"]["StateKey"] | null;
+            before_value: components["schemas"]["StateScalar"];
+        };
+        /**
+         * @description `pending` (na fila), `running` (o worker refaz os passos), `completed`
+         *     ou `failed` (com `failure`). Sem cancelamento.
+         * @enum {string}
+         */
+        CascadeSimulationStatus: "pending" | "running" | "completed" | "failed";
+        /** @description A execução de onde a cascata parte. */
+        CascadeFromExecution: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description Os passos refeitos e o total da cadeia. */
+        CascadeProgress: {
+            steps_done: number;
+            steps_total: number;
+        };
+        /**
+         * @description Um passo da cadeia é uma execução (`execution`) ou um ajuste (`adjustment`).
+         * @enum {string}
+         */
+        CascadeStepKind: "execution" | "adjustment";
+        /** @description A execução de um passo, com os parâmetros congelados dela. */
+        CascadeStepExecution: {
+            /** Format: uuid */
+            id: string;
+            workflow_name: string;
+            /** Format: date-time */
+            created_at: string;
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /** @description O ajuste de um passo, pela linha do extrato. */
+        CascadeStepAdjustment: {
+            /** Format: uuid */
+            statement_line_id: string;
+            version: number;
+            by: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            at: string;
+            reason: string;
+        };
+        /** @description O valor antes e depois de um passo. */
+        StateTransition: {
+            before: components["schemas"]["StateScalar"];
+            after: components["schemas"]["StateScalar"];
+        };
+        /**
+         * @description Os registros de um passo de execução: `applied` (os que aplicaram no
+         *     original) e, no recálculo, `changed` (algum campo da saída diferente),
+         *     `equal` e `failed` (o registro falhou no recálculo e não mudou o
+         *     valor simulado).
+         */
+        CascadeRecordCounts: {
+            applied: number;
+            changed: number;
+            equal: number;
+            failed: number;
+        };
+        /**
+         * @description Um passo da cadeia, na ordem do extrato: um por execução (as linhas
+         *     `record` e a `initial` dela) e um por ajuste.
+         *     - Passo de execução: `execution`, `original` (o antes e o depois do
+         *       extrato; na execução de partida, a linha `initial` dela é trocada
+         *       pelo `before_value`) e `records`; `adjustment` nulo.
+         *     - Passo de ajuste: `adjustment`, com `execution` e `records` nulos. Nos
+         *       tipos numéricos, o ajuste entra como **diferença** (`after - before`
+         *       do ajuste, somada ao valor simulado); nos outros tipos, como o valor
+         *       do ajuste.
+         *     - `simulated`: nulo até o passo ser refeito.
+         */
+        CascadeStep: {
+            index: number;
+            kind: components["schemas"]["CascadeStepKind"];
+            execution: components["schemas"]["CascadeStepExecution"] | null;
+            adjustment: components["schemas"]["CascadeStepAdjustment"] | null;
+            original: components["schemas"]["StateTransition"];
+            simulated: components["schemas"]["StateTransition"] | null;
+            records: components["schemas"]["CascadeRecordCounts"] | null;
+        };
+        /**
+         * @description O ajuste proposto pela simulação: o `value` a que o estado chegaria e,
+         *     só nos tipos numéricos, o `delta` contra o valor da base (nulo nos
+         *     outros).
+         */
+        ProposedAdjustment: {
+            value: components["schemas"]["StateScalar"];
+            delta: string | null;
+        };
+        /**
+         * @description Por que a simulação falhou, como `trace_unavailable` (um arquivo do
+         *     trace sumiu), com a mensagem em pt-BR.
+         */
+        CascadeFailure: {
+            code: string;
+            message: string;
+        };
+        /**
+         * @description Uma simulação de cascata (E9-12; design §8, "Reprocessamento com
+         *     Estado", e §15, "Simular cascata"): refaz, só como simulação, a
+         *     execução de partida e todas as que aplicaram o estado depois dela, em
+         *     ordem, cada uma com a própria definição congelada, a partir do
+         *     `before_value`, pelo extrato e pelo trace guardado (sem reler as
+         *     fontes). Nada é entregue nem gravado no estado. A cadeia é congelada
+         *     no disparo, até 100 passos.
+         *     - `base`: o valor e a versão do estado (ou da chave) no disparo.
+         *     - `simulated_final`: o valor a que o estado chegaria; nulo até
+         *       `completed`.
+         *     - `proposed_adjustment`: nulo quando `simulated_final` é igual a
+         *       `base.value` ("O valor atual já é o da simulação.") e até
+         *       `completed`. O ajuste feito a partir da proposta manda
+         *       `expected_version` = `base.version` e cai no
+         *       `409 state_version_conflict` se o estado mudou.
+         *     - `stale`: calculado na leitura; verdadeiro quando a versão atual não
+         *       é mais a do `base`.
+         */
+        CascadeSimulation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            state_id: string;
+            state_name: string;
+            key: components["schemas"]["StateKey"] | null;
+            from_execution: components["schemas"]["CascadeFromExecution"];
+            before_value: components["schemas"]["StateScalar"];
+            status: components["schemas"]["CascadeSimulationStatus"];
+            progress: components["schemas"]["CascadeProgress"];
+            created_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            finished_at: string | null;
+            base: components["schemas"]["StateVersionedValue"];
+            steps: components["schemas"]["CascadeStep"][];
+            simulated_final: components["schemas"]["StateScalar"] | null;
+            proposed_adjustment: components["schemas"]["ProposedAdjustment"] | null;
+            stale: boolean;
+            failure: components["schemas"]["CascadeFailure"] | null;
+        };
+        CascadeSimulationList: {
+            items: components["schemas"]["CascadeSimulation"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description O resultado de um registro no recálculo, contra o original:
+         *     `changed` (algum campo da saída diferente), `equal` ou `failed` (o
+         *     registro falhou no recálculo; o erro vai em `error`).
+         * @enum {string}
+         */
+        CascadeOutcome: "changed" | "equal" | "failed";
+        /**
+         * @description O antes, o depois e as saídas de um registro (no original, do extrato
+         *     e do trace; no simulado, do recálculo). No `failed`, o `after`
+         *     simulado é nulo e as saídas vêm vazias.
+         */
+        CascadeRecordValues: {
+            before: components["schemas"]["StateScalar"];
+            after: components["schemas"]["StateScalar"] | null;
+            outputs: {
+                [key: string]: components["schemas"]["Value"];
+            };
+        };
+        /** @description Um registro de um passo da cascata, com o original e o simulado. */
+        CascadeRecord: {
+            result_key: string;
+            record_key: components["schemas"]["RecordKey"];
+            outcome: components["schemas"]["CascadeOutcome"];
+            original: components["schemas"]["CascadeRecordValues"];
+            simulated: components["schemas"]["CascadeRecordValues"];
+            error: components["schemas"]["TraceMessage"] | null;
+        };
+        CascadeRecordList: {
+            items: components["schemas"]["CascadeRecord"][];
+            next_cursor: string | null;
+        };
     };
     responses: {
         /**
@@ -5477,7 +6648,9 @@ export interface components {
          *       segura a linha do workflow por mais de 5 s (o `lock_timeout`); nada
          *       foi removido, tente de novo em instantes;
          *     - `workflow_has_schedules` (épico 7): o workflow tem agendamentos;
-         *       apague-os antes de apagar o workflow.
+         *       apague-os antes de apagar o workflow;
+         *     - `workflow_has_states` (épico 9): o workflow tem estados; apague-os
+         *       antes de apagar o workflow.
          */
         WorkflowHasExecutions: {
             headers: {
@@ -5498,6 +6671,52 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["DraftConflictProblem"];
+            };
+        };
+        /** @description `state_not_found`: o estado não existe ou não é do tenant atual. */
+        StateNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `cascade_simulation_not_found`: a simulação não existe ou não é do tenant atual. */
+        CascadeSimulationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description - `invalid_data`: o `{id}` do caminho não é um UUID, ou um parâmetro
+         *       está fora da forma (`fields.<parameter>`);
+         *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
+         */
+        InvalidStatePage: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `invalid_data`: o `{id}` do caminho não é um UUID ou o corpo não segue o
+         *     esquema, ou o catálogo do valor inicial não fecha (o dataset ou uma
+         *     variável não existe, a variável é de outro dataset ou não é do tipo
+         *     certo, ou tem mais casas que o estado), com `fields` pelo caminho
+         *     (como `initial_value.variable_id`).
+         */
+        InvalidState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["InvalidDataProblem"];
             };
         };
         /** @description `definition_too_large`: o corpo passa de 1 MB; ele não é lido inteiro. */
@@ -7554,7 +8773,10 @@ export interface operations {
              *       `unknown_catalog_variable` no nó da fonte);
              *     - `no_batch_source`: o workflow não tem fonte do lote;
              *     - `connection_credential_unreadable`: a credencial guardada de uma
-             *       conexão que a prévia lê não pôde ser lida; cadastre-a de novo (D44).
+             *       conexão que a prévia lê não pôde ser lida; cadastre-a de novo (D44);
+             *     - `state_initial_value` (épico 9): o valor inicial de um estado
+             *       global, lido de um dataset porque o estado ainda não tem valor,
+             *       não veio de exatamente uma linha com valor.
              */
             409: {
                 headers: {
@@ -7634,7 +8856,10 @@ export interface operations {
              *       quando é o dataset que sumiu),
              *       como a análise o mostraria (nunca um `404`);
              *     - `connection_credential_unreadable`: a credencial guardada de uma
-             *       conexão que a execução lê não pôde ser lida; cadastre-a de novo (D44).
+             *       conexão que a execução lê não pôde ser lida; cadastre-a de novo (D44);
+             *     - `state_initial_value` (épico 9): o valor inicial de um estado
+             *       (o global, ou a chave do registro), lido de um dataset porque
+             *       ainda não tem valor, não veio de exatamente uma linha com valor.
              */
             409: {
                 headers: {
@@ -7857,7 +9082,11 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
-            /** @description `execution_finished`: a execução já terminou. */
+            /**
+             * @description - `execution_finished`: a execução já terminou;
+             *     - `state_already_applied` (épico 9): o estado já foi aplicado e a
+             *       entrega, registrada.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8653,6 +9882,560 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["InvalidData"];
+        };
+    };
+    list_states: {
+        parameters: {
+            query?: {
+                /** @description Só os estados deste workflow. */
+                workflow_id?: string | null;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de estados. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            /**
+             * @description - `invalid_data`: `workflow_id` que não é UUID (`fields.workflow_id`);
+             *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_workflow_states: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As definições dos estados do workflow. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateDefinitionList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    create_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewState"];
+            };
+        };
+        responses: {
+            /** @description O estado criado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `state_name_taken`: já existe um estado com esse nome no tenant;
+             *     - `too_many_states`: o workflow já tem 5 estados.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidState"];
+        };
+    };
+    get_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O estado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["StateNotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    update_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateUpdate"];
+            };
+        };
+        responses: {
+            /** @description O estado como ficou. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["StateNotFound"];
+            /** @description `state_name_taken`: já existe outro estado com esse nome no tenant. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidState"];
+        };
+    };
+    delete_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado apagado. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["StateNotFound"];
+            /**
+             * @description - `state_in_use`: um bloco do rascunho do workflow usa o estado;
+             *     - `state_has_statement`: o estado já tem extrato.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    list_state_values: {
+        parameters: {
+            query?: {
+                /** @description O começo do texto canônico da chave (até 100 caracteres). */
+                search?: string | null;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de valores. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateValueList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["StateNotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    list_statement_lines: {
+        parameters: {
+            query?: {
+                /** @description O JSON da chave; fora da forma, `422 invalid_data` com `fields.key`. */
+                key?: string | null;
+                /** @description Só as linhas destas origens (repita o parâmetro para mais de uma). */
+                origin?: components["schemas"]["StatementOriginKind"][] | null;
+                /** @description Só as linhas desta execução. */
+                execution_id?: string | null;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página do extrato. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementLineList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["StateNotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    list_state_applications: {
+        parameters: {
+            query?: {
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de aplicações. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateApplicationList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["StateNotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    adjust_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStateAdjustment"];
+            };
+        };
+        responses: {
+            /** @description A linha do extrato do ajuste. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementLine"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            /**
+             * @description - `state_not_found`: o estado não existe (ou não é do tenant atual);
+             *     - `state_key_not_found`: a chave não tem valor no estado.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description - `state_version_conflict`: o valor mudou desde que a pessoa abriu
+             *       (`current`);
+             *     - `state_locked`: uma execução está aplicando o estado (`execution`);
+             *     - `state_not_initialized`: o estado global ainda não tem valor.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["StateConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description `invalid_data`: o corpo (ou o `{id}` do caminho) não segue o
+             *     esquema, ou o valor tem casas a mais ou é igual ao atual (`fields`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidDataProblem"];
+                };
+            };
+        };
+    };
+    list_cascade_simulations: {
+        parameters: {
+            query?: {
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de simulações de cascata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeSimulationList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["StateNotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    simulate_cascade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCascadeSimulation"];
+            };
+        };
+        responses: {
+            /** @description A simulação aceita, ainda `pending`. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeSimulation"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["StateNotFound"];
+            /**
+             * @description - `execution_not_applied`: a execução não aplicou este estado;
+             *     - `cascade_needs_trace`: execuções da cadeia sem os valores do
+             *       trace (`executions`);
+             *     - `cascade_too_long`: a cadeia passa de 100 passos.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["StateConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description `invalid_data`: o corpo (ou o `{id}` do caminho) não segue o
+             *     esquema, ou a `key` não serve ao estado (`fields.key`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidDataProblem"];
+                };
+            };
+        };
+    };
+    get_cascade_simulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A simulação de cascata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeSimulation"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["CascadeSimulationNotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    list_cascade_records: {
+        parameters: {
+            query?: {
+                /** @description Só os registros com estes resultados (repita o parâmetro para mais de um). */
+                outcome?: components["schemas"]["CascadeOutcome"][] | null;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /** @description O índice do passo, a partir de 1. */
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de registros do passo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeRecordList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            /**
+             * @description - `cascade_simulation_not_found`: a simulação não existe (ou não é
+             *       do tenant atual);
+             *     - `cascade_step_not_found`: o passo é um ajuste ou o índice não existe.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `cascade_not_finished`: a simulação ainda não terminou. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["InvalidStatePage"];
         };
     };
 }

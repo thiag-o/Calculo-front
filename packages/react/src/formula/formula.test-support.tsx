@@ -31,12 +31,12 @@ export const LANGUAGE: FormulaLanguage = {
 
 /** The symbols of the contract example draft: linear inputs, a multiple input with its fields, a Calculation and a Decision Table. */
 export const SYMBOLS: FormulaSymbol[] = [
-  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'categoria', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: null, group_id: null },
-  { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: null },
-  { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null },
+  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'categoria', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: null, scope: null },
+  { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null, scope: null },
 ];
 
 /**
@@ -44,14 +44,14 @@ export const SYMBOLS: FormulaSymbol[] = [
  * linear inputs and a Calculation. `SOMA(valor_compra[] * taxa[] onde |)` aggregates `compras`.
  */
 export const WHERE_SYMBOLS: FormulaSymbol[] = [
-  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'compras', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'compras', group_id: null },
-  { name: 'campanha_id', type: 'integer', scale: null, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null },
-  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null },
-  { name: 'taxa', type: 'decimal', scale: 4, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null },
-  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'pontuacoes', group_id: null },
-  { name: 'pontos', type: 'integer', scale: null, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null },
-  { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null },
+  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'compras', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'compras', group_id: null, scope: null },
+  { name: 'campanha_id', type: 'integer', scale: null, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null, scope: null },
+  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null, scope: null },
+  { name: 'taxa', type: 'decimal', scale: 4, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: 'compras', group_id: null, scope: null },
+  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'pontos', type: 'integer', scale: null, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'pontos_historico', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_historico', group_id: null, scope: null },
 ];
 
 function parameter(name: string, type: WorkflowParameter['type'], changes: Partial<WorkflowParameter> = {}): WorkflowParameter {

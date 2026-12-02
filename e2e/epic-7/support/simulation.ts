@@ -88,7 +88,7 @@ const ABORT_MESSAGES: Readonly<Partial<Record<Schemas['AbortReason'], string>>> 
 };
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 5,
+  schema_version: 6,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -274,7 +274,7 @@ export class Epic7Simulation {
     this.catalog = options.catalog ?? EPIC7_SIMULATION_CATALOG;
     const created = this.now() - 60 * 60 * 1000;
     for (const { name, objective, definition: source } of options.workflows ?? EPIC7_WORKFLOWS) {
-      const definition = toVersion5(structuredClone(source));
+      const definition = toVersion6(structuredClone(source));
       this.workflows.push({
         id: randomUUID(),
         name,
@@ -525,7 +525,7 @@ export class Epic7Simulation {
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(ERRORS.InvalidData);
     if (body.revision !== workflow.draft.revision) return problem({ ...ERRORS.DraftConflict, current_revision: workflow.draft.revision });
     const now = this.now();
-    const saved = toVersion5(definition);
+    const saved = toVersion6(definition);
     workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: this.engine.analysisOf(saved), updatedAt: now, updatedBy: caller.user };
     workflow.updatedAt = now;
     workflow.updatedBy = caller.user;
@@ -534,7 +534,7 @@ export class Epic7Simulation {
 
   private analysis(request: Request): RouteResponse {
     const definition = readJson(request)?.definition;
-    return isDefinition(definition) ? json(200, this.engine.analysisOf(toVersion5(definition))) : problem(ERRORS.InvalidData);
+    return isDefinition(definition) ? json(200, this.engine.analysisOf(toVersion6(definition))) : problem(ERRORS.InvalidData);
   }
 
   /** The checks shared by the preview and "Calcular": the revision saved now, without problems. */
@@ -738,6 +738,7 @@ export class Epic7Simulation {
         overlap_of: origin.overlapOf,
         reference_file: origin.file ? { id: origin.file.body.id, name: origin.file.body.name } : null,
         comparison: null,
+        state_application: null,
       },
     };
     this.executions.push(execution);
@@ -1474,7 +1475,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    [1, 2, 3, 4, 5].includes(definition.schema_version as number) &&
+    [1, 2, 3, 4, 5, 6].includes(definition.schema_version as number) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -1483,10 +1484,10 @@ function isDefinition(value: unknown): value is Definition {
 }
 
 /** What the backend stores: versions 1 to 4 are read as 5, with `parameters` and the new `settings` at their defaults. */
-function toVersion5(definition: Definition): Definition {
+function toVersion6(definition: Definition): Definition {
   return {
     ...definition,
-    schema_version: 5,
+    schema_version: 6,
     settings: {
       ...definition.settings,
       error_limit_percent: definition.settings.error_limit_percent ?? '5',

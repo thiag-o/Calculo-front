@@ -25,6 +25,7 @@ function symbol(name: string, type: Schemas['DataType'] | null, origin: Schemas[
     origin,
     node_id: nodeId,
     group_id: groupId,
+    scope: null,
   };
 }
 

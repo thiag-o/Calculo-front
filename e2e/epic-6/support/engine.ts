@@ -239,6 +239,9 @@ function bindNode(node: WorkflowNode, declared: readonly Parameter[], values: Pa
       return { ...node, filters: node.filters.map((filter) => ({ ...filter, values: bindValues(filter.values, declared, values) })) };
     case 'group':
       return { ...node, nodes: node.nodes.map((inner) => bindNode(inner, declared, values)) };
+    case 'state':
+      // The simulation does not know the Estado block yet (F157 to F164): it is left as it is.
+      return node;
   }
 }
 
@@ -335,7 +338,7 @@ function referenceProblems(definition: Definition): Problem[] {
       else if (node.type === 'calculation') {
         check(node.expression, `${path}.expression`, node.id);
         if (node.default_value !== null) check(node.default_value, `${path}.default_value`, node.id);
-      } else {
+      } else if (node.type === 'decision_table') {
         node.conditions.forEach((condition, at) => check(condition.expression, `${path}.conditions[${at}].expression`, node.id));
         node.rules.forEach((rule, row) => {
           rule.when.forEach((cell, at) => check(cell, `${path}.rules[${row}].when[${at}]`, node.id));
@@ -353,7 +356,7 @@ export function analyzeDefinition(definition: Definition): Analysis {
   const symbols = [...analysis.symbols];
   const date = definition.root.batch_source?.outputs.find((output) => output.variable_id === ITEMS_DATE_VARIABLE.id || output.variable_id === DEFECTS_DATE_VARIABLE_ID);
   if (date) {
-    symbols.push({ name: date.name, type: 'date', scale: null, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null });
+    symbols.push({ name: date.name, type: 'date', scale: null, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null, scope: null });
   }
   return { ...analysis, problems: [...referenceProblems(definition), ...analysis.problems], symbols };
 }

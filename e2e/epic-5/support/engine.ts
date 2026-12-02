@@ -34,6 +34,11 @@ import { CATALOG, variablesOf, type CatalogColumn, type CatalogDataset, type Cel
 
 type Definition = Schemas['WorkflowDefinition'];
 type WorkflowNode = Definition['root']['nodes'][number];
+/** The simulation does not know the Estado block yet (F157 to F164): a node of that type is left out of the run. */
+type KnownNode = Exclude<WorkflowNode, { type: 'state' }>;
+function isKnownNode(node: WorkflowNode | undefined): node is KnownNode {
+  return node !== undefined && node.type !== 'state';
+}
 type GroupNode = Extract<WorkflowNode, { type: 'group' }>;
 type SourceNode = Extract<WorkflowNode, { type: 'source' }>;
 /** The Fonte block the simulation runs: Linear or Filtro. The Múltiplo (epic 8) is not simulated here. */
@@ -48,7 +53,8 @@ type Value = Schemas['Value'];
 type DataType = Schemas['DataType'];
 type Message = Schemas['Message'];
 type TraceMessage = Schemas['TraceMessage'];
-type TraceNode = Schemas['UnitRunTrace']['nodes'][number];
+/** A node of a group's trace: the Estado block cannot be inside a group, so this is also valid at the root. */
+type TraceNode = Schemas['TraceGroupNode']['nodes'][number];
 type RecordKey = Schemas['RecordKey'];
 export type Analysis = Schemas['Analysis'];
 export type UnitRunTrace = Schemas['UnitRunTrace'];
@@ -117,6 +123,9 @@ function producedNames(node: WorkflowNode): string[] {
       return node.mode === 'linear' ? node.outputs.map((output) => output.name) : [];
     case 'group':
       return [...node.outputs];
+    case 'state':
+      // The simulation does not know the Estado block yet (F157 to F164).
+      return [];
   }
 }
 
@@ -130,24 +139,24 @@ function symbolsOf(definition: Definition): Symbol[] {
   const base = { cardinality: 'linear' as const, list: null };
   for (const output of definition.root.batch_source?.outputs ?? []) {
     const found = catalogVariable(output.variable_id);
-    add({ ...base, name: output.name, type: found?.column.type ?? null, scale: found?.column.scale ?? null, origin: 'batch_source', node_id: null, group_id: null });
+    add({ ...base, name: output.name, type: found?.column.type ?? null, scale: found?.column.scale ?? null, origin: 'batch_source', node_id: null, group_id: null, scope: null });
   }
   for (const input of definition.root.inputs) {
     if (input.cardinality === 'linear') {
-      add({ ...base, name: input.name, type: input.type, scale: input.scale ?? null, origin: 'input', node_id: null, group_id: null });
+      add({ ...base, name: input.name, type: input.type, scale: input.scale ?? null, origin: 'input', node_id: null, group_id: null, scope: null });
     }
   }
   for (const { node, groupId } of allPlaced(definition)) {
     if (node.type === 'source' && node.mode === 'linear') {
       for (const output of node.outputs) {
         const found = catalogVariable(output.variable_id);
-        add({ ...base, name: output.name, type: found?.column.type ?? null, scale: found?.column.scale ?? null, origin: 'source', node_id: node.id, group_id: groupId });
+        add({ ...base, name: output.name, type: found?.column.type ?? null, scale: found?.column.scale ?? null, origin: 'source', node_id: node.id, group_id: groupId, scope: null });
       }
     } else if (node.type === 'calculation') {
-      add({ ...base, name: node.output.name, type: node.output.type, scale: node.output.scale ?? null, origin: 'calculation', node_id: node.id, group_id: groupId });
+      add({ ...base, name: node.output.name, type: node.output.type, scale: node.output.scale ?? null, origin: 'calculation', node_id: node.id, group_id: groupId, scope: null });
     } else if (node.type === 'decision_table') {
       for (const result of node.results) {
-        add({ ...base, name: result.name, type: result.type, scale: result.scale ?? null, origin: 'decision_table', node_id: node.id, group_id: groupId });
+        add({ ...base, name: result.name, type: result.type, scale: result.scale ?? null, origin: 'decision_table', node_id: node.id, group_id: groupId, scope: null });
       }
     }
   }
@@ -246,7 +255,7 @@ function hidden(definition: Definition, symbols: readonly Symbol[], source: stri
 function readsOf(definition: Definition, symbols: readonly Symbol[], problems: Problem[]): Map<string, Set<string>> {
   const reads = new Map<string, Set<string>>();
   for (const { node, path, groupId } of allPlaced(definition)) {
-    if (node.type === 'group') continue;
+    if (node.type === 'group' || node.type === 'state') continue;
     const names = new Set<string>();
     if (node.type === 'source') {
       for (const link of node.links) names.add(link.variable);
@@ -478,7 +487,7 @@ function scopeOf(run: Run): Scope {
   return { linear: run.runtime, lists: new Map(), fieldList: new Map() };
 }
 
-function notRun(node: WorkflowNode): TraceNode {
+function notRun(node: KnownNode): TraceNode {
   switch (node.type) {
     case 'group':
       return { type: 'group', node_id: node.id, status: 'not_run', inputs: {}, outputs: {}, nodes: [] };
@@ -674,7 +683,7 @@ function runGroup(run: Run, node: GroupNode): TraceNode {
 }
 
 function runScope(run: Run, nodes: readonly WorkflowNode[], order: readonly string[]): TraceNode[] {
-  const ordered = order.map((id) => nodes.find((node) => node.id === id)).filter((node): node is WorkflowNode => node !== undefined);
+  const ordered = order.map((id) => nodes.find((node) => node.id === id)).filter(isKnownNode);
   return ordered.map((node) => {
     if (run.end) return notRun(node);
     if (node.type === 'source') return runSource(run, node);
@@ -745,7 +754,7 @@ function groupsInOrder(nodes: readonly WorkflowNode[], order: readonly string[],
   });
 }
 
-function findTraceGroup(nodes: readonly TraceNode[], id: string): Extract<TraceNode, { type: 'group' }> | undefined {
+function findTraceGroup(nodes: readonly Schemas['UnitRunTrace']['nodes'][number][], id: string): Extract<TraceNode, { type: 'group' }> | undefined {
   for (const node of nodes) {
     if (node.type !== 'group') continue;
     if (node.node_id === id) return node;
@@ -811,6 +820,7 @@ export function preview(definition: Definition, analysis: Analysis, sampleSize: 
   return {
     counted_records: records.length,
     total_known: false,
+    state_blocks: [],
     sources: sources.map((node) => {
       const count = counts.get(node.id)!;
       const linear = node.mode === 'linear';

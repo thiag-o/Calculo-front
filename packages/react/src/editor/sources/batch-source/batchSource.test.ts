@@ -139,8 +139,8 @@ describe('fonte do lote na definição', () => {
   it('as linhas da barra: o tipo da análise e a chave', () => {
     expect(
       batchSourceBarRows(source(), [
-        { name: 'nf_id', type: 'integer', scale: null, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null },
-        { name: 'status', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'x', group_id: null },
+        { name: 'nf_id', type: 'integer', scale: null, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null, scope: null },
+        { name: 'status', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'x', group_id: null, scope: null },
       ]),
     ).toEqual([
       { name: 'nf_id', type: 'integer', key: true },

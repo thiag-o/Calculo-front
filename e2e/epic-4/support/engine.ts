@@ -43,18 +43,18 @@ function symbolsOf(definition: Definition): Symbol[] {
   };
   for (const input of definition.root.inputs) {
     if (input.cardinality === 'linear') {
-      add({ name: input.name, type: input.type, scale: input.scale ?? null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null });
+      add({ name: input.name, type: input.type, scale: input.scale ?? null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null });
     } else {
-      add({ name: input.name, type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null });
+      add({ name: input.name, type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null, scope: null });
       for (const field of input.fields) {
-        add({ name: field.name, type: field.type, scale: field.scale ?? null, cardinality: 'multiple', list: input.name, origin: 'input', node_id: null, group_id: null });
+        add({ name: field.name, type: field.type, scale: field.scale ?? null, cardinality: 'multiple', list: input.name, origin: 'input', node_id: null, group_id: null, scope: null });
       }
     }
   }
   for (const node of definition.root.nodes) {
     if (node.type === 'calculation') {
       const { name, type, scale } = node.output;
-      add({ name, type, scale: scale ?? null, cardinality: 'linear', list: null, origin: 'calculation', node_id: node.id, group_id: null });
+      add({ name, type, scale: scale ?? null, cardinality: 'linear', list: null, origin: 'calculation', node_id: node.id, group_id: null, scope: null });
     } else if (node.type === 'decision_table') {
       for (const result of node.results) {
         add({
@@ -66,6 +66,7 @@ function symbolsOf(definition: Definition): Symbol[] {
           origin: 'decision_table',
           node_id: node.id,
           group_id: null,
+          scope: null,
         });
       }
     }

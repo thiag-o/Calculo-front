@@ -125,13 +125,13 @@ export function exampleDefinition(): WorkflowDefinition {
 
 /** The symbols and dependencies the analysis gives to the example. */
 export const EXAMPLE_SYMBOLS: Schemas['Symbol'][] = [
-  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'categoria', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'compras', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null },
-  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: null, group_id: null },
-  { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: null },
-  { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null },
-  { name: 'total_compras', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_total', group_id: null },
+  { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'categoria', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'compras', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'compras', origin: 'input', node_id: null, group_id: null, scope: null },
+  { name: 'fator', type: 'decimal', scale: 4, cardinality: 'linear', list: null, origin: 'decision_table', node_id: 'td_elegibilidade', group_id: null, scope: null },
+  { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null, scope: null },
+  { name: 'total_compras', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_total', group_id: null, scope: null },
 ];
 
 export const EXAMPLE_DEPENDENCIES: Schemas['Dependency'][] = [
@@ -225,6 +225,7 @@ export function multipleDraft(): Schemas['Draft'] {
     origin: 'source',
     node_id: 'pontuacoes',
     group_id: null,
+    scope: null,
   });
   const linear = (name: string, node: string): Schemas['Symbol'] => ({
     name,
@@ -235,6 +236,7 @@ export function multipleDraft(): Schemas['Draft'] {
     origin: 'calculation',
     node_id: node,
     group_id: null,
+    scope: null,
   });
   return {
     ...base,
@@ -252,7 +254,7 @@ export function multipleDraft(): Schemas['Draft'] {
     },
     symbols: [
       ...base.symbols,
-      { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: 'pontuacoes', group_id: null },
+      { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'source', node_id: 'pontuacoes', group_id: null, scope: null },
       field('campanha_id', 'integer', null),
       field('valor_ponto', 'decimal', 2),
       linear('pontos_historico', 'calc_historico'),

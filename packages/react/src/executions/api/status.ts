@@ -33,6 +33,9 @@ export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresent
   delivering: { label: 'Calculando', tone: 'amber', pulsing: true },
   pre_validating: { label: 'Calculando', tone: 'amber', pulsing: true },
   comparing: { label: 'Calculando', tone: 'amber', pulsing: true },
+  // Provisional, the same as "Calculando": the labels and dots of the Estado waits come with F161.
+  awaiting_state: { label: 'Calculando', tone: 'amber', pulsing: true },
+  applying_state: { label: 'Calculando', tone: 'amber', pulsing: true },
   awaiting_decision: { label: 'Aguardando decisão', tone: 'amber', pulsing: false },
   awaiting_source: { label: 'Aguardando fonte', tone: 'amber', pulsing: false },
   completed: { label: 'Entregue', tone: 'green', pulsing: false },

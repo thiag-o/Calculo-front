@@ -101,6 +101,7 @@ const EXECUTION: Schemas['Execution'] = {
   overlap_of: null,
   reference_file: null,
   comparison: null,
+  state_application: null,
 };
 
 const TRACE: Schemas['UnitRunTrace'] = {

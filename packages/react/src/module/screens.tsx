@@ -244,7 +244,7 @@ function DatasetTypes({ trace, definition, node, rest, symbols }: TraceParts & {
   for (const output of node.outputs) {
     const variable = variables.data?.find((item) => item.id === output.variable_id);
     if (variable) {
-      own.push({ name: output.name, type: variable.type, scale: variable.scale, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: null });
+      own.push({ name: output.name, type: variable.type, scale: variable.scale, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: null, scope: null });
     }
   }
   return <ItemTypes trace={trace} definition={definition} nodes={rest} symbols={[...symbols, ...own]} />;

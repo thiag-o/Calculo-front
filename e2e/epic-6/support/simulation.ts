@@ -45,7 +45,7 @@ const FINAL: ReadonlySet<ExecutionStatus> = new Set(['completed', 'completed_wit
 const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', name: 'Administradora Demonstração' };
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 5,
+  schema_version: 6,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -382,7 +382,7 @@ export class Epic6Simulation {
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(ERRORS.InvalidData);
     if (body.revision !== workflow.draft.revision) return problem({ ...ERRORS.DraftConflict, current_revision: workflow.draft.revision });
     const now = this.now();
-    const saved = toVersion5(definition);
+    const saved = toVersion6(definition);
     workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: analyzeDefinition(saved), updatedAt: now, updatedBy: caller.user };
     workflow.updatedAt = now;
     workflow.updatedBy = caller.user;
@@ -391,7 +391,7 @@ export class Epic6Simulation {
 
   private analysis(request: Request): RouteResponse {
     const definition = readJson(request)?.definition;
-    return isDefinition(definition) ? json(200, analyzeDefinition(toVersion5(definition))) : problem(ERRORS.InvalidData);
+    return isDefinition(definition) ? json(200, analyzeDefinition(toVersion6(definition))) : problem(ERRORS.InvalidData);
   }
 
   /** The checks shared by the preview and "Calcular": the revision saved now, without problems. */
@@ -524,6 +524,7 @@ export class Epic6Simulation {
         overlap_of: null,
         reference_file: null,
         comparison: null,
+        state_application: null,
       },
     };
     this.executions.push(execution);
@@ -819,7 +820,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5) &&
+    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -828,10 +829,10 @@ function isDefinition(value: unknown): value is Definition {
 }
 
 /** What the backend stores: versions 1 to 4 are read as 5, with `parameters` and the new `settings` at their defaults. */
-function toVersion5(definition: Definition): Definition {
+function toVersion6(definition: Definition): Definition {
   return {
     ...definition,
-    schema_version: 5,
+    schema_version: 6,
     settings: {
       ...definition.settings,
       error_limit_percent: definition.settings.error_limit_percent ?? '5',

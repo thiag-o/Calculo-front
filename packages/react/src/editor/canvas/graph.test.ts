@@ -139,8 +139,8 @@ describe('readersOf', () => {
 
 describe('canvasGraph com a fonte do lote', () => {
   const symbols = [
-    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null },
-    { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null },
+    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null, scope: null },
+    { name: 'pontos', type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null, scope: null },
   ] as const;
 
   function withBatchSource(): WorkflowDefinition {

@@ -71,9 +71,9 @@ describe('tipos das variáveis', () => {
 
   it('usa os símbolos da análise, e a definição vale mais quando os dois têm a variável', () => {
     const symbols: Schemas['Draft']['symbols'] = [
-      { name: 'nota', type: 'integer', scale: null, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null },
-      { name: 'pontos', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null },
-      { name: 'itens', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null },
+      { name: 'nota', type: 'integer', scale: null, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null, scope: null },
+      { name: 'pontos', type: 'text', scale: null, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: null, scope: null },
+      { name: 'itens', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: null, group_id: null, scope: null },
     ];
     const types = variableTypes(definition, symbols);
     expect(types.get('nota')).toBe('integer');

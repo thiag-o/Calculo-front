@@ -12,10 +12,10 @@ afterEach(cleanup);
 type Source = Extract<Schemas['UnitRunTrace']['nodes'][number], { type: 'source' }>;
 
 const SYMBOLS: Schemas['Symbol'][] = [
-  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'pontuacoes', group_id: null },
-  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null },
-  { name: 'taxa', type: 'decimal', scale: 4, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null },
-  { name: 'data_pontuacao', type: 'date', scale: null, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null },
+  { name: 'pontuacoes', type: null, scale: null, cardinality: 'multiple', list: null, origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'valor_compra', type: 'decimal', scale: 2, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'taxa', type: 'decimal', scale: 4, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
+  { name: 'data_pontuacao', type: 'date', scale: null, cardinality: 'multiple', list: 'pontuacoes', origin: 'input', node_id: 'pontuacoes', group_id: null, scope: null },
 ];
 
 function multiple(patch: Partial<Source>): Source {

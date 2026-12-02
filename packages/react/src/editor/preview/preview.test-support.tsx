@@ -113,7 +113,7 @@ const PONTUACAO: DefinitionNode = {
 };
 
 function symbol(name: string, type: Schemas['DataType'], origin: Schemas['SymbolOrigin'], nodeId: string | null, scale: number | null = null): Schemas['Symbol'] {
-  return { name, type, scale, cardinality: 'linear', list: null, origin, node_id: nodeId, group_id: null };
+  return { name, type, scale, cardinality: 'linear', list: null, origin, node_id: nodeId, group_id: null, scope: null };
 }
 
 /** The draft of the reference campaign: batch source of the invoice items, three Fonte blocks and the "Pontuação" group. */
@@ -195,6 +195,7 @@ export const PROBLEM: Schemas['WorkflowProblem'] = {
 export const PREVIEW: Schemas['Preview'] = {
   counted_records: 500,
   total_known: false,
+  state_blocks: [],
   sources: [
     {
       node_id: 'produto',
@@ -294,7 +295,7 @@ export const PREVIEW: Schemas['Preview'] = {
 };
 
 function readError(nodeId: string | null, code: Schemas['FailureCode'], message: string): Schemas['Preview'] {
-  return { counted_records: 0, total_known: false, sources: [], groups: [], error: { node_id: nodeId, code, message, values: {} } };
+  return { counted_records: 0, total_known: false, state_blocks: [], sources: [], groups: [], error: { node_id: nodeId, code, message, values: {} } };
 }
 
 /** The read errors of the contract examples (`PreviewSchemaDrift`, `PreviewSourceReadDenied`, `PreviewParameterTableRows`). */

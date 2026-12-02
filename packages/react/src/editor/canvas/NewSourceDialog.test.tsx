@@ -67,7 +67,7 @@ function dataset(id: string, name: string): Schemas['Dataset'] {
 }
 
 function symbol(name: string, type: Schemas['DataType'], origin: Schemas['SymbolOrigin'], groupId: string | null = null): Schemas['Symbol'] {
-  return { name, type, scale: type === 'decimal' ? 2 : null, cardinality: 'linear', list: null, origin, node_id: null, group_id: groupId };
+  return { name, type, scale: type === 'decimal' ? 2 : null, cardinality: 'linear', list: null, origin, node_id: null, group_id: groupId, scope: null };
 }
 
 function draft(): Schemas['Draft'] {

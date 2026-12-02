@@ -100,6 +100,7 @@ function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Sch
     overlap_of: null,
     reference_file: null,
     comparison: null,
+    state_application: null,
     ...partial,
   };
 }

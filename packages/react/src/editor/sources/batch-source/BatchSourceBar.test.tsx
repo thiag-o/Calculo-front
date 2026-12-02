@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function symbol(name: string, type: DraftSymbol['type'], scale: number | null = null): DraftSymbol {
-  return { name, type, scale, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null };
+  return { name, type, scale, cardinality: 'linear', list: null, origin: 'batch_source', node_id: null, group_id: null, scope: null };
 }
 
 const SYMBOLS = [symbol('nf_id', 'integer'), symbol('item_seq', 'integer'), symbol('valor_item', 'decimal', 2), symbol('status', 'text')];

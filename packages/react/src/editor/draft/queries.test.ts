@@ -55,7 +55,7 @@ const draftKeyInCache = (queryClient: QueryClient) =>
   queryClient.getQueryCache().find({ queryKey: workflowDraftKey(DRAFT.workflow_id), exact: true }) !== undefined;
 
 describe('versão gravada da definição', () => {
-  it.each([1, 2, 3, 4] as const)('um rascunho aberto na versão %i é salvo na versão 5, com parameters vazio e os settings padrão (alerta da pré-validação "1")', async (version) => {
+  it.each([1, 2, 3, 4, 5] as const)('um rascunho aberto na versão %i é salvo na versão 6, com parameters vazio e os settings padrão (alerta da pré-validação "1")', async (version) => {
     setCsrfCookie('csrf-123');
     const api = simulateApi();
     api.respond(SAVE_ROUTE, json(SAVED));
@@ -72,13 +72,13 @@ describe('versão gravada da definição', () => {
     });
 
     const [body] = api.bodiesTo(SAVE_ROUTE) as Schemas['DraftUpdate'][];
-    expect(body!.definition.schema_version).toBe(5);
+    expect(body!.definition.schema_version).toBe(6);
     expect(body!.definition.parameters).toEqual([]);
     expect(body!.definition.settings).toEqual({ ...SAVED.definition.settings, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' });
     expect(body!.definition.root).toEqual(SAVED.definition.root);
   });
 
-  it('um rascunho v3 com parameters e settings próprios é salvo na versão 5, só com o alerta padrão a mais', async () => {
+  it('um rascunho v3 com parameters e settings próprios é salvo na versão 6, só com o alerta padrão a mais', async () => {
     setCsrfCookie('csrf-123');
     const api = simulateApi();
     api.respond(SAVE_ROUTE, json(SAVED));
@@ -89,12 +89,12 @@ describe('versão gravada da definição', () => {
     await saveDraft(queryClient, createApiClient({ apiUrl: API }), DRAFT.workflow_id, { revision: 3, definition: opened as unknown as Schemas['WorkflowDefinition'] });
 
     const [body] = api.bodiesTo(SAVE_ROUTE) as Schemas['DraftUpdate'][];
-    expect(body!.definition.schema_version).toBe(5);
+    expect(body!.definition.schema_version).toBe(6);
     expect(body!.definition.settings).toMatchObject({ error_limit_percent: '2.5', pre_validation_alert_percent: '1' });
     expect(body!.definition.parameters).toEqual(SAVED.definition.parameters);
   });
 
-  it('um rascunho v4 aberto no editor é salvo na versão 5, sem mudar os parâmetros nem os settings que já tem', async () => {
+  it('um rascunho v4 aberto no editor é salvo na versão 6, sem mudar os parâmetros nem os settings que já tem', async () => {
     setCsrfCookie('csrf-123');
     const api = simulateApi();
     api.respond(SAVE_ROUTE, json(SAVED));
@@ -107,17 +107,17 @@ describe('versão gravada da definição', () => {
 
     await saveDraft(queryClient, createApiClient({ apiUrl: API }), DRAFT.workflow_id, { revision: 3, definition: opened });
 
-    expect(api.bodiesTo(SAVE_ROUTE)).toEqual([{ revision: 3, definition: { ...opened, schema_version: 5 } }]);
+    expect(api.bodiesTo(SAVE_ROUTE)).toEqual([{ revision: 3, definition: { ...opened, schema_version: 6 } }]);
   });
 
-  it('uma definição já na versão 5 segue como está, com os parâmetros e os settings que tem', async () => {
+  it('uma definição já na versão 6 segue como está, com os parâmetros e os settings que tem', async () => {
     setCsrfCookie('csrf-123');
     const api = simulateApi();
     api.respond(SAVE_ROUTE, json(SAVED));
     const { queryClient } = moduleWithSession();
     const definition: Schemas['WorkflowDefinition'] = {
       ...SAVED.definition,
-      schema_version: 5,
+      schema_version: 6,
       settings: { ...SAVED.definition.settings, error_limit_percent: '2.5', trace_level: 'minimal', pre_validation_alert_percent: '3' },
     };
 

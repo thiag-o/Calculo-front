@@ -88,6 +88,7 @@ export function execution(partial: Partial<Execution> = {}): Execution {
     overlap_of: null,
     reference_file: null,
     comparison: null,
+    state_application: null,
     ...partial,
   };
 }

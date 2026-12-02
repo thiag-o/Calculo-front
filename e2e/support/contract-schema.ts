@@ -38,19 +38,19 @@ const VALIDATED_ROUTES: ReadonlyArray<{ method: string; path: string }> = [
 ];
 
 /**
- * The routes that answer with a draft (`Draft`): the backend reads a definition of version 1 to 4 as 5 and answers
- * always in 5, with `parameters` and the new `settings` fields. The schema accepts the five versions (it also types
+ * The routes that answer with a draft (`Draft`): the backend reads a definition of version 1 to 5 as 6 and answers
+ * always in 6, with `parameters` and the new `settings` fields. The schema accepts the six versions (it also types
  * what the editor sends), so the answer of these routes is held to the current one here.
  */
 const DRAFT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/workflows/{id}/draft', 'PUT /v1/workflows/{id}/draft']);
 
-/** What a draft answer's definition lacks to be in version 5 (empty: it is in 5). */
+/** What a draft answer's definition lacks to be in version 6 (empty: it is in 6). */
 function versionViolations(name: string, body: unknown): string[] {
   const definition = isObject(body) && isObject(body.definition) ? body.definition : undefined;
   if (!definition) return [];
   const settings = isObject(definition.settings) ? definition.settings : {};
   const problems: string[] = [];
-  if (definition.schema_version !== 5) problems.push(`${name}: /definition/schema_version deve ser 5, e não ${String(definition.schema_version)}`);
+  if (definition.schema_version !== 6) problems.push(`${name}: /definition/schema_version deve ser 6, e não ${String(definition.schema_version)}`);
   if (!Array.isArray(definition.parameters)) problems.push(`${name}: /definition/parameters deve vir sempre (a gravação o escreve)`);
   // The settings may be absent: the real API still serves the legacy form (D44, B193), and the editor reads their defaults.
   // Present, they must be text.

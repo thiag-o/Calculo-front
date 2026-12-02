@@ -196,6 +196,7 @@ export function simulation(partial: Partial<Schemas['Execution']> = {}): Schemas
     overlap_of: null,
     reference_file: { id: COMPARED_FILE.id, name: COMPARED_FILE.name },
     comparison: null,
+    state_application: null,
     ...partial,
   };
 }
