@@ -2318,7 +2318,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 **F186 · Manutenção: médios da revisão da F163 (Ajustar valor)**
 - dep: F167
 - modelo: sonnet
-- arquivos: `packages/react/src/states/adjustment/`, `packages/react/src/states/detail/StateValues.tsx`, `packages/react/src/states/detail/StateDetail.tsx`, `packages/react/src/states/statement/Statement.tsx`
+- arquivos: `packages/react/src/states/adjustment/`, `packages/react/src/states/detail/StateValues.tsx`, `packages/react/src/states/detail/StateDetail.tsx`, `packages/react/src/states/statement/Statement.tsx`, `packages/react/src/states/statement/statement.css`
 - Fazer (revisão React da F163, decidido pela global em 2026-12-02; os itens não chegaram à F167):
   1. fechar o modal durante o envio não perde o resultado: se o ajuste for gravado, o `onAdjusted` dispara e a linha nova fica destacada (`adjustment/AdjustValueDialog.tsx`);
   2. a mensagem de erro do Motivo entra no `aria-describedby` do campo;
@@ -2326,6 +2326,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
   4. data e data e hora são validadas de verdade (`2026-13-45` é recusada), não só pela regex (`adjustment/newValue.ts`);
   5. o destaque da linha nova sai depois de um tempo ou na próxima navegação (`detail/StateDetail.tsx`, `statement/Statement.tsx`), com `prefers-reduced-motion` respeitado;
   6. depois de um `409 state_locked`, o botão do modal fica desabilitado com o motivo até o usuário mudar algo ou fechar.
+  7. (verificação da F167) o extrato com larguras fixas não quebra nem invade: a coluna Quem cabe "Administradora Demonstração" numa linha (a largura sai da coluna Motivo), e as células mono (Chave, Registro, Antes, Depois) ganham `overflow-wrap` para "1.000.000,00" e chaves longas (`states/statement/Statement.tsx`, `statement.css`).
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build` verdes.
 
 **F168 · Portão do épico 9**
@@ -2528,8 +2529,9 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 **F183 · Manutenção: acabamentos agrupados do épico 10 (achados médios e baixos)**
 - dep: F181
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), `packages/react/src/executions/api/state.ts`, `packages/react/src/executions/records/StateTrace.tsx`, `packages/react/src/states/list/StateList.tsx`, `packages/react/src/states/detail/StateDetail.tsx`, `packages/react/src/editor/canvas/run-values/` e o Voltar em `packages/react/src/module/screens.tsx` (itens da F167)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F169 a F182, um item por achado, com a tarefa de origem entre parênteses.
+  - (verificação da F167, épico 9) `executions/api/state.ts` e `records/StateTrace.tsx`: o `useMemo` de `useStateValueTypes` passa a funcionar (o `combine` não devolve um `Map` novo a cada render); `states/list/StateList.tsx`: a região de status existe desde a carga, e a contagem com filtro diz quando há páginas não carregadas; `states/detail/StateDetail.tsx`: a flag de foco do `closeCascade` não fica presa; o "antes → depois" do canvas é lido uma vez só pelo leitor de tela (sem `role="group"` com `aria-label` num `<p>`); o "Voltar para a execução" guarda a origem do próprio painel.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F184 · Portão do épico 10**
