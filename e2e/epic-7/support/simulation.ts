@@ -10,6 +10,8 @@
 // "Pré-validação, agendamento e arquivo de referência"). No worker nor scheduler runs by itself: the test moves each
 // execution (`SimulatedWorker`) and fires each schedule at its marked hour (`SimulatedScheduler`), so every phase is seen
 // without waiting for a clock.
+// With a `stateApplier` (D61, epic 9), a workflow with Estado blocks also applies its states after the calculation, with the
+// lock between executions (`awaiting_state`, `applying_state`), and the applier answers the routes of the states.
 //
 // What the simulation decides where the contract does not say (only the simulated mode depends on it):
 // - the empty row of the empties (`ignored`, no trace) has no `result_key` and no error code;
@@ -144,13 +146,15 @@ interface StoredNotification {
   readBy: Set<string>;
 }
 
-interface Caller {
+/** Who calls a route: the session's person, tenant and permissions. */
+export interface Caller {
   user: UserRef;
   tenantId: string;
   permissions: ReadonlySet<string>;
 }
 
-interface RouteResponse {
+/** The answer of a route. */
+export interface RouteResponse {
   status: number;
   contentType: 'application/json' | 'application/problem+json' | 'text/csv';
   body: unknown;
@@ -214,11 +218,43 @@ export interface SeedWorkflow {
   definition: Definition;
 }
 
+/** An execution as the state applier sees it (D61): the body it fills, the frozen definition and the records in reading order. */
+export interface ApplierExecution {
+  readonly body: Execution;
+  readonly definition: Definition;
+  /** Every record of the batch; the applier writes the outputs and the node of the Estado blocks in their trace. */
+  readonly records: BatchRecord[];
+}
+
+/**
+ * What a workflow with Estado blocks adds to the batch and to the simulation (D61, epic 9): the application of the state after
+ * the calculation, with the lock between executions, and the routes of the states. Without it (epics 7 and 8), no execution
+ * has a `state_application` and the worker goes from the calculation straight to the delivery or the comparison.
+ */
+export interface StateApplier {
+  /** The first path segments it answers besides the workflow ones (`states`, `cascade-simulations`). */
+  readonly routes: readonly string[];
+  /** Called once, with the workflows of the simulation by id (the states point to them). */
+  attach(workflows: () => readonly { id: string; name: string }[]): void;
+  /** Answers one of its routes, or the workflow routes it adds (`… /workflows/{id}/states`); `null` for every other one. */
+  handle(route: string, id: string, second: string, url: URL, request: Request, caller: Caller): RouteResponse | null;
+  /** The `state_application` of a new execution: `null` in a workflow without an Estado block. */
+  start(execution: ApplierExecution): Schemas['StateApplicationSummary'] | null;
+  /** At the end of the calculation of a batch: takes the lock of every state (`true`) or waits in the line for it (`false`). */
+  acquire(execution: ApplierExecution): boolean;
+  /** Applies the next `size` records; `true` when every record was applied (in a batch, after the final transaction). */
+  applyChunk(execution: ApplierExecution, size: number): boolean;
+  /** The execution ended without the final transaction (aborted or cancelled): the provisional goes, the lock is released. */
+  release(execution: ApplierExecution): void;
+}
+
 /** What another epic changes in this simulation (D53); without it, the epic 7 one. */
 export interface Epic7SimulationOptions {
   engine?: SimulationEngine;
   catalog?: SimulationCatalog;
   workflows?: readonly SeedWorkflow[];
+  /** The application of the states (D61, epic 9). */
+  stateApplier?: StateApplier;
 }
 
 export const EPIC7_ENGINE: SimulationEngine = { analysisOf, previewOf, unitRunOf, runBatch, sourceCounts, readReferenceFile, compare };
@@ -252,7 +288,10 @@ export class Epic7Simulation {
     finish: (id) => {
       const execution = this.execution(id);
       for (let guard = 0; guard < 1000 && !FINAL.has(execution.body.status) && execution.body.status !== 'awaiting_decision'; guard += 1) {
+        const before = execution.body.status;
         this.step(execution);
+        // Waiting for the lock of a state another execution holds (D61): it goes on only when that one ends.
+        if (before === 'awaiting_state' && execution.body.status === 'awaiting_state') return;
       }
     },
     latest: () => this.execution().body.id,
@@ -264,6 +303,7 @@ export class Epic7Simulation {
 
   private readonly engine: SimulationEngine;
   private readonly catalog: SimulationCatalog;
+  private readonly applier: StateApplier | null;
 
   constructor(
     private readonly shellOrigin: string,
@@ -272,6 +312,9 @@ export class Epic7Simulation {
   ) {
     this.engine = options.engine ?? EPIC7_ENGINE;
     this.catalog = options.catalog ?? EPIC7_SIMULATION_CATALOG;
+    this.applier = options.stateApplier ?? null;
+    // Before the workflows: their analysis reads the states.
+    this.applier?.attach(() => this.workflows.map(({ id, name }) => ({ id, name })));
     const created = this.now() - 60 * 60 * 1000;
     for (const { name, objective, definition: source } of options.workflows ?? EPIC7_WORKFLOWS) {
       const definition = toVersion6(structuredClone(source));
@@ -326,7 +369,7 @@ export class Epic7Simulation {
     const method = request.method().toUpperCase();
     const url = new URL(request.url());
     const parts = url.pathname.split('/');
-    const known = ['workflows', 'formula-language', 'datasets', 'executions', 'schedules', 'notifications'];
+    const known = ['workflows', 'formula-language', 'datasets', 'executions', 'schedules', 'notifications', ...(this.applier?.routes ?? [])];
     if (method === 'OPTIONS' || !known.includes(parts[2] ?? '')) {
       await route.fallback();
       return;
@@ -348,6 +391,11 @@ export class Epic7Simulation {
     if (parts[2] === 'workflows' && parts[4] === 'parameters' && parts.length >= 6) {
       ids.push(decodeURIComponent(parts[5] ?? ''));
       parts[5] = '{name}';
+    }
+    // The step of a cascade simulation (D61): `/v1/cascade-simulations/{id}/steps/{index}/records`.
+    if (this.applier && parts[2] === 'cascade-simulations' && parts[4] === 'steps' && parts.length >= 6) {
+      ids.push(parts[5] ?? '');
+      parts[5] = '{index}';
     }
     const key = `${method} ${parts.join('/')}`;
     this.calls.push({ method, path: url.pathname, body: isMultipart(request) ? null : (readJson(request) ?? null) });
@@ -391,6 +439,8 @@ export class Epic7Simulation {
   private handle(route: string, id: string, second: string, url: URL, request: Request, caller: Caller): RouteResponse {
     const can = (...permissions: string[]) => permissions.some((permission) => caller.permissions.has(permission));
     const denied = (...permissions: string[]) => (can(...permissions) ? null : problem(ERRORS.NoPermission));
+    const own = this.applier?.handle(route, id, second, url, request, caller) ?? null;
+    if (own) return own;
     switch (route) {
       case 'GET /v1/formula-language':
         return denied('workflows.view') ?? json(200, EXAMPLES.FormulaLanguage);
@@ -741,6 +791,7 @@ export class Epic7Simulation {
         state_application: null,
       },
     };
+    if (this.applier) execution.body.state_application = this.applier.start(execution);
     this.executions.push(execution);
     return execution;
   }
@@ -776,8 +827,14 @@ export class Epic7Simulation {
   private cancel(execution: StoredExecution, caller: Caller): RouteResponse {
     const { body } = execution;
     if (FINAL.has(body.status)) return problem(ERRORS.ExecutionFinished);
+    // After the final transaction the state is applied and the delivery registered (D61, E9-8).
+    if (body.state_application?.applied) return problem(ERRORS.StateAlreadyApplied);
     const now = iso(this.now());
-    if (body.status === 'awaiting_decision' && body.pre_validation) {
+    if (body.status === 'awaiting_state') {
+      // Waiting for the lock: cancelled right away, out of the line.
+      body.cancel_requested_at = now;
+      this.end(execution, 'cancelled');
+    } else if (body.status === 'awaiting_decision' && body.pre_validation) {
       // In `awaiting_decision` the cancel is the decision itself: right away.
       body.pre_validation.decision = { choice: 'cancel', by: caller.user, at: now };
       body.cancel_requested_at = now;
@@ -891,6 +948,12 @@ export class Epic7Simulation {
       case 'calculating':
         this.calculateChunk(execution);
         return;
+      case 'awaiting_state':
+        if (this.applier?.acquire(execution)) body.status = 'applying_state';
+        return;
+      case 'applying_state':
+        if (this.applier?.applyChunk(execution, CHUNK_SIZE)) body.status = body.mode === 'simulation' ? 'comparing' : 'delivering';
+        return;
       case 'delivering':
         this.deliver(execution);
         return;
@@ -943,7 +1006,35 @@ export class Epic7Simulation {
       this.end(execution, 'aborted', 'error_limit_exceeded');
       return;
     }
-    if (execution.done >= execution.records.length) body.status = body.mode === 'simulation' && execution.file ? 'comparing' : 'delivering';
+    if (execution.done < execution.records.length) return;
+    if (this.applier && body.state_application) {
+      this.toApplication(execution);
+      return;
+    }
+    body.status = body.mode === 'simulation' && execution.file ? 'comparing' : 'delivering';
+  }
+
+  /**
+   * The end of the calculation of a workflow with Estado blocks (D61, E9-7 and E9-8): the simulation applies in memory, without
+   * the lock; the batch checks the error limit first (aborting there never asks for the lock), goes on to the delivery when no
+   * record applies, and otherwise takes the lock (`applying_state`) or waits in the line (`awaiting_state`).
+   */
+  private toApplication(execution: StoredExecution): void {
+    const { body } = execution;
+    if (body.mode === 'simulation') {
+      body.status = 'applying_state';
+      return;
+    }
+    const eligible = body.totals.read - body.totals.ignored - body.totals.filtered;
+    if (eligible > 0 && (body.totals.error / eligible) * 100 > Number(body.error_limit_percent)) {
+      this.end(execution, 'aborted', 'error_limit_exceeded');
+      return;
+    }
+    if (body.totals.ok + body.totals.ok_with_warnings === 0) {
+      body.status = 'delivering';
+      return;
+    }
+    body.status = this.applier!.acquire(execution) ? 'applying_state' : 'awaiting_state';
   }
 
   /** The final check over the eligible records (without `ignored` and `filtered`) and the CSV. */
@@ -979,6 +1070,7 @@ export class Epic7Simulation {
     body.status = status;
     body.finished_at = iso(this.now());
     body.next_retry_at = null;
+    if ((status === 'aborted' || status === 'cancelled') && body.state_application) this.applier?.release(execution);
     if (status === 'aborted' && reason) {
       const message = ABORT_MESSAGES[reason] ?? reason;
       body.abort_reason = { code: reason, message };
