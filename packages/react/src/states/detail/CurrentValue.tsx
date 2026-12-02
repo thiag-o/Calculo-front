@@ -1,17 +1,21 @@
-import { useId } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button, Card, Status, Text } from '../../design-system';
 import { useSession } from '../../session';
 import { relativeTime } from '../../workflows';
-import { hasValue, keysCountText, scalarText, versionText, type State } from '../api';
+import { AdjustValueDialog, type AdjustTarget } from '../adjustment';
+import { hasValue, keysCountText, scalarText, versionText, type State, type StatementLine } from '../api';
 import { adjustReason, canAdjust, canSimulateCascade, cascadeReason } from './actions';
 
 /**
  * The box **Valor atual** of the state (E9-27): the value in large mono with "versão 49 · atualizado há 2 h" (global) or the
  * count of keys (per key), "● Aplicando" while an execution holds the lock, and the actions **Ajustar valor** (main, only in
- * the global state: per key it is on each row) and **Simular cascata** (secondary), each shown only with its permission.
+ * the global state: per key it is on each row, and it opens the modal of `adjustment/`) and **Simular cascata** (secondary), each
+ * shown only with its permission.
  */
-export function CurrentValue({ state, now }: { state: State; now: Date }) {
+export function CurrentValue({ state, now, onAdjusted }: { state: State; now: Date; onAdjusted?: (line: StatementLine) => void }) {
   const titleId = useId();
+  const adjustButton = useRef<HTMLButtonElement>(null);
+  const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
   const session = useSession();
   const global = state.key.length === 0;
   const showAdjust = global && canAdjust(session.hasPermission);
@@ -53,7 +57,16 @@ export function CurrentValue({ state, now }: { state: State; now: Date }) {
       {showAdjust || showCascade ? (
         <div className="fc-state-actions">
           {showAdjust ? (
-            <Button variant="primary" disabledReason={adjustReason(state)} showReason="beside">
+            <Button
+              ref={adjustButton}
+              variant="primary"
+              disabledReason={adjustReason(state)}
+              showReason="beside"
+              onClick={() => {
+                // The value and the version of this moment: the adjustment says it expects them (`expected_version`).
+                if (state.current) setAdjusting({ key: null, value: state.current.value, version: state.current.version });
+              }}
+            >
               Ajustar valor
             </Button>
           ) : null}
@@ -63,6 +76,15 @@ export function CurrentValue({ state, now }: { state: State; now: Date }) {
             </Button>
           ) : null}
         </div>
+      ) : null}
+      {showAdjust ? (
+        <AdjustValueDialog
+          state={state}
+          target={adjusting}
+          onClose={() => setAdjusting(null)}
+          onAdjusted={onAdjusted}
+          focusOnClose={adjustButton}
+        />
       ) : null}
     </Card>
   );

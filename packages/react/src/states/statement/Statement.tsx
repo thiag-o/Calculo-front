@@ -31,6 +31,8 @@ export interface StatementProps {
    * origin "Execução 3f2a1c" is a link; without it, plain text.
    */
   onOpenExecution?: (id: string) => void;
+  /** The line to highlight: the one an adjustment has just written (E9-28). Without it, none. */
+  highlightedLineId?: string;
 }
 
 /** The origin of a line as people read it (E9-27). */
@@ -57,7 +59,7 @@ function whoText(line: StatementLine): string {
  * the per-key state, the Chave column and the filter by the key. The origin "Execução 3f2a1c" opens the execution. The
  * table scrolls sideways inside a region that takes the focus, so the keyboard reaches all the columns.
  */
-export function Statement({ state, onOpenExecution }: StatementProps) {
+export function Statement({ state, onOpenExecution, highlightedLineId }: StatementProps) {
   const titleId = useId();
   const queryClient = useQueryClient();
   const perKey = state.key.length > 0;
@@ -97,7 +99,15 @@ export function Statement({ state, onOpenExecution }: StatementProps) {
       skeletonWidth: 32,
       cell: (line) => (
         <Text variant="mono-13" className="fc-statement-number">
-          {line.version.toLocaleString('pt-BR')}
+          {line.id === highlightedLineId ? (
+            // The row is highlighted by the marker (CSS), and the word tells it to who does not see the colour.
+            <span className="fc-statement-new" data-highlighted="true">
+              {line.version.toLocaleString('pt-BR')}
+              <span className="fc-statement-new-word"> (nova)</span>
+            </span>
+          ) : (
+            line.version.toLocaleString('pt-BR')
+          )}
         </Text>
       ),
     },

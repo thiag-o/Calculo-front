@@ -155,3 +155,20 @@
     transition: none;
   }
 }
+
+/* The line an adjustment has just written (E9-28): the row in --fc-active, as the matching rule of the decision table. */
+.fc-statement-table tr:has(.fc-statement-new) {
+  background-color: var(--fc-active);
+}
+
+.fc-statement-new-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

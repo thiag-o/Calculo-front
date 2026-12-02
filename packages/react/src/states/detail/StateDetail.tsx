@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Card, Loading, Notice, Skeleton, Text } from '../../design-system';
-import { isFinalError, readErrorMessage, shapeAndTypeText, stateKey, useStateDetail, type State } from '../api';
+import { isFinalError, readErrorMessage, shapeAndTypeText, stateKey, useStateDetail, type State, type StatementLine } from '../api';
 import { Statement } from '../statement';
 import { CurrentValue } from './CurrentValue';
 import { InitialValue } from './InitialValue';
@@ -68,6 +68,9 @@ export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateD
   const detail = useStateDetail(stateId);
   const state = detail.data;
   useRefreshAfterLock(state);
+  // The line of the last adjustment: the statement highlights it (E9-28).
+  const [adjustedLineId, setAdjustedLineId] = useState<string | undefined>(undefined);
+  const onAdjusted = (line: StatementLine) => setAdjustedLineId(line.id);
   const now = new Date();
 
   if (detail.isPending) {
@@ -138,13 +141,13 @@ export function StateDetail({ stateId, onOpenWorkflow, onOpenExecution }: StateD
       ) : null}
 
       <div className="fc-state-boxes">
-        <CurrentValue state={state} now={now} />
+        <CurrentValue state={state} now={now} onAdjusted={onAdjusted} />
         <InitialValue state={state} />
       </div>
 
-      {state.key.length > 0 ? <StateValues state={state} now={now} /> : null}
+      {state.key.length > 0 ? <StateValues state={state} now={now} onAdjusted={onAdjusted} /> : null}
 
-      <Statement state={state} onOpenExecution={onOpenExecution} />
+      <Statement state={state} onOpenExecution={onOpenExecution} highlightedLineId={adjustedLineId} />
     </section>
   );
 }

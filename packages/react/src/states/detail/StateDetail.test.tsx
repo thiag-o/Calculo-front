@@ -87,15 +87,14 @@ describe('tela do orçamento (global)', () => {
     expect(onOpenWorkflow).toHaveBeenCalledWith(BUDGET_WORKFLOW_ID);
   });
 
-  it('Ajustar valor (principal) e Simular cascata ficam no lugar, desabilitados com o motivo até serem ligados', async () => {
+  it('Ajustar valor (principal) está habilitado; Simular cascata fica desabilitado com o motivo até a F164 ligá-lo', async () => {
     renderScreen(<StateDetail stateId={BUDGET_ID} />);
 
     const adjust = await screen.findByRole('button', { name: 'Ajustar valor' });
     const current = box('Valor atual');
     expect(current).toContainElement(adjust);
     expect(adjust).toHaveClass('fc-button-primary');
-    expect(adjust).toHaveAttribute('aria-disabled', 'true');
-    expect(adjust).toHaveAccessibleDescription('Ainda não disponível.');
+    expect(adjust).not.toHaveAttribute('aria-disabled');
     const cascade = within(current).getByRole('button', { name: 'Simular cascata' });
     expect(cascade).toHaveClass('fc-button-secondary');
     expect(cascade).toHaveAttribute('aria-disabled', 'true');
@@ -226,15 +225,14 @@ describe('tela do teto por cliente (por chave)', () => {
     expect(within(valueRows()[7]!).getAllByRole('cell')[1]).toHaveTextContent('124,65');
   });
 
-  it('Ajustar valor fica em cada linha (não na caixa), desabilitado com o motivo até ser ligado', async () => {
+  it('Ajustar valor fica em cada linha (não na caixa), habilitado', async () => {
     renderScreen(<StateDetail stateId={CAP_ID} />);
 
     await waitFor(() => expect(valueRows()).toHaveLength(8));
     expect(within(box('Valor atual')).queryByRole('button', { name: 'Ajustar valor' })).not.toBeInTheDocument();
     expect(within(box('Valor atual')).getByRole('button', { name: 'Simular cascata' })).toBeInTheDocument();
     const row2 = screen.getByRole('button', { name: 'Ajustar valor da chave 2' });
-    expect(row2).toHaveAttribute('aria-disabled', 'true');
-    expect(row2).toHaveAccessibleDescription('Ainda não disponível.');
+    expect(row2).not.toHaveAttribute('aria-disabled');
   });
 
   it('sem states.adjust, as linhas não têm Ajustar valor', async () => {

@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, EmptyState, Notice, Table, Text, TextField, type TableColumn } from '../../design-system';
 import { useSession } from '../../session';
 import { relativeTime } from '../../workflows';
+import { AdjustValueDialog, type AdjustTarget } from '../adjustment';
 import {
   isFinalError,
   isInvalidCursor,
@@ -13,6 +14,7 @@ import {
   useStateValues,
   type State,
   type StateValue,
+  type StatementLine,
 } from '../api';
 import { adjustReason, canAdjust } from './actions';
 import { KeyIcon } from './icons';
@@ -25,7 +27,7 @@ export const FILTER_DELAY_MS = 300;
  * (with `states.adjust`), 50 keys per page with "Carregar mais", and **Filtrar por chave** ("começa com", asked to the API
  * after a pause in typing, or at once with Enter).
  */
-export function StateValues({ state, now }: { state: State; now: Date }) {
+export function StateValues({ state, now, onAdjusted }: { state: State; now: Date; onAdjusted?: (line: StatementLine) => void }) {
   const titleId = useId();
   const queryClient = useQueryClient();
   const session = useSession();
@@ -33,6 +35,10 @@ export function StateValues({ state, now }: { state: State; now: Date }) {
   const [search, setSearch] = useState('');
   const values = useStateValues(state.id, search);
   const showAdjust = canAdjust(session.hasPermission);
+  // One modal for every row; the button of each row gets the focus back when it closes.
+  const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
+  const adjustButtons = useRef(new Map<string, HTMLButtonElement>());
+  const lastAdjusted = useRef('');
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(typed.trim()), FILTER_DELAY_MS);
@@ -89,11 +95,26 @@ export function StateValues({ state, now }: { state: State; now: Date }) {
       hiddenTitle: true,
       align: 'end',
       skeletonWidth: 96,
-      cell: (row) => (
-        <Button size="small" aria-label={`Ajustar valor da chave ${row.key ? stateKeyText(row.key, state.key) : ''}`} disabledReason={adjustReason(state)}>
-          Ajustar valor
-        </Button>
-      ),
+      cell: (row) => {
+        const rowKey = JSON.stringify(row.key);
+        return (
+          <Button
+            size="small"
+            ref={(button) => {
+              if (button) adjustButtons.current.set(rowKey, button);
+              else adjustButtons.current.delete(rowKey);
+            }}
+            aria-label={`Ajustar valor da chave ${row.key ? stateKeyText(row.key, state.key) : ''}`}
+            disabledReason={adjustReason(state)}
+            onClick={() => {
+              lastAdjusted.current = rowKey;
+              setAdjusting({ key: row.key, value: row.value, version: row.version });
+            }}
+          >
+            Ajustar valor
+          </Button>
+        );
+      },
     });
   }
 
@@ -167,6 +188,15 @@ export function StateValues({ state, now }: { state: State; now: Date }) {
           }
         />
       </div>
+      {showAdjust ? (
+        <AdjustValueDialog
+          state={state}
+          target={adjusting}
+          onClose={() => setAdjusting(null)}
+          onAdjusted={onAdjusted}
+          focusOnClose={() => adjustButtons.current.get(lastAdjusted.current)}
+        />
+      ) : null}
       {values.isError && rows !== undefined ? (
         <Notice
           type="error"
