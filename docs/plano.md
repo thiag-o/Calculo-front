@@ -2300,3 +2300,207 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 - dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167
 - modelo: sonnet
 - Aceite: o mesmo da F152, com as telas do épico 9 provadas pelo `pnpm e2e:visual`.
+
+### Épico 10 — Versões, aprovação, testes e descrição
+
+As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição gerada, o diff, o lote na versão publicada e a auditoria de configuração estão no plano do back (`../backend/docs/plano.md`, épico 10, e Contratos, "Versões, aprovação, testes e descrição"). O contrato é o da B241. Decisões do front, propostas pela sessão global em 2026-12-02 (as marcadas "Qn" esperam a resposta do dono no `duvidas.md` do épico 10):
+- **E10-25, onde fica cada coisa:**
+  - `formula/test-line/` (novo): a linguagem da linha do teste no Monaco e no campo simples (cores, autocomplete pelos `names` da análise da linha, sublinhado dos problemas);
+  - `test-cases/cases/` (novo): a lista dos testes, o editor da linha, a origem, a justificativa, o histórico e a importação; `test-cases/runs/` (novo): **Rodar testes**, a grade esperado × obtido e o trace do teste; `test-cases/save-as-test/` (novo): o diálogo "Salvar como teste";
+  - `workflows/versions/` (novo): as consultas e mutações das versões, a lista **Versões**, a tela da versão (a revisão), **Aprovar**, **Devolver**, **Publicar versão**, o diálogo **Enviar para revisão** e o badge de estado da versão; `workflows/description/` (novo): a tela **Descrição**, o diff em texto e o **Baixar Markdown**;
+  - `workflows/overview/` e `workflows/list/`: a versão em produção e o rascunho;
+  - `editor/layout/`: a versão na barra, **Rodar testes**, **Enviar para revisão** e a aba **Testes** do painel inferior;
+  - `executions/`: o lote na versão publicada, a versão na lista, no painel e nos agendamentos, e o `catalog_changed`;
+  - `reviews/` (vertical nova, com ADR): a tela **Revisões** do tenant;
+  - `home/` e `notifications/`: as aprovações no "Precisa de você" e no sino;
+  - `audit/configuration/` (novo): a seção **Configuração** da Auditoria;
+  - `module/`: os itens **Versões** e **Descrição** no menu do workflow, **Revisões** no menu do tenant, as rotas e o `<Reviews>`.
+  - Dependências entre verticais (pelo `index.ts`, sem ciclo): `editor` → `test-cases` e `workflows`; `workflows` → `test-cases`; `executions` → `test-cases`; `test-cases` → `formula` (nunca `editor`, `workflows` nem `executions`). O que `test-cases` e `workflows` precisam do `editor` (o desenho do trace e o Calcular na versão) chega por render prop do `module/`, como a ADR 0062.
+  - Motivo: ADR 0003 (a vertical nasce da tela: Revisões, Versões e Descrição são telas do design §15) e o comentário do `workflows/index.ts`, que já reserva "versions, review and approval, generated description".
+- **E10-26, editor:**
+  - **barra** (estilos §9 e §16): depois do caminho, "Rascunho" (badge neutro) e, quando há, "baseado na v1" em mono; à direita, **Rodar testes** (secundário) e **Enviar para revisão** (o principal da barra; o **Executar lote** passa a secundário, porque roda a publicada);
+  - **Enviar para revisão** desabilitado com o motivo ao lado (estilos §14), nesta ordem: "Resolva 1 problema e 1 teste para enviar" (as contagens do rascunho e da última rodada; os testes rodam sozinhos ao abrir o editor e 400 ms depois de cada salvamento, como a análise), "A versão 2 ainda está em revisão.", "Salvando…"; sem `versions.submit`, o botão não aparece;
+  - o diálogo **Enviar para revisão**: a mensagem (1 a 200 caracteres, com o contador e o exemplo "Ajusta fator da categoria A para 0,20"), o resumo "o que muda" (o diff do rascunho contra a publicada, `GET …/draft/diff`) e os testes ("5 passando"); o `409 test_cases_failing`, o `version_open` e o `draft_conflict` com o texto da API; depois de enviar, a nota "Versão 2 enviada para revisão." com o link para a tela da versão;
+  - **aba Testes** do painel inferior (estilos §16: "o resumo '11 passando · 1 falhando · rodados há 1 min'"): a lista compacta dos testes com o resultado e o link "Abrir em Testes"; sem botão duplicado (o **Rodar testes** é o da barra).
+  - Motivo: estilos §9 ("Editor: barra superior… Testar, Simular, Enviar para revisão"), §14 e §16. O **Simular** da barra é do épico 11.
+- **E10-27, tela Testes** (`/workflows/:id/tests`; design §15, "Testes: lista de testes em linha no editor de fórmulas"):
+  - a seção **Testes do workflow** fica acima de **Arquivo de referência**; título, a contagem ("5 testes · 4 do cliente") e as ações **Rodar testes** (principal), **Novo teste** e **Importar testes** (secundárias, com `test_cases.edit`);
+  - a lista no estilo dos deploys (estilos §7.6): o nome (`heading-14`), o badge da origem ("Cliente" azul, "Configurador" neutro, estilos §7.4), a linha em `mono-13` (cortada em uma linha, inteira ao abrir), o resultado da última rodada (ponto + palavra: "passando", "falhando", "inválido") e o menu "…" (**Editar**, **Ver histórico**, **Apagar**);
+  - **editor da linha:** o editor de fórmula da F170, com o nome do teste; salvar pede a justificativa quando a saída esperada mudou (a tela compara pela análise da linha: os pares depois do `=>`), com o modal de confirmação com motivo (estilos §7.7) "Justificativa da mudança", e sempre ao apagar;
+  - teste do cliente sem `client_test_cases.edit`: **Editar** e **Apagar** desabilitados com "Só quem pode alterar testes do cliente muda este teste."; teste do configurador sem `test_cases.edit`: o mesmo, com "Você não pode alterar testes.";
+  - o badge "Cliente" mostra, no detalhe, o nome do arquivo e o SHA-256 (cortado em 12 caracteres, em mono, com o inteiro no `title` e na cópia);
+  - **histórico** (gaveta): a lista das mudanças (criado, importado, alterado, apagado), com antes e depois da linha, "saída esperada alterada" (badge âmbar), a justificativa, quem e quando;
+  - **importação:** o arquivo `.txt` (até 1 MB), com o texto de ajuda do formato e um exemplo; o `422 invalid_test_file` vira a lista de erros por linha ("Linha 3: valor_iten não existe. Você quis dizer valor_item?"), e nada muda; o sucesso mostra "4 testes importados de casos-do-cliente.txt";
+  - vazio: "Nenhum teste ainda" · "Escreva um teste em linha ou importe os casos do cliente." · **Novo teste**.
+  - Motivo: design §12 ("Origem", "Alterar a saída esperada exige justificativa", "com o hash do arquivo") e estilos §7.4, §7.6, §7.7 e §14. O formato do arquivo é o da E10-9 do back (Q12).
+- **E10-28, Rodar testes e a grade** (design §12, "Resultado: grade com cada teste ✓/✗, esperado contra obtido e link para o debug"):
+  - o resumo "4 passando · 1 falhando · rodados há 1 min" (estilos §16), com o ponto verde ou vermelho;
+  - por teste que falha: a tabela Campo · Esperado · Obtido, com os números no padrão brasileiro (E4-24), a linha diferente marcada (ícone e texto "diferente", nunca só cor); o erro do registro com o nó e a mensagem da API; os avisos; o `invalid` com os problemas da linha;
+  - o link "Ver trace" abre o trace do teste numa gaveta, desenhado pelo `UnitRunResult` do editor (render prop do `module/`); o debug completo é do épico 11;
+  - a rodada é um POST sem efeito, tratado como consulta (ADR 0025), com a chave `['test-cases', workflowId, 'run', revision]`; a da versão `['workflows', id, 'versions', number, 'test-run']`.
+- **E10-29, Salvar como teste** (design §12; Q13):
+  - no resultado do **Calcular** pela chave do registro (`editor/unit-run/`) e na gaveta do trace de um registro do painel da execução (`executions/records/`), a ação **Salvar como teste** (secundária), com `test_cases.edit` (e `traces.view` na gaveta);
+  - o diálogo mostra a linha proposta pela API no editor da F170, já editável, e o nome sugerido; a nota "Confira as saídas esperadas: elas vieram do resultado de hoje."; **Salvar teste** cria pelo `POST …/test-cases`; o `409 trace_lacks_items` e os outros com o texto da API, sem o diálogo.
+- **E10-30, Versões e a revisão** (design §12 e §15):
+  - **Versões** (`/workflows/:id/versions`): a lista no estilo dos deploys: "v2" em mono, a mensagem, o badge do estado ("Em revisão" azul, "Aprovada" e "Publicada" verdes, "Substituída" e "Devolvida" neutros; estilos §7.4), "Carla · há 2 h", o resumo dos testes ("5 de 5"); no topo, a descrição da publicada em resumo (design §12, "no topo da lista de versões") com o link **Ver descrição**; vazio: "Nenhuma versão ainda" · "Envie o rascunho para revisão no editor." · **Abrir editor**;
+  - **tela da versão** (`/workflows/:id/versions/:number`): o título "Versão 2", o badge, a mensagem, quem enviou e quando, a base ("contra a v1"); a decisão (quem, quando, o motivo da devolução);
+    - **ações** (uma principal por área, estilos §12): em `in_review`, **Aprovar** (principal) e **Devolver** (secundário, com o modal de motivo, estilos §7.7); em `approved`, **Publicar versão** (principal, com a confirmação "A v1 deixa de rodar. A v2 passa a ser a versão dos lotes e dos agendamentos."); cada uma só com a permissão dela; **Aprovar** desabilitado com "1 teste falhando nesta versão." quando a última rodada não passou;
+    - **Testes**: o resumo e a grade da E10-28 (o resultado gravado; **Rodar testes** roda de novo na versão);
+    - **O que muda**: o diff em texto (E10-31) e os testes mudados, com o do cliente com a saída alterada em destaque (badge "Cliente" + "saída esperada alterada" âmbar, a justificativa, quem e quando);
+    - **Calcular** na versão (render prop do `module/` com o `RecordRunPanel` do editor sobre `POST …/versions/{n}/unit-runs`) e **Simular** com o arquivo de referência (o `SimulateDialog` de `test-cases` com o alvo `version`), com `simulations.run` ou `workflows.edit`;
+  - os `409` (`version_not_in_review`, `version_not_approved`, `test_cases_failing`) com o texto da API e a tela recarregada.
+  - Motivo: design §12 ("Na revisão, o aprovador pode rodar teste unitário e simulação"; "diff em texto"; "o aprovador vê a alteração em destaque") e estilos §7.4, §7.6 e §13 ("Aprovar / Devolver"). O rótulo **Publicar versão** é novo (E10-36).
+- **E10-31, Descrição** (`/workflows/:id/description`; design §12, "Aparece na aba Descrição do workflow"):
+  - o seletor "Versão publicada (v2) · Rascunho · outras versões", com a publicada como padrão (o rascunho quando não há publicada);
+  - o objetivo no topo (texto 16px) e as seções da API como títulos `heading-16`, com os itens e os filhos recuados; os segmentos `code` em `mono-13`, os `value` como texto comum (já vêm no padrão brasileiro), nunca recalculados;
+  - **Baixar Markdown** (secundário), pelo download da rota com o `Content-Disposition` (como o **Baixar CSV**);
+  - o **diff** (componente da vertical, usado também na tela da versão): uma lista de frases com o tipo à esquerda ("Mudou", "Novo", "Removido", "Moveu", em badge neutro; o removido em vermelho só no badge), agrupada pela seção; sem mudança: "Nenhuma mudança no fluxo.".
+- **E10-32, Visão geral, lote, execuções e agendamentos** (estilos §7.6 e §16; Q1, Q2):
+  - **Versão em produção** (card de detalhe, estilos §7.6): "v2" em mono, a mensagem, "publicada por Bruno há 2 h", os testes e a "Próxima execução"; sem publicada, o vazio "Nenhuma versão publicada" · "Envie o rascunho para revisão e publique." · **Abrir editor**;
+  - **Rascunho** em uma linha: "Rascunho · revisão 31 · 1 problema · 1 teste falhando" com o motivo do bloqueio do envio e, com versão aberta, "v3 em revisão" (link);
+  - **Executar lote** (na Visão geral, no editor e na lista do workflow) roda a publicada: o diálogo diz "Versão 2" no topo e manda `version`; sem publicada, desabilitado com "Publique uma versão para executar o lote." (estilos §14); o `409 published_version_changed` → "A versão publicada mudou para a v3. Confira e execute de novo.", com o diálogo recarregado;
+  - **card de workflow** e "Workflows recentes": "Ajusta multiplicador de PE para 1,25" + "v2 · Bruno · há 2 h" (estilos §7.6);
+  - **execuções:** a coluna da versão em mono ("v2"; "rascunho" na simulação do rascunho), no painel ao lado do status; o `abort_reason` `catalog_changed` com a mensagem da API e a ação **Abrir catálogo**;
+  - **agendamentos:** "Roda a versão publicada (hoje v2)" no formulário e na lista; criar sem publicada desabilitado com o mesmo motivo do lote; o "Não disparou" com `parameters_changed` mostra a mensagem da API.
+- **E10-33, Revisões, Início e sino:**
+  - **Revisões** (menu do tenant, entre Estados e Auditoria, com `workflows.view`; design §15): duas seções, **Em revisão** e **Aprovadas sem publicar**, no estilo dos deploys (workflow, "v2" e a mensagem, quem enviou e quando, o resumo dos testes) e a ação **Revisar versão** (com `versions.approve`) ou **Publicar versão** (com `versions.publish`), que abre a tela da versão; e **Decididas recentemente** (as 20 últimas publicadas ou devolvidas); vazio: "Nenhuma versão esperando revisão";
+  - **Precisa de você** (estilos §16): com `versions.approve`, um item por versão em revisão ("● Em revisão · Campanha de referência — versões v2 · enviada por Carla há 2 h · **Revisar versão**"); com `versions.publish`, as aprovadas ("**Publicar versão**"); o vazio de hoje continua quando não há nada; os alertas de execução ficam para o épico 11;
+  - **sino:** os tipos `version_submitted` e `version_returned`, com o ícone de versão, o texto da API e o destino na tela da versão.
+- **E10-34, Auditoria › Configuração** (D31; design §12):
+  - a Auditoria ganha as abas internas **Acessos** (a de hoje) e **Configuração**;
+  - a lista: quando (data e hora, `dd/mm HH:mm`), quem (avatar + nome; "Pessoa removida"), o evento em palavras ("Versão publicada", "Teste alterado", "Conexão criada", "Aceite de mais de uma linha"…, um rótulo por tipo, nunca o código), a entidade ("Workflow · Campanha de referência — versões" pelo `entity_label`, ou o tipo e o id curto em mono) e **Ver detalhe**;
+  - o detalhe (gaveta): o antes e o depois do `detail` em pares rótulo/valor, com o que mudou marcado; a justificativa e o motivo em destaque; JSON aninhado em `mono-12`;
+  - filtros: período (os mesmos da aba Acessos), tipo de entidade e evento; **Mostrar salvamentos do rascunho** desligado por padrão (o `workflow_draft_saved` sai a cada 2 s, E4-23); o filtro por workflow chega pelo endereço (`?entity=workflow&entity_id=…`), e a tela **Versões** tem o link **Ver histórico na auditoria** (com `audit.view`);
+  - **Carregar mais** pelo cursor; os quatro estados do estilos §14.
+- **E10-35, módulo e interface pública:** as rotas `/workflows/:id/versions`, `/workflows/:id/versions/:number`, `/workflows/:id/description`, `/reviews`, `/audit` (Acessos) e `/audit/configuration`; o menu do workflow com **Visão geral, Versões, Execuções, Testes, Descrição**, nessa ordem (design §15; **Configurações** não entra: as configurações estão nas propriedades do workflow no editor desde a E6-17); **Revisões** no menu do tenant e nas abas do incorporado; o `<Reviews>` exportado, que funciona sozinho como os outros componentes por tela (F38), e `screen="reviews"` no `<FluxoCalculo>`; o evento `onEvent` `version_published` (design §3, "eventos: … versão publicada").
+- **E10-36, rótulos novos** (estilos §13, uma frase por ação; a global acrescenta ao `docs/estilos.md`): **Publicar versão**, **Novo teste**, **Importar testes**, **Salvar como teste**, **Salvar teste**, **Baixar Markdown**, **Ver histórico**, **Ver trace**. Os que já existem: **Rodar testes**, **Enviar para revisão**, **Aprovar**, **Devolver**, **Revisar versão**, **Abrir editor**, **Executar lote**.
+
+**F169 · Tipos da API do épico 10**
+- tipo: contrato
+- dep: B241, F168
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts` e o spec dele, `e2e/epic-6/support/`, `e2e/epic-7/support/`, `e2e/epic-8/support/`, `e2e/epic-9/support/`, `e2e/support/history-campaign.ts`, `e2e/support/history-fixtures.ts`, `e2e/support/history-simulation.ts`; e, pela D47, só para o ajuste mínimo de tipo do contrato novo, os componentes e testes que o `pnpm typecheck` apontar (o diálogo de **Executar lote** em `executions/trigger/` manda `version` = a `published_version.number` que o `Workflow` já traz; a simulação em `test-cases/reference-files/` manda `{revision}`; os mapas exaustivos de `notifications/` e de `abort_reason` com rótulo provisório)
+- Fazer: gerar os tipos do contrato da B241 (`pnpm generate:api`); acrescentar os exemplos do épico 10 ao contrato simulado do e2e; os simuladores dos épicos 6 a 9 respondem o disparo com `version` (e o `422` com `revision`), e todo workflow semeado neles tem a v1 publicada (`published_version`). Nada de mascarar no componente com `?? []`.
+  - (D47) o ajuste fora das pastas de tipos é só de tipo: nenhum comportamento novo (o **Executar lote** desabilitado sem publicada é da F177).
+- Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 9 verde no simulado; um teste do diálogo de **Executar lote** que confere o envio com `version` 1 e sem `revision`.
+
+**F170 · Fórmula: a linha do teste no editor**
+- dep: F169
+- modelo: opus
+- arquivos: `packages/react/src/formula/test-line/` (novo), `packages/react/src/formula/index.ts` (só exportar o editor da linha)
+- Fazer (E10-25): o modo "linha de teste" do editor de fórmula (Monaco, com o campo simples quando o Monaco não carrega, E4-21): as cores (nomes, valores, `=>`, `@`), o autocomplete pelos `names` da `POST …/test-cases/line-analysis` (entradas com o tipo e o quadrado da categoria de origem; os campos de uma lista dentro de `[{`; os parâmetros depois de `@`; os blocos de Estado; as saídas depois do `=>`), a análise 400 ms depois da última tecla (E4-23) e o sublinhado dos problemas pelas posições em pontos de código (convertidas para o Monaco, como a fórmula).
+- Aceite: testes do autocomplete antes do `=>` (oferece `valor_item` com "decimal", não oferece `pontos`), depois do `=>` (oferece `pontos` e `elegivel`, não `valor_item`), dentro de `pontuacoes = [{` (oferece `valor_compra` e `taxa`) e depois de `@` (oferece `periodo`); do sublinhado de `test_unknown_input` com a sugestão e de `test_too_many_decimals`; dos nomes vindos só da API (sem a análise, nada é oferecido); e do campo simples. Os testes da fórmula dos épicos 4, 6, 8 e 9 seguem verdes.
+
+**F171 · Testes: lista, editor da linha, origem, justificativa, histórico e importação**
+- dep: F170
+- modelo: opus
+- arquivos: `packages/react/src/test-cases/cases/` (novo), `packages/react/src/test-cases/TestCases.tsx`, `packages/react/src/test-cases/TestCases.test.tsx`, `packages/react/src/test-cases/test-cases.css`, `packages/react/src/test-cases/index.ts`
+- Fazer (E10-27): as consultas (`['test-cases', workflowId, 'list']`, o histórico sob ela), a seção **Testes do workflow** acima do arquivo de referência, a lista, o editor da linha, criar, editar (com a `expected_revision` e o `409 test_case_conflict`), a justificativa quando a saída esperada muda e ao apagar, a permissão por origem, o histórico e a importação com os erros por linha.
+- Aceite: testes da lista com os 5 testes do exemplo (4 "Cliente", 1 "Configurador"); de criar um teste do configurador (o envio `{name, line}`); do `422 invalid_test_line` com o problema sublinhado; de editar T1 mudando só a entrada (sem pedir justificativa) e mudando a saída (o modal pede; o envio traz a `justification`); de apagar (sempre pede); do teste do cliente sem `client_test_cases.edit` (desabilitado com o motivo); do Aprovador, só com `client_test_cases.edit`, editando T1 e sem **Novo teste**; do histórico com a mudança "saída esperada alterada"; da importação certa ("4 testes importados de …") e da errada (a lista de erros por linha, nada muda); do SHA-256 cortado com o inteiro no `title`; do vazio; e da navegação por teclado. Os testes do arquivo de referência (épico 7) seguem verdes.
+
+**F172 · Testes: Rodar testes, grade esperado × obtido e trace do teste**
+- dep: F171
+- modelo: sonnet
+- arquivos: `packages/react/src/test-cases/runs/` (novo), `packages/react/src/test-cases/cases/` (só o resultado em cada linha), `packages/react/src/test-cases/TestCases.tsx` (só o **Rodar testes** e o resumo no topo), `packages/react/src/test-cases/index.ts` (só exportar o painel compacto e o resumo para o editor e a tela da versão)
+- Fazer (E10-28): a rodada no rascunho e numa versão (o alvo por prop), o resumo, a grade por teste, o `invalid` com os problemas, o erro e os avisos, e o "Ver trace" pela render prop `renderTrace`; o painel compacto para a aba Testes do editor.
+- Aceite: testes com a rodada do exemplo (T1 `failed`: "Esperado 16,50 · Obtido 18,75", a linha marcada com ícone e texto); do resumo "4 passando · 1 falhando · rodados há 1 min"; de um `invalid` com o problema; de um erro do registro com o nó; do "Ver trace" chamando a render prop com o trace do teste; do `409 draft_has_problems` com o texto da API; e do painel compacto.
+
+**F173 · Salvar como teste (Calcular e gaveta do trace)**
+- dep: F172
+- modelo: sonnet
+- arquivos: `packages/react/src/test-cases/save-as-test/` (novo), `packages/react/src/test-cases/index.ts` (só exportar o diálogo), `packages/react/src/editor/unit-run/` (só a ação **Salvar como teste** no resultado do Calcular pela chave), `packages/react/src/executions/records/` (só a ação na gaveta do trace)
+- Fazer (E10-29): a proposta pela API (`draft_record` no Calcular, `execution_record` na gaveta), o diálogo com a linha editável e o nome sugerido, a nota, **Salvar teste**, as permissões e os `409` com o texto da API.
+- Aceite: testes da proposta do exemplo (10, 2) no Calcular (o envio com `revision`, `record_key` e `parameters`) e na gaveta (o envio com `execution_id` e `result_key`); de salvar (o `POST …/test-cases` com o nome e a linha editados); do `409 trace_lacks_items` com o texto; da ação escondida sem `test_cases.edit` e, na gaveta, sem `traces.view`; e do foco que volta à ação ao fechar. Os testes do Calcular e da gaveta do trace (épicos 5 a 9) seguem verdes.
+
+**F176 · Descrição: a tela, o diff em texto e o Markdown**
+- dep: F169
+- modelo: sonnet
+- arquivos: `packages/react/src/workflows/description/` (novo), `packages/react/src/workflows/Workflows.tsx` (só a localização `description`), `packages/react/src/workflows/index.ts` (só exportar a tela e o componente do diff)
+- Fazer (E10-31): as consultas (`['workflows', id, 'description', alvo]` e o diff), a tela com o seletor, as seções e os segmentos, **Baixar Markdown** e o componente do diff.
+- Aceite: testes da descrição do exemplo (as seções na ordem, um item com filhos, o `code` em mono e o `value` "1,10" como veio); do seletor (publicada por padrão; o rascunho sem publicada); do **Baixar Markdown** (o nome do arquivo do `Content-Disposition`); do diff do exemplo ("Multiplicador, regra 4: multiplicador passou de 1,10 para 1,25." com o badge "Mudou") e do vazio "Nenhuma mudança no fluxo."; e dos quatro estados.
+
+**F175 · Versões: lista, tela da versão, revisão e Enviar para revisão**
+- dep: F172, F176
+- modelo: opus
+- arquivos: `packages/react/src/workflows/versions/` (novo), `packages/react/src/workflows/Workflows.tsx` (só as localizações `versions` e `version`), `packages/react/src/workflows/index.ts` (só exportar), `packages/react/src/workflows/queries.ts` (só as chaves de cache das versões, `['workflows', id, 'versions', …]`, e a invalidação do workflow depois de enviar, decidir e publicar), `packages/react/src/test-cases/reference-files/SimulateDialog.tsx` e o teste dele (só o alvo `version`)
+- Fazer (E10-26 no diálogo de envio, E10-30): as consultas e mutações; a lista **Versões**; a tela da versão com as ações, o modal de **Devolver**, a confirmação de **Publicar versão**, os testes (o painel da F172 com o alvo da versão), o diff da F176 com os testes destacados, o **Calcular** (render prop `renderVersionUnitRun`) e o **Simular** (o `SimulateDialog` com `version`); o badge do estado e o diálogo **Enviar para revisão**, exportados para o editor, a Visão geral e as Revisões.
+- Aceite: testes da lista com a v1 "Substituída", a v2 "Publicada", a v3 "Devolvida" e a v4 "Em revisão"; da tela da v2 em revisão com **Aprovar** e **Devolver** só com `versions.approve`; do **Aprovar** desabilitado com "1 teste falhando nesta versão."; do modal de devolução (motivo obrigatório, o envio `{reason}`); da confirmação de **Publicar versão** e da v1 virando "Substituída" depois; do teste do cliente em destaque com a justificativa; dos `409` com o texto da API; do **Simular** mandando `{version: 2}`; do diálogo de envio (a mensagem obrigatória com o contador, o envio `{revision, message}`, o `409 test_cases_failing` e o `version_open` com o texto); e do Auditor sem nenhuma ação.
+
+**F174 · Editor: a versão na barra, Rodar testes, Enviar para revisão e a aba Testes**
+- dep: F172, F175
+- modelo: opus
+- arquivos: `packages/react/src/editor/layout/`, `packages/react/src/editor/Editor.tsx` (só as props novas)
+- Fazer (E10-26): "Rascunho" e "baseado na v1" na barra; **Rodar testes** e **Enviar para revisão** com as regras de desabilitado com o motivo; os testes rodando sozinhos ao abrir e depois de cada salvamento; o diálogo de envio da F175; a aba **Testes** com o painel compacto da F172; o **Executar lote** como secundário.
+- Aceite: testes da barra com "Rascunho" e "baseado na v1"; do **Enviar para revisão** desabilitado com "Resolva 1 problema e 1 teste para enviar", com "A versão 2 ainda está em revisão." e escondido sem `versions.submit`; do **Rodar testes** atualizando a aba; da rodada automática depois de um salvamento (com o tempo simulado); da aba Testes com "4 passando · 1 falhando"; do envio abrindo a nota com o link; e do só leitura. Os testes da barra e do painel inferior do editor (épicos 4 a 9) seguem verdes.
+
+**F177 · Visão geral, lista, Executar lote, execuções e agendamentos com a versão**
+- dep: F175
+- modelo: sonnet
+- arquivos: `packages/react/src/workflows/overview/`, `packages/react/src/workflows/list/`, `packages/react/src/executions/trigger/`, `packages/react/src/executions/list/`, `packages/react/src/executions/detail/` (só a versão e o `catalog_changed`), `packages/react/src/executions/schedules/`
+- Fazer (E10-32): a **Versão em produção** e o **Rascunho** na Visão geral; a versão no card; o **Executar lote** na publicada, desabilitado sem ela, com o `409 published_version_changed`; a versão na lista e no painel; o `catalog_changed`; a versão e o motivo no agendamento.
+- Aceite: testes da Visão geral com a v2 publicada ("v2 · publicada por Bruno há 2 h") e sem publicada (o vazio com **Abrir editor**); do rascunho com "1 problema · 1 teste falhando" e com "v3 em revisão"; do **Executar lote** desabilitado com "Publique uma versão para executar o lote."; do diálogo com "Versão 2" e o envio `{version: 2, …}`; do `409 published_version_changed` com o texto; da coluna "v2" e de "rascunho" na simulação; do `catalog_changed` com **Abrir catálogo**; do agendamento com "Roda a versão publicada (hoje v2)" e desabilitado sem publicada. Os testes da Visão geral, do disparo, da lista, do painel e dos agendamentos (épicos 6 e 7) seguem verdes.
+
+**F178 · Revisões: a tela do tenant**
+- dep: F175
+- modelo: sonnet
+- arquivos: `packages/react/src/reviews/` (novo), `docs/adr/` (a ADR da vertical `reviews`, a próxima livre)
+- Fazer (E10-33): a consulta `GET /v1/versions` (`['reviews', filtro]`), as três seções, as ações por permissão, os quatro estados e o `index.ts` com a tela e a rota para o `module/`.
+- Aceite: testes com a v2 em revisão do exemplo (**Revisar versão** só com `versions.approve`), com uma aprovada (**Publicar versão** só com `versions.publish`), com as decididas, do vazio e da navegação por teclado; `pnpm lint` verde com as fronteiras.
+
+**F179 · Início e sino: as aprovações**
+- dep: F175
+- modelo: sonnet
+- arquivos: `packages/react/src/home/`, `packages/react/src/notifications/`
+- Fazer (E10-33): o "Precisa de você" com as versões em revisão e as aprovadas, por permissão, e os dois tipos novos no sino, com o destino na tela da versão.
+- Aceite: testes do "Precisa de você" com a v2 em revisão para quem tem `versions.approve` ("**Revisar versão**") e vazio para o Operador; com uma aprovada para quem tem `versions.publish`; do sino com `version_submitted` e `version_returned` (texto da API, ícone e destino). Os testes do Início e do sino (épicos 1 e 7) seguem verdes.
+
+**F180 · Auditoria › Configuração**
+- dep: F169
+- modelo: sonnet
+- arquivos: `packages/react/src/audit/configuration/` (novo), `packages/react/src/audit/Audit.tsx`, `packages/react/src/audit/audit.css`, `packages/react/src/audit/index.ts`
+- Fazer (E10-34): as abas **Acessos** e **Configuração** (pela prop de aba, ligada às rotas pela F181), a consulta (`['audit', 'configuration', filtro]`), a lista, o detalhe, os filtros, **Mostrar salvamentos do rascunho**, o filtro pela entidade vindo de fora e **Carregar mais**.
+- Aceite: testes da lista com a página do exemplo ("Versão publicada" e "Teste alterado", com quem e a entidade); do detalhe do `workflow_test_case_updated` com a justificativa e o que mudou marcado; de "Pessoa removida"; do filtro de período e de evento (o envio de `type` repetido); de **Mostrar salvamentos do rascunho** (desligado: o `type` não traz `workflow_draft_saved`); do filtro por `entity_id` vindo da prop; do **Carregar mais**; dos quatro estados; e da navegação por teclado. Os testes da aba Acessos (épico 2) seguem verdes.
+
+**F181 · Integração do épico 10: menus, rotas, interface pública, simulado e glossário**
+- dep: F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180
+- modelo: sonnet
+- arquivos: `packages/react/src/module/`, `packages/react/src/index.ts` (só o `<Reviews>`), `e2e/support/` (a API simulada responde as versões, os testes, as rodadas, as propostas, a descrição, o diff, o Markdown, o lote na versão, a auditoria de configuração e o sino da "Campanha de referência — versões" com os exemplos do contrato), `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`, e `e2e/visual/__screenshots__/` só para as telas que mudam pelo épico (o relatório lista as telas)
+- Fazer (E10-35): as rotas; os itens **Versões** e **Descrição** no menu do workflow, **Revisões** no menu do tenant e nas abas do incorporado; as abas da Auditoria nas rotas; o `<Reviews>` e o `screen="reviews"`; as render props (o trace do teste e o Calcular na versão, desenhados pelo editor); o evento `version_published`; a API simulada; os nomes novos no glossário (versão, versão em produção, versão aberta, devolver, publicar versão, teste do workflow, linha do teste, origem, justificativa, rodada, descrição gerada, diff, evento de configuração), com um changeset `minor`.
+- Aceite: um teste de ponta a ponta no módulo simulado: mudar a regra no editor, ver o teste falhar e o envio desabilitado, alterar o teste como o Aprovador com a justificativa, enviar, aprovar e publicar pela tela da versão aberta das **Revisões**, ver o diff e a **Descrição**; o menu do workflow é "Visão geral, Versões, Execuções, Testes, Descrição"; o `<Reviews>` sozinho abre a lista; **Revisões** some sem `workflows.view`; `pnpm build` verde; o Auditor vê tudo só para leitura.
+
+**F182 · Testes ponta a ponta do épico 10**
+- dep: F181
+- modelo: opus
+- arquivos: `e2e/epic-10/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, e os helpers do modo real dos épicos 6 a 9 que criam cópias de workflow pela API (`e2e/epic-6/support/screens.ts`, `e2e/epic-7/support/`, `e2e/epic-8/support/`, `e2e/epic-9/support/` e `e2e/support/history-*.ts`), só para publicar a v1 da cópia (enviar, aprovar e publicar como o Admin) antes do lote, sem mudar outra asserção
+- Fazer: **todos** os fluxos do épico 10 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
+  - a "Campanha de referência — versões" com a v1 publicada e os 5 testes passando;
+  - mudar a regra 4 do Multiplicador para 1.25, **Rodar testes** ("4 passando · 1 falhando"; T1 16,50 × 18,75) e o **Enviar para revisão** desabilitado com o motivo;
+  - o Configurador sem a ação no teste do cliente; o Aprovador altera T1 com a justificativa (e o botão desabilitado sem ela); o histórico;
+  - enviar a v2 com a mensagem; abrir pelas **Revisões**, pelo sino e pelo "Precisa de você"; o diff e o teste destacado; **Calcular** na versão; **Simular** com o `expected.csv`; **Aprovar** e **Publicar versão**;
+  - **Executar lote** na v2 e o CSV com `workflow_version` 2;
+  - **Devolver** a v3 com motivo e o alerta para quem enviou;
+  - um workflow novo com **Executar lote** desabilitado;
+  - **Descrição** da v2 e do rascunho, e **Baixar Markdown**;
+  - **Importar testes** com erro e sem erro;
+  - **Salvar como teste** pelo Calcular e pela gaveta do trace;
+  - **Auditoria › Configuração** filtrada pelo workflow;
+  - papéis: o Configurador cria, roda e envia; o Aprovador aprova, devolve, publica e altera teste do cliente; o Operador executa a publicada sem **Aprovar**; o Auditor só lê;
+  - as telas do épico 10 (barra do editor com o envio desabilitado, aba Testes, tela Testes com a grade, editor da linha com o autocomplete, histórico, importação com erro, Versões, tela da versão com o diff e o destaque, Descrição, Revisões, Precisa de você, Auditoria › Configuração com o detalhe) no `pnpm e2e:visual`, nos dois temas e nas faixas de largura do estilos §15.
+  - **No modo real:**
+    - o `FLUXO_BACKEND_DIR` dá o `tests/fixtures/reference_campaign/test_cases_versions.txt` e o `expected.csv`;
+    - a mudança da regra, dos testes e das versões acontece em cópias do workflow "— versões" criadas pelo teste (cada uma com os testes importados e a v1 publicada pelo helper), para não depender da ordem dos specs nem mudar a cópia do `prepare-local`;
+    - os specs dos épicos 6 a 9 continuam verdes, com o helper publicando a v1 das cópias.
+- Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 9 verdes. O modo real é exercitado no teste de integração do CK10.
+
+**F183 · Manutenção: acabamentos agrupados do épico 10 (achados médios e baixos)**
+- dep: F181
+- modelo: sonnet
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F169 a F182, um item por achado, com a tarefa de origem entre parênteses.
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+
+**F184 · Portão do épico 10**
+- tipo: portao
+- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183
+- modelo: sonnet
+- Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
