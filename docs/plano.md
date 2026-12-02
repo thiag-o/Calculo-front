@@ -2228,7 +2228,7 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
 - Aceite: testes da Prévia com o exemplo do contrato ("Orçamento da campanha: começa em 1.000,00 · termina em 0,00 · 48 registros aplicados", com "valor inicial"); com o estado por chave ("Teto por cliente: 8 chaves · 48 registros aplicados"); do Calcular de (1, 1) ("Antes 1.000,00 · depois 976,66", "valor inicial", `pontos_concedidos` 23,34 e a nota); com `state_no_initial_value` no nó; e do `409 state_initial_value`. Os testes da F66, da F67, da F146 e da F147 seguem verdes.
 
 **F161 · Execuções: aguardando estado, aplicação do estado e o nó de Estado no trace**
-- dep: F156, F160
+- dep: F156, F160, F185
 - modelo: sonnet
 - arquivos: `packages/react/src/executions/api/`, `packages/react/src/executions/list/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/`
 - Fazer (E9-26): os rótulos e pontos dos dois estados novos; a fase "Aplicação do estado" com o andamento; a nota da espera com o link; a seção Estado (global e por chave, provisório, simulação, abortada); o Cancelar desabilitado depois da transação final; o nó de Estado na gaveta do trace (pela render prop da F160).
@@ -2287,17 +2287,25 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
     - o lote, o ajuste, o paralelo, a cascata e o aborto rodam em cópias do workflow criadas pelo teste, **cada uma com um estado novo** (pela rota `POST /v1/workflows/{id}/states`), para o resultado não depender da ordem dos specs nem do que outra execução já consumiu, e para não cruzar a sobreposição (E7-6).
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 8 verdes. O modo real é exercitado no teste de integração do CK9.
 
+**F185 · Correção: relógio fixo nos testes do "Baixar CSV" do painel da execução**
+- dep: —
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/detail/ExecutionPanel.test.tsx`
+- Fazer (achado da F156, decidido pela global em 2026-12-02): os 4 testes do "Baixar CSV" usam um `expires_at` fixo de 28/11/2026, que já venceu, e falham na main desde então. Fixe o relógio nesses testes (`vi.useFakeTimers` com `vi.setSystemTime` numa data anterior ao `expires_at`, ou um `expires_at` relativo ao relógio fixado), sem mudar o código do painel. Procure no mesmo arquivo outras datas absolutas que vençam com o tempo e trate do mesmo jeito.
+- Aceite: os 4 testes passam na main; `pnpm test` inteiro verde; o teste continua verde com o relógio do sistema adiantado em um ano (conferido uma vez à mão, com `vi.setSystemTime`).
+
 **F167 · Manutenção: acabamentos agrupados do épico 9 (achados médios e baixos)**
 - dep: F165
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), `e2e/epic-6/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só os comentários da versão)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F156 a F166, um item por achado, com a tarefa de origem entre parênteses.
   - (D125 do back, épico 8) no exemplo `UnitRunIgnoredNoItems` de `e2e/support/contract.ts`, os `values` do aviso `no_items` do registro passam a `{ items_count: '0' }`, como o contrato corrigido pela B207.
+  - (F156) comentários velhos em `e2e/epic-6/support/simulation.ts` (perto da linha 831) e `e2e/epic-7/support/simulation.ts` (perto da linha 1486): dizem "1 to 4 read as 5", mas o código aceita da v1 à v6; o texto passa a dizer isso.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F168 · Portão do épico 9**
 - tipo: portao
-- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167
+- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167, F185
 - modelo: sonnet
 - Aceite: o mesmo da F152, com as telas do épico 9 provadas pelo `pnpm e2e:visual`.
 
