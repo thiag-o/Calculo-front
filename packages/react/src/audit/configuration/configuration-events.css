@@ -1,0 +1,139 @@
+/*
+ * Audit › Configuration (estilos.md §4, §7.2, §7.6, §9 and §14). Spaces and widths only through the --fc-* tokens; no global
+ * reset and no full-window measurement (ADR 0002).
+ */
+
+.fc-config {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-config-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-config-title h2,
+.fc-config-title p {
+  margin: 0;
+}
+
+/* The filter that came from outside (the workflow history link): a line with the way out. */
+.fc-config-outside {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-12);
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border: 1px solid var(--fc-border);
+  border-radius: var(--fc-radius-6);
+  background-color: var(--fc-background-200);
+}
+
+/* Filters on one line, which wraps when width runs out (the host app decides the width, estilos.md §15). */
+.fc-config-filters {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12) var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-config-select-filter {
+  flex: 0 1 var(--fc-field-width-select);
+}
+
+.fc-config-day-filter {
+  flex: 0 1 var(--fc-field-width-date);
+}
+
+.fc-config-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fc-config-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-config-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+/* Avatar (estilos.md §7.7): circle with the initials, no status color. */
+.fc-config-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--fc-space-24);
+  height: var(--fc-space-24);
+  border-radius: 50%;
+  background-color: var(--fc-gray-200);
+  color: var(--fc-text);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.fc-config-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* The detail: wider than the default dialog, with the highlighted note over the pairs. */
+.fc-dialog.fc-config-detail {
+  width: min(720px, calc(100% - 32px));
+}
+
+.fc-config-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-config-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  padding: var(--fc-space-12);
+  border: 1px solid var(--fc-border);
+  border-left-width: var(--fc-space-4);
+  border-radius: var(--fc-radius-6);
+  background-color: var(--fc-background-200);
+}
+
+.fc-config-note p {
+  margin: 0;
+}
+
+.fc-config-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-4);
+}
+
+.fc-config-json {
+  box-sizing: border-box;
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fc-config-no-detail {
+  margin: 0;
+  padding: var(--fc-space-16);
+  text-align: center;
+}
