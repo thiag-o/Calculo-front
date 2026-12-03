@@ -2549,3 +2549,180 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 - dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183
 - modelo: sonnet
 - Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
+
+### Épico 11 — Simulação, reprocessamento e debug
+
+As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entregas, reprocessamento com confirmação, reprocessar falhas, ignorar com justificativa, reprocessamento com Estado, sino) estão no plano do back (`../backend/docs/plano.md`, épico 11, e Contratos, "Simulação, reprocessamento e debug"). O contrato é o da B265. Decisões do front, propostas e decididas pela sessão global em 2026-12-03 (nenhuma espera o dono):
+- **E11-15, onde fica cada coisa:**
+  - `executions/diff/` (novo): o resumo e a lista do diff contra as entregas, a confirmação (**Confirmar entrega**), o prazo e o aviso do Estado; usado no painel da simulação sem arquivo e do reprocessamento;
+  - `executions/simulation/` (novo): o diálogo **Simular** sem arquivo (rascunho ou versão, com o formulário de parâmetros de `executions/parameter-form/`), exportado pelo `index.ts` para o editor e para a tela da versão (pelo `module/`, como a ADR 0062);
+  - `executions/reprocessing/` (novo): o diálogo **Reprocessar** (versão, todos ou os selecionados) e o `409 reprocessing_pending`;
+  - `executions/failure-retry/` (novo): o diálogo **Reprocessar falhas**, com o envio do Excel corrigido por dataset;
+  - `executions/dismissals/` (novo): o modal **Ignorar com justificativa** e a seção **Ignorados** do painel;
+  - `executions/debug/` (novo): a tela **Depurar** de um registro; o canvas em modo leitura chega por render prop do `module/`, desenhado pelo `editor/canvas/run-values/` (ADR 0062), sem `executions` importar `editor`;
+  - `executions/detail/`: o modo, a origem e as derivadas, o `awaiting_confirmation`, os arquivos lidos, as ações novas e a proposta de ajuste do Estado;
+  - `executions/records/`: a seleção de registros, o status `dismissed`, **Depurar** e os tipos na gaveta (F118);
+  - `executions/trigger/`: **Reprocessar** na nota de sobreposição;
+  - `editor/layout/`: **Simular** na barra; `workflows/versions/`: **Simular** sem arquivo na tela da versão;
+  - `notifications/` e `home/`: os tipos novos e o "Precisa de você" completo;
+  - `module/shell/` e `module/embedded/`: o caminho na barra do conteúdo e a busca **Ctrl K**;
+  - `module/`: a rota da depuração e as render props.
+  - Dependências entre verticais sem ciclo: `executions` não importa `editor`, `workflows` nem `states`; a proposta de ajuste abre a tela do estado por link (rota), não por componente.
+  - Motivo: ADR 0003 (a vertical nasce da tela) e a divisão da E10-25.
+- **E11-16, Simular** (design §10 e §12; estilos §9, "Editor: barra superior… Testar, Simular, Enviar para revisão"):
+  - **barra do editor:** **Simular** (secundário), entre **Rodar testes** e **Enviar para revisão**, com `simulations.run`; desabilitado com "Salvando…" ou "Resolva 1 problema para simular." (o rascunho com problema);
+  - **tela da versão:** **Simular** abre a escolha "Contra o que foi entregue" (o diálogo novo) ou "Com arquivo de referência" (o `SimulateDialog` do E7, com o alvo `version`);
+  - o diálogo: o alvo no topo ("Rascunho · revisão 31" ou "Versão 2"), o formulário de parâmetros com os padrões e a nota "Nada é entregue e o estado não muda."; **Simular** (principal) dispara e abre o painel da simulação;
+  - os `409` (`draft_conflict`, `draft_has_problems`, `version_returned`) com o texto da API.
+- **E11-17, o diff** (design §11, "312 mudam, 9.688 iguais", com valor antigo e novo):
+  - no painel da simulação sem arquivo e do reprocessamento, a seção **Diferenças**, depois do resumo da execução: a linha "312 mudam · 9.688 iguais · 0 novos · 0 falharam · 0 fora do resultado" (os zeros em texto secundário), com o filtro por classe (os mesmos rótulos, como abas compactas);
+  - a lista: a chave do registro em mono, a classe (badge: "Muda" âmbar, "Igual" neutro, "Novo" azul, "Falhou" vermelho, "Fora do resultado" neutro; ícone + texto, nunca só cor), a revisão entregue ("rev. 1"), e por campo mudado "16,50 → 18,75" (números no padrão brasileiro, E4-24; o campo mudado em `heading-14`); **Carregar mais** pelo cursor;
+  - `old_values` `partial` ou `unavailable`: a nota "O trace da execução que entregou guardou só o mínimo: dá para ver o que muda, não os valores antigos." e "—" no antigo;
+  - antes do fim (`comparing`): o carregando com "Comparando com o que foi entregue…".
+- **E11-18, Reprocessar** (design §10 "Corrigir e prosseguir", §11):
+  - **no painel** de uma execução de lote, reprocessamento ou `failure_retry` terminada: **Reprocessar** (secundário), com `executions.reprocess`; na lista de registros, **Selecionar registros** liga as caixas de seleção (até 10.000; "312 selecionados") e **Reprocessar selecionados**;
+  - o diálogo: a versão ("Versão 2 (publicada)", fixa; com a origem em outra versão, a nota "A execução de origem usou a v1."), o escopo ("Todos os registros do período" ou "Só os 312 selecionados"), os parâmetros da origem só para leitura e a nota "O Fluxo simula primeiro. Nada é entregue sem a sua confirmação."; **Reprocessar** (principal);
+  - **na sobreposição:** o `409 scope_already_delivered` do **Executar lote** passa a ter **Reprocessar** (principal), que abre o diálogo a partir da execução mais recente do `overlapping`, e **Executar mesmo assim** (secundário, o `confirm_overlap` de hoje);
+  - `409 reprocessing_pending`: a mensagem da API e o link **Abrir reprocessamento pendente**; `version_not_published` e os outros com o texto da API.
+- **E11-19, confirmar** (design §11, passo 4):
+  - no painel em `awaiting_confirmation`: a faixa no topo "Aguardando confirmação · confirme até 17/12 às 14:00", com **Confirmar entrega** (principal) e **Cancelar** (secundário, o de hoje);
+  - **Confirmar entrega** abre o modal "Entregar 312 registros com a revisão nova? Os 9.688 iguais não mudam."; o `409 reprocessing_outdated` mostra a mensagem da API e oferece **Cancelar** e **Reprocessar** de novo;
+  - depois: o painel segue como o do lote (entregando, concluída, **Baixar CSV**); o `cancellation_reason` `confirmation_expired` mostra "Expirou sem confirmação. Nada foi entregue.".
+- **E11-20, reprocessar falhas** (design §10; §11, "aceita o arquivo corrigido"):
+  - no painel, com registros `error` não dispensados: **Reprocessar falhas** (secundário), com `executions.reprocess`;
+  - o diálogo: "Relê só os 12 registros com erro, na mesma versão e no mesmo período."; para cada arquivo Excel lido (`files_read`), o nome do dataset, o arquivo e o SHA-256 cortado, e **Enviar arquivo corrigido** (opcional, `.xlsx` até 20 MB, com o nome escolhido e **Remover**); **Reprocessar falhas** (principal);
+  - os erros do upload e o `no_failed_records` com o texto da API.
+- **E11-21, ignorar com justificativa** (design §10, "Falha aceitável"):
+  - **Ignorar com justificativa** (secundário, com `errors.ignore`) no grupo de erro do painel ("Ignorar os 12 deste grupo") e na lista de registros com seleção (só os `error` selecionados);
+  - o modal com motivo (estilos §7.7): "Ignorar 12 registros com erro?", a justificativa (10 a 500 caracteres, com o contador) e a nota "Não dá para desfazer. Fica registrado quem, quando e por quê.";
+  - depois: o badge "Ignorado com justificativa" (neutro) na lista e na gaveta; os totais com "1 ignorado"; a seção **Ignorados** no painel (a justificativa, quem e quando); o `409 record_not_failed` com o texto da API.
+- **E11-22, Depurar** (design §12, "Tela de debug: canvas com os valores de um registro… erros agrupados por causa"):
+  - **entradas:** **Depurar** na linha do registro, na gaveta do trace e no grupo de erro ("Depurar o primeiro"), com `traces.view`;
+  - **a tela** (`/executions/:id/records/:resultKey/debug`, em tela cheia como o editor): no topo, "Voltar para a execução", a chave do registro em mono, o status, a versão ("v2") e **Salvar como teste** (E10, com `test_cases.edit`); o canvas da definição congelada **só para leitura**, com os valores do registro em cada bloco (o `RunValues` do E5-21: executou, falhou, não rodou, a regra que casou, o antes → depois do Estado), o bloco que falhou selecionado e o painel lateral com as entradas e as saídas do bloco selecionado, formatadas pelos `variable_types`; o erro com o nó, o código e a mensagem;
+  - trace `minimal`: no lugar do canvas, "Esta execução guardou o trace mínimo. Não há valores para depurar." e o link para o painel;
+  - a navegação entre os registros do mesmo grupo de erro: **Anterior** e **Próximo** (setas do teclado também).
+- **E11-23, os tipos na gaveta (F118):** a gaveta do trace guardado formata os valores pelos `variable_types` da definição (decimal com as casas, data `dd/mm/aaaa`, data e hora, booleano "verdadeiro"/"falso"); com `variable_types` nulo (execução antiga), o comportamento de hoje. O `useStateValueTypes` (ADR 0085) continua para o Estado.
+- **E11-24, reprocessamento com Estado** (design §8):
+  - no diff de um reprocessamento com `state_notice`: a nota do back em destaque (âmbar) acima de **Confirmar entrega**;
+  - depois da confirmação, a seção **Estado** do painel: no estado global, "Proposta de ajuste: 412,30 (a cascata a partir deste reprocessamento)" com **Ver proposta**, que abre a tela do estado com a simulação de cascata (`/states/:id?cascade=<id>`), onde o **Ajustar valor** da proposta já existe (E9); enquanto a cascata roda, "Simulando a cascata…"; a cascata `failed` mostra a mensagem dela; no estado por chave, "3 chaves mudaram" com a lista (até 100) e **Simular cascata** por chave (link para a tela do estado com a chave).
+- **E11-25, sino, Início, caminho e Ctrl K** (design §15; estilos §16):
+  - **sino:** os tipos `reprocessing_awaiting_confirmation` (ícone de execução, destino o painel) e `reprocessing_expired`, com o texto da API;
+  - **Precisa de você** (Início): a lista do `GET /v1/notifications?needs_action=true`, um item por alerta, com a ação: **Decidir** (`awaiting_decision`), **Ver alerta** (`pre_validation_alert`), **Revisar versão** (`version_submitted`, substitui a lista de versões do E10-33 para quem aprova; o **Publicar versão** das aprovadas continua pela lista de versões), **Confirmar entrega** (`reprocessing_awaiting_confirmation`) e **Ver execução** (`execution_delivery_stalled`); até 10, com **Ver todos** no sino; o vazio de hoje continua;
+  - **caminho** na barra do conteúdo (casca e incorporado): "Workflows / Campanha de referência — versões / Execuções / 10/12 14:00", cada parte um link, a última sem link, cortada com reticências no meio quando falta largura (estilos §15);
+  - **Ctrl K** (⌘K no Mac), só no casca (no incorporado, só com a prop `commandPalette`, para não brigar com o atalho do sistema hospedeiro): a busca por nome em workflows, estados, datasets e telas do menu, sobre as listas que já existem (as primeiras páginas, filtradas no navegador), com as setas, Enter e Esc; o foco volta para onde estava.
+- **E11-26, módulo e interface pública:** a rota `/executions/:id/records/:resultKey/debug`; as render props (o canvas da depuração e o **Simular** na tela da versão); a prop `commandPalette` no `<FluxoCalculo>` incorporado; o evento `onEvent` `reprocessing_confirmed` (design §3, "eventos").
+- **E11-27, rótulos novos** (estilos §13; a global acrescenta ao `docs/estilos.md`): **Simular**, **Reprocessar**, **Reprocessar selecionados**, **Reprocessar falhas**, **Confirmar entrega**, **Ignorar com justificativa**, **Depurar**, **Ver proposta**, **Selecionar registros**, **Enviar arquivo corrigido**, **Abrir reprocessamento pendente**, **Executar mesmo assim**. Os que já existem: **Cancelar**, **Simular cascata**, **Salvar como teste**, **Baixar CSV**.
+
+**F188 · Tipos da API do épico 11**
+- tipo: contrato
+- dep: B265, F184
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts` e o spec dele; e, pela D47, só para o ajuste mínimo de tipo do contrato novo, os componentes e testes que o `pnpm typecheck` apontar (os mapas exaustivos de `mode`, de status, de status de registro e de `notifications/` com rótulo provisório)
+- Fazer: gerar os tipos do contrato da B265 (`pnpm generate:api`); acrescentar os exemplos do épico 11 ao contrato simulado do e2e. Nada de mascarar no componente com `?? []`.
+  - (D47) o ajuste fora das pastas de tipos é só de tipo: nenhum comportamento novo.
+- Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 10 verde no simulado.
+
+**F189 · Execuções: o diff contra as entregas e a confirmação**
+- dep: F188
+- modelo: opus
+- arquivos: `packages/react/src/executions/diff/` (novo), `packages/react/src/executions/detail/` (só a seção **Diferenças**, a faixa de `awaiting_confirmation` e o `confirmation_expired`), `packages/react/src/executions/index.ts`
+- Fazer (E11-17, E11-19): as consultas (`['executions', id, 'diff']` e `['executions', id, 'diff', 'records', classes]`), o resumo, a lista com o filtro por classe e o cursor, a nota do valor antigo indisponível, a faixa com o prazo, **Confirmar entrega** com o modal e o `409 reprocessing_outdated`, e o expirado.
+- Aceite: testes do resumo do exemplo ("312 mudam · 9.688 iguais"); da lista com a chave `changed` "16,50 → 18,75" e o campo mudado; do filtro por classe (o envio de `class` repetido); do `old_values` `unavailable` ("—" e a nota); do `comparing`; da confirmação (o modal com as contagens, o POST e o painel indo para entregando); do `reprocessing_outdated` com as duas ações; do expirado; dos quatro estados; e da navegação por teclado.
+
+**F190 · Simular sem arquivo no editor e na versão**
+- dep: F189
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/simulation/` (novo), `packages/react/src/executions/index.ts` (só exportar o diálogo), `packages/react/src/editor/layout/` (só o **Simular** na barra), `packages/react/src/workflows/versions/` (só a escolha do **Simular** na tela da versão)
+- Fazer (E11-16): o diálogo com o alvo e os parâmetros, o disparo e a navegação ao painel; o botão na barra do editor (desabilitado com os motivos); a escolha na tela da versão (o diálogo novo ou o `SimulateDialog` do E7, recebidos por render prop do `module/`).
+- Aceite: testes do diálogo do rascunho (o envio `{revision, parameters}` e a navegação) e da versão (`{version, parameters}`); do botão desabilitado com "Salvando…" e com o problema; dos `409` com o texto da API; da escolha na tela da versão; do botão sem `simulations.run` (não aparece); e da navegação por teclado. Os testes da barra do editor e da tela da versão (épico 10) seguem verdes.
+
+**F191 · Reprocessar no painel, na lista de registros e na sobreposição**
+- dep: F189
+- modelo: opus
+- arquivos: `packages/react/src/executions/reprocessing/` (novo), `packages/react/src/executions/detail/` (só o **Reprocessar**, a origem e as derivadas), `packages/react/src/executions/records/` (só a seleção e o **Reprocessar selecionados**), `packages/react/src/executions/trigger/OverlapNote.tsx`, `packages/react/src/executions/trigger/TriggerExecutionDialog.tsx` e `packages/react/src/executions/trigger/messages.ts` (só a sobreposição com **Reprocessar** e **Executar mesmo assim**), `packages/react/src/executions/index.ts`
+- Fazer (E11-18): o diálogo e o disparo; a seleção de registros (até 10.000, com a contagem); a origem ("Reprocessamento de 10/12 14:00", link) e as derivadas no painel; a sobreposição com as duas ações; o `reprocessing_pending` com o link.
+- Aceite: testes do diálogo a partir do painel (o envio `{}` e o `{result_keys}` dos selecionados); da origem em outra versão (a nota); da seleção (o limite de 10.000 desabilita com o motivo); da sobreposição (as duas ações; **Reprocessar** abre o diálogo com a execução mais recente do `overlapping`); do `reprocessing_pending` e do `version_not_published`; do botão sem `executions.reprocess` (não aparece); e da navegação por teclado. Os testes do disparo e da sobreposição (épico 7) seguem verdes.
+
+**F192 · Reprocessar falhas com o Excel corrigido**
+- dep: F188
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/failure-retry/` (novo), `packages/react/src/executions/detail/` (só o **Reprocessar falhas** e os arquivos lidos), `packages/react/src/executions/index.ts`
+- Fazer (E11-20): o diálogo com os arquivos lidos e o envio opcional de cada arquivo corrigido (o multipart com `files[<dataset_id>]`), o disparo e os erros; os arquivos lidos no painel (o SHA-256 cortado, com o inteiro no `title`, e "corrigido").
+- Aceite: testes do diálogo sem arquivo (o envio vazio) e com um arquivo (o multipart com o campo do dataset certo); do arquivo que não é `.xlsx` (recusado na tela, com o motivo); do `no_failed_records`; dos arquivos lidos no painel; e da navegação por teclado.
+
+**F193 · Ignorar com justificativa**
+- dep: F188
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/dismissals/` (novo), `packages/react/src/executions/detail/` (só a ação no grupo de erro, os totais e a seção **Ignorados**), `packages/react/src/executions/records/` (só o status `dismissed` e a ação com a seleção; a seleção em si é da F191), `packages/react/src/executions/index.ts`
+- Fazer (E11-21): o modal com a justificativa e o contador, o envio por grupo e por chaves, o `record_not_failed`, o badge, os totais e a seção **Ignorados** com a lista das dispensas.
+- Aceite: testes da dispensa por grupo (o envio `{error_group, justification}`) e pela seleção (`{result_keys}`); da justificativa curta (desabilitado com o motivo); do `record_not_failed`; do badge e dos totais; da seção **Ignorados**; do botão sem `errors.ignore` (não aparece); e da navegação por teclado.
+
+**F194 · Os tipos do catálogo na gaveta do trace**
+- dep: F188
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/records/RecordTraceDrawer.tsx`, `packages/react/src/executions/records/` (só a formatação pelos tipos), `packages/react/src/editor/values/variableTypes.ts` e `packages/react/src/editor/values/format.ts` (só aceitar os tipos vindos de fora, sem mudar o uso no editor)
+- Fazer (E11-23): ler os `variable_types` da definição e formatar cada valor da gaveta por eles; sem eles, o comportamento de hoje.
+- Aceite: testes da gaveta com `valor_item` "300,00", `quantidade` "2", uma data "10/02/2026" e um booleano "verdadeiro"; de um campo de Múltiplo; da execução antiga (sem tipos, como hoje); e os testes da gaveta dos épicos 6 a 9 seguem verdes.
+
+**F195 · A tela Depurar**
+- dep: F194, F193
+- modelo: opus
+- arquivos: `packages/react/src/executions/debug/` (novo), `packages/react/src/executions/records/` (só o **Depurar** na linha e na gaveta), `packages/react/src/executions/detail/` (só o "Depurar o primeiro" no grupo de erro), `packages/react/src/executions/index.ts`, `packages/react/src/editor/canvas/run-values/` (só o modo leitura com os valores vindos de fora, exportado pelo `editor/index.ts`), `packages/react/src/editor/index.ts`
+- Fazer (E11-22): a tela, com o topo, o canvas por render prop (o tipo da prop no `executions`, a implementação no `editor`), o painel do bloco, a navegação no grupo, o trace `minimal` e **Salvar como teste**.
+- Aceite: testes da tela com o registro do exemplo que falhou (o bloco que falhou selecionado, o erro, as entradas formatadas pelos tipos); da troca de bloco pelo canvas; de **Anterior** e **Próximo** no grupo (e pelas setas); do trace `minimal`; de **Salvar como teste** (com e sem `test_cases.edit`); do **Depurar** sem `traces.view` (não aparece); dos quatro estados; e da navegação por teclado. Os testes do `run-values` do editor (épicos 5 e 9) seguem verdes.
+
+**F196 · Reprocessamento com Estado: o aviso e a proposta de ajuste**
+- dep: F191
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/diff/` (só a nota do Estado), `packages/react/src/executions/detail/StateSection.tsx` (só a proposta e as chaves mudadas), `packages/react/src/states/detail/` (só abrir a simulação de cascata pelo `?cascade=` e a chave pelo endereço)
+- Fazer (E11-24): a nota antes da confirmação; a proposta com **Ver proposta**, o "Simulando a cascata…" e a cascata `failed`; as chaves mudadas com **Simular cascata** por chave; a tela do estado abrindo a cascata e a chave pelo endereço.
+- Aceite: testes da nota no diff com `state_notice`; da proposta do estado global ("Proposta de ajuste: 412,30" e o link com o id da cascata); da cascata rodando e da `failed`; das 3 chaves mudadas com os links; da tela do estado aberta com `?cascade=` (a simulação aberta) e com a chave; e os testes da seção Estado do painel (épico 9) seguem verdes.
+
+**F197 · Sino completo, Precisa de você, caminho e Ctrl K**
+- dep: F188
+- modelo: opus
+- arquivos: `packages/react/src/notifications/`, `packages/react/src/home/`, `packages/react/src/module/shell/` (o caminho e a busca), `packages/react/src/module/embedded/` (só o caminho e a prop `commandPalette`)
+- Fazer (E11-25): os tipos novos no sino; a consulta `['notifications', 'needs-action']` e o "Precisa de você" com as ações por tipo; o caminho na barra do conteúdo (a partir da rota e dos nomes já carregados); a busca **Ctrl K** com as listas que já existem.
+- Aceite: testes dos dois tipos novos no sino (o texto e o destino); do "Precisa de você" com um item de cada tipo e a ação certa, do limite de 10 com **Ver todos** e do vazio; do caminho numa execução (os links e o corte no meio em tela estreita); do **Ctrl K** (abre, filtra "camp", Enter abre o workflow, Esc fecha e devolve o foco) e do ⌘K; do incorporado sem a prop (o atalho não abre); e os testes do sino e do Início (épicos 7 e 10) seguem verdes.
+
+**F198 · Integração do épico 11: rotas, interface pública, simulado e glossário**
+- dep: F189, F190, F191, F192, F193, F194, F195, F196, F197
+- modelo: sonnet
+- arquivos: `packages/react/src/module/` (menos `shell/` e `embedded/`, que são da F197), `packages/react/src/index.ts` (só a prop `commandPalette`, se precisar), `e2e/support/` (a API simulada responde a simulação sem arquivo, o reprocessamento, o diff, a confirmação, o reprocessar falhas com o upload, as dispensas, o reprocessamento com Estado com a cascata, a definição com os tipos e o `needs_action`, com os exemplos do contrato), `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`, e `e2e/visual/__screenshots__/` só para as telas que mudam pelo épico (o relatório lista as telas)
+- Fazer (E11-26): a rota da depuração; as render props (o canvas da depuração e o **Simular** na tela da versão); o evento `reprocessing_confirmed`; a API simulada; os nomes novos no glossário (reprocessamento, execução de origem, diff contra as entregas, aguardando confirmação, confirmar entrega, reprocessar falhas, arquivo corrigido, ignorado com justificativa, depurar, precisa de ação, busca), com um changeset `minor`.
+- Aceite: um teste de ponta a ponta no módulo simulado: publicar a v2, **Reprocessar** a execução da v1 pelo painel, ver o diff, **Confirmar entrega** e baixar o CSV; **Depurar** um registro com erro; `pnpm build` verde; o Auditor vê o diff, as dispensas e a depuração só para leitura.
+
+**F199 · Testes ponta a ponta do épico 11**
+- dep: F198
+- modelo: opus
+- arquivos: `e2e/epic-11/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- Fazer: **todos** os fluxos do épico 11 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
+  - **Simular** o rascunho pela barra do editor e uma versão pela tela da versão, com o diff e nada entregue;
+  - **Reprocessar** uma execução da v1 com a v2 pelo painel, o diff com as chaves da regra 4, o pendente, **Confirmar entrega** e o CSV com as revisões;
+  - **Reprocessar** pela nota de sobreposição do **Executar lote**; **Reprocessar selecionados**;
+  - o `reprocessing_outdated` e o expirado;
+  - **Reprocessar falhas** com o arquivo corrigido; **Ignorar com justificativa** por grupo e pela seleção;
+  - **Depurar** um registro com erro (o canvas, o bloco que falhou, **Anterior**/**Próximo**, **Salvar como teste**) e o trace mínimo;
+  - os tipos na gaveta do trace;
+  - o reprocessamento com Estado: a nota, a proposta e **Ver proposta** até o ajuste;
+  - o sino, o "Precisa de você" com **Confirmar entrega**, o caminho e o **Ctrl K**;
+  - papéis: o Operador reprocessa, confirma, reprocessa falhas e ignora; o Configurador e o Aprovador simulam e não reprocessam; o Auditor só lê;
+  - as telas do épico 11 (o diff com a faixa de confirmação, o diálogo **Reprocessar**, o **Reprocessar falhas** com o arquivo, o modal da justificativa, a **Depurar**, o "Precisa de você", o **Ctrl K**) no `pnpm e2e:visual`, nos dois temas e nas faixas de largura do estilos §15.
+  - **No modo real:**
+    - o `FLUXO_BACKEND_DIR` dá o `tests/fixtures/reference_campaign/fatores.xlsx` (o arquivo corrigido) e o `expected_reprocessing.csv`;
+    - o reprocessamento acontece em cópias do workflow "— versões" criadas pelo teste (com a v1 publicada e a v2 publicada pelo helper), e o reprocessamento com Estado numa cópia do orçamento com um estado novo, como no épico 9;
+    - o "— falhas" do `prepare-local` é usado por cópia, para não mudar o dele.
+- Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 10 verdes. O modo real é exercitado no teste de integração do CK11.
+
+**F200 · Manutenção: acabamentos agrupados do épico 11 (achados médios e baixos)**
+- dep: F198
+- modelo: sonnet
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F188 a F199, um item por achado, com a tarefa de origem entre parênteses.
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+
+**F201 · Portão do épico 11**
+- tipo: portao
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200
+- modelo: sonnet
+- Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
