@@ -329,6 +329,13 @@ const EXAMPLES_BASE = {
     detail: 'O banco recusou a conexão.',
     code: 'connection_failed'
   },
+  FunctionUnavailable: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'O banco do cliente não tem uma função que a leitura precisa (Postgres 16 ou mais).',
+    code: 'function_unavailable'
+  },
   HostNotFound: {
     type: 'about:blank',
     title: 'Falha na conexão',
