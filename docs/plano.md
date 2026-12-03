@@ -2651,7 +2651,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Aceite: testes do diálogo sem arquivo (o envio vazio) e com um arquivo (o multipart com o campo do dataset certo); do arquivo que não é `.xlsx` (recusado na tela, com o motivo); do `no_failed_records`; dos arquivos lidos no painel; e da navegação por teclado.
 
 **F193 · Ignorar com justificativa**
-- dep: F188
+- dep: F191
 - modelo: sonnet
 - arquivos: `packages/react/src/executions/dismissals/` (novo), `packages/react/src/executions/detail/` (só a ação no grupo de erro, os totais e a seção **Ignorados**), `packages/react/src/executions/records/` (só o status `dismissed` e a ação com a seleção; a seleção em si é da F191), `packages/react/src/executions/index.ts`
 - Fazer (E11-21): o modal com a justificativa e o contador, o envio por grupo e por chaves, o `record_not_failed`, o badge, os totais e a seção **Ignorados** com a lista das dispensas.
