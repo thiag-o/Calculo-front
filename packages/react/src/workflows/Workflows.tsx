@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { WorkflowList } from './list';
 import { useSession } from '../session';
+import { WorkflowDescription } from './description';
 import { EXECUTIONS_VIEW_PERMISSION, WorkflowExecutions, WorkflowOverview } from './overview';
 
 /** Where the Workflows screen is: the list, a workflow Overview, its executions or its editor. */
@@ -8,6 +9,7 @@ export type WorkflowsLocation =
   | { view: 'list' }
   | { view: 'overview'; id: string }
   | { view: 'executions'; id: string; tab?: 'executions' | 'schedules' }
+  | { view: 'description'; id: string }
   | { view: 'editor'; id: string };
 
 /** What `renderEditor` receives: the workflow to edit and the two ways out of the editor. */
@@ -66,6 +68,10 @@ export function Workflows({ location, onLocationChange, renderEditor, renderUnsa
         onTabChange={(tab) => onLocationChange({ view: 'executions', id, tab })}
       />
     );
+  }
+
+  if (location.view === 'description') {
+    return <WorkflowDescription workflowId={location.id} onBack={() => onLocationChange({ view: 'overview', id: location.id })} />;
   }
 
   if (location.view === 'editor') {

@@ -1,0 +1,155 @@
+/*
+ * Workflows › Description and text diff (estilos.md §3, §7.4, §14). Only fc- classes and --fc-* variables; no global
+ * reset and no full-window measurement (ADR 0002).
+ */
+
+.fc-description-screen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-24);
+  min-width: 0;
+}
+
+.fc-description-back {
+  align-self: flex-start;
+  margin-bottom: calc(-1 * var(--fc-space-8));
+}
+
+.fc-description-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+}
+
+.fc-description-title,
+.fc-description-workflow {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-description-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-16);
+}
+
+.fc-description-selector {
+  flex: 0 1 320px;
+  min-width: 200px;
+}
+
+.fc-description-download {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-description-loading,
+.fc-diff-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}
+
+/* The description: the objective in 16px on top, then the sections as heading-16 titles. */
+.fc-description {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-24);
+  min-width: 0;
+}
+
+.fc-description-objective {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.fc-description-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-description-section-title {
+  margin: 0;
+}
+
+.fc-description-items,
+.fc-description-lines,
+.fc-description-children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-description-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+/* The lines and the blocks inside a group are indented under the title of their item. */
+.fc-description-lines,
+.fc-description-children {
+  padding-left: var(--fc-space-16);
+}
+
+.fc-description-line,
+.fc-description-item-title {
+  overflow-wrap: anywhere;
+}
+
+.fc-description-code {
+  padding: 0 var(--fc-space-4);
+  border-radius: var(--fc-radius-6);
+  background: var(--fc-hover);
+}
+
+/* The text diff: sentences grouped by section, with the kind in a badge on the left. */
+.fc-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-diff-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-diff-section-title,
+.fc-diff-empty {
+  margin: 0;
+}
+
+.fc-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-diff-change {
+  display: flex;
+  align-items: baseline;
+  gap: var(--fc-space-12);
+  overflow-wrap: anywhere;
+}
+
+.fc-diff-kind {
+  flex: none;
+}

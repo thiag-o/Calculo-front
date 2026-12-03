@@ -25,6 +25,10 @@ export type { WorkflowListProps, NewWorkflowDialogProps } from './list';
 export { WorkflowOverview, EXECUTIONS_VIEW_PERMISSION } from './overview';
 export type { WorkflowOverviewProps } from './overview';
 
+// The Description (`/workflows/:id/description`) and the text diff, which the version screen also uses.
+export { WorkflowDescription, WorkflowDiff, DiffList } from './description';
+export type { WorkflowDescriptionProps, WorkflowDiffProps, DescriptionDiff, DiffChange, DescriptionTarget } from './description';
+
 // The whole screen: list, Overview and editor, bound to the module routes. The module hands the editor in (see Workflows.tsx).
 export { Workflows } from './Workflows';
 export type { WorkflowsProps, WorkflowsLocation, WorkflowsEditorProps, WorkflowsUnsavedNoticeProps } from './Workflows';
