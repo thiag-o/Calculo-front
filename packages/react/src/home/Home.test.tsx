@@ -51,6 +51,8 @@ function workflow(name: string, id: string, problems = 0, blocks = 3): Schemas['
     updated_at: when,
     updated_by: ANA,
     draft: { revision: 2, updated_at: when, updated_by: ANA, node_count: blocks, problem_count: problems },
+    published_version: null,
+    open_version: null,
   };
 }
 

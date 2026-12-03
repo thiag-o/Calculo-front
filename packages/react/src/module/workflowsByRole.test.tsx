@@ -43,10 +43,12 @@ const summary = (id: string, name: string, nodes: number): Schemas['WorkflowSumm
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,
   draft: { revision: 3, updated_at: '2026-11-18T14:05:00Z', updated_by: BRUNO, node_count: nodes, problem_count: 0 },
+  published_version: null,
+  open_version: null,
 });
 const SCORING = summary('3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f', 'Pontuação de exemplo', 3);
 const BONUS = summary('0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b', 'Bônus de metas', 1);
-const WORKFLOW: Schemas['Workflow'] = { ...SCORING, created_at: '2026-11-18T13:40:00Z', created_by: BRUNO };
+const WORKFLOW: Schemas['Workflow'] = { ...SCORING, created_at: '2026-11-18T13:40:00Z', created_by: BRUNO, test_case_count: 0 };
 
 const OPERATOR_PERMISSIONS = ['workflows.view', 'executions.view'];
 const APPROVER_PERMISSIONS = ['workflows.view', 'versions.approve', 'simulations.run', 'executions.view'];

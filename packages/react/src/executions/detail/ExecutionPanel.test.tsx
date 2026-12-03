@@ -77,6 +77,7 @@ const TRACE: Schemas['UnitRunTrace'] = {
 /** The definition the execution ran, frozen: it names the block of the trace. */
 const FROZEN: Schemas['ExecutionDefinition'] = {
   draft_revision: 5,
+  workflow_version: null,
   definition: {
     schema_version: 3,
     kind: 'batch',

@@ -329,11 +329,13 @@ export class WorkflowSimulation {
         node_count: draft.definition.root.nodes.length,
         problem_count: draft.analysis.problems.length,
       },
+      published_version: null,
+      open_version: null,
     };
   }
 
   private workflowBody(workflow: StoredWorkflow): Workflow {
-    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy };
+    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy, test_case_count: 0 };
   }
 
   private draftBody(workflow: StoredWorkflow): Draft {

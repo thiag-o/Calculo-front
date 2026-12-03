@@ -131,9 +131,7 @@ test('o Auditor vê os arquivos, a comparação, os agendamentos e o sino, sem m
   finishRun(epic7);
   await expectStatus(admin, epic7, executionPanel(admin, name), 'Com erros');
   const id = await workflowId(admin, apiOrigin, name);
-  const draft = await callApi(admin, apiOrigin, 'GET', `/v1/workflows/${id}/draft`);
   const created = await callApi(admin, apiOrigin, 'POST', `/v1/workflows/${id}/schedules`, {
-    revision: (draft.body as Schemas['Draft']).revision,
     name: schedule,
     enabled: true,
     recurrence: { kind: 'daily', time: farTime() },

@@ -67,6 +67,9 @@ export const WORKFLOW: Schemas['Workflow'] = {
   draft: { revision: 3, updated_at: '2026-11-18T14:05:00Z', updated_by: BRUNO, node_count: 2, problem_count: 0 },
   created_at: '2026-11-18T13:40:00Z',
   created_by: BRUNO,
+  published_version: { number: 1, message: 'Primeira versão', published_at: '2026-11-18T15:00:00Z', published_by: BRUNO },
+  open_version: null,
+  test_case_count: 0,
 };
 
 /** The draft of the contract example `Draft`, shortened: two inputs, two Calculations and the output. */

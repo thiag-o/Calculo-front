@@ -45,8 +45,7 @@ test('o Auditor vê o bloco, as Fontes e o trace do Múltiplo só para leitura',
   test.setTimeout(epic8.mode === 'real' ? 300_000 : 90_000);
   const name = `Campanha histórico Auditor e2e ${suffix()}`;
   const { admin, apiOrigin, id } = await adminCopy(epic8, name);
-  const draft = (await callApi(admin, apiOrigin, 'GET', `/v1/workflows/${id}/draft`)).body as Schemas['Draft'];
-  const body: Schemas['NewExecution'] = { revision: draft.revision, parameters: { periodo: { start: DATA_MONTH.start, end: DATA_MONTH.end } }, confirm_overlap: false };
+  const body: Schemas['NewExecution'] = { version: 1, parameters: { periodo: { start: DATA_MONTH.start, end: DATA_MONTH.end } }, confirm_overlap: false };
   const triggered = await callApi(admin, apiOrigin, 'POST', `/v1/workflows/${id}/executions`, body);
   expect(triggered.status, `o Admin dispara o lote (${String(triggered.code)})`).toBe(202);
   const execution = triggered.body as Schemas['Execution'];

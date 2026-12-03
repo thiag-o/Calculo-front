@@ -227,7 +227,7 @@ function ScheduleForm({
     setApiFieldErrors(null);
     if (localNameError || !recurrenceReading.ok || !parametersReading.ok) return;
     onSubmit(
-      { revision, name: trimmed, enabled, recurrence: recurrenceReading.recurrence, parameters: parametersReading.parameters },
+      { name: trimmed, enabled, recurrence: recurrenceReading.recurrence, parameters: parametersReading.parameters },
       {
         onSuccess: (saved, _variables, mark) => {
           // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).

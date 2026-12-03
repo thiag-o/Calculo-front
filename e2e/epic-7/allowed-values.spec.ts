@@ -74,10 +74,8 @@ test('um parâmetro com os valores permitidos pela consulta às UFs das lojas: o
 
   await test.step('um valor fora das UFs é recusado: 422 invalid_parameter, sem ecoar o valor', async () => {
     const id = await workflowId(page, apiOrigin, name);
-    const draft = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${id}/draft`);
-    const revision = (draft.body as Schemas['Draft']).revision;
     const refused = await callApi(page, apiOrigin, 'POST', `/v1/workflows/${id}/executions`, {
-      revision,
+      version: 1,
       parameters: { periodo: dataMonthDays(1, 5), [STATE_PARAMETER]: 'MG' },
       confirm_overlap: false,
     } satisfies Schemas['NewExecution']);

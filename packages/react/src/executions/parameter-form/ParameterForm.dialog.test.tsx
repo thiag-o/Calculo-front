@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WORKFLOW_ID, json, parameter, renderScreen, savedDraft, simulateApi } from '../api/executions.test-support';
+import { WORKFLOW_ID, json, parameter, publishedWorkflow, renderScreen, savedDraft, simulateApi } from '../api/executions.test-support';
 import { TriggerExecutionDialog } from '../trigger';
 import { QUERY } from './parameter-form.test-support';
 
@@ -15,6 +15,7 @@ afterEach(() => {
 describe('ParameterForm dentro do diálogo Executar lote', () => {
   it('Esc com a lista aberta fecha só a lista; o segundo Esc fecha o diálogo', async () => {
     const api = simulateApi();
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json(publishedWorkflow()));
     api.respond(DRAFT, json(savedDraft(5, [parameter('regiao', 'text', { allowed_values: QUERY }), parameter('meta', 'text')])));
     api.respond(ALLOWED, json({ values: REGIONS, truncated: false }));
     const onClose = vi.fn();

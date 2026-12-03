@@ -24,3 +24,22 @@ export function useSavedDraft(workflowId: string) {
     staleTime: 0,
   });
 }
+
+/** The workflow, read for its published version (generated from the contract). */
+export type TriggerWorkflow = Schemas['Workflow'];
+
+/** Under `['executions', 'published-version', workflowId]`, apart from `['workflows', id]` (ADR 0062): read again at every opening. */
+export function publishedVersionKey(workflowId: string) {
+  return [...EXECUTIONS_KEY, 'published-version', workflowId] as const;
+}
+
+/** The workflow (`GET /v1/workflows/{id}`): its `published_version` is the version the batch runs (E10-12). */
+export function useWorkflowForTrigger(workflowId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: publishedVersionKey(workflowId),
+    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}', { params: { path: { id: workflowId } }, signal })),
+    gcTime: 0,
+    staleTime: 0,
+  });
+}

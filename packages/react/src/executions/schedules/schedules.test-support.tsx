@@ -33,6 +33,7 @@ export function schedule(partial: Partial<Schedule> = {}): Schedule {
     parameters: { periodo: { kind: 'relative', value: 'previous_month' } },
     draft_revision: 42,
     current_draft_revision: 42,
+    workflow_version: 1,
     next_run_at: '2026-12-01T05:00:00Z',
     last_run: null,
     created_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },

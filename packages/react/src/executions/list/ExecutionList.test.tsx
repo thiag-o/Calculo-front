@@ -12,6 +12,7 @@ import {
   json,
   page,
   problem,
+  publishedWorkflow,
   renderScreen,
   savedDraft,
   simulateApi,
@@ -425,6 +426,7 @@ describe('Execuções do workflow: Executar lote', () => {
     const onOpenExecution = vi.fn();
     const created = execution({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c06' });
     api.respond(LIST, page([completed()]));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json(publishedWorkflow()));
     api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(savedDraft(5)));
     api.respond(`POST /v1/workflows/${WORKFLOW_ID}/executions`, json(created, 202));
     const { user } = renderScreen(<ExecutionList workflowId={WORKFLOW_ID} onOpenExecution={onOpenExecution} />);
@@ -643,6 +645,7 @@ describe('Execuções: nota de sobreposição do "Executar lote"', () => {
       schedule: null,
     };
     api.respond(LIST, page([]));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json(publishedWorkflow()));
     api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(savedDraft(5)));
     api.respond(`POST /v1/workflows/${WORKFLOW_ID}/executions`, problem(409, 'scope_already_delivered', { overlapping: [overlap] }));
     const { user } = renderScreen(<ExecutionList workflowId={WORKFLOW_ID} onOpenExecution={onOpenExecution} />);

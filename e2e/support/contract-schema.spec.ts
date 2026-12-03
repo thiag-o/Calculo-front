@@ -25,6 +25,19 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     expect(contract.violations('POST', UNIT_RUNS, 404, 'application/problem+json', EXAMPLES.NotFound)).toEqual([]);
   });
 
+  test('os exemplos do épico 10 (workflow com versões, versões, testes e auditoria) passam; sem as versões, o workflow é recusado', () => {
+    const workflows = '/v1/workflows';
+    const workflow = `${workflows}/7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c99`;
+    expect(contract.violations('GET', workflows, 200, JSON_TYPE, EXAMPLES.WorkflowList)).toEqual([]);
+    expect(contract.violations('GET', workflow, 200, JSON_TYPE, EXAMPLES.Workflow)).toEqual([]);
+    expect(contract.violations('GET', `${workflow}/versions`, 200, JSON_TYPE, EXAMPLES.WorkflowVersionList)).toEqual([]);
+    expect(contract.violations('GET', `${workflow}/test-cases`, 200, JSON_TYPE, EXAMPLES.TestCaseList)).toEqual([]);
+    expect(contract.violations('GET', '/v1/audit/configuration-events', 200, JSON_TYPE, EXAMPLES.ConfigurationEventList)).toEqual([]);
+    const withoutVersions = clone(EXAMPLES.Workflow) as Record<string, unknown>;
+    delete withoutVersions.published_version;
+    expect(contract.violations('GET', workflow, 200, JSON_TYPE, withoutVersions)).not.toEqual([]);
+  });
+
   test('a chave da linha vazia ({}) no lugar de null é recusada', () => {
     const trace = clone(EXAMPLES.UnitRunTrace) as { inputs: { origin: { row_key: unknown } | null }[] };
     trace.inputs[0]!.origin!.row_key = {};
@@ -100,7 +113,7 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
   });
 
   test('outras rotas não são conferidas', () => {
-    expect(contract.covers('GET', '/v1/workflows')).toBe(false);
-    expect(contract.violations('GET', '/v1/workflows', 200, JSON_TYPE, {})).toBeNull();
+    expect(contract.covers('GET', '/v1/connections')).toBe(false);
+    expect(contract.violations('GET', '/v1/connections', 200, JSON_TYPE, {})).toBeNull();
   });
 });

@@ -279,11 +279,14 @@ export class HistorySimulation {
         node_count: count(draft.definition.root.nodes),
         problem_count: draft.analysis.problems.length,
       },
+      // Every workflow seeded here has its v1 published (epic 10).
+      published_version: { number: 1, message: 'Primeira versão', published_at: iso(workflow.createdAt), published_by: PREPARE_LOCAL },
+      open_version: null,
     };
   }
 
   private workflowBody(workflow: StoredWorkflow): Schemas['Workflow'] {
-    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: PREPARE_LOCAL };
+    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: PREPARE_LOCAL, test_case_count: 0 };
   }
 
   private draftBody(workflow: StoredWorkflow): Schemas['Draft'] {

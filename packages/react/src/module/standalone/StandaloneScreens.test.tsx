@@ -274,6 +274,14 @@ describe('Executions avulso e Workflows com execuções', () => {
     draft: { revision: 3, updated_at: '2026-11-18T14:05:00Z', updated_by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' }, node_count: 3, problem_count: 0 },
     created_at: '2026-11-18T13:40:00Z',
     created_by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },
+    published_version: {
+      number: 1,
+      message: 'Primeira versão',
+      published_at: '2026-11-18T15:00:00Z',
+      published_by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },
+    },
+    open_version: null,
+    test_case_count: 0,
   };
 
   it('<Executions> mostra a lista sem tocar a URL do hospedeiro', async () => {

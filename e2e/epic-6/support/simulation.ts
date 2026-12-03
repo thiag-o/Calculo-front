@@ -61,6 +61,8 @@ interface StoredWorkflow {
   updatedAt: number;
   updatedBy: UserRef;
   draft: { revision: number; definition: Definition; analysis: Analysis; updatedAt: number; updatedBy: UserRef };
+  /** The published version (epic 10): the seeded workflows have the v1; one created on the screen has none. */
+  published: Schemas['PublishedVersion'] | null;
 }
 
 interface StoredExecution {
@@ -174,6 +176,7 @@ export class Epic6Simulation {
         updatedAt: created,
         updatedBy: PREPARE_LOCAL,
         draft: { revision: 1, definition, analysis: analyzeDefinition(definition), updatedAt: created, updatedBy: PREPARE_LOCAL },
+        published: { number: 1, message: 'Primeira versão', published_at: iso(created), published_by: PREPARE_LOCAL },
       });
     };
     seed(CAMPAIGN_WORKFLOW, 'Pontos por item de nota fiscal: a campanha de referência dos épicos 5 a 9.', CAMPAIGN_DEFINITION_6, true);
@@ -319,7 +322,7 @@ export class Epic6Simulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, caller, (e) => json(200, e.body));
       case 'GET /v1/executions/{id}/definition':
-        return denied('traces.view') ?? this.withExecution(id, caller, (e) => json(200, { draft_revision: e.body.draft_revision, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
+        return denied('traces.view') ?? this.withExecution(id, caller, (e) => json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
       case 'POST /v1/executions/{id}/cancel':
         return denied('executions.trigger') ?? this.withExecution(id, caller, (e) => this.cancel(e));
       case 'GET /v1/executions/{id}/output':
@@ -371,6 +374,7 @@ export class Epic6Simulation {
       updatedAt: now,
       updatedBy: caller.user,
       draft: { revision: 1, definition, analysis: analyzeDefinition(definition), updatedAt: now, updatedBy: caller.user },
+      published: null,
     };
     this.workflows.push(workflow);
     return json(201, this.workflowBody(workflow));
@@ -386,6 +390,11 @@ export class Epic6Simulation {
     workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: analyzeDefinition(saved), updatedAt: now, updatedBy: caller.user };
     workflow.updatedAt = now;
     workflow.updatedBy = caller.user;
+    // Shortcut until the epic 10 simulation (F181 gives it the versions flow): the first clean draft saved on a workflow
+    // created on the way (the copies of the specs) is its published v1, so the batch can run it.
+    if (!workflow.published && workflow.draft.analysis.problems.length === 0) {
+      workflow.published = { number: 1, message: 'Primeira versão', published_at: iso(now), published_by: caller.user };
+    }
     return json(200, this.draftBody(workflow));
   }
 
@@ -449,11 +458,13 @@ export class Epic6Simulation {
         node_count: count(draft.definition.root.nodes),
         problem_count: draft.analysis.problems.length,
       },
+      published_version: workflow.published,
+      open_version: null,
     };
   }
 
   private workflowBody(workflow: StoredWorkflow): Schemas['Workflow'] {
-    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy };
+    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy, test_case_count: 0 };
   }
 
   private draftBody(workflow: StoredWorkflow): Schemas['Draft'] {
@@ -472,13 +483,17 @@ export class Epic6Simulation {
 
   private trigger(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
-    const revision = body?.revision;
-    if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) {
-      return problem({ ...ERRORS.InvalidData, fields: { revision: 'Informe a revisão do rascunho salvo.' } });
+    // Epic 10 (E10-16): the batch runs the published version; the old `revision` is refused.
+    if (body && 'revision' in body) return problem({ ...ERRORS.InvalidData, fields: { revision: 'Este campo não é aceito.' } });
+    const version = body?.version;
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+      return problem({ ...ERRORS.InvalidData, fields: { version: 'Informe o número da versão publicada.' } });
     }
+    if (!workflow.published) return problem(ERRORS.NoPublishedVersion);
+    if (version !== workflow.published.number) return problem({ ...ERRORS.PublishedVersionChanged, current_version: workflow.published.number });
+    // The simulation of the epics 6 to 9 runs the saved draft as the published version (the frozen copy comes with the
+    // epic 10 simulation).
     const { draft } = workflow;
-    if (revision !== draft.revision) return problem({ ...ERRORS.DraftConflict, current_revision: draft.revision });
-    if (draft.analysis.problems.length > 0) return problem({ ...ERRORS.ExecutionDraftHasProblems, problems: draft.analysis.problems });
     if (!draft.definition.root.batch_source) return problem(ERRORS.ExecutionNoBatchSource);
     const now = new Date(this.now());
     const resolved = resolveParameters(draft.definition.parameters ?? [], body?.parameters, now);
@@ -498,7 +513,7 @@ export class Epic6Simulation {
         workflow_id: workflow.id,
         workflow_name: workflow.name,
         draft_revision: draft.revision,
-        workflow_version: null,
+        workflow_version: version,
         status: 'pending',
         abort_reason: null,
         cancel_requested_at: null,
@@ -739,7 +754,7 @@ export class Epic6Simulation {
         record.resultKey ?? '',
         String(revision),
         body.id,
-        '',
+        String(body.workflow_version ?? ''),
         record.status,
         ...keys.map((name) => record.recordKey[name] ?? ''),
         ...fields.map((name) => csvValue(record.trace?.outputs[name] ?? null)),

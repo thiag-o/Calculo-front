@@ -105,7 +105,7 @@ function simulate(type: Schemas['DataType'], scale: number | null, stored: Schem
   simulateApi({
     'GET /v1/session': json(sessionWith(AUDITOR)),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(EXECUTION),
-    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 1, definition: definition(type, scale) } satisfies Schemas['ExecutionDefinition']),
+    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 1, workflow_version: null, definition: definition(type, scale) } satisfies Schemas['ExecutionDefinition']),
     [`GET /v1/executions/${EXECUTION_ID}/records`]: json({
       items: [{ result_key: RESULT_KEY, record_key: stored.record_key, status: 'ok', error_node_id: null, error_code: null }],
       next_cursor: null,

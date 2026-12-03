@@ -190,7 +190,6 @@ describe('Agendamentos: lista', () => {
 
       await waitFor(() => expect(screen.getByRole('switch', { name: 'Fechamento mensal ativo' })).not.toBeChecked());
       expect(await bodyOf(api.callsTo(update(item.id))[0]!)).toEqual({
-        revision: 42,
         name: 'Fechamento mensal',
         enabled: false,
         recurrence: { kind: 'monthly', time: '02:00', day: 1 },
@@ -200,7 +199,7 @@ describe('Agendamentos: lista', () => {
       api.respond(update(item.id), json(item));
       await user.click(screen.getByRole('switch', { name: 'Fechamento mensal ativo' }));
       await waitFor(() => expect(screen.getByRole('switch', { name: 'Fechamento mensal ativo' })).toBeChecked());
-      expect(await bodyOf(api.callsTo(update(item.id))[1]!)).toMatchObject({ enabled: true, revision: 42 });
+      expect(await bodyOf(api.callsTo(update(item.id))[1]!)).toMatchObject({ enabled: true });
     });
 
     it('um erro ao mudar fica numa nota acima da lista, e o switch continua como estava', async () => {

@@ -152,10 +152,9 @@ export function useDeleteSchedule() {
   });
 }
 
-/** The body that keeps a schedule as it is (the frozen revision included), with the changes given. */
+/** The body that keeps a schedule as it is, with the changes given. */
 export function scheduleBody(schedule: Schedule, changes: Partial<ScheduleData> = {}): ScheduleData {
   return {
-    revision: schedule.draft_revision,
     name: schedule.name,
     enabled: schedule.enabled,
     recurrence: schedule.recurrence,

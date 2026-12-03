@@ -33,6 +33,9 @@ const WORKFLOW: Workflow = {
   updated_at: '2026-11-20T10:00:00Z',
   updated_by: USER,
   draft: { revision: 1, updated_at: '2026-11-20T10:00:00Z', updated_by: USER, node_count: 0, problem_count: 0 },
+  published_version: null,
+  open_version: null,
+  test_case_count: 0,
 };
 const NEW_WORKFLOW: NewWorkflow = { name: 'Campanha de vendas' };
 const UPDATE: WorkflowUpdate = { name: 'Campanha de vendas 2', objective: null };

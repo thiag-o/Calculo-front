@@ -612,6 +612,7 @@ describe('Painel da execução (épico 7): Fontes', () => {
     api.respond(GET, json(finished({ source_counts: COUNTS })));
     const definition: Schemas['ExecutionDefinition'] = {
       draft_revision: 5,
+      workflow_version: null,
       definition: {
         schema_version: 4,
         kind: 'batch',

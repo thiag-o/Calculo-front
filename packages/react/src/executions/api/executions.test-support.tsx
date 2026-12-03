@@ -48,6 +48,25 @@ export function session(permissions: readonly string[]): Schemas['Session'] {
 }
 
 export const WORKFLOW_ID = '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70';
+
+/** The workflow with the version 1 published (contract example `Workflow`): the batch runs that version. */
+export function publishedWorkflow(): Schemas['Workflow'] {
+  const person = { id: 'b1b2c3d4-0000-4000-8000-000000000002', name: 'Maria Souza' };
+  return {
+    id: WORKFLOW_ID,
+    name: 'Pontuação de exemplo',
+    objective: null,
+    kind: 'batch',
+    updated_at: '2026-11-18T14:05:00Z',
+    updated_by: person,
+    draft: { revision: 5, updated_at: '2026-11-18T14:05:00Z', updated_by: person, node_count: 3, problem_count: 0 },
+    created_at: '2026-11-18T13:40:00Z',
+    created_by: person,
+    published_version: { number: 1, message: 'Primeira versão', published_at: '2026-11-18T15:00:00Z', published_by: person },
+    open_version: null,
+    test_case_count: 0,
+  };
+}
 export const OTHER_WORKFLOW_ID = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
 const ANA = { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' };
 

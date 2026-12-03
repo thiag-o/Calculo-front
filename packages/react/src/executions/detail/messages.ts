@@ -16,6 +16,7 @@ export const ABORT_GUIDANCE: Readonly<Record<Schemas['AbortReason'], string>> = 
   excel_file_unreadable: 'Envie o arquivo Excel de novo no catálogo e execute o lote de novo.',
   duplicate_record_key: 'Corrija a origem ou a chave do registro no workflow e execute o lote de novo.',
   state_initial_value: 'Confira o valor inicial do estado (a consulta ao dataset ou o valor fixo) e execute o lote de novo. O estado não mudou.',
+  catalog_changed: 'Publique uma versão nova do workflow, com o catálogo de hoje, e execute o lote de novo.',
   internal_error: 'Execute o lote de novo. Se voltar a acontecer, avise o suporte com o id desta execução.',
 };
 

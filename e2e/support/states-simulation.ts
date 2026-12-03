@@ -289,7 +289,7 @@ export class StatesSimulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, (e) => json(200, e));
       case 'GET /v1/executions/{id}/definition':
-        return denied('traces.view') ?? this.withExecution(id, (e) => json(200, { draft_revision: e.draft_revision, definition: this.definitionOf(e) } satisfies Schemas['ExecutionDefinition']));
+        return denied('traces.view') ?? this.withExecution(id, (e) => json(200, { draft_revision: e.draft_revision, workflow_version: e.workflow_version, definition: this.definitionOf(e) } satisfies Schemas['ExecutionDefinition']));
       case 'GET /v1/executions/{id}/records':
         return denied('traces.view') ?? this.withExecution(id, () => json(200, recordList()));
       case 'GET /v1/executions/{id}/records/{result_key}':
@@ -375,11 +375,14 @@ export class StatesSimulation {
         node_count: count(draft.definition.root.nodes),
         problem_count: draft.analysis.problems.length,
       },
+      // Every workflow seeded here has its v1 published (epic 10).
+      published_version: { number: 1, message: 'Primeira versão', published_at: iso(workflow.createdAt), published_by: PREPARE_LOCAL },
+      open_version: null,
     };
   }
 
   private workflowBody(workflow: StoredWorkflow): Schemas['Workflow'] {
-    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: PREPARE_LOCAL };
+    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: PREPARE_LOCAL, test_case_count: 0 };
   }
 
   private draftBody(workflow: StoredWorkflow): Schemas['Draft'] {

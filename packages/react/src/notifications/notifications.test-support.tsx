@@ -47,6 +47,7 @@ export function alert(partial: Partial<Notification> = {}): Notification {
     workflow: WORKFLOW,
     execution: { id: `6a7b8c9d-0e1f-4a2b-8c3d-${suffix}` },
     schedule: null,
+    version_number: null,
     ...partial,
   };
 }

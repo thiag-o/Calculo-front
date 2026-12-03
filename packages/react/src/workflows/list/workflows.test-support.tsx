@@ -56,6 +56,8 @@ export const SCORING: Schemas['WorkflowSummary'] = {
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,
   draft: { revision: 3, updated_at: '2026-11-18T14:05:00Z', updated_by: BRUNO, node_count: 3, problem_count: 0 },
+  published_version: null,
+  open_version: null,
 };
 
 /** "Bônus de metas": 1 block and 2 problems in the draft. */
@@ -67,6 +69,8 @@ export const BONUS: Schemas['WorkflowSummary'] = {
   updated_at: '2026-11-17T09:12:00Z',
   updated_by: ANA,
   draft: { revision: 2, updated_at: '2026-11-17T09:12:00Z', updated_by: ANA, node_count: 1, problem_count: 2 },
+  published_version: null,
+  open_version: null,
 };
 
 /** A third workflow, for the next page. */
@@ -88,6 +92,9 @@ export const CREATED: Schemas['Workflow'] = {
   draft: { revision: 1, updated_at: '2026-11-18T13:40:00Z', updated_by: ANA, node_count: 0, problem_count: 0 },
   created_at: '2026-11-18T13:40:00Z',
   created_by: ANA,
+  published_version: null,
+  open_version: null,
+  test_case_count: 0,
 };
 
 export function page(items: Schemas['WorkflowSummary'][], nextCursor: string | null = null): Response {

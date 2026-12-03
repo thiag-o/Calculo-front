@@ -35,10 +35,8 @@ const executionLink = (page: Page, execution: Execution) =>
 /** "Executar lote" of the campaign through the API, as the Admin (with the data month). */
 async function triggerThroughApi(page: Page, apiOrigin: string): Promise<Execution> {
   const id = await workflowId(page, apiOrigin, CAMPAIGN_WORKFLOW);
-  const draft = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${id}/draft`);
-  const revision = (draft.body as Schemas['Draft']).revision;
   const send = (confirmOverlap: boolean) =>
-    callApi(page, apiOrigin, 'POST', `/v1/workflows/${id}/executions`, { revision, parameters: { periodo: DATA_MONTH }, confirm_overlap: confirmOverlap } satisfies Schemas['NewExecution']);
+    callApi(page, apiOrigin, 'POST', `/v1/workflows/${id}/executions`, { version: 1, parameters: { periodo: DATA_MONTH }, confirm_overlap: confirmOverlap } satisfies Schemas['NewExecution']);
   let created = await send(false);
   // Epic 7: a database that kept an earlier run of the same period asks to confirm the overlap (E7-6).
   if (created.status === 409 && created.code === 'scope_already_delivered') created = await send(true);

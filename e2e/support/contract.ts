@@ -9,7 +9,7 @@ export type Schemas = components['schemas'];
 export type Session = Schemas['Session'];
 export type Problem = Schemas['Problem'];
 /** A contract error body: the `Problem` or one of the flat schemas with their own members. */
-export type ErrorBody = Problem | Schemas['LoginLockedProblem'] | Schemas['InvalidDataProblem'];
+export type ErrorBody = Problem | Schemas['LoginLockedProblem'] | Schemas['InvalidDataProblem'] | Schemas['TriggerConflictProblem'];
 
 /** Literal copy of the contract's `components.examples` (example name → `value`). */
 const EXAMPLES_BASE = {
@@ -769,6 +769,16 @@ const EXAMPLES_BASE = {
           node_count: 3,
           problem_count: 0,
         },
+        published_version: {
+          number: 1,
+          message: 'Versão inicial criada pelo prepare-local',
+          published_at: '2026-11-18T14:10:00Z',
+          published_by: {
+            id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+            name: 'Bruno Lima',
+          },
+        },
+        open_version: null,
       },
       {
         id: '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b',
@@ -789,6 +799,11 @@ const EXAMPLES_BASE = {
           },
           node_count: 5,
           problem_count: 2,
+        },
+        published_version: null,
+        open_version: {
+          number: 1,
+          status: 'in_review',
         },
       },
     ],
@@ -822,6 +837,9 @@ const EXAMPLES_BASE = {
       id: '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c',
       name: 'Ana Souza',
     },
+    published_version: null,
+    open_version: null,
+    test_case_count: 0,
   },
   Workflow: {
     id: '3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f',
@@ -848,6 +866,17 @@ const EXAMPLES_BASE = {
       id: '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c',
       name: 'Ana Souza',
     },
+    published_version: {
+      number: 1,
+      message: 'Versão inicial criada pelo prepare-local',
+      published_at: '2026-11-18T14:10:00Z',
+      published_by: {
+        id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        name: 'Bruno Lima',
+      },
+    },
+    open_version: null,
+    test_case_count: 0,
   },
   Draft: {
     workflow_id: '3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f',
@@ -4304,13 +4333,13 @@ const EXAMPLES_BASE = {
     },
   },
   NewExecution: {
-    revision: 5,
+    version: 2,
     parameters: {
       meta_minima: '100.00',
     },
   },
   NewExecutionInvalidPeriod: {
-    revision: 5,
+    version: 2,
     parameters: {
       meta_minima: '100.00',
       periodo: {
@@ -4417,7 +4446,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'pending',
     abort_reason: null,
@@ -4477,7 +4506,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'completed',
     abort_reason: null,
@@ -4581,7 +4610,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'completed_with_errors',
     abort_reason: null,
@@ -4698,7 +4727,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'aborted',
     abort_reason: {
@@ -4812,7 +4841,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'cancelled',
     abort_reason: null,
@@ -4872,7 +4901,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'calculating',
     abort_reason: null,
@@ -4983,7 +5012,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'calculating',
     abort_reason: null,
@@ -5094,7 +5123,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'awaiting_source',
     abort_reason: null,
@@ -5156,7 +5185,7 @@ const EXAMPLES_BASE = {
         workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
         workflow_name: 'Pontuação de exemplo',
         draft_revision: 5,
-        workflow_version: null,
+        workflow_version: 2,
         mode: 'batch',
         status: 'calculating',
         abort_reason: null,
@@ -5267,7 +5296,7 @@ const EXAMPLES_BASE = {
         workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
         workflow_name: 'Pontuação de exemplo',
         draft_revision: 5,
-        workflow_version: null,
+        workflow_version: 2,
         mode: 'batch',
         status: 'completed',
         abort_reason: null,
@@ -5622,6 +5651,7 @@ const EXAMPLES_BASE = {
   },
   ExecutionDefinition: {
     draft_revision: 5,
+    workflow_version: 2,
     definition: {
       schema_version: 6,
       kind: 'batch',
@@ -5945,7 +5975,7 @@ const EXAMPLES_BASE = {
     next_cursor: null,
   },
   NewExecutionConfirmOverlap: {
-    revision: 5,
+    version: 2,
     parameters: {
       meta_minima: '100.00',
     },
@@ -6041,7 +6071,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'pre_validating',
     abort_reason: null,
@@ -6101,7 +6131,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'awaiting_decision',
     abort_reason: null,
@@ -6181,7 +6211,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'calculating',
     abort_reason: null,
@@ -6268,7 +6298,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'cancelled',
     abort_reason: null,
@@ -6355,7 +6385,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'aborted',
     abort_reason: {
@@ -6440,7 +6470,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     workflow_name: 'Pontuação de exemplo',
     draft_revision: 5,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'completed',
     abort_reason: null,
@@ -7015,7 +7045,6 @@ const EXAMPLES_BASE = {
     next_cursor: 'eyJvZmZzZXQiOjR9',
   },
   NewSchedule: {
-    revision: 5,
     name: 'Fechamento mensal',
     enabled: true,
     recurrence: {
@@ -7058,6 +7087,7 @@ const EXAMPLES_BASE = {
     },
     draft_revision: 5,
     current_draft_revision: 7,
+    workflow_version: 2,
     next_run_at: '2026-12-01T05:00:00Z',
     last_run: {
       scheduled_for: '2026-11-01T05:00:00Z',
@@ -7096,6 +7126,7 @@ const EXAMPLES_BASE = {
     },
     draft_revision: 7,
     current_draft_revision: 7,
+    workflow_version: 2,
     next_run_at: '2026-11-25T09:30:00Z',
     last_run: null,
     created_by: {
@@ -7128,6 +7159,7 @@ const EXAMPLES_BASE = {
     },
     draft_revision: 6,
     current_draft_revision: 7,
+    workflow_version: 2,
     next_run_at: null,
     last_run: {
       scheduled_for: '2026-11-21T01:00:00Z',
@@ -7168,6 +7200,7 @@ const EXAMPLES_BASE = {
         },
         draft_revision: 6,
         current_draft_revision: 7,
+        workflow_version: 2,
         next_run_at: null,
         last_run: {
           scheduled_for: '2026-11-21T01:00:00Z',
@@ -7207,6 +7240,7 @@ const EXAMPLES_BASE = {
         },
         draft_revision: 5,
         current_draft_revision: 7,
+        workflow_version: 2,
         next_run_at: '2026-12-01T05:00:00Z',
         last_run: {
           scheduled_for: '2026-11-01T05:00:00Z',
@@ -7245,6 +7279,7 @@ const EXAMPLES_BASE = {
         },
         draft_revision: 7,
         current_draft_revision: 7,
+        workflow_version: 2,
         next_run_at: '2026-11-25T09:30:00Z',
         last_run: null,
         created_by: {
@@ -7519,6 +7554,7 @@ const EXAMPLES_BASE = {
       {
         id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b01',
         kind: 'awaiting_decision',
+        version_number: null,
         title: 'Execução aguarda decisão',
         detail: 'Pontuação de exemplo: a pré-validação encontrou campos vazios acima do limite. Prossiga ou cancele na execução.',
         created_at: '2026-11-24T14:30:04Z',
@@ -7535,6 +7571,7 @@ const EXAMPLES_BASE = {
       {
         id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b02',
         kind: 'schedule_failed',
+        version_number: null,
         title: 'Agendamento não disparou',
         detail: 'Conferência semanal (Pontuação de exemplo): o parâmetro meta_minima é obrigatório e ficou sem valor.',
         created_at: '2026-11-21T01:00:05Z',
@@ -7552,6 +7589,7 @@ const EXAMPLES_BASE = {
       {
         id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b03',
         kind: 'pre_validation_alert',
+        version_number: null,
         title: 'Alerta na pré-validação',
         detail: 'Pontuação de exemplo: a execução agendada seguiu com campos vazios acima do limite (cod_prod).',
         created_at: '2026-11-01T05:01:02Z',
@@ -11050,7 +11088,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f80',
     workflow_name: 'Campanha de referência — histórico',
     draft_revision: 3,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'completed_with_errors',
     abort_reason: null,
@@ -14577,7 +14615,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',
     workflow_name: 'Campanha de referência — orçamento',
     draft_revision: 1,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'completed_with_errors',
     abort_reason: null,
@@ -14771,7 +14809,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f83',
     workflow_name: 'Campanha de referência — orçamento em paralelo',
     draft_revision: 1,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'applying_state',
     abort_reason: null,
@@ -14965,7 +15003,7 @@ const EXAMPLES_BASE = {
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f83',
     workflow_name: 'Campanha de referência — orçamento em paralelo',
     draft_revision: 1,
-    workflow_version: null,
+    workflow_version: 2,
     mode: 'batch',
     status: 'awaiting_state',
     abort_reason: null,
@@ -16412,6 +16450,5858 @@ const EXAMPLES_BASE = {
       },
     ],
     next_cursor: 'eyJpIjoxNX0',
+  },
+  NewWorkflowVersion: {
+    revision: 31,
+    message: 'Ajusta multiplicador de PE para 1,25',
+  },
+  WorkflowVersionInReview: {
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    workflow: {
+      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'Campanha de referência — versões',
+    },
+    number: 2,
+    status: 'in_review',
+    message: 'Ajusta multiplicador de PE para 1,25',
+    draft_revision: 31,
+    base_version: 1,
+    submitted_by: {
+      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+      name: 'Carla Dias',
+    },
+    submitted_at: '2026-12-10T14:00:00Z',
+    decision: null,
+    published_by: null,
+    published_at: null,
+    superseded_by: null,
+    superseded_at: null,
+    test_run: {
+      ran_at: '2026-12-10T14:00:00Z',
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    test_changes: {
+      total: 1,
+      client_expected_changed: 1,
+    },
+  },
+  WorkflowVersionApproved: {
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    workflow: {
+      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'Campanha de referência — versões',
+    },
+    number: 2,
+    status: 'approved',
+    message: 'Ajusta multiplicador de PE para 1,25',
+    draft_revision: 31,
+    base_version: 1,
+    submitted_by: {
+      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+      name: 'Carla Dias',
+    },
+    submitted_at: '2026-12-10T14:00:00Z',
+    decision: {
+      kind: 'approved',
+      by: {
+        id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        name: 'Bruno Lima',
+      },
+      at: '2026-12-10T14:30:00Z',
+      reason: null,
+    },
+    published_by: null,
+    published_at: null,
+    superseded_by: null,
+    superseded_at: null,
+    test_run: {
+      ran_at: '2026-12-10T14:30:00Z',
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    test_changes: {
+      total: 1,
+      client_expected_changed: 1,
+    },
+  },
+  WorkflowVersionPublished: {
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    workflow: {
+      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'Campanha de referência — versões',
+    },
+    number: 2,
+    status: 'published',
+    message: 'Ajusta multiplicador de PE para 1,25',
+    draft_revision: 31,
+    base_version: 1,
+    submitted_by: {
+      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+      name: 'Carla Dias',
+    },
+    submitted_at: '2026-12-10T14:00:00Z',
+    decision: {
+      kind: 'approved',
+      by: {
+        id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        name: 'Bruno Lima',
+      },
+      at: '2026-12-10T14:30:00Z',
+      reason: null,
+    },
+    published_by: {
+      id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+      name: 'Bruno Lima',
+    },
+    published_at: '2026-12-10T15:00:00Z',
+    superseded_by: null,
+    superseded_at: null,
+    test_run: {
+      ran_at: '2026-12-10T14:30:00Z',
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    test_changes: {
+      total: 1,
+      client_expected_changed: 1,
+    },
+  },
+  WorkflowVersionSuperseded: {
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    workflow: {
+      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'Campanha de referência — versões',
+    },
+    number: 1,
+    status: 'superseded',
+    message: 'Versão inicial criada pelo prepare-local',
+    draft_revision: 12,
+    base_version: null,
+    submitted_by: {
+      id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+      name: 'Admin de demonstração',
+    },
+    submitted_at: '2026-12-09T10:00:00Z',
+    decision: {
+      kind: 'approved',
+      by: {
+        id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+        name: 'Admin de demonstração',
+      },
+      at: '2026-12-09T10:00:01Z',
+      reason: null,
+    },
+    published_by: {
+      id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+      name: 'Admin de demonstração',
+    },
+    published_at: '2026-12-09T10:00:02Z',
+    superseded_by: 2,
+    superseded_at: '2026-12-10T15:00:00Z',
+    test_run: {
+      ran_at: '2026-12-09T10:00:01Z',
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    test_changes: {
+      total: 5,
+      client_expected_changed: 0,
+    },
+  },
+  WorkflowVersionReturned: {
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    workflow: {
+      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'Campanha de referência — versões',
+    },
+    number: 3,
+    status: 'returned',
+    message: 'Atualiza o objetivo da campanha',
+    draft_revision: 33,
+    base_version: 2,
+    submitted_by: {
+      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+      name: 'Carla Dias',
+    },
+    submitted_at: '2026-12-11T09:00:00Z',
+    decision: {
+      kind: 'returned',
+      by: {
+        id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        name: 'Bruno Lima',
+      },
+      at: '2026-12-11T09:30:00Z',
+      reason: 'Falta o aceite do cliente.',
+    },
+    published_by: null,
+    published_at: null,
+    superseded_by: null,
+    superseded_at: null,
+    test_run: {
+      ran_at: '2026-12-11T09:00:00Z',
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    test_changes: {
+      total: 0,
+      client_expected_changed: 0,
+    },
+  },
+  WorkflowVersionList: {
+    items: [
+      {
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        workflow: {
+          id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+          name: 'Campanha de referência — versões',
+        },
+        number: 3,
+        status: 'returned',
+        message: 'Atualiza o objetivo da campanha',
+        draft_revision: 33,
+        base_version: 2,
+        submitted_by: {
+          id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+          name: 'Carla Dias',
+        },
+        submitted_at: '2026-12-11T09:00:00Z',
+        decision: {
+          kind: 'returned',
+          by: {
+            id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+            name: 'Bruno Lima',
+          },
+          at: '2026-12-11T09:30:00Z',
+          reason: 'Falta o aceite do cliente.',
+        },
+        published_by: null,
+        published_at: null,
+        superseded_by: null,
+        superseded_at: null,
+        test_run: {
+          ran_at: '2026-12-11T09:00:00Z',
+          total: 5,
+          passed: 5,
+          failed: 0,
+          invalid: 0,
+        },
+        test_changes: {
+          total: 0,
+          client_expected_changed: 0,
+        },
+      },
+      {
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        workflow: {
+          id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+          name: 'Campanha de referência — versões',
+        },
+        number: 2,
+        status: 'published',
+        message: 'Ajusta multiplicador de PE para 1,25',
+        draft_revision: 31,
+        base_version: 1,
+        submitted_by: {
+          id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+          name: 'Carla Dias',
+        },
+        submitted_at: '2026-12-10T14:00:00Z',
+        decision: {
+          kind: 'approved',
+          by: {
+            id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+            name: 'Bruno Lima',
+          },
+          at: '2026-12-10T14:30:00Z',
+          reason: null,
+        },
+        published_by: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        published_at: '2026-12-10T15:00:00Z',
+        superseded_by: null,
+        superseded_at: null,
+        test_run: {
+          ran_at: '2026-12-10T14:30:00Z',
+          total: 5,
+          passed: 5,
+          failed: 0,
+          invalid: 0,
+        },
+        test_changes: {
+          total: 1,
+          client_expected_changed: 1,
+        },
+      },
+      {
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        workflow: {
+          id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+          name: 'Campanha de referência — versões',
+        },
+        number: 1,
+        status: 'superseded',
+        message: 'Versão inicial criada pelo prepare-local',
+        draft_revision: 12,
+        base_version: null,
+        submitted_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        submitted_at: '2026-12-09T10:00:00Z',
+        decision: {
+          kind: 'approved',
+          by: {
+            id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+            name: 'Admin de demonstração',
+          },
+          at: '2026-12-09T10:00:01Z',
+          reason: null,
+        },
+        published_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        published_at: '2026-12-09T10:00:02Z',
+        superseded_by: 2,
+        superseded_at: '2026-12-10T15:00:00Z',
+        test_run: {
+          ran_at: '2026-12-09T10:00:01Z',
+          total: 5,
+          passed: 5,
+          failed: 0,
+          invalid: 0,
+        },
+        test_changes: {
+          total: 5,
+          client_expected_changed: 0,
+        },
+      },
+    ],
+    next_cursor: null,
+  },
+  VersionListInReview: {
+    items: [
+      {
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        workflow: {
+          id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+          name: 'Campanha de referência — versões',
+        },
+        number: 4,
+        status: 'in_review',
+        message: 'Atualiza o objetivo com o aceite do cliente',
+        draft_revision: 34,
+        base_version: 2,
+        submitted_by: {
+          id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+          name: 'Carla Dias',
+        },
+        submitted_at: '2026-12-11T10:00:00Z',
+        decision: null,
+        published_by: null,
+        published_at: null,
+        superseded_by: null,
+        superseded_at: null,
+        test_run: {
+          ran_at: '2026-12-11T10:00:00Z',
+          total: 5,
+          passed: 5,
+          failed: 0,
+          invalid: 0,
+        },
+        test_changes: {
+          total: 0,
+          client_expected_changed: 0,
+        },
+      },
+    ],
+    next_cursor: null,
+  },
+  WorkflowVersionDefinition: {
+    draft_revision: 31,
+    definition: {
+      schema_version: 6,
+      kind: 'batch',
+      settings: {
+        error_policy: 'error',
+        rounding: {
+          scale: 2,
+          mode: 'half_up',
+        },
+        error_limit_percent: '5',
+        trace_level: 'standard',
+        pre_validation_alert_percent: '1',
+      },
+      parameters: [
+        {
+          name: 'periodo',
+          type: 'period',
+          required: true,
+          list: false,
+          scale: null,
+          default: {
+            kind: 'relative',
+            value: 'previous_month',
+          },
+          allowed_values: null,
+          description: 'Mês das notas',
+        },
+      ],
+      root: {
+        batch_source: {
+          dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
+          key: [
+            'nota_id',
+            'item_seq',
+          ],
+          filters: [
+            {
+              variable: 'cancelado',
+              operator: '=',
+              values: [
+                'falso',
+              ],
+            },
+            {
+              variable: 'emissao',
+              operator: '>=',
+              values: [
+                '@periodo.inicio',
+              ],
+            },
+            {
+              variable: 'emissao',
+              operator: '<=',
+              values: [
+                '@periodo.fim',
+              ],
+            },
+          ],
+          order_by: [
+            {
+              variable: 'nota_id',
+              direction: 'asc',
+            },
+            {
+              variable: 'item_seq',
+              direction: 'asc',
+            },
+          ],
+          outputs: [
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
+              name: 'nota_id',
+            },
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
+              name: 'item_seq',
+            },
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
+              name: 'cod_produto',
+            },
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
+              name: 'quantidade',
+            },
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
+              name: 'valor_item',
+            },
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
+              name: 'cancelado',
+            },
+            {
+              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
+              name: 'emissao',
+            },
+          ],
+        },
+        inputs: [],
+        nodes: [
+          {
+            id: 'nota',
+            type: 'source',
+            name: 'Nota',
+            description: null,
+            position: {
+              x: 240,
+              y: 0,
+            },
+            mode: 'linear',
+            dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
+            links: [
+              {
+                variable: 'nota_id',
+                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
+              },
+            ],
+            filters: [],
+            order_by: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
+                direction: 'asc',
+              },
+            ],
+            no_match: 'error',
+            multiple_rows: 'error',
+            exists: null,
+            outputs: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
+                name: 'loja_id',
+              },
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
+                name: 'cliente_id',
+              },
+            ],
+          },
+          {
+            id: 'loja',
+            type: 'source',
+            name: 'Loja',
+            description: null,
+            position: {
+              x: 480,
+              y: 0,
+            },
+            mode: 'linear',
+            dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
+            links: [
+              {
+                variable: 'loja_id',
+                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
+              },
+            ],
+            filters: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
+                operator: '=',
+                values: [
+                  'verdadeiro',
+                ],
+              },
+            ],
+            order_by: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
+                direction: 'asc',
+              },
+            ],
+            no_match: 'discard',
+            multiple_rows: 'error',
+            exists: null,
+            outputs: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
+                name: 'uf',
+              },
+            ],
+          },
+          {
+            id: 'campanha',
+            type: 'source',
+            name: 'Produto na campanha',
+            description: null,
+            position: {
+              x: 720,
+              y: 0,
+            },
+            mode: 'filter',
+            dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
+            links: [
+              {
+                variable: 'cod_produto',
+                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c41',
+              },
+            ],
+            filters: [],
+            exists: true,
+          },
+          {
+            id: 'produto',
+            type: 'source',
+            name: 'Produto',
+            description: null,
+            position: {
+              x: 960,
+              y: 0,
+            },
+            mode: 'linear',
+            dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
+            links: [
+              {
+                variable: 'cod_produto',
+                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c51',
+              },
+            ],
+            filters: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
+                operator: '=',
+                values: [
+                  '"A"',
+                ],
+              },
+            ],
+            order_by: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
+                direction: 'desc',
+              },
+            ],
+            no_match: 'error',
+            multiple_rows: 'accept_first',
+            exists: null,
+            outputs: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
+                name: 'categoria',
+              },
+            ],
+          },
+          {
+            id: 'parametros',
+            type: 'source',
+            name: 'Parâmetros',
+            description: null,
+            position: {
+              x: 1200,
+              y: 0,
+            },
+            mode: 'linear',
+            dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
+            links: [],
+            filters: [],
+            order_by: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
+                direction: 'asc',
+              },
+            ],
+            no_match: 'error',
+            multiple_rows: 'error',
+            exists: null,
+            outputs: [
+              {
+                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
+                name: 'teto_pontos_item',
+              },
+            ],
+          },
+          {
+            id: 'grp_pontuacao',
+            type: 'group',
+            name: 'Pontuação',
+            description: null,
+            position: {
+              x: 1440,
+              y: 0,
+            },
+            collapsed: false,
+            nodes: [
+              {
+                id: 'fator',
+                type: 'source',
+                name: 'Fator da categoria',
+                description: null,
+                position: {
+                  x: 0,
+                  y: 0,
+                },
+                mode: 'linear',
+                dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
+                links: [
+                  {
+                    variable: 'categoria',
+                    column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
+                  },
+                ],
+                filters: [],
+                order_by: [
+                  {
+                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
+                    direction: 'asc',
+                  },
+                ],
+                no_match: 'keep_null',
+                multiple_rows: 'error',
+                exists: null,
+                outputs: [
+                  {
+                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
+                    name: 'fator',
+                  },
+                ],
+              },
+              {
+                id: 'td_multiplicador',
+                type: 'decision_table',
+                name: 'Multiplicador',
+                description: null,
+                position: {
+                  x: 240,
+                  y: 0,
+                },
+                hit_policy: 'first',
+                rounding_mode: null,
+                error_policy: null,
+                conditions: [
+                  {
+                    expression: 'valor_item',
+                  },
+                  {
+                    expression: 'quantidade',
+                  },
+                  {
+                    expression: 'uf',
+                  },
+                ],
+                results: [
+                  {
+                    name: 'elegivel',
+                    type: 'boolean',
+                    default_value: null,
+                  },
+                  {
+                    name: 'multiplicador',
+                    type: 'decimal',
+                    scale: 2,
+                    default_value: null,
+                  },
+                ],
+                rules: [
+                  {
+                    when: [
+                      '< 20.00',
+                      '-',
+                      '-',
+                    ],
+                    then: [
+                      'falso',
+                      '0.00',
+                    ],
+                  },
+                  {
+                    when: [
+                      '>= 1000.00',
+                      '-',
+                      '-',
+                    ],
+                    then: [
+                      'verdadeiro',
+                      '1.50',
+                    ],
+                  },
+                  {
+                    when: [
+                      '-',
+                      '>= 10',
+                      '-',
+                    ],
+                    then: [
+                      'verdadeiro',
+                      '1.20',
+                    ],
+                  },
+                  {
+                    when: [
+                      '-',
+                      '-',
+                      '"PE"',
+                    ],
+                    then: [
+                      'verdadeiro',
+                      '1.25',
+                    ],
+                  },
+                  {
+                    when: [
+                      '-',
+                      '-',
+                      '-',
+                    ],
+                    then: [
+                      'verdadeiro',
+                      '1.00',
+                    ],
+                  },
+                ],
+              },
+              {
+                id: 'calc_pontos_base',
+                type: 'calculation',
+                name: 'Pontos base',
+                description: null,
+                position: {
+                  x: 480,
+                  y: 0,
+                },
+                expression: 'ARRED(valor_item * fator, 2)',
+                output: {
+                  name: 'pontos_base',
+                  type: 'decimal',
+                  scale: 2,
+                },
+                rounding_mode: null,
+                error_policy: 'default_value',
+                default_value: '0',
+              },
+              {
+                id: 'calc_pontos',
+                type: 'calculation',
+                name: 'Pontos',
+                description: null,
+                position: {
+                  x: 720,
+                  y: 0,
+                },
+                expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
+                output: {
+                  name: 'pontos',
+                  type: 'decimal',
+                  scale: 2,
+                },
+                rounding_mode: null,
+                error_policy: null,
+                default_value: null,
+              },
+            ],
+            outputs: [
+              'elegivel',
+              'pontos',
+            ],
+          },
+        ],
+        output: {
+          fields: [
+            {
+              name: 'pontos',
+              variable: 'pontos',
+            },
+            {
+              name: 'elegivel',
+              variable: 'elegivel',
+            },
+          ],
+        },
+      },
+    },
+  },
+  VersionReturn: {
+    reason: 'Falta o aceite do cliente.',
+  },
+  VersionDraftHasProblems: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Corrija os problemas do rascunho antes de enviar para revisão.',
+    code: 'draft_has_problems',
+    problems: [
+      {
+        code: 'unknown_parameter',
+        message: '@categoria não é um parâmetro deste fluxo. Você quis dizer @categorias?',
+        path: 'root.nodes[0].filters[0].values[0]',
+        node_id: 'produto',
+        start: null,
+        end: null,
+        suggestion: 'categorias',
+      },
+    ],
+  },
+  DraftTestRunHasProblems: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Corrija os problemas do rascunho antes de rodar os testes.',
+    code: 'draft_has_problems',
+    problems: [
+      {
+        code: 'unknown_parameter',
+        message: '@categoria não é um parâmetro deste fluxo. Você quis dizer @categorias?',
+        path: 'root.nodes[0].filters[0].values[0]',
+        node_id: 'produto',
+        start: null,
+        end: null,
+        suggestion: 'categorias',
+      },
+    ],
+  },
+  VersionOpen: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'A versão 3 ainda está em revisão (ou aprovada sem publicar). Decida-a antes de enviar outra.',
+    code: 'version_open',
+    open_version: {
+      number: 3,
+      status: 'in_review',
+    },
+  },
+  TestCasesFailing: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Há testes que não passam no rascunho. Corrija-os antes de enviar para revisão.',
+    code: 'test_cases_failing',
+    test_run: {
+      total: 5,
+      passed: 4,
+      failed: 1,
+      invalid: 0,
+      failing_test_case_ids: [
+        '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+      ],
+    },
+  },
+  TestCasesFailingApproval: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Há testes que não passam nesta versão; ela continua em revisão.',
+    code: 'test_cases_failing',
+    test_run: {
+      total: 5,
+      passed: 4,
+      failed: 1,
+      invalid: 0,
+      failing_test_case_ids: [
+        '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+      ],
+    },
+  },
+  VersionNotFound: {
+    type: 'about:blank',
+    title: 'Não encontrado',
+    status: 404,
+    detail: 'Este workflow não tem essa versão.',
+    code: 'version_not_found',
+  },
+  VersionNotInReview: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Esta versão não está mais em revisão: ela já foi decidida.',
+    code: 'version_not_in_review',
+  },
+  VersionNotApproved: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Só uma versão aprovada pode ser publicada.',
+    code: 'version_not_approved',
+  },
+  InvalidDataVersionNumber: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'Alguns dados enviados estão inválidos. Confira os campos e tente de novo.',
+    code: 'invalid_data',
+    fields: {
+      number: 'Informe um número de versão a partir de 1.',
+    },
+  },
+  NewVersionUnitRun: {
+    record_key: {
+      nota_id: '10',
+      item_seq: '2',
+    },
+    parameters: {
+      periodo: {
+        start: '2026-02-01',
+        end: '2026-02-28',
+      },
+    },
+  },
+  TestRunVersionResults: {
+    target: {
+      kind: 'version',
+      revision: 31,
+      version: 2,
+    },
+    ran_at: '2026-12-10T14:30:00Z',
+    summary: {
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    results: [
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e03',
+        name: 'Abaixo do mínimo',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '0.00',
+            obtained: '0.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: false,
+            obtained: false,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: null,
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e05',
+        name: 'Categoria sem fator',
+        origin: 'configurator',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '0.00',
+            obtained: '0.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok_with_warnings',
+        error: null,
+        warnings: [
+          {
+            node_id: 'calc_pontos_base',
+            code: 'null_result',
+            message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+            values: {
+              fator: null,
+              valor_item: '100.00',
+            },
+          },
+        ],
+        trace: null,
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '18.75',
+            obtained: '18.75',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: null,
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e02',
+        name: 'SP com 12 unidades',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '18.00',
+            obtained: '18.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: null,
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e04',
+        name: 'Teto do item',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '150.00',
+            obtained: '150.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: null,
+      },
+    ],
+  },
+  TestRunVersion2: {
+    target: {
+      kind: 'version',
+      revision: 31,
+      version: 2,
+    },
+    ran_at: '2026-12-10T15:10:00Z',
+    summary: {
+      total: 5,
+      passed: 5,
+      failed: 0,
+      invalid: 0,
+    },
+    results: [
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e03',
+        name: 'Abaixo do mínimo',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '0.00',
+            obtained: '0.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: false,
+            obtained: false,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '1',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '19.90',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'SP',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'SP',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '1',
+                teto_pontos_item: '150.00',
+                uf: 'SP',
+                valor_item: '19.90',
+              },
+              outputs: {
+                elegivel: false,
+                pontos: '0.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: false,
+                    multiplicador: '0.00',
+                  },
+                  matched_rule: 1,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '1.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '0.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '0.00',
+            elegivel: false,
+          },
+          input_hash: 'sha256:951fef81ab28c4c8a9d6ade8f308fcb9797bef4ae6a4c6f5b3a1d4d60ad13a3a',
+          output_hash: 'sha256:636a4e8c0595be6ba08b6fb30cc0705c0468e0c729c0d8b82c50615c89cdf81d',
+          error: null,
+          warnings: [],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e05',
+        name: 'Categoria sem fator',
+        origin: 'configurator',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '0.00',
+            obtained: '0.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok_with_warnings',
+        error: null,
+        warnings: [
+          {
+            node_id: 'calc_pontos_base',
+            code: 'null_result',
+            message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+            values: {
+              fator: null,
+              valor_item: '100.00',
+            },
+          },
+        ],
+        trace: {
+          status: 'ok_with_warnings',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '1',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '100.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'RS',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: null,
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'RS',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '1',
+                teto_pontos_item: '150.00',
+                uf: 'RS',
+                valor_item: '100.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '0.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: null,
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.00',
+                  },
+                  matched_rule: 5,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'warning',
+                  values: {
+                    pontos_base: '0.00',
+                  },
+                  matched_rule: null,
+                  warnings: [
+                    {
+                      code: 'null_result',
+                      message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+                    },
+                  ],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '0.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '0.00',
+            elegivel: true,
+          },
+          input_hash: 'sha256:adc8f818308cafd3396de7bb461a45a1802ff39d174367c92682ae51a852af5e',
+          output_hash: 'sha256:476e3e3852270ba3336c061816d9c4dbddc8fc077fe1eb10d1d80b1f3933f2f1',
+          error: null,
+          warnings: [
+            {
+              node_id: 'calc_pontos_base',
+              code: 'null_result',
+              message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+              values: {
+                fator: null,
+                valor_item: '100.00',
+              },
+            },
+          ],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '18.75',
+            obtained: '18.75',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '2',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '300.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'PE',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'PE',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '2',
+                teto_pontos_item: '150.00',
+                uf: 'PE',
+                valor_item: '300.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '18.75',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.25',
+                  },
+                  matched_rule: 4,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '15.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '18.75',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '18.75',
+            elegivel: true,
+          },
+          input_hash: 'sha256:37581cbbb1f1a7db3a86cd7687d29e1787aa3cb3c9297885c8bc310d3dd1e34c',
+          output_hash: 'sha256:455063c534844aa29e96e9eff2a39618ad2cadd493f8bf78ced5b0be5fb96858',
+          error: null,
+          warnings: [],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e02',
+        name: 'SP com 12 unidades',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '18.00',
+            obtained: '18.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '12',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '300.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'SP',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'SP',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '12',
+                teto_pontos_item: '150.00',
+                uf: 'SP',
+                valor_item: '300.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '18.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.20',
+                  },
+                  matched_rule: 3,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '15.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '18.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '18.00',
+            elegivel: true,
+          },
+          input_hash: 'sha256:0efeb3746e76990171d1877b052b778e14bb77a2c7204a9fa2bbd8b1a3c22ef9',
+          output_hash: 'sha256:7ac806379a75d70f85bb42051a7f667cb550c5ededc5df65bc8e67ff2e8bce53',
+          error: null,
+          warnings: [],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e04',
+        name: 'Teto do item',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '150.00',
+            obtained: '150.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '1',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '5000.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'PE',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'PE',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '1',
+                teto_pontos_item: '150.00',
+                uf: 'PE',
+                valor_item: '5000.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '150.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.50',
+                  },
+                  matched_rule: 2,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '250.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '150.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '150.00',
+            elegivel: true,
+          },
+          input_hash: 'sha256:ea4b6e191389a45141642b894a0924a50cd738b1c7494ffab6d603276564839d',
+          output_hash: 'sha256:cbdabc3a037e0a147c9c0c1475ab1637713cef4ad82918b8881bd3ebb59d815d',
+          error: null,
+          warnings: [],
+        },
+      },
+    ],
+  },
+  TestRunDraftT1Failed: {
+    target: {
+      kind: 'draft',
+      revision: 31,
+      version: null,
+    },
+    ran_at: '2026-12-10T13:50:00Z',
+    summary: {
+      total: 5,
+      passed: 4,
+      failed: 1,
+      invalid: 0,
+    },
+    results: [
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e03',
+        name: 'Abaixo do mínimo',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '0.00',
+            obtained: '0.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: false,
+            obtained: false,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '1',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '19.90',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'SP',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'SP',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '1',
+                teto_pontos_item: '150.00',
+                uf: 'SP',
+                valor_item: '19.90',
+              },
+              outputs: {
+                elegivel: false,
+                pontos: '0.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: false,
+                    multiplicador: '0.00',
+                  },
+                  matched_rule: 1,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '1.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '0.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '0.00',
+            elegivel: false,
+          },
+          input_hash: 'sha256:951fef81ab28c4c8a9d6ade8f308fcb9797bef4ae6a4c6f5b3a1d4d60ad13a3a',
+          output_hash: 'sha256:636a4e8c0595be6ba08b6fb30cc0705c0468e0c729c0d8b82c50615c89cdf81d',
+          error: null,
+          warnings: [],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e05',
+        name: 'Categoria sem fator',
+        origin: 'configurator',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '0.00',
+            obtained: '0.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok_with_warnings',
+        error: null,
+        warnings: [
+          {
+            node_id: 'calc_pontos_base',
+            code: 'null_result',
+            message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+            values: {
+              fator: null,
+              valor_item: '100.00',
+            },
+          },
+        ],
+        trace: {
+          status: 'ok_with_warnings',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '1',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '100.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'RS',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: null,
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'RS',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '1',
+                teto_pontos_item: '150.00',
+                uf: 'RS',
+                valor_item: '100.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '0.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: null,
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.00',
+                  },
+                  matched_rule: 5,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'warning',
+                  values: {
+                    pontos_base: '0.00',
+                  },
+                  matched_rule: null,
+                  warnings: [
+                    {
+                      code: 'null_result',
+                      message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+                    },
+                  ],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '0.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '0.00',
+            elegivel: true,
+          },
+          input_hash: 'sha256:adc8f818308cafd3396de7bb461a45a1802ff39d174367c92682ae51a852af5e',
+          output_hash: 'sha256:476e3e3852270ba3336c061816d9c4dbddc8fc077fe1eb10d1d80b1f3933f2f1',
+          error: null,
+          warnings: [
+            {
+              node_id: 'calc_pontos_base',
+              code: 'null_result',
+              message: 'O resultado de Pontos base ficou nulo; foi usado o valor padrão, como pede a política do nó.',
+              values: {
+                fator: null,
+                valor_item: '100.00',
+              },
+            },
+          ],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        outcome: 'failed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '16.50',
+            obtained: '18.75',
+            equal: false,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '2',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '300.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'PE',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'PE',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '2',
+                teto_pontos_item: '150.00',
+                uf: 'PE',
+                valor_item: '300.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '18.75',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.25',
+                  },
+                  matched_rule: 4,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '15.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '18.75',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '18.75',
+            elegivel: true,
+          },
+          input_hash: 'sha256:37581cbbb1f1a7db3a86cd7687d29e1787aa3cb3c9297885c8bc310d3dd1e34c',
+          output_hash: 'sha256:455063c534844aa29e96e9eff2a39618ad2cadd493f8bf78ced5b0be5fb96858',
+          error: null,
+          warnings: [],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e02',
+        name: 'SP com 12 unidades',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '18.00',
+            obtained: '18.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '12',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '300.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'SP',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'SP',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '12',
+                teto_pontos_item: '150.00',
+                uf: 'SP',
+                valor_item: '300.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '18.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.20',
+                  },
+                  matched_rule: 3,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '15.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '18.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '18.00',
+            elegivel: true,
+          },
+          input_hash: 'sha256:0efeb3746e76990171d1877b052b778e14bb77a2c7204a9fa2bbd8b1a3c22ef9',
+          output_hash: 'sha256:7ac806379a75d70f85bb42051a7f667cb550c5ededc5df65bc8e67ff2e8bce53',
+          error: null,
+          warnings: [],
+        },
+      },
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e04',
+        name: 'Teto do item',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [
+          {
+            name: 'pontos',
+            expected: '150.00',
+            obtained: '150.00',
+            equal: true,
+          },
+          {
+            name: 'elegivel',
+            expected: true,
+            obtained: true,
+            equal: true,
+          },
+        ],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: {
+          status: 'ok',
+          record_key: null,
+          inputs: [
+            {
+              variable: 'nota_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'item_seq',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cod_produto',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'quantidade',
+              value: '1',
+              origin: null,
+            },
+            {
+              variable: 'valor_item',
+              value: '5000.00',
+              origin: null,
+            },
+            {
+              variable: 'cancelado',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'emissao',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'loja_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'cliente_id',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'uf',
+              value: 'PE',
+              origin: null,
+            },
+            {
+              variable: 'categoria',
+              value: null,
+              origin: null,
+            },
+            {
+              variable: 'teto_pontos_item',
+              value: '150.00',
+              origin: null,
+            },
+            {
+              variable: 'fator',
+              value: '0.05',
+              origin: null,
+            },
+          ],
+          nodes: [
+            {
+              type: 'source',
+              node_id: 'nota',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                loja_id: null,
+                cliente_id: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'loja',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                uf: 'PE',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'campanha',
+              status: 'ok',
+              mode: 'filter',
+              values: {},
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'produto',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                categoria: null,
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'source',
+              node_id: 'parametros',
+              status: 'ok',
+              mode: 'linear',
+              values: {
+                teto_pontos_item: '150.00',
+              },
+              rows_found: 1,
+              items_count: null,
+              items_hash: null,
+              items_truncated: null,
+              items: null,
+              warnings: [],
+              error: null,
+            },
+            {
+              type: 'group',
+              node_id: 'grp_pontuacao',
+              status: 'ok',
+              inputs: {
+                categoria: null,
+                quantidade: '1',
+                teto_pontos_item: '150.00',
+                uf: 'PE',
+                valor_item: '5000.00',
+              },
+              outputs: {
+                elegivel: true,
+                pontos: '150.00',
+              },
+              nodes: [
+                {
+                  type: 'source',
+                  node_id: 'fator',
+                  status: 'ok',
+                  mode: 'linear',
+                  values: {
+                    fator: '0.05',
+                  },
+                  rows_found: 1,
+                  items_count: null,
+                  items_hash: null,
+                  items_truncated: null,
+                  items: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'decision_table',
+                  node_id: 'td_multiplicador',
+                  status: 'ok',
+                  values: {
+                    elegivel: true,
+                    multiplicador: '1.50',
+                  },
+                  matched_rule: 2,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos_base',
+                  status: 'ok',
+                  values: {
+                    pontos_base: '250.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+                {
+                  type: 'calculation',
+                  node_id: 'calc_pontos',
+                  status: 'ok',
+                  values: {
+                    pontos: '150.00',
+                  },
+                  matched_rule: null,
+                  warnings: [],
+                  error: null,
+                },
+              ],
+            },
+          ],
+          outputs: {
+            pontos: '150.00',
+            elegivel: true,
+          },
+          input_hash: 'sha256:ea4b6e191389a45141642b894a0924a50cd738b1c7494ffab6d603276564839d',
+          output_hash: 'sha256:cbdabc3a037e0a147c9c0c1475ab1637713cef4ad82918b8881bd3ebb59d815d',
+          error: null,
+          warnings: [],
+        },
+      },
+    ],
+  },
+  NewTestRun: {
+    revision: 31,
+  },
+  TestCaseList: {
+    items: [
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e03',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'Abaixo do mínimo',
+        origin: 'client',
+        line: 'valor_item = 19.90; quantidade = 1; uf = "SP"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 0.00; elegivel = falso',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e05',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'Categoria sem fator',
+        origin: 'configurator',
+        line: 'valor_item = 100.00; quantidade = 1; uf = "RS"; fator = nulo; teto_pontos_item = 150.00 => pontos = 0.00; elegivel = verdadeiro',
+        source_file: null,
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:51:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:51:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.75; elegivel = verdadeiro',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 2,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        updated_at: '2026-12-10T13:55:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e02',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'SP com 12 unidades',
+        origin: 'client',
+        line: 'valor_item = 300.00; quantidade = 12; uf = "SP"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.00; elegivel = verdadeiro',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e04',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'Teto do item',
+        origin: 'client',
+        line: 'valor_item = 5000.00; quantidade = 1; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 150.00; elegivel = verdadeiro',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+    ],
+  },
+  NewTestCase: {
+    name: 'Categoria sem fator',
+    line: 'valor_item = 100.00; quantidade = 1; uf = "RS"; fator = nulo; teto_pontos_item = 150.00 => pontos = 0.00; elegivel = verdadeiro',
+  },
+  TestCaseConfigurator: {
+    id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e05',
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    name: 'Categoria sem fator',
+    origin: 'configurator',
+    line: 'valor_item = 100.00; quantidade = 1; uf = "RS"; fator = nulo; teto_pontos_item = 150.00 => pontos = 0.00; elegivel = verdadeiro',
+    source_file: null,
+    revision: 1,
+    created_by: {
+      id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+      name: 'Admin de demonstração',
+    },
+    created_at: '2026-12-09T09:51:00Z',
+    updated_by: {
+      id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+      name: 'Admin de demonstração',
+    },
+    updated_at: '2026-12-09T09:51:00Z',
+  },
+  TestCaseUpdateT1: {
+    expected_revision: 1,
+    name: 'PE com 2 unidades',
+    line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.75; elegivel = verdadeiro',
+    justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
+  },
+  TestCaseT1Updated: {
+    id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    name: 'PE com 2 unidades',
+    origin: 'client',
+    line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.75; elegivel = verdadeiro',
+    source_file: {
+      name: 'test_cases_versions.txt',
+      sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+    },
+    revision: 2,
+    created_by: {
+      id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+      name: 'Admin de demonstração',
+    },
+    created_at: '2026-12-09T09:50:00Z',
+    updated_by: {
+      id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+      name: 'Bruno Lima',
+    },
+    updated_at: '2026-12-10T13:55:00Z',
+  },
+  TestCaseDeletion: {
+    justification: 'O caso já está coberto pelo teste Teto do item.',
+  },
+  TestCaseChangeList: {
+    items: [
+      {
+        id: '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e02',
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        kind: 'updated',
+        before: {
+          name: 'PE com 2 unidades',
+          line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 16.50; elegivel = verdadeiro',
+        },
+        after: {
+          name: 'PE com 2 unidades',
+          line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.75; elegivel = verdadeiro',
+        },
+        expected_changed: true,
+        justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
+        by: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        at: '2026-12-10T13:55:00Z',
+      },
+      {
+        id: '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e01',
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        kind: 'imported',
+        before: null,
+        after: {
+          name: 'PE com 2 unidades',
+          line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 16.50; elegivel = verdadeiro',
+        },
+        expected_changed: false,
+        justification: null,
+        by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        at: '2026-12-09T09:50:00Z',
+      },
+    ],
+    next_cursor: null,
+  },
+  TestCaseImport: {
+    items: [
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e03',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'Abaixo do mínimo',
+        origin: 'client',
+        line: 'valor_item = 19.90; quantidade = 1; uf = "SP"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 0.00; elegivel = falso',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 16.50; elegivel = verdadeiro',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e02',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'SP com 12 unidades',
+        origin: 'client',
+        line: 'valor_item = 300.00; quantidade = 12; uf = "SP"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.00; elegivel = verdadeiro',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+      {
+        id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e04',
+        workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        name: 'Teto do item',
+        origin: 'client',
+        line: 'valor_item = 5000.00; quantidade = 1; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 150.00; elegivel = verdadeiro',
+        source_file: {
+          name: 'test_cases_versions.txt',
+          sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+        },
+        revision: 1,
+        created_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        created_at: '2026-12-09T09:50:00Z',
+        updated_by: {
+          id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+          name: 'Admin de demonstração',
+        },
+        updated_at: '2026-12-09T09:50:00Z',
+      },
+    ],
+    source_file: {
+      name: 'test_cases_versions.txt',
+      sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+    },
+  },
+  TestCaseNameTaken: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Já existe um teste com esse nome neste workflow.',
+    code: 'test_case_name_taken',
+  },
+  TooManyTestCases: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Este workflow já tem 500 testes.',
+    code: 'too_many_test_cases',
+  },
+  TestCaseNotFound: {
+    type: 'about:blank',
+    title: 'Não encontrado',
+    status: 404,
+    detail: 'Este workflow não tem esse teste.',
+    code: 'test_case_not_found',
+  },
+  TestCaseConflict: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'O teste mudou desde que você o abriu. Confira o teste atual e salve de novo.',
+    code: 'test_case_conflict',
+    current: {
+      id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+      workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'PE com 2 unidades',
+      origin: 'client',
+      line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.75; elegivel = verdadeiro',
+      source_file: {
+        name: 'test_cases_versions.txt',
+        sha256: '4d17ccffba98dfd54c4bcb64dcb07998b625f9fa0d1a5ea021fa1ee7bc7405eb',
+      },
+      revision: 2,
+      created_by: {
+        id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+        name: 'Admin de demonstração',
+      },
+      created_at: '2026-12-09T09:50:00Z',
+      updated_by: {
+        id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        name: 'Bruno Lima',
+      },
+      updated_at: '2026-12-10T13:55:00Z',
+    },
+  },
+  NoPermissionClientTestCase: {
+    type: 'about:blank',
+    title: 'Sem permissão',
+    status: 403,
+    detail: 'Só quem pode alterar testes do cliente muda este teste.',
+    code: 'no_permission',
+  },
+  InvalidTestLine: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'A linha do teste tem problemas. Confira os trechos marcados.',
+    code: 'invalid_test_line',
+    problems: [
+      {
+        code: 'test_too_many_decimals',
+        message: 'pontos tem 2 casas; o valor tem 3.',
+        start: 59,
+        end: 65,
+        suggestion: null,
+      },
+    ],
+  },
+  JustificationRequired: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'A saída esperada mudou. Explique o porquê na justificativa.',
+    code: 'justification_required',
+  },
+  TestFileTooLarge: {
+    type: 'about:blank',
+    title: 'Arquivo grande demais',
+    status: 413,
+    detail: 'O arquivo passa do limite de 1 MB.',
+    code: 'file_too_large',
+  },
+  InvalidTestFile: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'O arquivo tem linhas com problema. Nada foi importado.',
+    code: 'invalid_test_file',
+    errors: [
+      {
+        line: 3,
+        problems: [
+          {
+            code: 'test_value_type_mismatch',
+            message: 'uf é texto; o valor é um número.',
+            start: 70,
+            end: 71,
+            suggestion: null,
+          },
+        ],
+        message: null,
+      },
+      {
+        line: 5,
+        problems: null,
+        message: 'O nome PE com 2 unidades já aparece na linha 2.',
+      },
+    ],
+  },
+  NewTestLineAnalysis: {
+    revision: 31,
+    line: 'valor_iten = 300.00; quantidade = 2; uf = "PE" => pontos = 16.50',
+  },
+  TestLineAnalysis: {
+    problems: [
+      {
+        code: 'test_unknown_input',
+        message: 'valor_iten não é uma entrada deste workflow. Você quis dizer valor_item?',
+        start: 0,
+        end: 10,
+        suggestion: 'valor_item',
+      },
+    ],
+    names: {
+      inputs: [
+        {
+          name: 'nota_id',
+          type: 'integer',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'item_seq',
+          type: 'integer',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'cod_produto',
+          type: 'text',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'quantidade',
+          type: 'integer',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'valor_item',
+          type: 'decimal',
+          scale: 2,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'cancelado',
+          type: 'boolean',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'emissao',
+          type: 'date',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'loja_id',
+          type: 'integer',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'cliente_id',
+          type: 'integer',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'uf',
+          type: 'text',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'categoria',
+          type: 'text',
+          scale: null,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'teto_pontos_item',
+          type: 'decimal',
+          scale: 2,
+          cardinality: 'linear',
+          fields: [],
+        },
+        {
+          name: 'fator',
+          type: 'decimal',
+          scale: 2,
+          cardinality: 'linear',
+          fields: [],
+        },
+      ],
+      parameters: [
+        {
+          name: 'periodo',
+          type: 'period',
+          scale: null,
+          list: false,
+        },
+      ],
+      states: [],
+      outputs: [
+        {
+          name: 'pontos',
+          type: 'decimal',
+          scale: 2,
+        },
+        {
+          name: 'elegivel',
+          type: 'boolean',
+          scale: null,
+        },
+      ],
+    },
+  },
+  NewTestCaseProposalExecution: {
+    source: {
+      kind: 'execution_record',
+      execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c32',
+      result_key: '4f6c1d2e9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d',
+    },
+  },
+  NewTestCaseProposalDraft: {
+    source: {
+      kind: 'draft_record',
+      revision: 31,
+      record_key: {
+        nota_id: '10',
+        item_seq: '2',
+      },
+      parameters: {
+        periodo: {
+          start: '2026-02-01',
+          end: '2026-02-28',
+        },
+      },
+    },
+  },
+  TestCaseProposalRecord: {
+    name: 'Registro nota_id 10, item_seq 2',
+    line: 'nota_id = 10; item_seq = 2; cod_produto = "P08"; quantidade = 15; valor_item = 634.50; cancelado = falso; emissao = DATA(2026, 2, 12); loja_id = 2; cliente_id = 6; uf = "PE"; categoria = "ELE"; teto_pontos_item = 150.00; fator = 0.06; @periodo = {inicio: DATA(2026, 2, 1); fim: DATA(2026, 2, 28)} => pontos = 45.68; elegivel = verdadeiro',
+    warnings: [],
+  },
+  TraceLacksValues: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'O trace desta execução guardou só o mínimo, sem os valores. Use o Calcular ou uma execução com o trace padrão ou completo.',
+    code: 'trace_lacks_values',
+  },
+  TraceLacksItems: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'O trace desta execução guardou só a contagem dos itens. Use o Calcular ou uma execução com o trace completo.',
+    code: 'trace_lacks_items',
+  },
+  RecordNotOk: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Este registro não chegou ao fim (com erro, ignorado ou filtrado) e não vira teste.',
+    code: 'record_not_ok',
+  },
+  DescriptionVersion2: {
+    target: {
+      kind: 'version',
+      revision: 31,
+      version: 2,
+    },
+    workflow: {
+      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+      name: 'Campanha de referência — versões',
+    },
+    objective: 'Pontos da campanha de fevereiro por item vendido.',
+    sections: [
+      {
+        key: 'records',
+        title: 'De onde vêm os registros',
+        items: [
+          {
+            node_id: null,
+            title: 'Campanha: itens',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Um registro por linha, identificado por ',
+                },
+                {
+                  kind: 'code',
+                  text: 'nota_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'item_seq',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Em ordem crescente de ',
+                },
+                {
+                  kind: 'code',
+                  text: 'nota_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'item_seq',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Só as linhas com ',
+                },
+                {
+                  kind: 'code',
+                  text: 'cancelado',
+                },
+                {
+                  kind: 'text',
+                  text: ' = ',
+                },
+                {
+                  kind: 'value',
+                  text: 'falso',
+                },
+                {
+                  kind: 'text',
+                  text: ', ',
+                },
+                {
+                  kind: 'code',
+                  text: 'emissao',
+                },
+                {
+                  kind: 'text',
+                  text: ' >= ',
+                },
+                {
+                  kind: 'code',
+                  text: '@periodo.inicio',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'emissao',
+                },
+                {
+                  kind: 'text',
+                  text: ' <= ',
+                },
+                {
+                  kind: 'code',
+                  text: '@periodo.fim',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+      {
+        key: 'sources',
+        title: 'Dados que complementam',
+        items: [
+          {
+            node_id: 'nota',
+            title: 'Nota',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Lê de Campanha: notas',
+                },
+                {
+                  kind: 'text',
+                  text: ', ligando ',
+                },
+                {
+                  kind: 'code',
+                  text: 'nota_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' a ',
+                },
+                {
+                  kind: 'code',
+                  text: 'id',
+                },
+                {
+                  kind: 'text',
+                  text: ': ',
+                },
+                {
+                  kind: 'code',
+                  text: 'loja_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'cliente_id',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Sem correspondência ou mais de uma linha: erro do registro.',
+                },
+              ],
+            ],
+            children: [],
+          },
+          {
+            node_id: 'loja',
+            title: 'Loja',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Lê de Campanha: lojas',
+                },
+                {
+                  kind: 'text',
+                  text: ', ligando ',
+                },
+                {
+                  kind: 'code',
+                  text: 'loja_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' a ',
+                },
+                {
+                  kind: 'code',
+                  text: 'id',
+                },
+                {
+                  kind: 'text',
+                  text: ': ',
+                },
+                {
+                  kind: 'code',
+                  text: 'uf',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Só lojas que participam; sem correspondência, o registro é ignorado.',
+                },
+              ],
+            ],
+            children: [],
+          },
+          {
+            node_id: 'campanha',
+            title: 'Produto na campanha',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Só segue o registro cujo ',
+                },
+                {
+                  kind: 'code',
+                  text: 'cod_produto',
+                },
+                {
+                  kind: 'text',
+                  text: ' está em Campanha: produtos da campanha.',
+                },
+              ],
+            ],
+            children: [],
+          },
+          {
+            node_id: 'produto',
+            title: 'Produto',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Lê de Campanha: produtos',
+                },
+                {
+                  kind: 'text',
+                  text: ', ligando ',
+                },
+                {
+                  kind: 'code',
+                  text: 'cod_produto',
+                },
+                {
+                  kind: 'text',
+                  text: ' ao código do cadastro',
+                },
+                {
+                  kind: 'text',
+                  text: ': ',
+                },
+                {
+                  kind: 'code',
+                  text: 'categoria',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Só cadastros ativos, o mais novo primeiro; com mais de uma linha, vale a primeira, com aviso.',
+                },
+              ],
+            ],
+            children: [],
+          },
+          {
+            node_id: 'parametros',
+            title: 'Parâmetros',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Lê de Campanha: parâmetros',
+                },
+                {
+                  kind: 'text',
+                  text: ': ',
+                },
+                {
+                  kind: 'code',
+                  text: 'teto_pontos_item',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'A tabela tem uma linha só, que vale para todos os registros.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+      {
+        key: 'parameters',
+        title: 'Parâmetros',
+        items: [
+          {
+            node_id: null,
+            title: 'periodo',
+            lines: [
+              [
+                {
+                  kind: 'code',
+                  text: '@periodo',
+                },
+                {
+                  kind: 'text',
+                  text: ': período, obrigatório; padrão, o mês anterior. Mês das notas.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+      {
+        key: 'steps',
+        title: 'Decisões e cálculos, em ordem',
+        items: [
+          {
+            node_id: 'grp_pontuacao',
+            title: 'Pontuação',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Grupo; entrega ',
+                },
+                {
+                  kind: 'code',
+                  text: 'elegivel',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'pontos',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+            ],
+            children: [
+              {
+                node_id: 'fator',
+                title: 'Fator da categoria',
+                lines: [
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Lê ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'fator',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' de Campanha: fatores, ligando ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'categoria',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' a ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'categoria',
+                    },
+                    {
+                      kind: 'text',
+                      text: '; sem correspondência, o valor fica vazio, com aviso.',
+                    },
+                  ],
+                ],
+                children: [],
+              },
+              {
+                node_id: 'td_multiplicador',
+                title: 'Multiplicador',
+                lines: [
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Tabela de Decisão com as condições ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'valor_item',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'quantidade',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' e ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'uf',
+                    },
+                    {
+                      kind: 'text',
+                      text: '; vale a primeira regra que casa.',
+                    },
+                  ],
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Regra 1: ',
+                    },
+                    {
+                      kind: 'text',
+                      text: 'se ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'valor_item',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' < ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '20,00',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', então ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'elegivel',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: 'falso',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' e ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'multiplicador',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '0,00',
+                    },
+                  ],
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Regra 2: ',
+                    },
+                    {
+                      kind: 'text',
+                      text: 'se ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'valor_item',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' >= ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '1.000,00',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', então ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'elegivel',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: 'verdadeiro',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' e ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'multiplicador',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '1,50',
+                    },
+                  ],
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Regra 3: ',
+                    },
+                    {
+                      kind: 'text',
+                      text: 'se ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'quantidade',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' >= ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '10',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', então ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'elegivel',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: 'verdadeiro',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' e ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'multiplicador',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '1,20',
+                    },
+                  ],
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Regra 4: ',
+                    },
+                    {
+                      kind: 'text',
+                      text: 'se ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'uf',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '"PE"',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', então ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'elegivel',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: 'verdadeiro',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' e ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'multiplicador',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '1,25',
+                    },
+                  ],
+                  [
+                    {
+                      kind: 'text',
+                      text: 'Regra 5: ',
+                    },
+                    {
+                      kind: 'text',
+                      text: 'sempre',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', então ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'elegivel',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: 'verdadeiro',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' e ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'multiplicador',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '1,00',
+                    },
+                  ],
+                ],
+                children: [],
+              },
+              {
+                node_id: 'calc_pontos_base',
+                title: 'Pontos base',
+                lines: [
+                  [
+                    {
+                      kind: 'code',
+                      text: 'pontos_base',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'ARRED(valor_item * fator, 2)',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', com 2 casas; se der erro, usa ',
+                    },
+                    {
+                      kind: 'value',
+                      text: '0',
+                    },
+                    {
+                      kind: 'text',
+                      text: '.',
+                    },
+                  ],
+                ],
+                children: [],
+              },
+              {
+                node_id: 'calc_pontos',
+                title: 'Pontos',
+                lines: [
+                  [
+                    {
+                      kind: 'code',
+                      text: 'pontos',
+                    },
+                    {
+                      kind: 'text',
+                      text: ' = ',
+                    },
+                    {
+                      kind: 'code',
+                      text: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
+                    },
+                    {
+                      kind: 'text',
+                      text: ', com 2 casas.',
+                    },
+                  ],
+                ],
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        key: 'output',
+        title: 'Saída',
+        items: [
+          {
+            node_id: null,
+            title: 'Saída',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Os campos ',
+                },
+                {
+                  kind: 'code',
+                  text: 'pontos',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'elegivel',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+      {
+        key: 'tests',
+        title: 'Testes',
+        items: [
+          {
+            node_id: null,
+            title: 'Testes',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: '5 testes: 4 do cliente e 1 do configurador, todos passando em 10/12/2026.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+    ],
+  },
+  DescriptionDraftBudget: {
+    target: {
+      kind: 'draft',
+      revision: 1,
+      version: null,
+    },
+    workflow: {
+      id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',
+      name: 'Campanha de referência — orçamento',
+    },
+    objective: 'Pontos da campanha de fevereiro, até o orçamento total.',
+    sections: [
+      {
+        key: 'records',
+        title: 'De onde vêm os registros',
+        items: [
+          {
+            node_id: null,
+            title: 'Campanha: itens',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Um registro por linha, identificado por ',
+                },
+                {
+                  kind: 'code',
+                  text: 'nota_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'item_seq',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Em ordem crescente de ',
+                },
+                {
+                  kind: 'code',
+                  text: 'nota_id',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'item_seq',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'text',
+                  text: 'Só as linhas com ',
+                },
+                {
+                  kind: 'code',
+                  text: 'cancelado',
+                },
+                {
+                  kind: 'text',
+                  text: ' = ',
+                },
+                {
+                  kind: 'value',
+                  text: 'falso',
+                },
+                {
+                  kind: 'text',
+                  text: ', ',
+                },
+                {
+                  kind: 'code',
+                  text: 'emissao',
+                },
+                {
+                  kind: 'text',
+                  text: ' >= ',
+                },
+                {
+                  kind: 'code',
+                  text: '@periodo.inicio',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'emissao',
+                },
+                {
+                  kind: 'text',
+                  text: ' <= ',
+                },
+                {
+                  kind: 'code',
+                  text: '@periodo.fim',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+      {
+        key: 'states',
+        title: 'Estados',
+        items: [
+          {
+            node_id: 'orcamento',
+            title: 'Orçamento',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Estado global Orçamento da campanha; a cada registro, ',
+                },
+                {
+                  kind: 'code',
+                  text: 'estado - MÍN(pontos, estado)',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+              [
+                {
+                  kind: 'code',
+                  text: 'pontos_concedidos',
+                },
+                {
+                  kind: 'text',
+                  text: ' = ',
+                },
+                {
+                  kind: 'code',
+                  text: 'estado_antes - estado_depois',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'orcamento_restante',
+                },
+                {
+                  kind: 'text',
+                  text: ' = ',
+                },
+                {
+                  kind: 'code',
+                  text: 'estado_depois',
+                },
+                {
+                  kind: 'text',
+                  text: ', com 2 casas.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+      {
+        key: 'output',
+        title: 'Saída',
+        items: [
+          {
+            node_id: null,
+            title: 'Saída',
+            lines: [
+              [
+                {
+                  kind: 'text',
+                  text: 'Os campos ',
+                },
+                {
+                  kind: 'code',
+                  text: 'pontos',
+                },
+                {
+                  kind: 'text',
+                  text: ', ',
+                },
+                {
+                  kind: 'code',
+                  text: 'elegivel',
+                },
+                {
+                  kind: 'text',
+                  text: ', ',
+                },
+                {
+                  kind: 'code',
+                  text: 'pontos_concedidos',
+                },
+                {
+                  kind: 'text',
+                  text: ' e ',
+                },
+                {
+                  kind: 'code',
+                  text: 'orcamento_restante',
+                },
+                {
+                  kind: 'text',
+                  text: '.',
+                },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+    ],
+  },
+  DescriptionMarkdownVersion: '# Campanha de referência — versões\n\nVersão 2 · publicada em 10/12/2026 por Bruno Lima\n\nPontos da campanha de fevereiro por item vendido.\n\n## De onde vêm os registros\n\n- **Campanha: itens**\n  - Um registro por linha, identificado por `nota_id` e `item_seq`.\n  - Em ordem crescente de `nota_id` e `item_seq`.\n  - Só as linhas com `cancelado` = falso, `emissao` >= `@periodo.inicio` e `emissao` <= `@periodo.fim`.\n\n## Dados que complementam\n\n- **Nota**\n  - Lê de Campanha: notas, ligando `nota_id` a `id`: `loja_id` e `cliente_id`.\n  - Sem correspondência ou mais de uma linha: erro do registro.\n- **Loja**\n  - Lê de Campanha: lojas, ligando `loja_id` a `id`: `uf`.\n  - Só lojas que participam; sem correspondência, o registro é ignorado.\n- **Produto na campanha**\n  - Só segue o registro cujo `cod_produto` está em Campanha: produtos da campanha.\n- **Produto**\n  - Lê de Campanha: produtos, ligando `cod_produto` ao código do cadastro: `categoria`.\n  - Só cadastros ativos, o mais novo primeiro; com mais de uma linha, vale a primeira, com aviso.\n- **Parâmetros**\n  - Lê de Campanha: parâmetros: `teto_pontos_item`.\n  - A tabela tem uma linha só, que vale para todos os registros.\n\n## Parâmetros\n\n- **periodo**\n  - `@periodo`: período, obrigatório; padrão, o mês anterior. Mês das notas.\n\n## Decisões e cálculos, em ordem\n\n- **Pontuação**\n  - Grupo; entrega `elegivel` e `pontos`.\n  - **Fator da categoria**\n    - Lê `fator` de Campanha: fatores, ligando `categoria` a `categoria`; sem correspondência, o valor fica vazio, com aviso.\n  - **Multiplicador**\n    - Tabela de Decisão com as condições `valor_item`, `quantidade` e `uf`; vale a primeira regra que casa.\n    - Regra 1: se `valor_item` < 20,00, então `elegivel` = falso e `multiplicador` = 0,00\n    - Regra 2: se `valor_item` >= 1.000,00, então `elegivel` = verdadeiro e `multiplicador` = 1,50\n    - Regra 3: se `quantidade` >= 10, então `elegivel` = verdadeiro e `multiplicador` = 1,20\n    - Regra 4: se `uf` = "PE", então `elegivel` = verdadeiro e `multiplicador` = 1,25\n    - Regra 5: sempre, então `elegivel` = verdadeiro e `multiplicador` = 1,00\n  - **Pontos base**\n    - `pontos_base` = `ARRED(valor_item * fator, 2)`, com 2 casas; se der erro, usa 0.\n  - **Pontos**\n    - `pontos` = `MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)`, com 2 casas.\n\n## Saída\n\n- **Saída**\n  - Os campos `pontos` e `elegivel`.\n\n## Testes\n\n- **Testes**\n  - 5 testes: 4 do cliente e 1 do configurador, todos passando em 10/12/2026.\n',
+  DescriptionMarkdownDraft: '# Campanha de referência — versões\n\nPontos da campanha de fevereiro por item vendido.\n\n## De onde vêm os registros\n\n- **Campanha: itens**\n  - Um registro por linha, identificado por `nota_id` e `item_seq`.\n  - Em ordem crescente de `nota_id` e `item_seq`.\n  - Só as linhas com `cancelado` = falso, `emissao` >= `@periodo.inicio` e `emissao` <= `@periodo.fim`.\n\n## Dados que complementam\n\n- **Nota**\n  - Lê de Campanha: notas, ligando `nota_id` a `id`: `loja_id` e `cliente_id`.\n  - Sem correspondência ou mais de uma linha: erro do registro.\n- **Loja**\n  - Lê de Campanha: lojas, ligando `loja_id` a `id`: `uf`.\n  - Só lojas que participam; sem correspondência, o registro é ignorado.\n- **Produto na campanha**\n  - Só segue o registro cujo `cod_produto` está em Campanha: produtos da campanha.\n- **Produto**\n  - Lê de Campanha: produtos, ligando `cod_produto` ao código do cadastro: `categoria`.\n  - Só cadastros ativos, o mais novo primeiro; com mais de uma linha, vale a primeira, com aviso.\n- **Parâmetros**\n  - Lê de Campanha: parâmetros: `teto_pontos_item`.\n  - A tabela tem uma linha só, que vale para todos os registros.\n\n## Parâmetros\n\n- **periodo**\n  - `@periodo`: período, obrigatório; padrão, o mês anterior. Mês das notas.\n\n## Decisões e cálculos, em ordem\n\n- **Pontuação**\n  - Grupo; entrega `elegivel` e `pontos`.\n  - **Fator da categoria**\n    - Lê `fator` de Campanha: fatores, ligando `categoria` a `categoria`; sem correspondência, o valor fica vazio, com aviso.\n  - **Multiplicador**\n    - Tabela de Decisão com as condições `valor_item`, `quantidade` e `uf`; vale a primeira regra que casa.\n    - Regra 1: se `valor_item` < 20,00, então `elegivel` = falso e `multiplicador` = 0,00\n    - Regra 2: se `valor_item` >= 1.000,00, então `elegivel` = verdadeiro e `multiplicador` = 1,50\n    - Regra 3: se `quantidade` >= 10, então `elegivel` = verdadeiro e `multiplicador` = 1,20\n    - Regra 4: se `uf` = "PE", então `elegivel` = verdadeiro e `multiplicador` = 1,25\n    - Regra 5: sempre, então `elegivel` = verdadeiro e `multiplicador` = 1,00\n  - **Pontos base**\n    - `pontos_base` = `ARRED(valor_item * fator, 2)`, com 2 casas; se der erro, usa 0.\n  - **Pontos**\n    - `pontos` = `MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)`, com 2 casas.\n\n## Saída\n\n- **Saída**\n  - Os campos `pontos` e `elegivel`.\n\n## Testes\n\n- **Testes**\n  - 5 testes: 4 do cliente e 1 do configurador.\n',
+  DescriptionDiffVersion2: {
+    from: {
+      kind: 'version',
+      revision: 12,
+      version: 1,
+    },
+    to: {
+      kind: 'version',
+      revision: 31,
+      version: 2,
+    },
+    changes: [
+      {
+        section: 'steps',
+        node_id: 'td_multiplicador',
+        kind: 'changed',
+        segments: [
+          {
+            kind: 'text',
+            text: 'Multiplicador, regra 4: multiplicador passou de ',
+          },
+          {
+            kind: 'value',
+            text: '1,10',
+          },
+          {
+            kind: 'text',
+            text: ' para ',
+          },
+          {
+            kind: 'value',
+            text: '1,25',
+          },
+          {
+            kind: 'text',
+            text: '.',
+          },
+        ],
+      },
+    ],
+    tests: [
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        change: 'expected_changed',
+        highlighted: true,
+        justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
+        by: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        at: '2026-12-10T13:55:00Z',
+      },
+    ],
+  },
+  DescriptionDiffDraft: {
+    from: {
+      kind: 'version',
+      revision: 12,
+      version: 1,
+    },
+    to: {
+      kind: 'draft',
+      revision: 31,
+      version: null,
+    },
+    changes: [
+      {
+        section: 'steps',
+        node_id: 'td_multiplicador',
+        kind: 'changed',
+        segments: [
+          {
+            kind: 'text',
+            text: 'Multiplicador, regra 4: multiplicador passou de ',
+          },
+          {
+            kind: 'value',
+            text: '1,10',
+          },
+          {
+            kind: 'text',
+            text: ' para ',
+          },
+          {
+            kind: 'value',
+            text: '1,25',
+          },
+          {
+            kind: 'text',
+            text: '.',
+          },
+        ],
+      },
+    ],
+    tests: [
+      {
+        test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        change: 'expected_changed',
+        highlighted: true,
+        justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
+        by: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        at: '2026-12-10T13:55:00Z',
+      },
+    ],
+  },
+  ConfigurationEventList: {
+    items: [
+      {
+        id: '1f2a3b4c-5d6e-4f7a-8b9c-0d1e2f3a4b04',
+        occurred_at: '2026-12-10T15:00:00Z',
+        type: 'workflow_version_published',
+        entity: 'workflow',
+        entity_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        entity_label: null,
+        user: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        detail: {
+          before: {
+            published: 1,
+          },
+          after: {
+            published: 2,
+          },
+        },
+      },
+      {
+        id: '1f2a3b4c-5d6e-4f7a-8b9c-0d1e2f3a4b03',
+        occurred_at: '2026-12-10T14:30:00Z',
+        type: 'workflow_version_approved',
+        entity: 'workflow',
+        entity_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        entity_label: null,
+        user: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        detail: {
+          before: {
+            number: 2,
+            status: 'in_review',
+          },
+          after: {
+            number: 2,
+            status: 'approved',
+            tests: {
+              total: 5,
+              passed: 5,
+            },
+          },
+        },
+      },
+      {
+        id: '1f2a3b4c-5d6e-4f7a-8b9c-0d1e2f3a4b02',
+        occurred_at: '2026-12-10T14:00:00Z',
+        type: 'workflow_version_submitted',
+        entity: 'workflow',
+        entity_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        entity_label: null,
+        user: {
+          id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+          name: 'Carla Dias',
+        },
+        detail: {
+          before: null,
+          after: {
+            number: 2,
+            message: 'Ajusta multiplicador de PE para 1,25',
+            draft_revision: 31,
+            base_version: 1,
+            changes: 1,
+            tests: {
+              total: 5,
+              passed: 5,
+            },
+          },
+        },
+      },
+      {
+        id: '1f2a3b4c-5d6e-4f7a-8b9c-0d1e2f3a4b01',
+        occurred_at: '2026-12-10T13:55:00Z',
+        type: 'workflow_test_case_updated',
+        entity: 'workflow',
+        entity_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+        entity_label: 'PE com 2 unidades',
+        user: {
+          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+          name: 'Bruno Lima',
+        },
+        detail: {
+          before: {
+            test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+            name: 'PE com 2 unidades',
+            origin: 'client',
+            line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 16.50; elegivel = verdadeiro',
+          },
+          after: {
+            test_case_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01',
+            name: 'PE com 2 unidades',
+            origin: 'client',
+            line: 'valor_item = 300.00; quantidade = 2; uf = "PE"; fator = 0.05; teto_pontos_item = 150.00 => pontos = 18.75; elegivel = verdadeiro',
+            expected_changed: true,
+            justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
+          },
+        },
+      },
+    ],
+    next_cursor: 'eyJvY2N1cnJlZF9hdCI6IjIwMjYtMTItMTBUMTM6NTU6MDBaIn0',
+  },
+  NotificationListVersions: {
+    items: [
+      {
+        id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b13',
+        kind: 'version_returned',
+        title: 'Versão devolvida',
+        detail: 'A versão 3 de Campanha de referência — versões foi devolvida: Falta o aceite do cliente.',
+        created_at: '2026-12-11T09:30:00Z',
+        read: false,
+        workflow: {
+          id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+          name: 'Campanha de referência — versões',
+        },
+        execution: null,
+        schedule: null,
+        version_number: 3,
+      },
+      {
+        id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b12',
+        kind: 'execution_delivery_stalled',
+        title: 'Arquivo da execução atrasado',
+        detail: 'O estado de Campanha de referência — orçamento foi aplicado, mas o arquivo ainda não foi gerado. O Fluxo tenta de novo a cada 10 minutos.',
+        created_at: '2026-12-10T16:00:00Z',
+        read: false,
+        workflow: {
+          id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',
+          name: 'Campanha de referência — orçamento',
+        },
+        execution: {
+          id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c21',
+        },
+        schedule: null,
+        version_number: null,
+      },
+      {
+        id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b11',
+        kind: 'version_submitted',
+        title: 'Versão para revisão',
+        detail: 'Versão 2 de Campanha de referência — versões enviada para revisão por Carla Dias.',
+        created_at: '2026-12-10T14:00:00Z',
+        read: true,
+        workflow: {
+          id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+          name: 'Campanha de referência — versões',
+        },
+        execution: null,
+        schedule: null,
+        version_number: 2,
+      },
+    ],
+    next_cursor: null,
+    unread_count: 2,
+  },
+  NoPublishedVersion: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Publique uma versão para executar o lote.',
+    code: 'no_published_version',
+  },
+  PublishedVersionChanged: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'A versão publicada mudou. Confira a versão atual e execute de novo.',
+    code: 'published_version_changed',
+    current_version: 2,
+  },
+  WorkflowHasVersions: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Este workflow tem versões e não pode ser apagado.',
+    code: 'workflow_has_versions',
+  },
+  NewSimulationVersion: {
+    version: 2,
+    parameters: {
+      periodo: {
+        start: '2026-02-01',
+        end: '2026-02-28',
+      },
+    },
+  },
+  ExecutionAbortedCatalogChanged: {
+    id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c31',
+    workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    workflow_name: 'Campanha de referência — versões',
+    draft_revision: 31,
+    workflow_version: 2,
+    mode: 'batch',
+    status: 'aborted',
+    abort_reason: {
+      code: 'catalog_changed',
+      message: 'A variável valor_item do dataset Campanha: itens mudou desde a versão 2 (decimal com 2 casas → decimal com 3 casas). Publique uma versão nova.',
+    },
+    cancel_requested_at: null,
+    parameters: {
+      periodo: {
+        start: '2026-10-01',
+        end: '2026-10-31',
+      },
+      categorias: [
+        'A',
+        'B',
+      ],
+      meta_minima: '100.00',
+    },
+    now: '2026-11-21T13:30:00Z',
+    trace_level: 'standard',
+    error_limit_percent: '5',
+    triggered_by: {
+      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
+      name: 'Ana Souza',
+    },
+    schedule: null,
+    created_at: '2026-11-21T13:30:00Z',
+    started_at: '2026-11-21T13:30:01Z',
+    data_read_at: '2026-11-21T13:30:02Z',
+    finished_at: '2026-11-21T13:35:12Z',
+    next_retry_at: null,
+    total_records: 1200,
+    progress: {
+      chunks_done: 1,
+      records_done: 1000,
+    },
+    totals: {
+      read: 1000,
+      ok: 850,
+      ok_with_warnings: 30,
+      error: 120,
+      ignored: 0,
+      filtered: 0,
+    },
+    error_groups: [
+      {
+        node_id: 'produto',
+        node_name: 'Produto',
+        code: 'multiple_rows',
+        count: 120,
+      },
+    ],
+    output: {
+      available: false,
+      expires_at: null,
+      rows: null,
+    },
+    pre_validation: {
+      status: 'passed',
+      records: 1200,
+      empty_rows: 0,
+      null_key_records: 0,
+      duplicate_keys: {
+        count: 0,
+        examples: [],
+      },
+      empty_values: [],
+      alert_percent: '1',
+      decision: null,
+      decision_expires_at: null,
+    },
+    source_counts: [
+      {
+        node_id: 'produto',
+        node_name: 'Produto',
+        mode: 'linear',
+        found: 850,
+        no_match: 30,
+        multiple_rows: 120,
+        kept: null,
+        filtered: null,
+        no_items: null,
+        item_limit_exceeded: null,
+        items: null,
+        max_items: null,
+        avg_items: null,
+      },
+      {
+        node_id: 'campanha',
+        node_name: 'Produtos da campanha',
+        mode: 'filter',
+        found: null,
+        no_match: null,
+        multiple_rows: null,
+        kept: 880,
+        filtered: 0,
+        no_items: null,
+        item_limit_exceeded: null,
+        items: null,
+        max_items: null,
+        avg_items: null,
+      },
+    ],
+    overlap_of: null,
+    reference_file: null,
+    state_application: null,
+    comparison: null,
+  },
+  WorkflowVersionsCampaign: {
+    id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
+    name: 'Campanha de referência — versões',
+    objective: 'Pontos da campanha de fevereiro por item vendido.',
+    kind: 'batch',
+    updated_at: '2026-12-10T13:40:00Z',
+    updated_by: {
+      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+      name: 'Carla Dias',
+    },
+    draft: {
+      revision: 31,
+      updated_at: '2026-12-10T13:40:00Z',
+      updated_by: {
+        id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
+        name: 'Carla Dias',
+      },
+      node_count: 9,
+      problem_count: 0,
+    },
+    created_at: '2026-12-09T09:45:00Z',
+    created_by: {
+      id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d02',
+      name: 'Admin de demonstração',
+    },
+    published_version: {
+      number: 2,
+      message: 'Ajusta multiplicador de PE para 1,25',
+      published_at: '2026-12-10T15:00:00Z',
+      published_by: {
+        id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        name: 'Bruno Lima',
+      },
+    },
+    open_version: null,
+    test_case_count: 5,
   },
 } satisfies Record<string, unknown>;
 

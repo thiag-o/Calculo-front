@@ -76,7 +76,6 @@ describe('Agendamentos: Novo agendamento', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await bodyOf(api.callsTo(CREATE)[0]!)).toEqual({
-      revision: 42,
       name: 'Diário',
       enabled: true,
       recurrence: { kind: 'daily', time: '06:30' },
@@ -104,7 +103,6 @@ describe('Agendamentos: Novo agendamento', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(await bodyOf(api.callsTo(CREATE)[0]!)).toEqual({
-      revision: 42,
       name: 'Conferência',
       enabled: false,
       recurrence: { kind: 'weekly', time: '08:00', weekdays: [1, 4] },
@@ -129,7 +127,6 @@ describe('Agendamentos: Novo agendamento', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(await bodyOf(api.callsTo(CREATE)[0]!)).toEqual({
-      revision: 42,
       name: 'Fim do mês',
       enabled: true,
       recurrence: { kind: 'monthly', time: '23:00', day: 'last' },
@@ -244,7 +241,7 @@ describe('Agendamentos: erros no lugar certo', () => {
 
     await user.click(save());
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(await bodyOf(api.callsTo(CREATE)[1]!)).toMatchObject({ revision: 43 });
+    expect(await bodyOf(api.callsTo(CREATE)[1]!)).not.toHaveProperty('revision');
   });
 
   it('draft_has_problems: nota, lê o rascunho de novo e Salvar fica desabilitado', async () => {
@@ -329,7 +326,6 @@ describe('Agendamentos: editar', () => {
     await user.click(save());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await bodyOf(api.callsTo(update(item.id))[0]!)).toEqual({
-      revision: 42,
       name: 'Fechamento',
       enabled: true,
       recurrence: { kind: 'monthly', time: '02:00', day: 1 },
@@ -351,7 +347,7 @@ describe('Agendamentos: editar', () => {
 
     await user.click(save());
     await waitFor(() => expect(api.callsTo(update(item.id))).toHaveLength(1));
-    expect(await bodyOf(api.callsTo(update(item.id))[0]!)).toMatchObject({ revision: 42 });
+    expect(await bodyOf(api.callsTo(update(item.id))[0]!)).not.toHaveProperty('revision');
   });
 
   it('Usar a revisão atual: o diálogo passa a dizer a revisão 57 e Salvar a congela', async () => {
@@ -369,7 +365,7 @@ describe('Agendamentos: editar', () => {
 
     await user.click(save());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await bodyOf(api.callsTo(update(item.id))[0]!)).toMatchObject({ revision: 57 });
+    expect(await bodyOf(api.callsTo(update(item.id))[0]!)).not.toHaveProperty('revision');
     expect(await screen.findByText('Revisão 57')).toBeInTheDocument();
   });
 

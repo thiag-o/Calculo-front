@@ -8,6 +8,7 @@ import {
   json,
   parameter,
   problem,
+  publishedWorkflow,
   renderScreen,
   savedDraft,
   simulateApi,
@@ -18,6 +19,7 @@ import { TriggerExecution } from '.';
 import type { OverlappingExecution } from './messages';
 
 const DRAFT = `GET /v1/workflows/${WORKFLOW_ID}/draft`;
+const WORKFLOW = `GET /v1/workflows/${WORKFLOW_ID}`;
 const TRIGGER = `POST /v1/workflows/${WORKFLOW_ID}/executions`;
 
 const PERIOD = parameter('periodo', 'period', { required: true, default: { kind: 'relative', value: 'previous_month' } });
@@ -27,6 +29,7 @@ let api: SimulatedApi;
 
 beforeEach(() => {
   api = simulateApi();
+  api.respond(WORKFLOW, json(publishedWorkflow()));
 });
 
 afterEach(() => {
@@ -114,7 +117,35 @@ describe('Executar lote: diálogo', () => {
 
     await waitFor(() => expect(onTriggered).toHaveBeenCalledWith(created));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await bodyOf(api.callsTo(TRIGGER)[0]!)).toEqual({ revision: 5, parameters: { meta_minima: '1500.5' }, confirm_overlap: false });
+    expect(await bodyOf(api.callsTo(TRIGGER)[0]!)).toEqual({ version: 1, parameters: { meta_minima: '1500.5' }, confirm_overlap: false });
+  });
+
+  it('envia a versão publicada (version 1) e nunca a revisão do rascunho', async () => {
+    api.respond(DRAFT, json(savedDraft(7)));
+    api.respond(TRIGGER, json(execution(), 202));
+    const { user, onTriggered } = renderTrigger();
+    const dialog = await openDialog(user);
+    await within(dialog).findByText(/revisão 7/);
+
+    await user.click(confirmButton(dialog));
+
+    await waitFor(() => expect(onTriggered).toHaveBeenCalledTimes(1));
+    const body = await bodyOf(api.callsTo(TRIGGER)[0]!);
+    expect(body).toHaveProperty('version', 1);
+    expect(body).not.toHaveProperty('revision');
+  });
+
+  it('sem versão publicada, o botão fica desabilitado com o motivo e nada é enviado', async () => {
+    api.respond(WORKFLOW, json({ ...publishedWorkflow(), published_version: null }));
+    api.respond(DRAFT, json(savedDraft(5)));
+    const { user } = renderTrigger();
+    const dialog = await openDialog(user);
+    await within(dialog).findByText(/revisão 5/);
+
+    expect(confirmButton(dialog)).toHaveAttribute('aria-disabled', 'true');
+    expect(confirmButton(dialog)).toHaveAccessibleDescription('Este workflow não tem versão publicada');
+    await user.click(confirmButton(dialog));
+    expect(api.callsTo(TRIGGER)).toHaveLength(0);
   });
 
   it('enquanto lê o rascunho salvo, o botão fica desabilitado com o motivo', async () => {
@@ -247,7 +278,7 @@ describe('Executar lote: erros do disparo', () => {
 
     await user.click(confirmButton(dialog));
     await waitFor(() => expect(onTriggered).toHaveBeenCalledWith(created));
-    expect(await bodyOf(api.callsTo(TRIGGER)[1]!)).toEqual({ revision: 6, parameters: {}, confirm_overlap: false });
+    expect(await bodyOf(api.callsTo(TRIGGER)[1]!)).toEqual({ version: 1, parameters: {}, confirm_overlap: false });
   });
 
   it('draft_has_problems: lê o rascunho de novo e desabilita o botão com o motivo', async () => {
@@ -365,8 +396,8 @@ describe('Executar lote: erros do disparo', () => {
     await user.click(confirmButton(dialog));
 
     await waitFor(() => expect(onTriggered).toHaveBeenCalledWith(created));
-    expect(await bodyOf(api.callsTo(TRIGGER)[0]!)).toEqual({ revision: 5, parameters: {}, confirm_overlap: false });
-    expect(await bodyOf(api.callsTo(TRIGGER)[1]!)).toEqual({ revision: 5, parameters: {}, confirm_overlap: true });
+    expect(await bodyOf(api.callsTo(TRIGGER)[0]!)).toEqual({ version: 1, parameters: {}, confirm_overlap: false });
+    expect(await bodyOf(api.callsTo(TRIGGER)[1]!)).toEqual({ version: 1, parameters: {}, confirm_overlap: true });
   });
 
   it('mudar um parâmetro tira a nota e o próximo envio pergunta de novo (confirm_overlap: false)', async () => {
@@ -384,7 +415,7 @@ describe('Executar lote: erros do disparo', () => {
     expect(within(dialog).queryByText('Este escopo já foi entregue')).not.toBeInTheDocument();
     await user.click(confirmButton(dialog));
     await waitFor(() => expect(api.callsTo(TRIGGER)).toHaveLength(2));
-    expect(await bodyOf(api.callsTo(TRIGGER)[1]!)).toEqual({ revision: 5, parameters: { meta_minima: '200' }, confirm_overlap: false });
+    expect(await bodyOf(api.callsTo(TRIGGER)[1]!)).toEqual({ version: 1, parameters: { meta_minima: '200' }, confirm_overlap: false });
   });
 
   it('o link da execução fecha o diálogo e abre o painel dela', async () => {

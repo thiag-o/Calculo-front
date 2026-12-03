@@ -106,6 +106,8 @@ interface StoredWorkflow {
   updatedAt: number;
   updatedBy: UserRef;
   draft: { revision: number; definition: Definition; analysis: Analysis; updatedAt: number; updatedBy: UserRef };
+  /** The published version (epic 10): the seeded workflows have the v1; one created on the screen has none. */
+  published: Schemas['PublishedVersion'] | null;
 }
 
 interface StoredExecution {
@@ -327,6 +329,7 @@ export class Epic7Simulation {
         updatedAt: created,
         updatedBy: PREPARE_LOCAL,
         draft: { revision: 1, definition, analysis: this.engine.analysisOf(definition), updatedAt: created, updatedBy: PREPARE_LOCAL },
+        published: { number: 1, message: 'Primeira versão', published_at: iso(created), published_by: PREPARE_LOCAL },
       });
     }
   }
@@ -497,7 +500,7 @@ export class Epic7Simulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, caller, (e) => json(200, e.body));
       case 'GET /v1/executions/{id}/definition':
-        return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? json(200, { draft_revision: e.body.draft_revision, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
+        return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
       case 'POST /v1/executions/{id}/cancel':
         return this.withExecution(id, caller, (e) => this.decideDenied(e, can) ?? this.cancel(e, caller));
       case 'POST /v1/executions/{id}/proceed':
@@ -564,6 +567,7 @@ export class Epic7Simulation {
       updatedAt: now,
       updatedBy: caller.user,
       draft: { revision: 1, definition, analysis: this.engine.analysisOf(definition), updatedAt: now, updatedBy: caller.user },
+      published: null,
     };
     this.workflows.push(workflow);
     return json(201, this.workflowBody(workflow));
@@ -579,6 +583,11 @@ export class Epic7Simulation {
     workflow.draft = { revision: workflow.draft.revision + 1, definition: saved, analysis: this.engine.analysisOf(saved), updatedAt: now, updatedBy: caller.user };
     workflow.updatedAt = now;
     workflow.updatedBy = caller.user;
+    // Shortcut until the epic 10 simulation (F181 gives it the versions flow): the first clean draft saved on a workflow
+    // created on the way (the copies of the specs) is its published v1, so the batch can run it.
+    if (!workflow.published && workflow.draft.analysis.problems.length === 0) {
+      workflow.published = { number: 1, message: 'Primeira versão', published_at: iso(now), published_by: caller.user };
+    }
     return json(200, this.draftBody(workflow));
   }
 
@@ -657,11 +666,13 @@ export class Epic7Simulation {
         node_count: count(draft.definition.root.nodes),
         problem_count: draft.analysis.problems.length,
       },
+      published_version: workflow.published,
+      open_version: null,
     };
   }
 
   private workflowBody(workflow: StoredWorkflow): Schemas['Workflow'] {
-    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy };
+    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy, test_case_count: 0 };
   }
 
   private draftBody(workflow: StoredWorkflow): Schemas['Draft'] {
@@ -681,6 +692,18 @@ export class Epic7Simulation {
     return null;
   }
 
+  /**
+   * The checks shared by the trigger and a schedule (epic 10, E10-16 and E10-17): the body carries no `revision`, and the
+   * workflow has a published version with a batch source. The simulation of the epics 6 to 9 runs the saved draft as the
+   * published version (the frozen copy comes with the epic 10 simulation).
+   */
+  private publishedRun(workflow: StoredWorkflow, body: Record<string, unknown> | null | undefined, noBatchSource: ErrorBody): RouteResponse | null {
+    if (body && 'revision' in body) return problem({ ...ERRORS.InvalidData, fields: { revision: 'Este campo não é aceito.' } });
+    if (!workflow.published) return problem(ERRORS.NoPublishedVersion);
+    if (!workflow.draft.definition.root.batch_source) return problem(noBatchSource);
+    return null;
+  }
+
   // --- Executions ------------------------------------------------------------------------------------------------------
 
   /** The batch executions of the same scope, delivered or still running, newest first (E7-6). */
@@ -693,8 +716,14 @@ export class Epic7Simulation {
 
   private trigger(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
-    const refused = this.triggerable(workflow, body?.revision, ERRORS.ExecutionNoBatchSource);
+    const version = body?.version;
+    if (body && 'revision' in body) return problem({ ...ERRORS.InvalidData, fields: { revision: 'Este campo não é aceito.' } });
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+      return problem({ ...ERRORS.InvalidData, fields: { version: 'Informe o número da versão publicada.' } });
+    }
+    const refused = this.publishedRun(workflow, body, ERRORS.ExecutionNoBatchSource);
     if (refused) return refused;
+    if (version !== workflow.published!.number) return problem({ ...ERRORS.PublishedVersionChanged, current_version: workflow.published!.number });
     const now = new Date(this.now());
     const definition = workflow.draft.definition;
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, now);
@@ -722,6 +751,7 @@ export class Epic7Simulation {
       scope,
       overlapOf: newest ? { id: newest.body.id, created_at: newest.body.created_at } : null,
       file: null,
+      version,
     });
     return json(202, execution.body);
   }
@@ -740,6 +770,8 @@ export class Epic7Simulation {
       file: StoredReferenceFile | null;
       /** The frozen definition of a schedule and its revision; without it, the saved draft now. */
       frozen?: { definition: Definition; revision: number };
+      /** The published version the batch runs (a trigger or a schedule); null in a simulation. */
+      version?: number | null;
       createdAt?: Date;
     },
   ): StoredExecution {
@@ -762,7 +794,7 @@ export class Epic7Simulation {
         workflow_id: workflow.id,
         workflow_name: workflow.name,
         draft_revision: origin.frozen?.revision ?? workflow.draft.revision,
-        workflow_version: null,
+        workflow_version: origin.version ?? null,
         mode: origin.mode,
         status: 'pending',
         abort_reason: null,
@@ -1097,7 +1129,7 @@ export class Epic7Simulation {
         record.resultKey ?? '',
         String(revision),
         body.id,
-        '',
+        String(body.workflow_version ?? ''),
         record.status,
         ...keys.map((name) => record.recordKey[name] ?? ''),
         ...fields.map((name) => csvValue(record.trace?.outputs[name] ?? null)),
@@ -1136,11 +1168,13 @@ export class Epic7Simulation {
   private readScheduleData(
     workflowId: string,
     request: Request,
-    definitionFor: (revision: number) => RouteResponse | Definition,
+    definitionFor: () => RouteResponse | Definition,
     except?: string,
   ): RouteResponse | { data: Schemas['ScheduleData']; definition: Definition } {
     const body = readJson(request);
     const fields: Record<string, string> = {};
+    // Epic 10 (D161): the schedule runs the published version; the body carries no `revision`.
+    if (body && 'revision' in body) fields.revision = 'Este campo não é aceito.';
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     if (name === '' || name.length > SCHEDULE_NAME_MAX) fields.name = 'Informe um nome de 1 a 100 caracteres.';
     if (typeof body?.enabled !== 'boolean') fields.enabled = 'Informe se o agendamento está ativo.';
@@ -1153,19 +1187,23 @@ export class Epic7Simulation {
     if (this.schedules.some((each) => each.body.workflow_id === workflowId && each.body.id !== except && each.body.name.toLocaleLowerCase('pt-BR') === key)) {
       return problem(ERRORS.ScheduleNameTaken);
     }
-    const definition = definitionFor(Number(body?.revision));
+    const definition = definitionFor();
     if (!isDefinitionValue(definition)) return definition;
     const resolved = resolveSchedule(definition.parameters ?? [], parameters ?? {}, new Date(this.now()), false);
     if (!resolved.ok) return problem(resolved.problem);
     return {
-      data: { revision: Number(body?.revision), name, enabled: body?.enabled as boolean, recurrence: recurrence as Schemas['Recurrence'], parameters: parameters ?? {} },
+      data: { name, enabled: body?.enabled as boolean, recurrence: recurrence as Schemas['Recurrence'], parameters: parameters ?? {} },
       definition,
     };
   }
 
   private createSchedule(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     if (this.schedules.filter((each) => each.body.workflow_id === workflow.id).length >= MAX_SCHEDULES) return problem(ERRORS.TooManySchedules);
-    const read = this.readScheduleData(workflow.id, request, (revision) => this.triggerable(workflow, revision, ERRORS.ScheduleNoBatchSource) ?? workflow.draft.definition);
+    const read = this.readScheduleData(
+      workflow.id,
+      request,
+      () => this.publishedRun(workflow, readJson(request), ERRORS.ScheduleNoBatchSource) ?? workflow.draft.definition,
+    );
     if (!('data' in read)) return read;
     const now = this.now();
     const schedule: StoredSchedule = {
@@ -1180,6 +1218,7 @@ export class Epic7Simulation {
         timezone: businessTimeZone(),
         parameters: read.data.parameters,
         draft_revision: workflow.draft.revision,
+        workflow_version: workflow.published!.number,
         next_run_at: read.data.enabled ? nextRun(read.data.recurrence, new Date(now)) : null,
         last_run: null,
         created_by: caller.user,
@@ -1196,16 +1235,15 @@ export class Epic7Simulation {
     const read = this.readScheduleData(
       workflow.id,
       request,
-      (revision) =>
-        revision === schedule.body.draft_revision ? schedule.definition : (this.triggerable(workflow, revision, ERRORS.ScheduleNoBatchSource) ?? workflow.draft.definition),
+      () => this.publishedRun(workflow, readJson(request), ERRORS.ScheduleNoBatchSource) ?? workflow.draft.definition,
       schedule.body.id,
     );
     if (!('data' in read)) return read;
     const now = this.now();
-    if (read.data.revision !== schedule.body.draft_revision) {
-      schedule.definition = structuredClone(read.definition);
-      schedule.body.draft_revision = read.data.revision;
-    }
+    // Every save re-reads the published version (E10-17).
+    schedule.definition = structuredClone(read.definition);
+    schedule.body.draft_revision = workflow.draft.revision;
+    schedule.body.workflow_version = workflow.published!.number;
     Object.assign(schedule.body, {
       name: read.data.name,
       enabled: read.data.enabled,
@@ -1263,6 +1301,7 @@ export class Epic7Simulation {
       overlapOf: null,
       file: null,
       frozen: { definition: schedule.definition, revision: schedule.body.draft_revision },
+      version: schedule.body.workflow_version,
       createdAt: firedAt,
     });
     record('triggered', execution.body.id, null);
@@ -1376,6 +1415,9 @@ export class Epic7Simulation {
       execution_completed_with_errors: 'Execução com erros',
       schedule_failed: 'Agendamento não disparou',
       schedule_skipped: 'Agendamento não executou',
+      version_submitted: 'Versão para revisão',
+      version_returned: 'Versão devolvida',
+      execution_delivery_stalled: 'Arquivo da execução atrasado',
     };
     // A new alert is always newer than the last one, even within the same millisecond.
     const last = this.notifications.at(-1)?.body.created_at;
@@ -1383,7 +1425,7 @@ export class Epic7Simulation {
     this.notifications.push({
       tenantId: tenantId || this.tenantId,
       readBy: new Set(),
-      body: { id: randomUUID(), kind, title: titles[kind], detail, created_at: iso(created), workflow: { id: workflow.id, name: workflow.name }, execution, schedule },
+      body: { id: randomUUID(), kind, title: titles[kind], detail, created_at: iso(created), workflow: { id: workflow.id, name: workflow.name }, execution, schedule, version_number: null },
     });
   }
 

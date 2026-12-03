@@ -15,7 +15,7 @@ import {
   type OverlappingExecution,
 } from './messages';
 import { OverlapNote } from './OverlapNote';
-import { useSavedDraft } from './queries';
+import { useSavedDraft, useWorkflowForTrigger } from './queries';
 import './trigger.css';
 
 const NO_PARAMETERS: readonly WorkflowParameter[] = [];
@@ -61,10 +61,16 @@ export function TriggerExecutionDialog({
 }: TriggerExecutionDialogProps) {
   const formId = useId();
   const draftQuery = useSavedDraft(workflowId);
+  const workflowQuery = useWorkflowForTrigger(workflowId);
   const trigger = useTriggerExecution(workflowId);
   const queryClient = useQueryClient();
   const sending = trigger.isPending;
   const draft = draftQuery.data;
+  const workflow = workflowQuery.data;
+  const reading = draftQuery.isPending || workflowQuery.isPending;
+  const ready = draft !== undefined && workflow !== undefined;
+  // The number of the published version the person saw: the batch runs it (E10-12).
+  const version = workflow?.published_version?.number;
   const form = useParameterForm(draft?.definition.parameters ?? NO_PARAMETERS, { workflowId });
 
   const problems = draft?.problems.length ?? 0;
@@ -97,12 +103,12 @@ export function TriggerExecutionDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft || problems > 0 || sending) return;
+    if (!ready || version === undefined || problems > 0 || sending) return;
     trigger.reset();
-    const reading = form.read();
-    if (!reading.ok) return;
+    const parametersReading = form.read();
+    if (!parametersReading.ok) return;
     trigger.mutate(
-      { revision: draft.revision, parameters: reading.parameters, confirm_overlap: overlapNote !== null },
+      { version, parameters: parametersReading.parameters, confirm_overlap: overlapNote !== null },
       {
         // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
         onSuccess: (execution, _body, mark) => {
@@ -129,7 +135,7 @@ export function TriggerExecutionDialog({
   ) : undefined;
 
   let body;
-  if (draftQuery.isPending) {
+  if (reading) {
     body = (
       <Loading label="Carregando o rascunho salvo">
         <div className="fc-trigger-skeleton">
@@ -139,18 +145,25 @@ export function TriggerExecutionDialog({
         </div>
       </Loading>
     );
-  } else if (!draft) {
+  } else if (!ready) {
     body = (
       <Notice
         type="error"
         title="Não foi possível ler o rascunho salvo"
         actions={
-          <Button size="small" loading={draftQuery.isFetching} onClick={() => void draftQuery.refetch()}>
+          <Button
+            size="small"
+            loading={draftQuery.isFetching || workflowQuery.isFetching}
+            onClick={() => {
+              if (draftQuery.isError) void draftQuery.refetch();
+              if (workflowQuery.isError) void workflowQuery.refetch();
+            }}
+          >
             Tentar de novo
           </Button>
         }
       >
-        {draftErrorMessage(draftQuery.error)}
+        {draftErrorMessage(draftQuery.error ?? workflowQuery.error)}
       </Notice>
     );
   } else {
@@ -182,7 +195,7 @@ export function TriggerExecutionDialog({
         if (!open && !sending) onClose();
       }}
       title="Executar lote"
-      description={draft ? revisionNote(draft.revision) : undefined}
+      description={ready ? revisionNote(draft.revision) : undefined}
       actions={
         <>
           <DialogClose>
@@ -194,13 +207,15 @@ export function TriggerExecutionDialog({
             variant="primary"
             loading={sending}
             disabledReason={
-              draftQuery.isPending
+              reading
                 ? 'Aguarde a leitura do rascunho salvo'
-                : !draft
+                : !ready
                   ? 'Não foi possível ler o rascunho salvo'
                   : problems > 0
                     ? problemsReason(problems)
-                    : undefined
+                    : version === undefined
+                      ? 'Este workflow não tem versão publicada'
+                      : undefined
             }
             showReason="beside"
           >

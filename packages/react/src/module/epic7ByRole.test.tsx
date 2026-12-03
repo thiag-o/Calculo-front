@@ -23,6 +23,9 @@ const WORKFLOW: Schemas['Workflow'] = {
   draft: { revision: 5, updated_at: '2026-11-18T14:05:00Z', updated_by: ANA, node_count: 3, problem_count: 0 },
   created_at: '2026-11-18T13:40:00Z',
   created_by: ANA,
+  published_version: { number: 1, message: 'Primeira versão', published_at: '2026-11-18T15:00:00Z', published_by: ANA },
+  open_version: null,
+  test_case_count: 0,
 };
 const DRAFT: Schemas['Draft'] = {
   workflow_id: WORKFLOW_ID,
@@ -152,6 +155,7 @@ const SCHEDULE: Schemas['Schedule'] = {
   parameters: {},
   draft_revision: 5,
   current_draft_revision: 5,
+  workflow_version: 1,
   next_run_at: '2026-12-01T05:00:00Z',
   last_run: null,
   created_by: ANA,
@@ -171,6 +175,7 @@ const ALERTS: Schemas['Notification'][] = [
     workflow: { id: WORKFLOW_ID, name: WORKFLOW_NAME },
     execution: { id: AWAITING_ID },
     schedule: null,
+    version_number: null,
   },
   {
     id: SCHEDULE_ALERT_ID,
@@ -182,6 +187,7 @@ const ALERTS: Schemas['Notification'][] = [
     workflow: { id: WORKFLOW_ID, name: WORKFLOW_NAME },
     execution: null,
     schedule: { id: SCHEDULE.id, name: SCHEDULE.name },
+    version_number: null,
   },
 ];
 

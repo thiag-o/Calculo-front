@@ -1106,7 +1106,8 @@ export interface paths {
          *     é feita sob a mesma trava do workflow que a criação do agendamento
          *     usa. Um workflow com estados responde `409 workflow_has_states`
          *     (épico 9, o padrão da E7-16): os estados só somem pelo próprio
-         *     `DELETE`.
+         *     `DELETE`. Um workflow com alguma versão responde
+         *     `409 workflow_has_versions` (épico 10): as versões são histórico.
          */
         delete: operations["delete_workflow"];
         options?: never;
@@ -1324,11 +1325,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Dispara a execução em lote do rascunho salvo
-         * @description Roda em lote o rascunho **salvo** na `revision` informada (E6-1). Na
-         *     criação, a execução guarda uma cópia da definição e da revisão: uma
-         *     edição posterior do rascunho não muda nada nela. O `workflow_version`
-         *     fica `null` até o épico 10.
+         * Dispara a execução em lote da versão publicada
+         * @description Roda em lote a **versão publicada** do workflow (E10-16): `version` é o
+         *     número da publicada que a pessoa viu. Só versões publicadas rodam em
+         *     lote; o Calcular, a Prévia e a simulação continuam no rascunho. Na
+         *     criação, a execução guarda uma cópia da definição **da versão**, com
+         *     `workflow_version` = o número e `draft_revision` = a revisão de onde a
+         *     versão veio; o registro de entregas e o CSV levam o `workflow_version`.
+         *     O corpo não aceita mais `revision`: com ela, `422 invalid_data`.
          *
          *     Os `parameters` chegam por nome, como texto (o `period` como
          *     `{"start", "end"}`, a lista como lista de textos). O ausente usa o
@@ -1339,10 +1343,11 @@ export interface paths {
          *
          *     Responde `202` com a `Execution` em `pending`; um worker a pega da fila
          *     e a processa em chunks. Nada é lido das fontes nesta chamada.
-         *     - `revision` diferente da atual: `409 draft_conflict`, com
-         *       `current_revision`.
-         *     - Rascunho com problemas: `409 draft_has_problems`, com a lista em
-         *       `problems`.
+         *     - Workflow sem versão publicada: `409 no_published_version`.
+         *     - `version` diferente da publicada: `409 published_version_changed`,
+         *       com `current_version`.
+         *     - A versão publicada nunca tem problemas: o `draft_has_problems` (e o
+         *       `draft_conflict`) não vale no lote.
          *     - Workflow sem fonte do lote: `409 no_batch_source`.
          *     - Um apagar ou atualizar o workflow em andamento que segura o workflow
          *       por mais de 5 s (o `lock_timeout`): `409 workflow_busy`, sem criar a
@@ -1372,6 +1377,12 @@ export interface paths {
          *       nunca conta para a sobreposição.
          *     - A execução nasce com `mode` `batch` e passa pela pré-validação
          *       (`pre_validating`) antes do primeiro chunk.
+         *     - A sobreposição não muda com a versão (E10-16): o escopo continua o
+         *       workflow mais os valores resolvidos; rodar a v2 sobre um período que
+         *       a v1 entregou avisa a sobreposição.
+         *     - Na carga, o retrato do catálogo de hoje é conferido contra o
+         *       congelado na versão: uma variável apagada, ou com outro tipo ou
+         *       outras casas, aborta a execução com `catalog_changed`.
          */
         post: operations["trigger_execution"];
         delete?: never;
@@ -1705,10 +1716,10 @@ export interface paths {
         put?: never;
         /**
          * Cria um agendamento do workflow
-         * @description Cria um agendamento (E7-7, E7-8) e congela nele a definição do
-         *     rascunho **salvo** na `revision` enviada, como o disparo: editar o
-         *     rascunho depois não muda o agendamento. Auditado como
-         *     `schedule_created`.
+         * @description Cria um agendamento (E7-7, E7-8). Desde o épico 10 (E10-17, D161), o
+         *     disparo roda a versão **publicada no momento do disparo**, e o corpo
+         *     não leva a revisão do rascunho (com ela, `422 invalid_data`): editar
+         *     o rascunho não muda o agendamento. Auditado como `schedule_created`.
          *     - `name`: de 1 a 100 caracteres, sem texto em branco (ADR 0121), único
          *       no workflow (`409 schedule_name_taken`); até 20 agendamentos por
          *       workflow (`409 too_many_schedules`).
@@ -1716,16 +1727,18 @@ export interface paths {
          *       `FLUXO_BUSINESS_TIMEZONE`. Fora da forma: `422 invalid_data`, com
          *       `fields`.
          *     - `parameters`: por nome, fixo ou relativo; o ausente usa o padrão da
-         *       definição congelada. A resolução é conferida com o "agora" do pedido:
+         *       versão publicada. A resolução é conferida com o "agora" do pedido:
          *       obrigatório sem valor dá `422 missing_parameter`; valor fora do tipo,
          *       `422 invalid_parameter`. A consulta dos valores permitidos só é
          *       conferida no disparo.
-         *     - `revision` diferente da atual: `409 draft_conflict`; rascunho com
-         *       problemas: `409 draft_has_problems`; sem fonte do lote:
-         *       `409 no_batch_source`.
+         *     - Sem versão publicada: `409 no_published_version`; versão publicada
+         *       sem fonte do lote: `409 no_batch_source`. O rascunho não é
+         *       conferido (sem `draft_conflict` nem `draft_has_problems`).
          *     - Criar toma a trava do workflow como o disparo (ADR 0124); um apagar
          *       ou atualizar o workflow que o segura por mais de 5 s:
          *       `409 workflow_busy`.
+         *     - Os parâmetros são conferidos contra a declaração da versão
+         *       publicada, gravada em `workflow_version`; no disparo, de novo.
          *     - Corpo acima de 1 MB: `413 definition_too_large`; outro
          *       `Content-Type`: `415`.
          */
@@ -1745,19 +1758,21 @@ export interface paths {
         };
         /**
          * Devolve um agendamento
-         * @description O agendamento, com a revisão congelada (`draft_revision`), a revisão
-         *     atual do rascunho (`current_draft_revision`, para a tela avisar que o
-         *     rascunho mudou), o próximo disparo e o último.
+         * @description O agendamento, com a versão publicada da última gravação
+         *     (`workflow_version`), a revisão de onde ela veio (`draft_revision`), a
+         *     revisão atual do rascunho (`current_draft_revision`), o próximo
+         *     disparo e o último.
          */
         get: operations["get_schedule"];
         /**
          * Altera um agendamento
          * @description Substitui os campos do agendamento, com as regras da criação.
          *     Auditado como `schedule_updated`.
-         *     - `revision` igual à congelada (`draft_revision`) mantém a definição;
-         *       diferente, recongela, e tem de ser a revisão atual do rascunho
-         *       (`409 draft_conflict`), sem problemas (`409 draft_has_problems`) e
-         *       com fonte do lote (`409 no_batch_source`).
+         *     - Épico 10 (D161): o corpo não leva a revisão do rascunho (com ela,
+         *       `422 invalid_data`). A alteração confere, como a criação, a versão
+         *       publicada (`409 no_published_version`), a fonte do lote dela
+         *       (`409 no_batch_source`) e os parâmetros contra a declaração dela,
+         *       gravada em `workflow_version`; o rascunho não é conferido.
          *     - Nome repetido no workflow: `409 schedule_name_taken`.
          *     - `enabled: false` para os disparos (`next_run_at` nulo); voltar a
          *       `true` calcula o próximo horário depois do "agora".
@@ -1894,6 +1909,13 @@ export interface paths {
          *     - Arquivo guardado que não pode ser lido (falha do armazenamento, da
          *       cifra ou do SHA-256): `409 reference_file_unreadable`.
          *     - Arquivo que não existe: `404 not_found`.
+         *
+         *     Épico 10: com `version` no lugar de `revision`, a simulação roda a
+         *     definição e o retrato do catálogo da versão, com `workflow_version`
+         *     preenchido; o `reference_file_mismatch` confere as colunas contra a
+         *     definição da versão, e o `draft_conflict` e o `draft_has_problems` não
+         *     valem. Versão que não existe: `404 version_not_found`; versão
+         *     devolvida: `422 invalid_data`, com `fields.version`.
          */
         post: operations["trigger_simulation"];
         delete?: never;
@@ -2043,6 +2065,9 @@ export interface paths {
          *       existem, são do mesmo dataset e têm os tipos certos; senão
          *       `422 invalid_data` com `fields` (como `initial_value.variable_id`:
          *       "A variável não é do dataset escolhido.").
+         *     - O workflow ocupado por outra operação além do `lock_timeout`:
+         *       `409 workflow_busy`, a mesma resposta das outras rotas do workflow.
+         *     - Workflow apagado no meio da criação: `404` (`not_found`).
          *     - Corpo acima de 1 MB: `413 definition_too_large`; outro
          *       `Content-Type`: `415`.
          */
@@ -2275,6 +2300,646 @@ export interface paths {
          *     - Passo de ajuste ou índice que não existe: `404 cascade_step_not_found`.
          */
         get: operations["list_cascade_records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as versões do workflow
+         * @description As versões do workflow (E10-1), 20 por página, da mais nova para a mais
+         *     velha, com os buracos das devolvidas ("v3 devolvida").
+         */
+        get: operations["list_workflow_versions"];
+        put?: never;
+        /**
+         * Envia o rascunho salvo para revisão
+         * @description Cria a versão em `in_review` (E10-2) a partir do rascunho salvo na
+         *     `revision`, com o próximo número do workflow. Grava, numa transação: a
+         *     versão (a definição, o retrato do catálogo que ela usa, a cópia dos
+         *     testes e o resultado deles, e `base_version`, o número da publicada
+         *     naquele momento ou nulo), o evento `workflow_version_submitted` e o
+         *     alerta `version_submitted` para quem tem `versions.approve`.
+         *     Recusas, nesta ordem:
+         *     - `revision` diferente da atual: `409 draft_conflict`, com
+         *       `current_revision`;
+         *     - rascunho com problemas: `409 draft_has_problems`, com `problems`;
+         *     - outra versão aberta (`in_review` ou `approved`): `409 version_open`,
+         *       com `open_version`;
+         *     - algum teste do workflow não passa no rascunho daquela revisão:
+         *       `409 test_cases_failing`, com o resumo em `test_run` e os ids dos
+         *       que não passaram. Um workflow sem nenhum teste pode ser enviado.
+         *     - `message`: de 1 a 200 caracteres, sem texto em branco (ADR 0121).
+         *     - Corpo acima de 1 MB: `413 definition_too_large`; outro
+         *       `Content-Type`: `415`.
+         */
+        post: operations["submit_workflow_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve uma versão
+         * @description A versão, com o resumo dos testes (`test_run`) e das mudanças dos
+         *     testes desde a `base_version` (`test_changes`).
+         */
+        get: operations["get_workflow_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/definition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve a definição congelada da versão
+         * @description A definição da versão, no formato da `ExecutionDefinition`, com a
+         *     revisão do rascunho de onde ela veio. Nunca muda.
+         */
+        get: operations["get_workflow_version_definition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/test-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve os resultados dos testes gravados na versão
+         * @description A última rodada gravada na versão (a do envio ou a da aprovação), com
+         *     os `results` sem o trace (`trace` nulo).
+         */
+        get: operations["get_workflow_version_test_results"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aprova a versão em revisão
+         * @description `in_review` → `approved` (E10-3), sem corpo. Roda de novo os testes da
+         *     cópia da versão sobre a definição e o retrato da versão e grava o
+         *     resultado; algum não passa: `409 test_cases_failing`, e a versão
+         *     continua `in_review` (com o resultado novo gravado). Fora de
+         *     `in_review`: `409 version_not_in_review`. A mudança confere o estado
+         *     lido (`UPDATE … WHERE status = :lido`): quem chega depois recebe o
+         *     `409` do estado novo. Auditado como `workflow_version_approved`.
+         */
+        post: operations["approve_workflow_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Devolve a versão em revisão
+         * @description `in_review` → `returned` (E10-3), com o motivo obrigatório (de 1 a 500
+         *     caracteres, sem texto em branco). Fora de `in_review`:
+         *     `409 version_not_in_review`. Auditado como
+         *     `workflow_version_returned`; o alerta `version_returned` vai só para
+         *     quem enviou. O número da devolvida não volta: o próximo envio pega o
+         *     seguinte.
+         */
+        post: operations["return_workflow_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publica a versão aprovada
+         * @description `approved` → `published` (E10-3), sem corpo. A publicada anterior, se
+         *     houver, passa a `superseded` na mesma transação (`superseded_at`,
+         *     `superseded_by`). Fora de `approved`: `409 version_not_approved`.
+         *     Auditado como `workflow_version_published`. A partir daqui o lote e o
+         *     agendamento rodam esta versão.
+         */
+        post: operations["publish_workflow_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/unit-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calcula um registro na versão
+         * @description O Calcular na versão (design §12: "Na revisão, o aprovador pode rodar
+         *     teste unitário"): o corpo e a resposta do
+         *     `POST /v1/workflows/{id}/draft/unit-runs`, sem a `revision`, sobre a
+         *     definição e o retrato do catálogo congelados na versão. Aceita
+         *     `workflows.edit` **ou** `simulations.run` (ADR 0046). Nada é
+         *     guardado. Uma versão nunca tem problemas: sem `draft_conflict` nem
+         *     `draft_has_problems`.
+         */
+        post: operations["run_version_unit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roda os testes da versão
+         * @description Roda, sem corpo, os testes da cópia da versão sobre a definição e o
+         *     retrato da versão, com o trace de cada um. Não grava nada (nem o
+         *     resultado na versão). Pede só `workflows.view`: rodar não tem efeito
+         *     nem lê dado do cliente.
+         */
+        post: operations["run_version_test_cases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve a descrição gerada da versão
+         * @description A descrição gerada da versão (E10-12), a partir da definição, do
+         *     retrato do catálogo e da cópia dos testes da versão; a seção
+         *     `tests` diz quando os testes passaram.
+         */
+        get: operations["describe_workflow_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/description/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixa a descrição da versão em Markdown
+         * @description A descrição da versão em Markdown (E10-14; design §12, "Exportação em
+         *     Markdown no MVP"), gerada da mesma descrição: o título, o objetivo, as
+         *     seções com `##`, os itens em lista, o `code` entre crases e a linha
+         *     "Versão 2 · publicada em 10/12/2026 por Bruno Lima" (ou o estado da
+         *     versão, se ainda não foi publicada). Sem HTML cru: o texto vindo da
+         *     pessoa é escapado.
+         */
+        get: operations["export_workflow_version_description"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compara a versão com outra
+         * @description O diff em texto da versão (E10-13) contra a versão `against`; sem
+         *     `against`, contra a `base_version` (ou contra nada, com tudo
+         *     `added`). As duas definições são comparadas pelo id de cada nó, com
+         *     os retratos e as cópias dos testes. Nunca muda, porque as versões são
+         *     imutáveis. `against` que não existe: `404 version_not_found`.
+         */
+        get: operations["diff_workflow_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as versões do tenant
+         * @description As versões de todos os workflows do tenant atual, 20 por página, da
+         *     mais nova para a mais velha (pelo envio), para a tela Revisões e o
+         *     "Precisa de você" do Início. Cada item traz o `workflow`.
+         *     - `status`: um ou mais estados (parâmetro repetido:
+         *       `?status=in_review&status=approved`);
+         *     - `workflow_id`: só as de um workflow.
+         */
+        get: operations["list_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/test-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os testes do workflow
+         * @description Todos os testes do workflow (E10-6), por nome, até 500, sem paginação.
+         */
+        get: operations["list_test_cases"];
+        put?: never;
+        /**
+         * Cria um teste do configurador
+         * @description Cria um teste `configurator` (E10-6), com `source_file` nulo e uma
+         *     linha `created` no histórico. Auditado como
+         *     `workflow_test_case_created`. A linha é conferida contra o rascunho
+         *     salvo: com problema, `422 invalid_test_line`, com `problems`, e o teste
+         *     não é salvo.
+         *     - `name`: de 1 a 200 caracteres, sem texto em branco, único no
+         *       workflow sem diferenciar maiúsculas (`409 test_case_name_taken`).
+         *     - Até 500 testes por workflow: `409 too_many_test_cases`.
+         */
+        post: operations["create_test_case"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/test-cases/{test_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Altera um teste
+         * @description Substitui o nome e a linha do teste (E10-8), com uma linha `updated`
+         *     no histórico. Auditado como `workflow_test_case_updated`.
+         *     - Permissão pela origem: teste `configurator` pede `test_cases.edit`;
+         *       teste `client`, `client_test_cases.edit`, que basta sozinha. Sem
+         *       ela: `403 no_permission`, com o `detail` "Só quem pode alterar
+         *       testes do cliente muda este teste.".
+         *     - `expected_revision` diferente da atual: `409 test_case_conflict`,
+         *       com o teste como está em `current`.
+         *     - Se a saída esperada mudar (o conjunto de pares depois do `=>`, na
+         *       forma canônica do motor, não pelo texto), a `justification` é
+         *       obrigatória: sem ela, `422 justification_required`. Mudar só as
+         *       entradas ou o nome não pede.
+         *     - A linha é conferida contra o rascunho salvo
+         *       (`422 invalid_test_line`); o nome, como na criação.
+         */
+        put: operations["update_test_case"];
+        post?: never;
+        /**
+         * Apaga um teste
+         * @description Apaga o teste, sempre com justificativa (Q16), no corpo obrigatório.
+         *     A permissão segue a origem, como na alteração. O histórico fica, com
+         *     uma linha `deleted`. Auditado como `workflow_test_case_deleted`. As
+         *     versões já enviadas guardam a cópia delas.
+         */
+        delete: operations["delete_test_case"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/test-cases/{test_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista o histórico de um teste
+         * @description O histórico do teste (`TestCaseChange`), 50 por página, do mais novo
+         *     para o mais velho. Continua disponível depois de o teste ser apagado;
+         *     `404 test_case_not_found` só para um id que nunca foi teste deste
+         *     workflow.
+         */
+        get: operations["list_test_case_changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/test-cases/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa os testes do cliente
+         * @description Corpo `multipart/form-data` com o arquivo no campo `file` (E10-9): texto
+         *     UTF-8 (com ou sem BOM), até 1 MB e até 500 testes. Uma linha por teste,
+         *     no formato do design §12 numa linha só:
+         *     `teste "PE com 2 unidades" valor_item = 300.00; quantidade = 2 => pontos = 16.50`
+         *     (o nome entre aspas, as entradas, `=>` e as saídas); linhas vazias e as que começam
+         *     com `#` são ignoradas.
+         *     - **Tudo ou nada:** qualquer linha com problema (de forma, contra o
+         *       rascunho salvo, nome repetido no arquivo ou com um teste que já
+         *       existe) dá `422 invalid_test_file`, com até 100 erros em `errors`, e
+         *       nada é gravado.
+         *     - Todos os testes nascem `client`, com `source_file` (o nome e o
+         *       SHA-256 do arquivo inteiro) e uma linha `imported` no histórico de
+         *       cada um. Auditado como `workflow_test_cases_imported`
+         *       (`{after: {count, file_name, sha256}}`).
+         *     - Acima de 1 MB: `413 file_too_large`; mais testes que o limite de 500
+         *       por workflow: `409 too_many_test_cases`.
+         *     - Corpo sem o campo `file`, ou nome do arquivo vazio, com mais de 255
+         *       caracteres ou com caractere de controle: `422 invalid_data`, com
+         *       `fields.file`.
+         */
+        post: operations["import_test_cases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/test-cases/line-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analisa uma linha de teste
+         * @description Os problemas da linha contra o rascunho salvo naquela `revision` e os
+         *     nomes que valem nela, para o autocomplete e o sublinhado do editor de
+         *     fórmula. Sem efeito: nada é gravado. Aceita `test_cases.edit` **ou**
+         *     `client_test_cases.edit` (ADR 0046). `revision` diferente da atual:
+         *     `409 draft_conflict`.
+         */
+        post: operations["analyze_test_line"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/test-cases/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propõe a linha de um teste a partir de um registro real
+         * @description O "Salvar como teste" (E10-11): a linha proposta a partir de um
+         *     registro real; nada é salvo. A pessoa revê, dá o nome e salva por
+         *     `POST /v1/workflows/{id}/test-cases`.
+         *     - `draft_record`: roda o Calcular do rascunho salvo pela chave, de
+         *       novo no servidor, com todos os itens dos Múltiplos (com os erros do
+         *       Calcular). Pede `test_cases.edit` mais `workflows.edit` ou
+         *       `simulations.run`.
+         *     - `execution_record`: lê o trace guardado do registro numa execução
+         *       deste workflow (de outro workflow: `404 not_found`). Pede
+         *       `test_cases.edit` mais `traces.view`. Trace no nível `minimal`:
+         *       `409 trace_lacks_values`; com um Múltiplo e o nível `standard` (sem
+         *       os itens): `409 trace_lacks_items`.
+         *     - Registro que não chegou ao fim (`error`, `ignored`, `filtered`):
+         *       `409 record_not_ok`.
+         *     Os requisitos de segurança listam as três combinações; a rota confere
+         *     a que vale para o `kind` da fonte.
+         */
+        post: operations["propose_test_case"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/draft/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roda os testes no rascunho salvo
+         * @description Roda todos os testes do workflow sobre o rascunho salvo na `revision`
+         *     (E10-10), com o trace de cada um. Sem efeito. Pede só
+         *     `workflows.view` (rodar não lê dado do cliente). `revision` diferente
+         *     da atual: `409 draft_conflict`; rascunho com problemas:
+         *     `409 draft_has_problems`.
+         */
+        post: operations["run_draft_test_cases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/draft/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve a descrição gerada do rascunho salvo
+         * @description A descrição gerada do rascunho salvo (E10-12; `target.kind` `draft`),
+         *     com o catálogo de hoje e os testes do workflow.
+         */
+        get: operations["describe_draft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/draft/description/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixa a descrição do rascunho em Markdown
+         * @description A descrição do rascunho salvo em Markdown (E10-14), como a da versão,
+         *     sem a linha da versão.
+         */
+        get: operations["export_draft_description"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/draft/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compara o rascunho salvo com a versão publicada
+         * @description O diff em texto (E10-13) do rascunho salvo contra a versão publicada,
+         *     com os testes de hoje contra a cópia da publicada; sem publicada,
+         *     contra nada (`from` nulo, tudo `added`).
+         */
+        get: operations["diff_draft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit/configuration-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta a auditoria de configuração
+         * @description Os eventos de configuração do tenant atual (D31, E10-18), do mais novo
+         *     para o mais velho (empate pelo `id`), paginados, com as regras de
+         *     filtro e de cursor de `GET /v1/audit/access-events`.
+         *
+         *     Filtros (todos opcionais, combinados com E):
+         *     - `type`: um ou mais tipos (`ConfigurationEventType`, parâmetro
+         *       repetido). Tipo desconhecido: `422 invalid_event_type` com
+         *       `fields.type`;
+         *     - `entity`: uma ou mais entidades (`ConfigurationEntity`);
+         *     - `entity_id`: só os eventos de uma entidade (o histórico de um
+         *       workflow é `?entity=workflow&entity_id=<id>`);
+         *     - `since` (inclusivo) e `until` (exclusivo), em ISO 8601. `since`
+         *       depois de `until`: `422 invalid_data` com `fields.until`.
+         *
+         *     O `entity_label` é o `name` do `after` ou do `before` do detalhe,
+         *     quando há. O `user` é nulo só quando a pessoa saiu do tenant e o nome
+         *     não está mais disponível (a tela diz "Pessoa removida").
+         */
+        get: operations["list_configuration_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3132,7 +3797,7 @@ export interface components {
             node_count: number;
             problem_count: number;
         };
-        /** @description Um workflow na lista. */
+        /** @description Um workflow na lista, com o resumo das versões (épico 10). */
         WorkflowSummary: {
             /** Format: uuid */
             id: string;
@@ -3146,8 +3811,12 @@ export interface components {
             updated_at: string;
             updated_by: components["schemas"]["UserRef"];
             draft: components["schemas"]["DraftSummary"];
+            /** @description A versão publicada (a que roda em lote); nula sem publicada (épico 10). */
+            published_version: components["schemas"]["PublishedVersion"] | null;
+            /** @description A versão em revisão ou aprovada sem publicar; nula sem versão aberta. */
+            open_version: components["schemas"]["OpenVersion"] | null;
         };
-        /** @description Um workflow, com o resumo do rascunho. */
+        /** @description Um workflow, com o resumo do rascunho e das versões (épico 10). */
         Workflow: {
             /** Format: uuid */
             id: string;
@@ -3164,6 +3833,12 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             created_by: components["schemas"]["UserRef"];
+            /** @description A versão publicada (a que roda em lote); nula sem publicada (épico 10). */
+            published_version: components["schemas"]["PublishedVersion"] | null;
+            /** @description A versão em revisão ou aprovada sem publicar; nula sem versão aberta. */
+            open_version: components["schemas"]["OpenVersion"] | null;
+            /** @description Quantos testes o workflow tem (até 500). */
+            test_case_count: number;
         };
         WorkflowList: {
             items: components["schemas"]["WorkflowSummary"][];
@@ -4628,10 +5303,13 @@ export interface components {
             /** Format: date */
             end: string;
         };
-        /** @description Corpo do disparo da execução em lote. */
+        /**
+         * @description Corpo do disparo da execução em lote (épico 10: na versão publicada,
+         *     sem `revision`; com ela, `422 invalid_data`).
+         */
         NewExecution: {
-            /** @description A revisão do rascunho salvo que deve rodar. */
-            revision: number;
+            /** @description O número da versão publicada que a pessoa viu. */
+            version: number;
             /**
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
@@ -4716,6 +5394,13 @@ export interface components {
          *       valor. A consulta trouxe {n} linhas." ou "O valor inicial do estado
          *       {estado} precisa vir de uma linha só, com valor. A consulta trouxe a
          *       linha com o valor vazio.".
+         *     - `catalog_changed` (épico 10): na carga de uma execução de versão, o
+         *       retrato do catálogo de hoje não bate com o congelado na versão (uma
+         *       variável apagada, ou com outro tipo ou outras casas). A mensagem traz
+         *       a variável, o dataset, a versão e a mudança: "A variável {variável}
+         *       do dataset {dataset} mudou desde a versão {n} ({antes} → {agora}).
+         *       Publique uma versão nova." O nome da coluna pode mudar: a leitura usa
+         *       a coluna de hoje.
          *
          *     `schema_drift`, `source_read_denied`, `parameter_table_rows`,
          *     `connection_not_allowed` e `excel_file_unreadable` abortam na hora, sem nova tentativa. O `internal_error` nunca leva o texto da
@@ -4723,7 +5408,7 @@ export interface components {
          *     calcular qualquer registro (`pre_validation.status` `blocked`).
          * @enum {string}
          */
-        AbortReason: "error_limit_exceeded" | "source_unavailable" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "internal_error" | "connection_not_allowed" | "excel_file_unreadable" | "duplicate_record_key" | "state_initial_value";
+        AbortReason: "error_limit_exceeded" | "source_unavailable" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "internal_error" | "connection_not_allowed" | "excel_file_unreadable" | "duplicate_record_key" | "state_initial_value" | "catalog_changed";
         /** @description O motivo do aborto e a mensagem fixa dele. */
         ExecutionAbort: {
             code: components["schemas"]["AbortReason"];
@@ -4818,7 +5503,10 @@ export interface components {
             workflow_name: string;
             /** @description A revisão do rascunho que roda (copiada na criação). */
             draft_revision: number;
-            /** @description A versão publicada; `null` até o épico 10. */
+            /**
+             * @description A versão publicada que rodou (épico 10): sempre preenchida no lote;
+             *     na simulação, o número da versão simulada, ou nulo na do rascunho.
+             */
             workflow_version: number | null;
             mode: components["schemas"]["ExecutionMode"];
             status: components["schemas"]["ExecutionStatus"];
@@ -4968,11 +5656,14 @@ export interface components {
         };
         /**
          * @description A definição congelada de uma execução (E6-1): a cópia do rascunho que
-         *     ela rodou, na versão em que foi guardada, e a revisão dele.
+         *     ela rodou, na versão em que foi guardada, e a revisão dele. No épico
+         *     10, o lote copia a definição da versão publicada.
          */
         ExecutionDefinition: {
             /** @description A revisão do rascunho de onde a definição foi copiada. */
             draft_revision: number;
+            /** @description A versão que a execução rodou; nula na simulação do rascunho. */
+            workflow_version: number | null;
             definition: components["schemas"]["WorkflowDefinition"];
         };
         ExecutionList: {
@@ -5097,10 +5788,16 @@ export interface components {
          * @enum {string}
          */
         ExecutionMode: "batch" | "simulation";
-        /** @description Corpo da simulação pelo arquivo de referência. */
+        /**
+         * @description Corpo da simulação pelo arquivo de referência: `revision` (o rascunho
+         *     salvo) **ou** `version` (uma versão em qualquer estado menos
+         *     `returned`, épico 10). Os dois juntos, ou nenhum: `422 invalid_data`.
+         */
         NewSimulation: {
             /** @description A revisão do rascunho salvo que deve rodar. */
-            revision: number;
+            revision?: number;
+            /** @description O número da versão que deve rodar. */
+            version?: number;
             /**
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
@@ -5269,9 +5966,10 @@ export interface components {
             schedule: components["schemas"]["ScheduleRef"] | null;
         };
         /**
-         * @description O `Problem` do `409` do disparo do lote: o `DraftRunConflictProblem`
-         *     mais `overlapping`, que só vem no `scope_already_delivered` (até 5
-         *     execuções do mesmo escopo, das mais novas).
+         * @description O `Problem` do `409` do disparo do lote. `overlapping` só vem no
+         *     `scope_already_delivered` (até 5 execuções do mesmo escopo, das mais
+         *     novas); `current_version`, só no `published_version_changed` (épico
+         *     10, o número da versão publicada agora).
          */
         TriggerConflictProblem: {
             /** @default about:blank */
@@ -5286,10 +5984,8 @@ export interface components {
             fields?: {
                 [key: string]: string;
             };
-            /** @description A revisão atual do rascunho. */
-            current_revision?: number;
-            /** @description Os problemas do rascunho salvo. */
-            problems?: components["schemas"]["WorkflowProblem"][];
+            /** @description O número da versão publicada agora. */
+            current_version?: number;
             /** @description As execuções do mesmo escopo, das mais novas. */
             overlapping?: components["schemas"]["OverlappingExecution"][];
         };
@@ -5421,10 +6117,12 @@ export interface components {
             /** @description O motivo em pt-BR, sem dado do cliente; nulo em `triggered`. */
             message: string | null;
         };
-        /** @description Corpo da criação e da alteração de agendamento (a alteração substitui tudo). */
+        /**
+         * @description Corpo da criação e da alteração de agendamento (a alteração substitui
+         *     tudo). Desde o épico 10 (D161), sem a revisão do rascunho: o disparo
+         *     roda a versão publicada, e a `revision` no corpo dá `422 invalid_data`.
+         */
         ScheduleData: {
-            /** @description A revisão do rascunho salvo a congelar (ou a já congelada, na alteração). */
-            revision: number;
             /**
              * @description Único no workflow (`409 schedule_name_taken`), sem texto em branco
              *     (ADR 0121); guardado sem os espaços das pontas.
@@ -5434,7 +6132,7 @@ export interface components {
             recurrence: components["schemas"]["Recurrence"];
             /**
              * @description O valor de cada parâmetro, por nome; o ausente usa o padrão da
-             *     definição congelada.
+             *     versão publicada.
              * @default {}
              */
             parameters: {
@@ -5442,10 +6140,17 @@ export interface components {
             };
         };
         /**
-         * @description Um agendamento (E7-7 a E7-9): roda a definição congelada na
-         *     `draft_revision`, no horário da recorrência, pelo agendador
-         *     (`fluxo scheduler`). A execução agendada tem `triggered_by` nulo e o
-         *     `schedule`; o alerta da pré-validação não a para.
+         * @description Um agendamento (E7-7 a E7-9): roda, no horário da recorrência, pelo
+         *     agendador (`fluxo scheduler`). A execução agendada tem `triggered_by`
+         *     nulo e o `schedule`; o alerta da pré-validação não a para.
+         *
+         *     Épico 10 (E10-17): o disparo roda a versão **publicada no momento do
+         *     disparo**. Os parâmetros são conferidos contra a declaração da versão
+         *     publicada na gravação (`workflow_version`) e de novo no disparo. Os
+         *     que não batem mais com ela no disparo (um parâmetro que sumiu ou mudou
+         *     de tipo; o erro permanente `parameters_changed`, D118, D161) dão o
+         *     `last_run` com `outcome` `failed`, o motivo só em `message` e o alerta
+         *     `schedule_failed`; não há campo nem `outcome` próprio.
          */
         Schedule: {
             /** Format: uuid */
@@ -5461,10 +6166,20 @@ export interface components {
             parameters: {
                 [key: string]: components["schemas"]["ScheduleParameter"];
             };
-            /** @description A revisão do rascunho congelada no agendamento. */
+            /**
+             * @description A revisão do rascunho de onde veio a versão `workflow_version`
+             *     (épico 10, sem uso novo); antes do épico 10, a revisão congelada
+             *     no agendamento.
+             */
             draft_revision: number;
             /** @description A revisão do rascunho agora, para a tela avisar que ele mudou. */
             current_draft_revision: number;
+            /**
+             * @description A versão publicada contra a qual os parâmetros foram conferidos na
+             *     última gravação (épico 10); nula num agendamento gravado antes do
+             *     épico 10.
+             */
+            workflow_version: number | null;
             /**
              * @description O próximo disparo: o primeiro horário local marcado depois do
              *     "agora", em UTC. Hora que não existe (salto do horário de verão)
@@ -5541,12 +6256,29 @@ export interface components {
          *     - `schedule_skipped`: "Agendamento não executou" (sobreposição).
          *
          *     A simulação só gera `awaiting_decision` e `execution_aborted`.
+         *
+         *     Épico 10 (E10-20, D147):
+         *     - `version_submitted`: "Versão para revisão", com o detalhe "Versão
+         *       {n} de {workflow} enviada para revisão por {pessoa}.", só para quem
+         *       tem `versions.approve`;
+         *     - `version_returned`: "Versão devolvida", com o detalhe "A versão {n}
+         *       de {workflow} foi devolvida: {motivo}.", só para quem enviou;
+         *     - `execution_delivery_stalled`: "Arquivo da execução atrasado", com o
+         *       detalhe "O estado de {workflow} foi aplicado, mas o arquivo ainda
+         *       não foi gerado. O Fluxo tenta de novo a cada 10 minutos.", para quem
+         *       disparou e para quem tem `executions.view`, uma vez por execução,
+         *       quando a entrega de uma execução que já aplicou o Estado passa do
+         *       limite de tomadas.
+         *     Um alerta por versão e por tipo, nunca em dobro (D116).
          * @enum {string}
          */
-        NotificationKind: "awaiting_decision" | "pre_validation_alert" | "execution_aborted" | "execution_completed_with_errors" | "schedule_failed" | "schedule_skipped";
+        NotificationKind: "awaiting_decision" | "pre_validation_alert" | "execution_aborted" | "execution_completed_with_errors" | "schedule_failed" | "schedule_skipped" | "version_submitted" | "version_returned" | "execution_delivery_stalled";
         /**
          * @description Um alerta do sino. É do tenant e vale para todas as pessoas com
-         *     `executions.view`; o `read` é de cada pessoa.
+         *     `executions.view`; o `read` é de cada pessoa. Épico 10: um alerta pode
+         *     valer só para quem tem uma permissão (`version_submitted`, para
+         *     `versions.approve`) ou só para uma pessoa (`version_returned`, para
+         *     quem enviou); a lista mostra só os da pessoa da sessão.
          */
         Notification: {
             /** Format: uuid */
@@ -5563,6 +6295,8 @@ export interface components {
             execution: components["schemas"]["ExecutionRef"] | null;
             /** @description O agendamento do alerta; nulo quando a execução foi disparada por uma pessoa. */
             schedule: components["schemas"]["ScheduleRef"] | null;
+            /** @description A versão do alerta (`version_submitted`, `version_returned`); nula nos outros. */
+            version_number: number | null;
         };
         NotificationList: {
             items: components["schemas"]["Notification"][];
@@ -6108,6 +6842,761 @@ export interface components {
             items: components["schemas"]["CascadeRecord"][];
             next_cursor: string | null;
         };
+        /**
+         * @description O estado da versão (E10-1): `in_review` → `approved` → `published` →
+         *     `superseded`, e `in_review` → `returned` (devolvida, final). Não há
+         *     outro caminho. `in_review` e `approved` são a versão **aberta** (uma
+         *     por workflow).
+         * @enum {string}
+         */
+        WorkflowVersionStatus: "in_review" | "approved" | "published" | "superseded" | "returned";
+        /**
+         * @description `approved` (aprovada) ou `returned` (devolvida, com o motivo).
+         * @enum {string}
+         */
+        VersionDecisionKind: "approved" | "returned";
+        /** @description A decisão sobre a versão em revisão, com quem decidiu e quando. */
+        VersionDecision: {
+            kind: components["schemas"]["VersionDecisionKind"];
+            by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            at: string;
+            /** @description O motivo da devolução; nulo na aprovação. */
+            reason: string | null;
+        };
+        /** @description As contagens de uma rodada de testes. */
+        TestRunSummary: {
+            total: number;
+            passed: number;
+            failed: number;
+            invalid: number;
+        };
+        /**
+         * @description O resultado resumido dos testes gravado na versão: o do envio, ou o da
+         *     aprovação (que roda os testes de novo). Os `results` gravados, sem o
+         *     trace, ficam em `GET …/versions/{number}/test-results`.
+         */
+        VersionTestRun: {
+            /** Format: date-time */
+            ran_at: string;
+            total: number;
+            passed: number;
+            failed: number;
+            invalid: number;
+        };
+        /**
+         * @description Quantos testes mudaram desde a `base_version` (criados, alterados ou
+         *     apagados; contra nada, todos os da cópia) e quantos desses são do
+         *     cliente com a saída esperada alterada (o destaque do design §12).
+         */
+        VersionTestChanges: {
+            total: number;
+            client_expected_changed: number;
+        };
+        /**
+         * @description O resumo da rodada que bloqueou o envio ou a aprovação
+         *     (`409 test_cases_failing`), com os ids dos testes que não passaram
+         *     (`failed` e `invalid`), na ordem dos testes por nome.
+         */
+        FailingTestCases: {
+            total: number;
+            passed: number;
+            failed: number;
+            invalid: number;
+            failing_test_case_ids: string[];
+        };
+        /**
+         * @description Uma versão do workflow (E10-1 a E10-4): a fotografia imutável do
+         *     rascunho salvo numa `revision`, criada no **Enviar para revisão**. Ela
+         *     guarda a definição, o retrato do catálogo que a definição usa, a cópia
+         *     dos testes e o resultado deles; só o estado e a decisão mudam.
+         *
+         *     Estados: `in_review` → `approved` → `published` → `superseded`, e
+         *     `in_review` → `returned` (devolvida, final). Cada envio recebe o
+         *     próximo número do workflow (1, 2, 3…), também quando a versão é depois
+         *     devolvida: a lista mostra o buraco ("v3 devolvida"). Uma versão aberta
+         *     (`in_review` ou `approved`) por vez. Quem configura pode aprovar (sem
+         *     quatro olhos); a versão guarda quem enviou, quem decidiu e quem
+         *     publicou, e quando.
+         */
+        WorkflowVersion: {
+            /** Format: uuid */
+            workflow_id: string;
+            workflow: components["schemas"]["WorkflowRef"];
+            /** @description O número da versão no workflow, dado no envio. */
+            number: number;
+            status: components["schemas"]["WorkflowVersionStatus"];
+            /** @description A mensagem da versão, no estilo commit (de 1 a 200 caracteres). */
+            message: string;
+            /** @description A revisão do rascunho de onde a versão veio. */
+            draft_revision: number;
+            /** @description O número da versão publicada no momento do envio; nulo sem publicada. */
+            base_version: number | null;
+            submitted_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            submitted_at: string;
+            /** @description A aprovação ou a devolução; nula em `in_review`. */
+            decision: components["schemas"]["VersionDecision"] | null;
+            published_by: components["schemas"]["UserRef"] | null;
+            published_at: string | null;
+            /** @description O número da versão publicada que substituiu esta; nulo fora de `superseded`. */
+            superseded_by: number | null;
+            superseded_at: string | null;
+            test_run: components["schemas"]["VersionTestRun"];
+            test_changes: components["schemas"]["VersionTestChanges"];
+        };
+        WorkflowVersionList: {
+            items: components["schemas"]["WorkflowVersion"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description A definição congelada de uma versão, no formato da
+         *     `ExecutionDefinition`, com a revisão do rascunho de onde ela veio.
+         */
+        WorkflowVersionDefinition: {
+            draft_revision: number;
+            definition: components["schemas"]["WorkflowDefinition"];
+        };
+        /** @description Corpo do envio para revisão. */
+        NewWorkflowVersion: {
+            /** @description A revisão do rascunho salvo que vira a versão (a atual). */
+            revision: number;
+            /** @description A mensagem da versão, sem texto em branco (ADR 0121). */
+            message: string;
+        };
+        /** @description Corpo da devolução da versão. */
+        VersionReturn: {
+            /** @description O motivo, sem texto em branco (ADR 0121); vai no alerta de quem enviou. */
+            reason: string;
+        };
+        /** @description A versão aberta do workflow (`in_review` ou `approved`). */
+        OpenVersion: {
+            number: number;
+            status: components["schemas"]["WorkflowVersionStatus"];
+        };
+        /** @description A versão publicada do workflow, a que roda em lote. */
+        PublishedVersion: {
+            number: number;
+            message: string;
+            /** Format: date-time */
+            published_at: string;
+            published_by: components["schemas"]["UserRef"];
+        };
+        /**
+         * @description O `Problem` dos `409` do envio e da aprovação da versão.
+         *     `current_revision` só vem no `draft_conflict`; `problems`, só no
+         *     `draft_has_problems`; `open_version`, só no `version_open`; e
+         *     `test_run`, só no `test_cases_failing`.
+         */
+        VersionConflictProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description A revisão atual do rascunho. */
+            current_revision?: number;
+            /** @description Os problemas do rascunho salvo. */
+            problems?: components["schemas"]["WorkflowProblem"][];
+            open_version?: components["schemas"]["OpenVersion"];
+            test_run?: components["schemas"]["FailingTestCases"];
+        };
+        /**
+         * @description Corpo do Calcular numa versão: o do rascunho, sem a `revision` (a
+         *     versão é imutável). Com `inputs` (sem fonte do lote) ou com
+         *     `record_key` (com fonte do lote), nunca os dois.
+         */
+        NewVersionUnitRun: components["schemas"]["NewVersionUnitRunWithInputs"] | components["schemas"]["NewVersionUnitRunWithRecordKey"];
+        /** @description O Calcular na versão com os valores digitados (workflow sem fonte do lote). */
+        NewVersionUnitRunWithInputs: {
+            /** @description O valor de cada entrada declarada, por nome; a omitida vale nulo. */
+            inputs: {
+                [key: string]: components["schemas"]["Value"];
+            };
+            /**
+             * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
+             * @default {}
+             */
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /** @description O Calcular na versão de um registro real, pela chave (workflow com fonte do lote). */
+        NewVersionUnitRunWithRecordKey: {
+            record_key: components["schemas"]["RecordKey"];
+            /**
+             * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
+             * @default {}
+             */
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /**
+         * @description De onde o teste veio, fixa desde a criação: `client` (material do
+         *     cliente, só pela importação, com o arquivo) ou `configurator` (criado à
+         *     mão). Alterar ou apagar um teste `client` pede `client_test_cases.edit`.
+         * @enum {string}
+         */
+        TestCaseOrigin: "client" | "configurator";
+        /** @description O arquivo de onde o teste do cliente foi importado. */
+        TestCaseSourceFile: {
+            name: string;
+            /** @description SHA-256 do arquivo inteiro, em hexadecimal minúsculo. */
+            sha256: string;
+        };
+        /**
+         * @description Um teste do workflow (E10-6 a E10-9): uma linha com os valores de
+         *     entrada e as saídas esperadas. Vive fora do rascunho, com histórico só
+         *     de inclusão; a versão leva uma cópia no envio.
+         *
+         *     - `name`: de 1 a 200 caracteres, sem texto em branco, único no
+         *       workflow sem diferenciar maiúsculas (`409 test_case_name_taken`).
+         *     - `origin`: `client` (só pela importação, com o `source_file`) ou
+         *       `configurator` (criado à mão, `source_file` nulo), fixa.
+         *     - Até 500 testes por workflow (`409 too_many_test_cases`).
+         *
+         *     **A linha** (E10-7), lida pelo motor e guardada como foi escrita (até
+         *     10.000 caracteres): as entradas, `=>` e as saídas, cada lado com pares de
+         *     nome e valor separados por `;`
+         *     (`valor_item = 300.00; quantidade = 2 => pontos = 16.50`). Sem `=>` ou sem saída: `test_no_expected`.
+         *     - Números com ponto, como na fórmula: `16.50`, `0.05`.
+         *     - Valores: os literais da linguagem (número, texto entre aspas,
+         *       `verdadeiro`, `falso`, `nulo`, `DATA(a, m, d)`); `data_hora` como
+         *       texto ISO 8601 com fuso; a lista de um Múltiplo como
+         *       `[{valor_compra: 100.00; taxa: 0.1000}, {…}]`; o período como
+         *       `{inicio: DATA(2026, 2, 1); fim: DATA(2026, 2, 28)}`; a lista de um
+         *       parâmetro como `[v1, v2]`.
+         *     - Entradas: as saídas da fonte do lote e dos blocos Fonte Linear, o
+         *       `list_name` de cada Múltiplo, `@parametro` e o id do bloco de Estado
+         *       (o valor antes do registro). Nome omitido vale nulo; parâmetro
+         *       omitido, o padrão fixo dele (ou nulo; o relativo nunca é resolvido).
+         *     - Saídas: os campos da saída do workflow; só os escritos são
+         *       conferidos.
+         *     - Nenhuma fonte é lida: os blocos Fonte entregam os valores dados.
+         *
+         *     A linha é conferida contra a definição a cada rodada: um nome que
+         *     sumiu deixa o teste `invalid`, nunca o apaga.
+         */
+        TestCase: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflow_id: string;
+            name: string;
+            origin: components["schemas"]["TestCaseOrigin"];
+            line: string;
+            /** @description O arquivo importado; nulo no teste `configurator`. */
+            source_file: components["schemas"]["TestCaseSourceFile"] | null;
+            /** @description Sobe a cada alteração (concorrência otimista, `409 test_case_conflict`). */
+            revision: number;
+            created_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            updated_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TestCaseList: {
+            items: components["schemas"]["TestCase"][];
+        };
+        /** @description Corpo da criação de um teste (`configurator`). */
+        NewTestCase: {
+            /** @description Sem texto em branco (ADR 0121), único no workflow. */
+            name: string;
+            line: string;
+        };
+        /**
+         * @description Corpo da alteração de um teste (substitui o nome e a linha). Se a
+         *     saída esperada mudar (os pares depois do `=>`, na forma canônica do
+         *     motor, não pelo texto), a `justification` é obrigatória.
+         */
+        TestCaseUpdate: {
+            /** @description A `revision` que a pessoa viu. */
+            expected_revision: number;
+            name: string;
+            line: string;
+            /**
+             * @description Por que a saída esperada mudou, sem texto em branco (ADR 0121).
+             * @default null
+             */
+            justification: string | null;
+        };
+        /** @description Corpo obrigatório do apagar um teste. */
+        TestCaseDeletion: {
+            /** @description Por que o teste sai, sem texto em branco (ADR 0121). */
+            justification: string;
+        };
+        /**
+         * @description `created`, `updated`, `deleted` ou `imported` (cada teste da importação).
+         * @enum {string}
+         */
+        TestCaseChangeKind: "created" | "updated" | "deleted" | "imported";
+        /** @description O nome e a linha de um teste antes ou depois de uma mudança. */
+        TestCaseSnapshot: {
+            name: string;
+            line: string;
+        };
+        /**
+         * @description Uma linha do histórico de um teste, só de inclusão, mantida depois de
+         *     o teste ser apagado.
+         */
+        TestCaseChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            test_case_id: string;
+            kind: components["schemas"]["TestCaseChangeKind"];
+            /** @description Nulo em `created` e `imported`. */
+            before: components["schemas"]["TestCaseSnapshot"] | null;
+            /** @description Nulo em `deleted`. */
+            after: components["schemas"]["TestCaseSnapshot"] | null;
+            /** @description Se a saída esperada mudou (só em `updated`). */
+            expected_changed: boolean;
+            justification: string | null;
+            by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            at: string;
+        };
+        TestCaseChangeList: {
+            items: components["schemas"]["TestCaseChange"][];
+            next_cursor: string | null;
+        };
+        /** @description Corpo da importação dos testes do cliente (`multipart/form-data`). */
+        TestCaseImportUpload: {
+            /** Format: binary */
+            file: string;
+        };
+        /** @description Os testes criados pela importação, todos `client`, e o arquivo. */
+        TestCaseImport: {
+            items: components["schemas"]["TestCase"][];
+            source_file: components["schemas"]["TestCaseSourceFile"];
+        };
+        /**
+         * @description Os problemas de uma linha de teste (lista fechada), com o texto fixo em
+         *     pt-BR por código, com os nomes do caso:
+         *     - `test_syntax_error`: "A linha não segue a forma entradas => saídas
+         *       neste ponto.";
+         *     - `test_no_expected`: "Escreva as saídas esperadas depois de =>.";
+         *     - `test_unknown_input`: "{nome} não é uma entrada deste workflow."
+         *       (com a sugestão: "Você quis dizer {sugestão}?");
+         *     - `test_unknown_output`: "{nome} não é um campo da saída do workflow."
+         *       (com a sugestão);
+         *     - `test_duplicate_name`: "{nome} aparece mais de uma vez na linha.";
+         *     - `test_value_type_mismatch`: "valor_item é decimal; o valor é um
+         *       texto.";
+         *     - `test_too_many_decimals`: "pontos tem 2 casas; o valor tem 3." (nunca
+         *       arredonda);
+         *     - `test_field_unknown`: "{campo} não é um campo da lista {lista}.";
+         *     - `test_name_ambiguous`: "{nome} é o id de um bloco de Estado e o nome
+         *       de uma variável. Renomeie um dos dois.".
+         * @enum {string}
+         */
+        TestLineProblemCode: "test_syntax_error" | "test_no_expected" | "test_unknown_input" | "test_unknown_output" | "test_duplicate_name" | "test_value_type_mismatch" | "test_too_many_decimals" | "test_field_unknown" | "test_name_ambiguous";
+        /**
+         * @description Um problema da linha de um teste, com o trecho em code points a partir
+         *     de 0 (`end` exclusivo), como na fórmula.
+         */
+        TestLineProblem: {
+            code: components["schemas"]["TestLineProblemCode"];
+            message: string;
+            start: number;
+            end: number;
+            /**
+             * @description Em `test_unknown_input` e `test_unknown_output`, o nome conhecido
+             *     mais perto (distância de edição até 2); senão nulo.
+             */
+            suggestion: string | null;
+        };
+        /** @description Um campo de um item da lista de um Múltiplo. */
+        TestLineField: {
+            name: string;
+            type: components["schemas"]["DataType"];
+            scale: number | null;
+        };
+        /**
+         * @description Um nome de entrada: uma saída da fonte do lote ou de um Linear
+         *     (`linear`, sem `fields`) ou a lista de um Múltiplo (`multiple`, com
+         *     `type` e `scale` nulos e os `fields` do item).
+         */
+        TestLineInput: {
+            name: string;
+            type: components["schemas"]["DataType"] | null;
+            scale: number | null;
+            cardinality: components["schemas"]["Cardinality"];
+            fields: components["schemas"]["TestLineField"][];
+        };
+        /** @description Um parâmetro, escrito na linha como `@nome`. */
+        TestLineParameter: {
+            name: string;
+            type: components["schemas"]["ParameterType"];
+            scale: number | null;
+            list: boolean;
+        };
+        /** @description Um bloco de Estado, escrito na linha pelo id do bloco (o valor antes do registro). */
+        TestLineState: {
+            node_id: string;
+            /** @description O nome do estado. */
+            name: string;
+            type: components["schemas"]["DataType"];
+            scale: number | null;
+        };
+        /** @description Um campo da saída do workflow. */
+        TestLineOutput: {
+            name: string;
+            type: components["schemas"]["DataType"];
+            scale: number | null;
+        };
+        /** @description Os nomes que valem numa linha de teste, para o autocomplete do editor. */
+        TestLineNames: {
+            inputs: components["schemas"]["TestLineInput"][];
+            parameters: components["schemas"]["TestLineParameter"][];
+            states: components["schemas"]["TestLineState"][];
+            outputs: components["schemas"]["TestLineOutput"][];
+        };
+        /** @description Corpo da análise de uma linha de teste contra o rascunho salvo. */
+        NewTestLineAnalysis: {
+            revision: number;
+            line: string;
+        };
+        /** @description Os problemas da linha e os nomes que valem nela. */
+        TestLineAnalysis: {
+            problems: components["schemas"]["TestLineProblem"][];
+            names: components["schemas"]["TestLineNames"];
+        };
+        /**
+         * @description Uma linha recusada do arquivo importado (a linha 1 é a primeira do
+         *     arquivo): `problems` da linha, ou `message` para o que não é da linha
+         *     (a forma do `teste "…"` no começo da linha, nome repetido no arquivo ou com um teste
+         *     que já existe).
+         */
+        TestFileError: {
+            line: number;
+            problems: components["schemas"]["TestLineProblem"][] | null;
+            message: string | null;
+        };
+        /**
+         * @description O `Problem` dos `422` dos testes: `fields` no `invalid_data`;
+         *     `problems` no `invalid_test_line`; `errors` (até 100) no
+         *     `invalid_test_file`; nenhum membro a mais no `justification_required`.
+         */
+        TestCaseRejectedProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description Os problemas da linha contra o rascunho salvo. */
+            problems?: components["schemas"]["TestLineProblem"][];
+            /** @description As linhas recusadas do arquivo, na ordem. */
+            errors?: components["schemas"]["TestFileError"][];
+        };
+        /**
+         * @description O `Problem` dos `409` da alteração de um teste. `current` (o teste como
+         *     está agora) só vem no `test_case_conflict`.
+         */
+        TestCaseConflictProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            current?: components["schemas"]["TestCase"];
+        };
+        /**
+         * @description `draft` (o rascunho salvo) ou `version` (uma versão).
+         * @enum {string}
+         */
+        DefinitionTargetKind: "draft" | "version";
+        /**
+         * @description A definição de uma rodada de testes, de uma descrição ou de um lado do
+         *     diff: o rascunho numa `revision` (`version` nulo) ou uma versão (com a
+         *     `revision` de onde ela veio).
+         */
+        DefinitionTarget: {
+            kind: components["schemas"]["DefinitionTargetKind"];
+            revision: number;
+            version: number | null;
+        };
+        /** @description Corpo da rodada dos testes no rascunho salvo. */
+        NewTestRun: {
+            revision: number;
+        };
+        /**
+         * @description `passed` (todas as saídas escritas iguais e o registro sem erro),
+         *     `failed` (alguma saída diferente, ou o registro deu erro) ou `invalid`
+         *     (a linha tem problema contra essa definição). Só `passed` conta para
+         *     enviar e aprovar.
+         * @enum {string}
+         */
+        TestOutcome: "passed" | "failed" | "invalid";
+        /**
+         * @description Uma saída escrita no teste, comparada com a obtida: números pelo valor
+         *     exato nas casas da saída (`16.5` = `16.50`); texto exato; data, data e
+         *     hora e booleano pelo valor; `nulo` só com nulo.
+         */
+        TestFieldComparison: {
+            name: string;
+            expected: components["schemas"]["Value"];
+            obtained: components["schemas"]["Value"];
+            equal: boolean;
+        };
+        /**
+         * @description O resultado de um teste numa rodada. O registro com aviso
+         *     (`ok_with_warnings`) passa se as saídas baterem; os avisos vêm em
+         *     `warnings`. No `invalid`, nada roda: `fields` vazio e `record_status`,
+         *     `error` e `trace` nulos.
+         */
+        TestResult: {
+            /** Format: uuid */
+            test_case_id: string;
+            name: string;
+            origin: components["schemas"]["TestCaseOrigin"];
+            outcome: components["schemas"]["TestOutcome"];
+            /** @description Os problemas da linha contra a definição (só no `invalid`). */
+            problems: components["schemas"]["TestLineProblem"][];
+            /** @description As saídas escritas no teste, na ordem da linha. */
+            fields: components["schemas"]["TestFieldComparison"][];
+            record_status: components["schemas"]["UnitRunStatus"] | null;
+            /** @description O erro do registro, com o nó e o código. */
+            error: components["schemas"]["TraceMessage"] | null;
+            warnings: components["schemas"]["TraceMessage"][];
+            /**
+             * @description O trace do registro (o `UnitRunTrace` do Calcular, sem chave de
+             *     registro), na rodada sob pedido; nulo nos resultados gravados na
+             *     versão e no `invalid`.
+             */
+            trace: components["schemas"]["UnitRunTrace"] | null;
+        };
+        /**
+         * @description Uma rodada dos testes (E10-10): cada teste roda o workflow inteiro com
+         *     os valores dados (os nós de cálculo, os grupos e os blocos de Estado, a
+         *     partir do antes dado, sem trava e sem gravar) e compara cada saída
+         *     escrita com a obtida. Os resultados vêm na ordem dos testes por nome.
+         */
+        TestRun: {
+            target: components["schemas"]["DefinitionTarget"];
+            /** Format: date-time */
+            ran_at: string;
+            summary: components["schemas"]["TestRunSummary"];
+            results: components["schemas"]["TestResult"][];
+        };
+        /**
+         * @description Um registro real pelo Calcular do rascunho, pela chave: a proposta roda
+         *     o Calcular de novo no servidor, com todos os itens dos Múltiplos.
+         */
+        DraftRecordSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "draft_record";
+            revision: number;
+            record_key: components["schemas"]["RecordKey"];
+            /**
+             * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
+             * @default {}
+             */
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /** @description Um registro do trace guardado de uma execução deste workflow. */
+        ExecutionRecordSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "execution_record";
+            /** Format: uuid */
+            execution_id: string;
+            result_key: string;
+        };
+        /** @description De onde vem o registro da proposta. */
+        TestCaseProposalSource: components["schemas"]["DraftRecordSource"] | components["schemas"]["ExecutionRecordSource"];
+        /** @description Corpo do "Salvar como teste" (E10-11). */
+        NewTestCaseProposal: {
+            source: components["schemas"]["TestCaseProposalSource"];
+        };
+        /**
+         * @description A linha **proposta** a partir de um registro real; nada é salvo. Antes
+         *     do `=>`: as entradas lidas (fonte do lote, Linear e os itens dos
+         *     Múltiplos), os parâmetros usados (os resolvidos da execução, ou os
+         *     enviados) e o antes de cada estado; depois, todos os campos da saída
+         *     como saíram. A pessoa revê, dá o nome e salva por
+         *     `POST /v1/workflows/{id}/test-cases`.
+         */
+        TestCaseProposal: {
+            /** @description O nome sugerido, pela chave do registro. */
+            name: string;
+            line: string;
+            /** @description Os avisos do registro, para a pessoa conferir antes de salvar. */
+            warnings: components["schemas"]["TraceMessage"][];
+        };
+        /**
+         * @description As seções, nesta ordem (as vazias não aparecem): `records` ("De onde
+         *     vêm os registros"), `sources` ("Dados que complementam"), `parameters`
+         *     ("Parâmetros"), `steps` ("Decisões e cálculos, em ordem"), `states`
+         *     ("Estados"), `output` ("Saída") e `tests` ("Testes").
+         * @enum {string}
+         */
+        DescriptionSectionKey: "records" | "sources" | "parameters" | "steps" | "states" | "output" | "tests";
+        /**
+         * @description `text` (texto corrido), `code` (fórmulas e nomes de variável e de
+         *     coluna, como foram escritos, com ponto) ou `value` (valores fixos de
+         *     células e de filtros, já no padrão brasileiro: `1,10`, `10/12/2026`,
+         *     `verdadeiro`).
+         * @enum {string}
+         */
+        DescriptionSegmentKind: "text" | "code" | "value";
+        /** @description Um pedaço de uma frase. */
+        DescriptionSegment: {
+            kind: components["schemas"]["DescriptionSegmentKind"];
+            text: string;
+        };
+        /**
+         * @description Um item de uma seção: um bloco (`node_id`) ou um assunto sem bloco
+         *     (`node_id` nulo), com o título, as frases e os itens de dentro (os
+         *     blocos de um grupo).
+         */
+        DescriptionItem: {
+            node_id: string | null;
+            /** @description A `description` do nó quando há; senão o `name`. */
+            title: string;
+            /** @description As frases do item, cada uma uma lista de segmentos. */
+            lines: components["schemas"]["DescriptionSegment"][][];
+            children: components["schemas"]["DescriptionItem"][];
+        };
+        DescriptionSection: {
+            key: components["schemas"]["DescriptionSectionKey"];
+            title: string;
+            items: components["schemas"]["DescriptionItem"][];
+        };
+        /**
+         * @description A descrição gerada (E10-12 a E10-15): Sem IA, determinística, gerada
+         *     pelo motor a partir da definição, do retrato do catálogo e dos testes.
+         *     A mesma entrada dá sempre o mesmo texto. O título de um bloco é a
+         *     `description` dele quando há (a "descrição curta" do design §12);
+         *     senão o `name`, e o id vem em `code` depois. Os valores fixos saem no
+         *     padrão brasileiro (`1,10`); as fórmulas, como foram escritas.
+         */
+        Description: {
+            target: components["schemas"]["DefinitionTarget"];
+            workflow: components["schemas"]["WorkflowRef"];
+            objective: string | null;
+            sections: components["schemas"]["DescriptionSection"][];
+        };
+        /**
+         * @description `added`, `removed`, `changed` ou `moved` (bloco ou regra que mudou de posição).
+         * @enum {string}
+         */
+        DiffChangeKind: "added" | "removed" | "changed" | "moved";
+        /**
+         * @description Uma frase do diff, com modelo fixo por tipo de mudança, comparando as
+         *     duas definições pelo id de cada nó.
+         */
+        DiffChange: {
+            section: components["schemas"]["DescriptionSectionKey"];
+            node_id: string | null;
+            kind: components["schemas"]["DiffChangeKind"];
+            segments: components["schemas"]["DescriptionSegment"][];
+        };
+        /**
+         * @description `added`, `removed`, `renamed`, `inputs_changed` ou `expected_changed`.
+         * @enum {string}
+         */
+        DiffTestChangeKind: "added" | "removed" | "renamed" | "inputs_changed" | "expected_changed";
+        /**
+         * @description Um teste que mudou entre as duas cópias, com a última justificativa e
+         *     quem. `highlighted` é verdadeiro no teste `client` com
+         *     `expected_changed` (o destaque do design §12).
+         */
+        DiffTestChange: {
+            /** Format: uuid */
+            test_case_id: string;
+            name: string;
+            origin: components["schemas"]["TestCaseOrigin"];
+            change: components["schemas"]["DiffTestChangeKind"];
+            highlighted: boolean;
+            justification: string | null;
+            by: components["schemas"]["UserRef"] | null;
+            at: string | null;
+        };
+        /**
+         * @description O diff em texto entre duas definições (E10-13), com os retratos e os
+         *     testes: `from` nulo é "contra nada" (tudo `added`). Sem mudança,
+         *     `changes` e `tests` vêm vazios.
+         */
+        DescriptionDiff: {
+            from: components["schemas"]["DefinitionTarget"] | null;
+            to: components["schemas"]["DefinitionTarget"];
+            changes: components["schemas"]["DiffChange"][];
+            tests: components["schemas"]["DiffTestChange"][];
+        };
+        /**
+         * @description A entidade de um evento de configuração.
+         * @enum {string}
+         */
+        ConfigurationEntity: "connection" | "excel_file" | "dataset" | "variable" | "workflow" | "schedule" | "reference_file" | "state";
+        /**
+         * @description Os tipos de evento de configuração (E3-12, E4-18, E5-14, E7-15, E9-16
+         *     e E10-19). Os do épico 10 são todos da entidade `workflow`, com o id
+         *     do workflow.
+         * @enum {string}
+         */
+        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported";
+        /**
+         * @description O detalhe do evento, como foi gravado: o antes e o depois, cada um um
+         *     objeto ou nulo (sem credencial).
+         */
+        ConfigurationEventDetail: {
+            before: Record<string, never> | null;
+            after: Record<string, never> | null;
+        };
+        /** @description Um evento da auditoria de configuração (D31, E10-18). */
+        ConfigurationEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            type: components["schemas"]["ConfigurationEventType"];
+            entity: components["schemas"]["ConfigurationEntity"];
+            /** Format: uuid */
+            entity_id: string;
+            /**
+             * @description O `name` de `after` ou de `before` do detalhe, quando há; senão
+             *     nulo. O nome atual em outro domínio não é procurado.
+             */
+            entity_label: string | null;
+            /** @description Nulo só quando a pessoa saiu do tenant e o nome não está mais disponível. */
+            user: components["schemas"]["UserRef"] | null;
+            detail: components["schemas"]["ConfigurationEventDetail"];
+        };
+        ConfigurationEventList: {
+            items: components["schemas"]["ConfigurationEvent"][];
+            next_cursor: string | null;
+        };
     };
     responses: {
         /**
@@ -6650,7 +8139,9 @@ export interface components {
          *     - `workflow_has_schedules` (épico 7): o workflow tem agendamentos;
          *       apague-os antes de apagar o workflow;
          *     - `workflow_has_states` (épico 9): o workflow tem estados; apague-os
-         *       antes de apagar o workflow.
+         *       antes de apagar o workflow;
+         *     - `workflow_has_versions` (épico 10): o workflow tem versões e não pode
+         *       ser apagado.
          */
         WorkflowHasExecutions: {
             headers: {
@@ -6743,6 +8234,59 @@ export interface components {
                 "application/problem+json": components["schemas"]["InvalidDataProblem"];
             };
         };
+        /**
+         * @description - `not_found`: o workflow não existe (ou não é do tenant atual);
+         *     - `version_not_found`: o workflow não tem versão com esse número.
+         */
+        VersionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `invalid_data`: o `{id}` do caminho não é um UUID (`fields.id`), o
+         *     `{number}` não é um inteiro a partir de 1 (`fields.number`) ou um
+         *     parâmetro está fora da forma.
+         */
+        InvalidVersionPath: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["InvalidDataProblem"];
+            };
+        };
+        /**
+         * @description - `not_found`: o workflow não existe (ou não é do tenant atual);
+         *     - `test_case_not_found`: o workflow não tem esse teste.
+         */
+        TestCaseNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description - `no_permission`: a sessão não tem a permissão exigida pela origem do
+         *       teste (`test_cases.edit` no `configurator`; `client_test_cases.edit`
+         *       no `client`, com o `detail` próprio);
+         *     - `origin_not_authorized`: com token de incorporação, a origem não está
+         *       entre os domínios autorizados do tenant do token;
+         *     - `invalid_csrf`: com o cookie, falta o `X-CSRF-Token` ou ele não bate com o `fc_csrf`.
+         */
+        ForbiddenTestCase: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
@@ -6756,6 +8300,16 @@ export interface components {
          *     `422 invalid_data` com `fields.file_id`.
          */
         FileId: string;
+        /**
+         * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+         *     1 dá `422 invalid_data` com `fields.number`.
+         */
+        VersionNumber: number;
+        /**
+         * @description Id (UUID) do teste. Um valor que não é UUID dá `422 invalid_data` com
+         *     `fields.test_id`.
+         */
+        TestCaseId: string;
     };
     requestBodies: never;
     headers: {
@@ -6794,6 +8348,16 @@ export interface components {
          *     `text/csv`.
          */
         ContentTypeOptionsNosniff: "nosniff";
+        /**
+         * @description `attachment; filename="Campanha de referência — versões-v2.md"` na
+         *     versão (o nome do workflow e o número da versão) e `-rascunho.md` no
+         *     rascunho: o navegador baixa o arquivo. O nome
+         *     segue o RFC 6266, como o do CSV: um `filename` em ASCII de reserva e o
+         *     `filename*=UTF-8''…` com o nome inteiro (o nome do workflow pode ter
+         *     acentos). O cabeçalho é exposto ao navegador
+         *     (`Access-Control-Expose-Headers: Content-Disposition`).
+         */
+        ContentDispositionMarkdown: string;
     };
     pathItems: never;
 }
@@ -8795,7 +10359,9 @@ export interface operations {
              *     - `invalid_parameter`: um valor de parâmetro foi recusado (o nome e o
              *       motivo em `fields`, sem o valor);
              *     - `connection_target_not_allowed`: o `host` de uma conexão resolve para uma rede bloqueada;
-             *     - `connection_failed`: a conexão com o banco do cliente falhou.
+             *     - `connection_failed`: a conexão com o banco do cliente falhou;
+             *     - `function_unavailable`: o banco do cliente não tem uma função que a
+             *       leitura por registro precisa (Postgres 16 ou mais).
              */
             422: {
                 headers: {
@@ -8880,7 +10446,9 @@ export interface operations {
              *     - `invalid_parameter`: um valor de parâmetro foi recusado (o nome e o
              *       motivo em `fields`, sem o valor);
              *     - `connection_target_not_allowed`: o `host` de uma conexão resolve para uma rede bloqueada;
-             *     - `connection_failed`: a conexão com o banco do cliente falhou.
+             *     - `connection_failed`: a conexão com o banco do cliente falhou;
+             *     - `function_unavailable`: o banco do cliente não tem uma função que a
+             *       leitura por registro precisa (Postgres 16 ou mais).
              */
             422: {
                 headers: {
@@ -8921,8 +10489,9 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
-             *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
+             * @description - `no_published_version`: o workflow não tem versão publicada;
+             *     - `published_version_changed`: a `version` não é a publicada
+             *       (`current_version`);
              *     - `no_batch_source`: o workflow não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `scope_already_delivered`: o escopo já foi entregue ou está em
@@ -9420,12 +10989,11 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
-             *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
-             *     - `no_batch_source`: o workflow não tem fonte do lote;
+             * @description - `no_batch_source`: a versão publicada não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `schedule_name_taken`: já existe um agendamento com esse nome no workflow;
-             *     - `too_many_schedules`: o workflow já tem 20 agendamentos.
+             *     - `too_many_schedules`: o workflow já tem 20 agendamentos;
+             *     - `no_published_version` (épico 10): o workflow não tem versão publicada.
              */
             409: {
                 headers: {
@@ -9496,11 +11064,10 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `draft_conflict`: a `revision` não é a congelada nem a atual (`current_revision`);
-             *     - `draft_has_problems`: o rascunho a recongelar tem problemas (`problems`);
-             *     - `no_batch_source`: o rascunho a recongelar não tem fonte do lote;
+             * @description - `no_batch_source`: a versão publicada não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
-             *     - `schedule_name_taken`: já existe outro agendamento com esse nome no workflow.
+             *     - `schedule_name_taken`: já existe outro agendamento com esse nome no workflow;
+             *     - `no_published_version` (épico 10): o workflow não tem versão publicada.
              */
             409: {
                 headers: {
@@ -9709,7 +11276,18 @@ export interface operations {
             };
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
-            404: components["responses"]["NotFound"];
+            /**
+             * @description - `not_found`: o workflow ou o arquivo de referência não existe;
+             *     - `version_not_found`: o workflow não tem a `version` enviada.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /**
              * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
              *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
@@ -9977,10 +11555,23 @@ export interface operations {
             };
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
-            404: components["responses"]["NotFound"];
+            /**
+             * @description `not_found`: o workflow não existe, não é do tenant atual ou foi
+             *     apagado no meio da criação.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /**
              * @description - `state_name_taken`: já existe um estado com esse nome no tenant;
-             *     - `too_many_states`: o workflow já tem 5 estados.
+             *     - `too_many_states`: o workflow já tem 5 estados;
+             *     - `workflow_busy`: o workflow está em uso por outra operação além
+             *       do `lock_timeout`; tente de novo em instantes.
              */
             409: {
                 headers: {
@@ -10436,6 +12027,1134 @@ export interface operations {
                 };
             };
             422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    list_workflow_versions: {
+        parameters: {
+            query?: {
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de versões. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    submit_workflow_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWorkflowVersion"];
+            };
+        };
+        responses: {
+            /** @description A versão criada, em `in_review`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
+             *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
+             *     - `version_open`: há uma versão em revisão ou aprovada sem publicar
+             *       (`open_version`);
+             *     - `test_cases_failing`: algum teste não passa no rascunho (`test_run`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["VersionConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidDataWithId"];
+        };
+    };
+    get_workflow_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A versão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    get_workflow_version_definition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A definição da versão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionDefinition"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    get_workflow_version_test_results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A rodada gravada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    approve_workflow_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A versão aprovada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["VersionNotFound"];
+            /**
+             * @description - `version_not_in_review`: a versão já foi decidida;
+             *     - `test_cases_failing`: algum teste não passa na versão (`test_run`);
+             *       ela continua em revisão.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["VersionConflictProblem"];
+                };
+            };
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    return_workflow_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionReturn"];
+            };
+        };
+        responses: {
+            /** @description A versão devolvida. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["VersionNotFound"];
+            /** @description `version_not_in_review`: a versão já foi decidida. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    publish_workflow_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A versão publicada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["VersionNotFound"];
+            /** @description `version_not_approved`: a versão não está aprovada. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    run_version_unit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVersionUnitRun"];
+            };
+        };
+        responses: {
+            /** @description O trace do registro. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitRunTrace"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            /**
+             * @description - `not_found`: o workflow não existe (ou não é do tenant atual);
+             *     - `version_not_found`: o workflow não tem versão com esse número;
+             *     - `record_not_found`: nenhum registro da fonte do lote com essa `record_key`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description - `connection_credential_unreadable`: a credencial guardada de uma
+             *       conexão que a versão lê não pôde ser lida (D44);
+             *     - `state_initial_value`: o valor inicial de um estado, lido de um
+             *       dataset, não veio de exatamente uma linha com valor.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description - `invalid_data`: o corpo (ou o caminho) não segue o esquema;
+             *     - `invalid_inputs`: alguma entrada foi recusada (`fields` por entrada);
+             *     - `missing_parameter` e `invalid_parameter`: como no Calcular do rascunho;
+             *     - `connection_target_not_allowed`, `connection_failed` e
+             *       `function_unavailable`: como no Calcular do rascunho.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["UnitRunRejectedProblem"];
+                };
+            };
+        };
+    };
+    run_version_test_cases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A rodada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    describe_workflow_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A descrição. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Description"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    export_workflow_version_description: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O arquivo Markdown. */
+            200: {
+                headers: {
+                    "Content-Disposition": components["headers"]["ContentDispositionMarkdown"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    diff_workflow_version: {
+        parameters: {
+            query?: {
+                /** @description O número da versão do outro lado; ausente, a `base_version`. */
+                against?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DescriptionDiff"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    list_versions: {
+        parameters: {
+            query?: {
+                /** @description Os estados da versão (repita o parâmetro para mais de um). */
+                status?: components["schemas"]["WorkflowVersionStatus"][] | null;
+                /** @description Só as versões deste workflow. */
+                workflow_id?: string | null;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de versões. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            /**
+             * @description - `invalid_data`: `status` desconhecido ou `workflow_id` que não é
+             *       UUID (`fields.<parameter>`);
+             *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_test_cases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Os testes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    create_test_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTestCase"];
+            };
+        };
+        responses: {
+            /** @description O teste criado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCase"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `test_case_name_taken`: já existe um teste com esse nome no workflow;
+             *     - `too_many_test_cases`: o workflow já tem 500 testes.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description - `invalid_data`: o corpo (ou o `{id}` do caminho) não segue o esquema;
+             *     - `invalid_test_line`: a linha tem problemas contra o rascunho salvo
+             *       (`problems`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TestCaseRejectedProblem"];
+                };
+            };
+        };
+    };
+    update_test_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description Id (UUID) do teste. Um valor que não é UUID dá `422 invalid_data` com
+                 *     `fields.test_id`.
+                 */
+                test_id: components["parameters"]["TestCaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestCaseUpdate"];
+            };
+        };
+        responses: {
+            /** @description O teste como ficou. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCase"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenTestCase"];
+            404: components["responses"]["TestCaseNotFound"];
+            /**
+             * @description - `test_case_conflict`: o teste mudou desde que a pessoa o abriu (`current`);
+             *     - `test_case_name_taken`: já existe outro teste com esse nome no workflow.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TestCaseConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description - `invalid_data`: o corpo (ou o caminho) não segue o esquema;
+             *     - `invalid_test_line`: a linha tem problemas contra o rascunho salvo
+             *       (`problems`);
+             *     - `justification_required`: a saída esperada mudou e falta a
+             *       `justification`.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TestCaseRejectedProblem"];
+                };
+            };
+        };
+    };
+    delete_test_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description Id (UUID) do teste. Um valor que não é UUID dá `422 invalid_data` com
+                 *     `fields.test_id`.
+                 */
+                test_id: components["parameters"]["TestCaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestCaseDeletion"];
+            };
+        };
+        responses: {
+            /** @description Teste apagado. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenTestCase"];
+            404: components["responses"]["TestCaseNotFound"];
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidDataWithId"];
+        };
+    };
+    list_test_case_changes: {
+        parameters: {
+            query?: {
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description Id (UUID) do teste. Um valor que não é UUID dá `422 invalid_data` com
+                 *     `fields.test_id`.
+                 */
+                test_id: components["parameters"]["TestCaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página do histórico. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseChangeList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["TestCaseNotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    import_test_cases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["TestCaseImportUpload"];
+            };
+        };
+        responses: {
+            /** @description Os testes criados. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseImport"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /** @description `too_many_test_cases`: o workflow passaria de 500 testes. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `file_too_large`: o arquivo passa de 1 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description - `invalid_data`: o corpo não traz o campo `file`, o nome do arquivo
+             *       é inválido (`fields.file`) ou o `{id}` não é UUID;
+             *     - `invalid_test_file`: alguma linha tem problema (`errors`); nada foi
+             *       importado.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TestCaseRejectedProblem"];
+                };
+            };
+        };
+    };
+    analyze_test_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTestLineAnalysis"];
+            };
+        };
+        responses: {
+            /** @description Os problemas e os nomes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestLineAnalysis"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DraftConflict"];
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidDataWithId"];
+        };
+    };
+    propose_test_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTestCaseProposal"];
+            };
+        };
+        responses: {
+            /** @description A linha proposta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseProposal"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            /**
+             * @description - `not_found`: o workflow ou a execução não existe, ou a execução é
+             *       de outro workflow;
+             *     - `record_not_found`: nenhum registro com essa chave.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description - `draft_conflict` e `draft_has_problems`: como no Calcular do rascunho;
+             *     - `connection_credential_unreadable` e `state_initial_value`: como no
+             *       Calcular do rascunho;
+             *     - `trace_lacks_values`: o trace guardado está no nível `minimal`;
+             *     - `trace_lacks_items`: com um Múltiplo, o trace guardou só a contagem
+             *       dos itens (`standard`);
+             *     - `record_not_ok`: o registro não chegou ao fim.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description - `invalid_data`: o corpo (ou o caminho) não segue o esquema;
+             *     - `missing_parameter` e `invalid_parameter`: como no Calcular do rascunho;
+             *     - `connection_target_not_allowed`, `connection_failed` e
+             *       `function_unavailable`: como no Calcular do rascunho.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["UnitRunRejectedProblem"];
+                };
+            };
+        };
+    };
+    run_draft_test_cases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTestRun"];
+            };
+        };
+        responses: {
+            /** @description A rodada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
+             *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["InvalidDataWithId"];
+        };
+    };
+    describe_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A descrição. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Description"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    export_draft_description: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O arquivo Markdown. */
+            200: {
+                headers: {
+                    "Content-Disposition": components["headers"]["ContentDispositionMarkdown"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    diff_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DescriptionDiff"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    list_configuration_events: {
+        parameters: {
+            query?: {
+                /** @description Tipos de evento (repita o parâmetro para mais de um). */
+                type?: string[] | null;
+                /** @description Entidades (repita o parâmetro para mais de uma). */
+                entity?: components["schemas"]["ConfigurationEntity"][] | null;
+                /** @description Só os eventos desta entidade. */
+                entity_id?: string | null;
+                /** @description Só eventos a partir deste instante (inclusivo). */
+                since?: string | null;
+                /** @description Só eventos antes deste instante (exclusivo). */
+                until?: string | null;
+                /** @description Quantos itens por página (1 a 200). */
+                limit?: components["parameters"]["Limit"];
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de eventos de configuração. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationEventList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            /**
+             * @description - `invalid_data`: `limit` fora de 1..200, data malformada, entidade
+             *       desconhecida, `entity_id` que não é UUID ou `since` depois de
+             *       `until` (`fields.<parameter>`);
+             *     - `invalid_cursor`: o cursor não foi gerado por esta lista;
+             *     - `invalid_event_type`: tipo de evento desconhecido (`fields.type`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }

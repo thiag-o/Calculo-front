@@ -16,6 +16,10 @@ export const KIND_TONE: Readonly<Record<NotificationKind, StatusTone>> = {
   execution_completed_with_errors: 'red',
   schedule_failed: 'red',
   schedule_skipped: 'amber',
+  // Provisional tones until the F180/F181 screens give the epic 10 kinds their place in the bell.
+  version_submitted: 'amber',
+  version_returned: 'amber',
+  execution_delivery_stalled: 'amber',
 };
 
 /** The bell name with the unread count (E7-27): "Alertas, 3 não lidos". Without the count yet: "Alertas". */

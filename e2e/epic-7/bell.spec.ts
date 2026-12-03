@@ -12,17 +12,11 @@ import { CAMPAIGN_WORKFLOW, DATA_MONTH, DATA_MONTH_FIXED, DEFECTS_WORKFLOW, EMPT
 import { expect, test, type Epic7 } from './support/fixtures';
 import { alertItem, alertsPopover, bellButton, executionPanel, expectStatus, untilShown, REAL_SCHEDULE_TIMEOUT } from './support/screens';
 
-/** The saved revision of a workflow, through the API. */
-async function revisionOf(page: Page, apiOrigin: string, id: string): Promise<number> {
-  const draft = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${id}/draft`);
-  return (draft.body as Schemas['Draft']).revision;
-}
-
 /** "Executar lote" of a copy with the data month, through the API; the simulated worker takes it to the end. */
 async function triggerThroughApi(page: Page, epic7: Epic7, apiOrigin: string, name: string): Promise<void> {
   const id = await workflowId(page, apiOrigin, name);
   const created = await callApi(page, apiOrigin, 'POST', `/v1/workflows/${id}/executions`, {
-    revision: await revisionOf(page, apiOrigin, id),
+    version: 1,
     parameters: { periodo: DATA_MONTH },
     confirm_overlap: false,
   } satisfies Schemas['NewExecution']);
@@ -34,7 +28,6 @@ async function triggerThroughApi(page: Page, epic7: Epic7, apiOrigin: string, na
 async function scheduleThroughApi(page: Page, epic7: Epic7, apiOrigin: string, name: string, schedule: string): Promise<void> {
   const id = await workflowId(page, apiOrigin, name);
   const created = await callApi(page, apiOrigin, 'POST', `/v1/workflows/${id}/schedules`, {
-    revision: await revisionOf(page, apiOrigin, id),
     name: schedule,
     enabled: true,
     recurrence: { kind: 'daily', time: nextMinute() },

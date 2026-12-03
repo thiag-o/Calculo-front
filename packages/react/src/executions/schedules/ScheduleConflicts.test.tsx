@@ -61,8 +61,8 @@ describe('Agendamentos: conflito ao editar', () => {
 
     await user.click(save());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await bodyOf(api.callsTo(update(old.id))[0]!)).toMatchObject({ revision: 42 });
-    expect(await bodyOf(api.callsTo(update(old.id))[1]!)).toMatchObject({ revision: 43 });
+    expect(await bodyOf(api.callsTo(update(old.id))[0]!)).not.toHaveProperty('revision');
+    expect(await bodyOf(api.callsTo(update(old.id))[1]!)).not.toHaveProperty('revision');
   });
 
   it('schedule_name_taken: no campo Nome, e a lista é lida de novo', async () => {
