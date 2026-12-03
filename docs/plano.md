@@ -2329,9 +2329,16 @@ As decisões E9-1 a E9-20, o esquema na versão 6, o recurso Estado, a trava, o 
   7. (verificação da F167) o extrato com larguras fixas não quebra nem invade: a coluna Quem cabe "Administradora Demonstração" numa linha (a largura sai da coluna Motivo), e as células mono (Chave, Registro, Antes, Depois) ganham `overflow-wrap` para "1.000.000,00" e chaves longas (`states/statement/Statement.tsx`, `statement.css`).
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build` verdes.
 
+**F187 · Correção: limpeza dos testes ponta a ponta do épico 9 com papel sem permissão de apagar**
+- dep: —
+- modelo: sonnet
+- arquivos: `e2e/epic-9/support/fixtures.ts`, `e2e/epic-9/roles.spec.ts` (só se a troca de sessão precisar de um ajuste no teste)
+- Fazer (integração do épico 9 reprovada, decidido pela global; relatório em `../.orquestracao/relatorios/integracao-E9.md`): no modo real, a limpeza da fixture (`fixtures.ts:134`) apaga as cópias com a sessão que a página tem no fim do teste. Em `roles.spec.ts:44` (Operador) e `:96` (Auditor), essa sessão não pode apagar workflow, e o `DELETE /v1/workflows/{id}` volta `403 no_permission`; o corpo dos testes passa, só o teardown falha. A limpeza passa a usar sempre a sessão do Admin (um contexto de API próprio da fixture, com o login do Admin), independente do papel com que o teste terminou. Comece reproduzindo: rode os dois testes no modo real e veja o 403 no teardown. A limpeza também não pode falhar se a cópia já não existir (404 é aceito).
+- Aceite: `roles.spec.ts` passa inteiro no modo real e no simulado; nenhuma cópia do teste fica no banco depois da rodada; o resto do `e2e/epic-9` continua verde.
+
 **F168 · Portão do épico 9**
 - tipo: portao
-- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167, F185, F186
+- dep: F156, F157, F158, F159, F160, F161, F162, F163, F164, F165, F166, F167, F185, F186, F187
 - modelo: sonnet
 - Aceite: o mesmo da F152, com as telas do épico 9 provadas pelo `pnpm e2e:visual`.
 
