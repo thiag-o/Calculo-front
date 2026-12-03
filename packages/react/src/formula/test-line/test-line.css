@@ -1,0 +1,31 @@
+/*
+ * The test line editor (E10-25): the look of the formula editor (formula.css), with what only the line has. Only fc- classes
+ * and --fc-* variables; Monaco's own classes are reached only under an fc- class (ADR 0002 and 0037).
+ */
+
+/* Skeleton with the shape of the field: 2 lines of the editor. */
+.fc-test-line-skeleton {
+  height: 40px;
+}
+
+/* The values of the plain field, as Monaco paints them (theme.ts): numbers in `cat-calc`, functions (`DATA`) in `cat-source`
+   (estilos.md §8). Only the colour changes, so the copy keeps the textarea's widths. */
+.fc-test-line-number {
+  color: var(--fc-cat-calc);
+}
+
+.fc-test-line-function {
+  color: var(--fc-cat-source);
+}
+
+/* The output fields (the `Property` kind, language.ts) get the 8px square of `cat-output` (estilos.md §2.4) in place of
+   Monaco's icon; the other kinds are drawn by formula.css. */
+.fc-test-line-widgets .suggest-widget .codicon-symbol-property::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  vertical-align: middle;
+  background-color: var(--fc-cat-output);
+}

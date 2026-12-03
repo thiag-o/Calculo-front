@@ -12,4 +12,7 @@ export type { StateFormulaField } from './completions';
 export { PERIOD_PARTS, findParameter, parameterReferences, parameterTypeLabel, readParameterReference } from './parameters';
 export type { ParameterReading, ParameterReference, PeriodPart } from './parameters';
 export { SuggestionList, suggestionId, useSuggestionKeys } from './SuggestionList';
+// The test line editor (E10-25): the formula editor in the "test line" mode, analyzed by `POST …/test-cases/line-analysis`.
+export { TestLineEditor } from './test-line/TestLineEditor';
+export type { TestLineEditorProps } from './test-line/TestLineEditor';
 export type { SuggestionItem, SuggestionListProps } from './SuggestionList';
