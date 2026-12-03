@@ -63,6 +63,20 @@ function variable(name: string, defaultValue?: string): string {
   return value;
 }
 
+/** Signs the page's browser session in as the Admin (`POST /v1/session` from inside the page, replacing the cookies), for the cleanup. */
+async function signInAsAdmin(page: Page, apiUrl: string, credentials: LoginCredentials): Promise<void> {
+  const status = await page.evaluate(async ({ url, body }) => {
+    const response = await fetch(`${url}/v1/session`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return response.status;
+  }, { url: apiUrl, body: credentials });
+  if (status !== 200 && status !== 201) throw new Error(`login do Admin na limpeza: ${status}`);
+}
+
 /** A new simulation of epic 9: the epic 7 one with the engine of the Estado block, its catalog, the three workflows and the store. */
 function statesSimulation(shellOrigin: string, store: StateStore): Epic7Simulation {
   return new Epic7Simulation(shellOrigin, Date.now, {
@@ -130,7 +144,12 @@ export const test = base.extend<{ epic9: Epic9 }>({
 
       if (!simulated) {
         const left: string[] = [];
-        for (const each of pages) left.push(...(await deleteCreatedWorkflows(each)).filter((failure) => !KEPT.some((kept) => failure.includes(kept))));
+        // Only the Admin may delete a workflow: a test that ended as the Operador or the Auditor would get 403 no_permission.
+        const admin = api.account('admin');
+        for (const each of pages) {
+          if (api.apiUrl && each.url().startsWith('http')) await signInAsAdmin(each, api.apiUrl, admin).catch(() => undefined);
+          left.push(...(await deleteCreatedWorkflows(each)).filter((failure) => !KEPT.some((kept) => failure.includes(kept))));
+        }
         if (left.length > 0) throw new Error(`Não foi possível apagar o que o teste criou: ${left.join('; ')}.`);
       }
       await Promise.all(contexts.map((context) => context.close()));
