@@ -2450,7 +2450,7 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 **F173 · Salvar como teste (Calcular e gaveta do trace)**
 - dep: F172
 - modelo: sonnet
-- arquivos: `packages/react/src/test-cases/save-as-test/` (novo), `packages/react/src/test-cases/index.ts` (só exportar o diálogo), `packages/react/src/editor/unit-run/` (só a ação **Salvar como teste** no resultado do Calcular pela chave), `packages/react/src/executions/records/` (só a ação na gaveta do trace)
+- arquivos: `packages/react/src/test-cases/save-as-test/` (novo), `packages/react/src/test-cases/index.ts` (só exportar o diálogo), `packages/react/src/editor/unit-run/` (só a ação **Salvar como teste** no resultado do Calcular pela chave), `packages/react/src/executions/records/` (só a ação na gaveta do trace, recebida por uma render prop opcional, sem importar `test-cases`, pela ADR 0078); posse estendida pela global: `packages/react/src/module/screens.tsx` (só a ligação da render prop com o diálogo de `test-cases`)
 - Fazer (E10-29): a proposta pela API (`draft_record` no Calcular, `execution_record` na gaveta), o diálogo com a linha editável e o nome sugerido, a nota, **Salvar teste**, as permissões e os `409` com o texto da API.
 - Aceite: testes da proposta do exemplo (10, 2) no Calcular (o envio com `revision`, `record_key` e `parameters`) e na gaveta (o envio com `execution_id` e `result_key`); de salvar (o `POST …/test-cases` com o nome e a linha editados); do `409 trace_lacks_items` com o texto; da ação escondida sem `test_cases.edit` e, na gaveta, sem `traces.view`; e do foco que volta à ação ao fechar. Os testes do Calcular e da gaveta do trace (épicos 5 a 9) seguem verdes.
 
