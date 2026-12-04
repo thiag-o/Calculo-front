@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../api';
 import { isSameSessionData, sessionDataMark } from '../session';
 
@@ -43,6 +43,40 @@ export function workflowKey(id: string) {
 /** The draft of a workflow, under its key (the editor's queries use it). */
 export function workflowDraftKey(id: string) {
   return [...workflowKey(id), 'draft'] as const;
+}
+
+/**
+ * The versions of a workflow and everything under them (plan, E10-28 and E10-30; ADR 0088): the list
+ * `['workflows', id, 'versions', 'list']`, each version `['workflows', id, 'versions', number]` and, under a version, the run
+ * of its tests (`…, 'test-run'`) and the results saved in it (`…, 'test-results'`).
+ */
+export function workflowVersionsKey(id: string) {
+  return [...workflowKey(id), 'versions'] as const;
+}
+
+export function workflowVersionListKey(id: string) {
+  return [...workflowVersionsKey(id), 'list'] as const;
+}
+
+export function workflowVersionKey(id: string, number: number) {
+  return [...workflowVersionsKey(id), number] as const;
+}
+
+/**
+ * What changes once a version is submitted, decided or published, read again: the workflow (its `published_version` and
+ * `open_version`), the lists of workflows (the version on the card), the versions (the list, each version and the saved
+ * results of its tests) and the descriptions (the published one is the default of the Description screen). The run of the
+ * tests of the version that changed is dropped (`resetQueries`: a run is a POST without effect, ADR 0025, that only goes on
+ * **Rodar testes**), so the screen shows the results saved by the decision. The draft is not touched.
+ */
+export function refreshAfterVersionChange(queryClient: QueryClient, id: string, number?: number): Promise<void> {
+  if (number !== undefined) void queryClient.resetQueries({ queryKey: [...workflowVersionKey(id, number), 'test-run'], exact: true });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: workflowKey(id), exact: true }),
+    queryClient.invalidateQueries({ queryKey: WORKFLOW_LISTS_KEY }),
+    queryClient.invalidateQueries({ queryKey: workflowVersionsKey(id) }),
+    queryClient.invalidateQueries({ queryKey: [...workflowKey(id), 'description'] }),
+  ]).then(() => undefined);
 }
 
 /**

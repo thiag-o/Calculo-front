@@ -4,3 +4,8 @@ export { ReferenceFiles } from './ReferenceFiles';
 export type { ReferenceFilesProps } from './ReferenceFiles';
 export { SIMULATIONS_RUN, TEST_CASES_EDIT, TEST_CASES_KEY, referenceFilesKey } from './queries';
 export type { ReferenceFile } from './queries';
+// "Simular" with a reference file, on the saved draft or on a version (the screen of a version, E10-30), and the files to pick.
+export { SimulateDialog } from './SimulateDialog';
+export type { SimulateDialogProps } from './SimulateDialog';
+export { useReferenceFiles } from './queries';
+export type { Simulation } from './queries';

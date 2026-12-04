@@ -5,8 +5,16 @@ import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type Dial
 import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../../executions';
 import { isSameSessionData } from '../../session';
 import { recordCount } from './format';
-import { draftErrorMessage, problemCount, problemsReason, revisionNote, simulateErrorMessage } from './messages';
-import { useSavedDraft, useSimulate, type ReferenceFile, type Simulation } from './queries';
+import {
+  draftErrorMessage,
+  problemCount,
+  problemsReason,
+  revisionNote,
+  simulateErrorMessage,
+  versionDefinitionErrorMessage,
+  versionNote,
+} from './messages';
+import { useSavedDraft, useSimulate, useVersionDefinition, type ReferenceFile, type Simulation } from './queries';
 
 const NO_PARAMETERS: readonly WorkflowParameter[] = [];
 
@@ -25,6 +33,31 @@ export interface SimulateDialogProps {
   onSimulated: (simulation: Simulation) => void;
   /** Who gets focus on close (the button that opened the dialog). */
   focusOnClose?: DialogProps['focusOnClose'];
+  /**
+   * The version to simulate (E10-30, the screen of a version): with it, the dialog runs the frozen definition of that version
+   * (`{version}` in the body, its parameters) instead of the saved draft. Without it, the saved draft.
+   */
+  version?: number;
+}
+
+/** What the dialog runs: the saved draft (with its revision and problems) or a version (no problems: a version never has them). */
+interface SimulateSource {
+  pending: boolean;
+  /** The source could not be read: the note and "Tentar de novo". */
+  readError: { title: string; message: string } | null;
+  retrying: boolean;
+  retry: () => void;
+  parameters: readonly WorkflowParameter[];
+  problems: number;
+  /** The body of the simulation without the parameters: `{revision}` or `{version}`; null while unread. */
+  target: { revision: number } | { version: number } | null;
+  /** The note below the title. */
+  note: string | undefined;
+  loadingLabel: string;
+  pendingReason: string;
+  unreadReason: string;
+  /** A `409` said the source changed (saved draft only): it is read again. */
+  onStale: () => void;
 }
 
 /**
@@ -32,29 +65,84 @@ export interface SimulateDialogProps {
  * the saved draft at every opening and says its revision ("Simula o rascunho salvo (revisão N)…"), the parameters form of
  * `executions` (ADR 0062) and, while the draft has problems, the button disabled with the reason. A `422` of a parameter goes
  * to its field; any other error, to a note (the `409 reference_file_mismatch` with the API message). While the simulation is
- * sent the dialog is locked (ADR 0064), so it never goes out twice. Mount it only while open; needs `ApiProvider`,
- * `QueryClientProvider` and `FluxoRoot` (dialog portal).
+ * sent the dialog is locked (ADR 0064), so it never goes out twice. With `version` (E10-30) it runs that version instead: the
+ * parameters of its frozen definition, the body `{version, parameters}` and the note "Simula a versão 2…". Mount it only
+ * while open; needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (dialog portal).
  */
-export function SimulateDialog({ workflowId, file, onClose, onSimulated, focusOnClose }: SimulateDialogProps) {
+export function SimulateDialog(props: SimulateDialogProps) {
+  return props.version === undefined ? <DraftSimulateDialog {...props} /> : <VersionSimulateDialog {...props} version={props.version} />;
+}
+
+function DraftSimulateDialog(props: SimulateDialogProps) {
+  const draftQuery = useSavedDraft(props.workflowId);
+  const draft = draftQuery.data;
+  return (
+    <SimulateDialogView
+      {...props}
+      source={{
+        pending: draftQuery.isPending,
+        readError: !draftQuery.isPending && !draft ? { title: 'Não foi possível ler o rascunho salvo', message: draftErrorMessage(draftQuery.error) } : null,
+        retrying: draftQuery.isFetching,
+        retry: () => void draftQuery.refetch(),
+        parameters: draft?.definition.parameters ?? NO_PARAMETERS,
+        problems: draft?.problems.length ?? 0,
+        target: draft ? { revision: draft.revision } : null,
+        note: draft ? revisionNote(draft.revision) : undefined,
+        loadingLabel: 'Carregando o rascunho salvo',
+        pendingReason: 'Aguarde a leitura do rascunho salvo',
+        unreadReason: 'Não foi possível ler o rascunho salvo',
+        onStale: () => void draftQuery.refetch(),
+      }}
+    />
+  );
+}
+
+/** **Simular** on a version (E10-30): the frozen definition gives the parameters, and the body carries `{version}`. */
+function VersionSimulateDialog(props: SimulateDialogProps & { version: number }) {
+  const definitionQuery = useVersionDefinition(props.workflowId, props.version);
+  const definition = definitionQuery.data;
+  return (
+    <SimulateDialogView
+      {...props}
+      source={{
+        pending: definitionQuery.isPending,
+        readError:
+          !definitionQuery.isPending && !definition
+            ? { title: 'Não foi possível ler a versão', message: versionDefinitionErrorMessage(definitionQuery.error) }
+            : null,
+        retrying: definitionQuery.isFetching,
+        retry: () => void definitionQuery.refetch(),
+        parameters: definition?.definition.parameters ?? NO_PARAMETERS,
+        problems: 0,
+        target: definition ? { version: props.version } : null,
+        note: versionNote(props.version),
+        loadingLabel: 'Carregando a versão',
+        pendingReason: 'Aguarde a leitura da versão',
+        unreadReason: 'Não foi possível ler a versão',
+        onStale: () => undefined,
+      }}
+    />
+  );
+}
+
+function SimulateDialogView({ workflowId, file, onClose, onSimulated, focusOnClose, source }: SimulateDialogProps & { source: SimulateSource }) {
   const formId = useId();
   const queryClient = useQueryClient();
-  const draftQuery = useSavedDraft(workflowId);
   const simulate = useSimulate(workflowId, file.id);
   const sending = simulate.isPending;
-  const draft = draftQuery.data;
-  const form = useParameterForm(draft?.definition.parameters ?? NO_PARAMETERS, { workflowId });
-  const problems = draft?.problems.length ?? 0;
+  const form = useParameterForm(source.parameters, { workflowId });
+  const { problems, target } = source;
   // A parameter error is shown at its field; any other error, in the note.
   const error = simulate.error && parameterErrorsFrom(simulate.error) === null ? simulateErrorMessage(simulate.error) : null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft || problems > 0 || sending) return;
+    if (!target || problems > 0 || sending) return;
     simulate.reset();
     const reading = form.read();
     if (!reading.ok) return;
     simulate.mutate(
-      { revision: draft.revision, parameters: reading.parameters },
+      { ...target, parameters: reading.parameters },
       {
         // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
         onSuccess: (simulation, _body, mark) => {
@@ -63,16 +151,16 @@ export function SimulateDialog({ workflowId, file, onClose, onSimulated, focusOn
         onError: (failure, _body, mark) => {
           if (!isSameSessionData(queryClient, mark) || form.applyError(failure)) return;
           // The saved draft is no longer the one on screen: read it again (new revision, parameters or problems).
-          if (failure instanceof ApiError && DRAFT_CHANGED_CODES.has(failure.code)) void draftQuery.refetch();
+          if (failure instanceof ApiError && DRAFT_CHANGED_CODES.has(failure.code)) source.onStale();
         },
       },
     );
   }
 
   let body;
-  if (draftQuery.isPending) {
+  if (source.pending) {
     body = (
-      <Loading label="Carregando o rascunho salvo">
+      <Loading label={source.loadingLabel}>
         <div className="fc-reference-simulate-skeleton">
           <Skeleton width="80%" />
           <Skeleton width="40%" />
@@ -80,18 +168,18 @@ export function SimulateDialog({ workflowId, file, onClose, onSimulated, focusOn
         </div>
       </Loading>
     );
-  } else if (!draft) {
+  } else if (source.readError || !target) {
     body = (
       <Notice
         type="error"
-        title="Não foi possível ler o rascunho salvo"
+        title={source.readError?.title ?? source.unreadReason}
         actions={
-          <Button size="small" loading={draftQuery.isFetching} onClick={() => void draftQuery.refetch()}>
+          <Button size="small" loading={source.retrying} onClick={source.retry}>
             Tentar de novo
           </Button>
         }
       >
-        {draftErrorMessage(draftQuery.error)}
+        {source.readError?.message}
       </Notice>
     );
   } else {
@@ -126,7 +214,7 @@ export function SimulateDialog({ workflowId, file, onClose, onSimulated, focusOn
         if (!open && !sending) onClose();
       }}
       title="Simular"
-      description={draft ? revisionNote(draft.revision) : undefined}
+      description={source.note}
       actions={
         <>
           <DialogClose>
@@ -138,10 +226,10 @@ export function SimulateDialog({ workflowId, file, onClose, onSimulated, focusOn
             variant="primary"
             loading={sending}
             disabledReason={
-              draftQuery.isPending
-                ? 'Aguarde a leitura do rascunho salvo'
-                : !draft
-                  ? 'Não foi possível ler o rascunho salvo'
+              source.pending
+                ? source.pendingReason
+                : !target
+                  ? source.unreadReason
                   : problems > 0
                     ? problemsReason(problems)
                     : undefined

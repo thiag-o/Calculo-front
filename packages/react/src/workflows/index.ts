@@ -29,6 +29,40 @@ export type { WorkflowOverviewProps } from './overview';
 export { WorkflowDescription, WorkflowDiff, DiffList } from './description';
 export type { WorkflowDescriptionProps, WorkflowDiffProps, DescriptionDiff, DiffChange, DescriptionTarget } from './description';
 
+// The versions (E10-30): the list (`/workflows/:id/versions`), the screen of a version (`/workflows/:id/versions/:number`) with
+// the review, the dialog "Enviar para revisão" and the badge of the state (for the editor, the Overview and Revisões), the
+// queries and decisions, and the permissions.
+export {
+  WorkflowVersions,
+  VersionScreen,
+  SubmitVersionDialog,
+  VersionStatusBadge,
+  VERSION_STATUS_LABEL,
+  versionLabel,
+  VERSIONS_APPROVE,
+  VERSIONS_PUBLISH,
+  VERSIONS_SUBMIT,
+  useApproveVersion,
+  usePublishVersion,
+  useReturnVersion,
+  useSubmitVersion,
+  useWorkflowVersion,
+  useWorkflowVersions,
+} from './versions';
+export type {
+  WorkflowVersionsProps,
+  VersionScreenProps,
+  VersionUnitRunProps,
+  RenderVersionUnitRun,
+  SubmitVersionDialogProps,
+  VersionStatusBadgeProps,
+  DiffTestChange,
+  NewWorkflowVersion,
+  VersionStatus,
+  WorkflowVersion,
+} from './versions';
+export { workflowVersionsKey, workflowVersionListKey, workflowVersionKey, refreshAfterVersionChange } from './queries';
+
 // The whole screen: list, Overview and editor, bound to the module routes. The module hands the editor in (see Workflows.tsx).
 export { Workflows } from './Workflows';
 export type { WorkflowsProps, WorkflowsLocation, WorkflowsEditorProps, WorkflowsUnsavedNoticeProps } from './Workflows';

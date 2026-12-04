@@ -1,6 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiProvider, createQueryClient } from '../../api';
+import { FluxoRoot } from '../../design-system';
+import { SimulateDialog } from './SimulateDialog';
 import {
+  API,
+  WORKFLOW_ID,
   COMPARED_FILE,
   DRAFT_ROUTE,
   LIST_ROUTE,
@@ -180,5 +187,68 @@ describe('Testes › Arquivo de referência: Simular', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(api.callsTo(SIMULATION_ROUTE)).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Simular com esperado-outubro.csv' })).toHaveFocus();
+  });
+});
+
+describe('Simular numa versão (E10-30)', () => {
+  const DEFINITION_ROUTE = `GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`;
+
+  function renderVersionDialog() {
+    const user = userEvent.setup({ delay: null });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
+    const onSimulated = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>
+            <SimulateDialog workflowId={WORKFLOW_ID} file={COMPARED_FILE} version={2} onClose={onClose} onSimulated={onSimulated} />
+          </QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>,
+    );
+    return { user, onSimulated, onClose };
+  }
+
+  it('lê os parâmetros da definição congelada, não o rascunho, e envia {version: 2} com os parâmetros', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, json({ draft_revision: 31, definition: savedDraft(31, [GOAL]).definition }));
+    const created = simulation();
+    api.respond(SIMULATION_ROUTE, json(created, 202));
+    const { user, onSimulated } = renderVersionDialog();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    expect(dialog).toHaveAccessibleDescription('Simula a versão 2 e compara com o arquivo. Nada é entregue.');
+    await user.click(await within(dialog).findByLabelText(/meta_minima/));
+    await user.paste('150,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    await waitFor(() => expect(onSimulated).toHaveBeenCalledWith(created));
+    const [call] = api.callsTo(SIMULATION_ROUTE);
+    expect(await call!.json()).toEqual({ version: 2, parameters: { meta_minima: '150.00' } });
+    expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(0);
+  });
+
+  it('a versão que não existe diz isso, com "Tentar de novo"', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, problem(404, 'version_not_found'));
+    renderVersionDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    expect(await within(dialog).findByText('Este workflow não tem essa versão. Volte para a lista de versões.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Não foi possível ler a versão');
+    expect(within(dialog).getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Simular' })).toHaveAccessibleDescription('Não foi possível ler a versão');
+  });
+
+  it('o 404 version_not_found da simulação vira a nota da versão', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, json({ draft_revision: 31, definition: savedDraft(31).definition }));
+    api.respond(SIMULATION_ROUTE, problem(404, 'version_not_found'));
+    const { user } = renderVersionDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simular' })).not.toHaveAttribute('aria-disabled'));
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+    expect(await within(dialog).findByText('Este workflow não tem essa versão. Volte para a lista de versões.')).toBeInTheDocument();
   });
 });

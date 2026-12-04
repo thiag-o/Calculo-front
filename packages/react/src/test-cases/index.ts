@@ -9,6 +9,9 @@ export type { TestCasesProps } from './TestCases';
 // The permissions of the screen (E7-14) and the cache keys, all under `['test-cases', …]`.
 export { SIMULATIONS_RUN, TEST_CASES_EDIT, TEST_CASES_KEY, referenceFilesKey } from './reference-files';
 export type { ReferenceFile } from './reference-files';
+// "Simular" with a reference file (E7-25), also on a version (E10-30, the screen of a version), and the reference files to pick.
+export { SimulateDialog, useReferenceFiles } from './reference-files';
+export type { SimulateDialogProps, Simulation } from './reference-files';
 // Running the tests (E10-28), for the Testes tab of the editor and the screen of a version: the compact panel, the summary
 // ("4 passando · 1 falhando · rodados há 1 min") and the hook of the run, with the type of the render prop of **Ver trace**.
 export { TestRunPanel, RunSummary, useTestRun } from './runs';

@@ -1,0 +1,327 @@
+/*
+ * Workflows › Versions: the list, the screen of a version and its dialogs (estilos.md §3, §4, §7.4, §7.6, §7.7, §9 and §14).
+ * Only fc- classes and --fc-* variables; no global reset and no full-window measurement (ADR 0002).
+ */
+
+.fc-versions {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-32);
+  min-width: 0;
+}
+
+/* "Voltar para…" sits on the left, above the title, without stretching. */
+.fc-versions-back {
+  align-self: flex-start;
+  margin-bottom: calc(-1 * var(--fc-space-16));
+}
+
+.fc-versions-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-16);
+}
+
+.fc-versions-title {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-versions-heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The title is focused after a decision takes its button away: no ring on a focus the person did not ask for. */
+.fc-versions-heading:focus {
+  outline: none;
+}
+
+.fc-versions-heading:focus-visible {
+  outline: 2px solid var(--fc-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.fc-versions-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+}
+
+.fc-versions-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-versions-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-versions-wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-versions-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The published version on top of the list: the text on the left, "Ver descrição" on the right. */
+.fc-versions-published {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12);
+}
+
+.fc-versions-published-text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-versions-published-text p {
+  margin: 0;
+}
+
+/* List in the style of the deploys (estilos.md §7.6): rows of ~64px with a 1px divider, hover --fc-hover. */
+.fc-versions-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-versions-list > li + li {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-versions-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(72px, auto);
+  align-items: center;
+  gap: var(--fc-space-16);
+  width: 100%;
+  min-height: 64px;
+  margin: 0;
+  padding: var(--fc-space-12) var(--fc-space-16);
+  border: 0;
+  background: transparent;
+  color: var(--fc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  transition: background-color 150ms ease-out;
+}
+
+.fc-versions-list > li:first-child .fc-versions-row {
+  border-radius: 12px 12px 0 0;
+}
+
+.fc-versions-list > li:last-child .fc-versions-row {
+  border-radius: 0 0 12px 12px;
+}
+
+.fc-versions-list > li:only-child .fc-versions-row {
+  border-radius: 12px;
+}
+
+.fc-versions-row:hover {
+  background-color: var(--fc-hover);
+}
+
+.fc-versions-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--fc-focus);
+}
+
+.fc-versions-row-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--fc-space-8);
+  cursor: default;
+}
+
+.fc-versions-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-versions-row-main .fc-versions-line {
+  flex-wrap: nowrap;
+}
+
+.fc-versions-row-tests {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fc-versions-more {
+  align-self: center;
+}
+
+/* The screen of a version: who sent it and what happened to it, in label / value pairs (estilos.md §7.6). */
+.fc-version-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--fc-space-16) var(--fc-space-24);
+  margin: 0;
+}
+
+.fc-version-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-version-detail dt,
+.fc-version-detail dd {
+  margin: 0;
+}
+
+.fc-version-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-24);
+}
+
+.fc-version-loading-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  padding: var(--fc-space-16);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--fc-border);
+}
+
+/* The tests that changed, under the text diff; the client's with the expected output changed in highlight. */
+.fc-version-tests-changed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin-top: var(--fc-space-16);
+}
+
+.fc-version-test-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-version-test-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+  padding: var(--fc-space-12);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--fc-border);
+}
+
+/* The highlight: an inner box on the amber -100 background (estilos.md §7.7, no colored side border). */
+.fc-version-test-change-highlighted {
+  background-color: var(--fc-amber-100);
+  box-shadow: none;
+}
+
+/* Dialogs */
+
+.fc-version-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  margin: 0;
+}
+
+.fc-version-message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+}
+
+.fc-version-textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 80px;
+  margin: 0;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--fc-background-100);
+  color: var(--fc-text);
+  box-shadow: 0 0 0 1px var(--fc-border);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  resize: vertical;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: box-shadow 150ms ease-out;
+}
+
+.fc-version-textarea:hover {
+  box-shadow: 0 0 0 1px var(--fc-border-hover);
+}
+
+.fc-version-textarea:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--fc-border-hover),
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-version-submit-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+/* The diff in the dialog scrolls inside it, so the actions stay in view. */
+.fc-version-submit-diff {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.fc-version-problems {
+  margin: var(--fc-space-4) 0 0;
+  padding-left: var(--fc-space-16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-versions-row,
+  .fc-version-textarea {
+    transition: none;
+  }
+}

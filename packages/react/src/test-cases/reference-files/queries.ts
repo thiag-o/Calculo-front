@@ -136,6 +136,28 @@ export function useSavedDraft(workflowId: string) {
   });
 }
 
+/** The frozen definition of a version (generated from the contract): the parameters the simulation of the version asks for. */
+export type VersionDefinition = Schemas['WorkflowVersionDefinition'];
+
+export function versionDefinitionKey(workflowId: string, number: number) {
+  return [...TEST_CASES_KEY, 'version-definition', workflowId, number] as const;
+}
+
+/**
+ * The frozen definition of a version (`GET /v1/workflows/{id}/versions/{number}/definition`), for **Simular** with the target
+ * `version` (E10-30): its parameters. A version never changes, so it is kept as fresh. Its own key under `test-cases`, like
+ * the saved draft.
+ */
+export function useVersionDefinition(workflowId: string, number: number) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: versionDefinitionKey(workflowId, number),
+    queryFn: ({ signal }) =>
+      dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal })),
+    staleTime: Infinity,
+  });
+}
+
 /**
  * Simulates the saved draft and compares it with a reference file (`POST /v1/workflows/{id}/reference-files/{file_id}/
  * simulations`, E7-11). The new execution goes to its key in `executions` (the panel opens with it), and the execution

@@ -125,6 +125,19 @@ export function revisionNote(revision: number): string {
   return `Simula o rascunho salvo (revisão ${revision.toLocaleString('pt-BR')}) e compara com o arquivo. Nada é entregue.`;
 }
 
+/** The note of **Simular** on a version (E10-30): which version runs. */
+export function versionNote(number: number): string {
+  return `Simula a versão ${number.toLocaleString('pt-BR')} e compara com o arquivo. Nada é entregue.`;
+}
+
+/** The version to simulate does not exist (`404 version_not_found`). */
+export const VERSION_NOT_FOUND_MESSAGE = 'Este workflow não tem essa versão. Volte para a lista de versões.';
+
+/** Why the frozen definition of the version could not be read: `version_not_found` here, the rest as the saved draft. */
+export function versionDefinitionErrorMessage(error: unknown): string {
+  return error instanceof ApiError && error.code === 'version_not_found' ? VERSION_NOT_FOUND_MESSAGE : draftErrorMessage(error);
+}
+
 /** Why the saved draft could not be read, by `code`. */
 export function draftErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return UNKNOWN_MESSAGE;
@@ -185,6 +198,8 @@ export function simulateErrorMessage(error: unknown): SimulateErrorMessage {
         title: 'Este workflow não tem fonte do lote',
         message: 'A simulação lê os registros da fonte do lote. Escolha a fonte do lote no painel do workflow, salve e simule de novo.',
       };
+    case 'version_not_found':
+      return { title, message: VERSION_NOT_FOUND_MESSAGE };
     case 'no_permission':
       return { title, message: SIMULATE_NO_PERMISSION_MESSAGE };
     case 'not_found':
