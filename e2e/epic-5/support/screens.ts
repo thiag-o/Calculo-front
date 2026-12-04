@@ -150,7 +150,7 @@ export function watchWorkflowWrites(page: Page): string[] {
     const path = new URL(request.url()).pathname;
     const method = request.method();
     // The preview and "Calcular" are POSTs without effect (ADR 0025): they do not change the workflow.
-    if (!path.startsWith('/v1/workflows') || method === 'GET' || method === 'OPTIONS' || /\/draft\/(previews|unit-runs|analysis)$/.test(path)) return;
+    if (!path.startsWith('/v1/workflows') || method === 'GET' || method === 'OPTIONS' || /\/draft\/(previews|unit-runs|analysis|test-runs)$/.test(path)) return;
     writes.push(`${method} ${path}`);
   });
   return writes;

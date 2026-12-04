@@ -8,6 +8,8 @@ export type TestRunner = ReturnType<typeof useTestRun>;
 
 export interface TestRunControlsProps {
   runner: TestRunner;
+  /** Without **Rodar testes**: the summary and the error of the run only (the editor runs the tests from its bar, E10-26). */
+  hideRunButton?: boolean;
 }
 
 /**
@@ -15,7 +17,7 @@ export interface TestRunControlsProps {
  * testes** beside it, with the error of the run below, in the API text (`409 draft_has_problems` with the problems). Before
  * any run it says so. The button is the same in the draft and in a version; it needs only `workflows.view`.
  */
-export function TestRunControls({ runner }: TestRunControlsProps) {
+export function TestRunControls({ runner, hideRunButton = false }: TestRunControlsProps) {
   const { run, isRunning, isLoadingStored, error, storedError, retryStored, runTests } = runner;
   const failure = error ? runError(error) : null;
 
@@ -41,9 +43,11 @@ export function TestRunControls({ runner }: TestRunControlsProps) {
     <div className="fc-test-run-controls">
       <div className="fc-test-run-bar">
         {summary}
-        <Button loading={isRunning} disabledReason={isLoadingStored ? 'Aguarde o resultado dos testes' : undefined} onClick={() => void runTests()}>
-          Rodar testes
-        </Button>
+        {hideRunButton ? null : (
+          <Button loading={isRunning} disabledReason={isLoadingStored ? 'Aguarde o resultado dos testes' : undefined} onClick={() => void runTests()}>
+            Rodar testes
+          </Button>
+        )}
       </div>
       {failure ? (
         <Notice type="error" title="Não foi possível rodar os testes">

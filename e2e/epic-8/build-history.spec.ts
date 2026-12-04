@@ -139,13 +139,13 @@ test('o Auditor vê o bloco Múltiplo e o workflow só para leitura, sem Prévia
   const writes: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith('/v1/workflows') && !['GET', 'OPTIONS'].includes(request.method())) writes.push(`${request.method()} ${path}`);
+    if (path.startsWith('/v1/workflows') && !path.endsWith('/draft/test-runs') && !['GET', 'OPTIONS'].includes(request.method())) writes.push(`${request.method()} ${path}`);
   });
   await openWorkflowEditor(page, HISTORY_WORKFLOW);
 
   await expect(page.getByText('Só leitura', { exact: true })).toBeVisible();
   await expect(page.getByRole('toolbar', { name: 'Incluir bloco' })).toHaveCount(0);
-  await expect(page.getByRole('tablist', { name: 'Painel inferior' }).getByRole('tab')).toHaveText(['Problemas']);
+  await expect(page.getByRole('tablist', { name: 'Painel inferior' }).getByRole('tab')).toHaveText(['Problemas', 'Testes']);
   await expect(multipleNode(page, HISTORY_BLOCKS.scores)).toBeVisible();
 
   await layers(page).getByRole('treeitem', { name: new RegExp(`^${escape(HISTORY_BLOCKS.scores)} ,`) }).click();

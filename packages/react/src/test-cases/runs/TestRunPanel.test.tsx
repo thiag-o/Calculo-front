@@ -1,5 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiProvider, createQueryClient } from '../../api';
+import { FluxoRoot } from '../../design-system';
+import { TestRunPanel, useTestRun } from './index';
 import {
   DRAFT_RUN_ROUTE,
   errorResult,
@@ -10,6 +14,8 @@ import {
   json,
   problem,
   problemBody,
+  API,
+  WORKFLOW_ID,
   renderPanel,
   runOf,
   simulateApi,
@@ -370,5 +376,43 @@ describe('Testes › painel compacto, numa versão', () => {
     expect(await screen.findByText('Este workflow não tem essa versão.')).toBeInTheDocument();
     // The saved results stay on screen.
     expect(screen.getByText(/5 passando/)).toBeInTheDocument();
+  });
+});
+
+describe('Testes › painel compacto, sem o botão (hideRunButton)', () => {
+  it('não mostra Rodar testes, mas mostra o resumo e os resultados da rodada feita por outro (mesma revisão)', async () => {
+    freezeClock();
+    const api = simulateApi();
+    api.respond(DRAFT_RUN_ROUTE, json(exampleRun()));
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
+    // Whoever runs the tests elsewhere (the bar of the editor) with the same target.
+    function Runner() {
+      const { runTests } = useTestRun(WORKFLOW_ID, { kind: 'draft', revision: 31 });
+      return (
+        <button type="button" onClick={() => void runTests()}>
+          Rodar de fora
+        </button>
+      );
+    }
+    render(
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>
+            <Runner />
+            <TestRunPanel workflowId={WORKFLOW_ID} target={{ kind: 'draft', revision: 31 }} hideRunButton />
+          </QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>,
+    );
+
+    expect(screen.getByText('Os testes ainda não rodaram.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rodar testes' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rodar de fora' }));
+
+    expect(await screen.findByText('4 passando · 1 falhando · rodados há 1 min')).toBeInTheDocument();
+    expect(result('PE com 2 unidades')).toHaveTextContent('falhou');
+    expect(screen.queryByRole('button', { name: 'Rodar testes' })).not.toBeInTheDocument();
   });
 });

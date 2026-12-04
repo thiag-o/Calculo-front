@@ -198,6 +198,9 @@ export class HistorySimulation {
         return edit ?? this.withWorkflow(id, (w) => this.saveDraft(w, request));
       case 'POST /v1/workflows/{id}/draft/analysis':
         return edit ?? this.withWorkflow(id, () => this.analysis(request));
+      case 'POST /v1/workflows/{id}/draft/test-runs':
+        // The editor runs the tests by itself on open and after each save (E10-26); the seeded workflows have no tests.
+        return view ?? this.withWorkflow(id, () => json(200, emptyTestRun(request)));
       case 'POST /v1/workflows/{id}/draft/previews':
         return run ?? this.withWorkflow(id, (w) => this.preview(w, request));
       case 'POST /v1/workflows/{id}/draft/unit-runs':
@@ -332,4 +335,15 @@ function readJson(request: Request): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The run of a workflow without tests (`POST …/draft/test-runs`), on the revision sent. */
+function emptyTestRun(request: Request): Schemas['TestRun'] {
+  const revision = readJson(request)?.revision;
+  return {
+    target: { kind: 'draft', revision: typeof revision === 'number' ? revision : 0, version: null },
+    ran_at: new Date().toISOString(),
+    summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
+    results: [],
+  };
 }

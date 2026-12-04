@@ -6,6 +6,7 @@ import { EXECUTIONS_VIEW_PERMISSION } from '../../workflows';
 import { READ_ONLY_REASON, SaveIndicator } from '../draft';
 import { ProblemCounter } from '../problems';
 import { ArrowLeftIcon } from './icons';
+import { SubmitForReview, type SubmitForReviewProps } from './SubmitForReview';
 
 export interface EditorBarProps {
   /** The workflow whose draft is open: "Executar lote" runs it. */
@@ -25,14 +26,35 @@ export interface EditorBarProps {
    * Without it, no button.
    */
   onOpenExecution?: (id: string) => void;
+  /** The number of the published version the draft goes over: "baseado na v1". Without one (or still loading), nothing. */
+  basedOnVersion?: number | null;
+  /** **Rodar testes** (E10-26): runs the tests of the saved draft now. Without it, no button. */
+  onRunTests?: () => void;
+  /** The tests are running: **Rodar testes** shows it is busy. */
+  runningTests?: boolean;
+  /** **Enviar para revisão** (with `versions.submit`). Without it, no button. */
+  submit?: SubmitForReviewProps;
 }
 
 /**
- * The editor bar (E4-20; estilos.md §9 and §16): ←, the path (Workflows / name), the "Rascunho" badge, "Só leitura"
- * without `workflows.edit`, the clickable "● N problemas", "Salvo há…" and, on the right, "Executar lote" (E6-19). Testes,
- * Simular and Enviar para revisão come with their epics.
+ * The editor bar (E4-20, E10-26; estilos.md §9 and §16): ←, the path (Workflows / name), the "Rascunho" badge and "baseado na
+ * v1" (the published version, in mono), "Só leitura" without `workflows.edit`, the clickable "● N problemas", "Salvo há…" and,
+ * on the right, "Executar lote" (secondary: it runs the published version, E6-19), **Rodar testes** (secondary) and
+ * **Enviar para revisão** (the main action of the bar, disabled with the reason beside it). Simular comes with epic 11.
  */
-export function EditorBar({ workflowId, workflowName, onBack, onOpenWorkflows, readOnly, onOpenProblems, onOpenExecution }: EditorBarProps) {
+export function EditorBar({
+  workflowId,
+  workflowName,
+  onBack,
+  onOpenWorkflows,
+  readOnly,
+  onOpenProblems,
+  onOpenExecution,
+  basedOnVersion,
+  onRunTests,
+  runningTests = false,
+  submit,
+}: EditorBarProps) {
   const canViewExecutions = useSession().hasPermission(EXECUTIONS_VIEW_PERMISSION);
   const [created, setCreated] = useState(false);
   return (
@@ -68,6 +90,7 @@ export function EditorBar({ workflowId, workflowName, onBack, onOpenWorkflows, r
         </ol>
       </nav>
       <Badge>Rascunho</Badge>
+      {basedOnVersion != null ? <span className="fc-editor-based-on">{`baseado na v${basedOnVersion}`}</span> : null}
       {readOnly ? (
         <>
           <Badge>Só leitura</Badge>
@@ -90,6 +113,12 @@ export function EditorBar({ workflowId, workflowName, onBack, onOpenWorkflows, r
           onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated(true))}
         />
       ) : null}
+      {onRunTests ? (
+        <Button className="fc-editor-bar-action" loading={runningTests} onClick={onRunTests}>
+          Rodar testes
+        </Button>
+      ) : null}
+      {submit ? <SubmitForReview {...submit} /> : null}
     </>
   );
 }

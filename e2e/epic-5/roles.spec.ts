@@ -45,7 +45,7 @@ test('o Aprovador roda a prévia e o Calcular e não edita', async ({ page, epic
   await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
 
   await expect(page.getByText('Só leitura', { exact: true })).toBeVisible();
-  await expect(bottomTabs(page)).toHaveText(['Problemas', 'Prévia', 'Calcular']);
+  await expect(bottomTabs(page)).toHaveText(['Problemas', 'Testes', 'Prévia', 'Calcular']);
   await expect(page.getByRole('toolbar', { name: 'Incluir bloco' })).toHaveCount(0);
 
   await openBottomTab(page, 'Prévia');
@@ -72,7 +72,7 @@ test('o Auditor vê o editor só para leitura, sem Prévia e sem Calcular', asyn
   await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
 
   await expect(page.getByText('Só leitura', { exact: true })).toBeVisible();
-  await expect(bottomTabs(page)).toHaveText(['Problemas']);
+  await expect(bottomTabs(page)).toHaveText(['Problemas', 'Testes']);
   await expect(page.getByRole('toolbar', { name: 'Incluir bloco' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Agrupar', exact: true })).toHaveCount(0);
   await expect(canvasNode(page, BLOCKS.group, 'Grupo')).toBeVisible();

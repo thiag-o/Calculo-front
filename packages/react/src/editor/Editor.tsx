@@ -5,6 +5,7 @@ import { DecisionTableGrid, DecisionTableProperties, isGridPath } from './decisi
 import { useDraftEditor, type EditorItem, type WorkflowProblem } from './draft';
 import { GroupProperties } from './groups';
 import { Layers } from './layers';
+import type { RenderTestTrace } from '../test-cases';
 import { EditorScreen, type BottomTab } from './layout';
 import { PREVIEW_LABEL, PREVIEW_TAB, PreviewPanel, canRunPreview } from './preview';
 import { PropertiesPanel } from './properties';
@@ -28,19 +29,35 @@ export interface EditorProps {
    * "Abrir estado".
    */
   onOpenState?: (stateId: string) => void;
+  /** Opens the Testes screen of the workflow (`/workflows/:id/tests`): "Abrir em Testes" in the Testes tab (E10-26). */
+  onOpenTests?: () => void;
+  /** Opens the screen of a version (`/workflows/:id/versions/:number`): the link of the note after **Enviar para revisão**. */
+  onOpenVersion?: (number: number) => void;
+  /** Draws the trace of a test in the Testes tab (**Ver trace**, E10-28); without it there is no **Ver trace**. */
+  renderTestTrace?: RenderTestTrace;
 }
 
 /**
  * The workflow editor (E4-20): the full-screen layout with Camadas, the canvas, Propriedades and the bottom panel, where
- * Problemas is always there, and Prévia (E5-20) and Calcular come with `workflows.edit` or `simulations.run` (the Auditor
- * sees neither). Propriedades shows the form of what is selected: the batch source (the Fonte do lote bar), a Fonte block,
+ * Problemas and Testes (E10-26) are always there, and Prévia (E5-20) and Calcular come with `workflows.edit` or
+ * `simulations.run` (the Auditor sees neither). The bar has the version of the draft, **Rodar testes** and **Enviar para
+ * revisão** (E10-26). Propriedades shows the form of what is selected: the batch source (the Fonte do lote bar), a Fonte block,
  * a group, an Estado block, a Calculation or a Decision Table, at any depth of the groups. With a batch source, Calcular asks for a record
  * of it instead of the values, and the values of the last run show on the canvas. "Abrir tabela" (in the
  * properties of a Decision Table) and a problem inside a table cell open the grid in place of the canvas (E4-22); "Voltar ao
  * canvas" and Esc close it. Without `workflows.edit` the draft opens read only. Needs the module root, the API and the
  * cache (`<FluxoCalculo>` and the standalone screens mount them).
  */
-export function Editor({ workflowId, onBack, onOpenWorkflows, onOpenExecution, onOpenState }: EditorProps) {
+export function Editor({
+  workflowId,
+  onBack,
+  onOpenWorkflows,
+  onOpenExecution,
+  onOpenState,
+  onOpenTests,
+  onOpenVersion,
+  renderTestTrace,
+}: EditorProps) {
   const session = useSession();
   const canRun = canRunUnit(session.hasPermission);
   const canPreview = canRunPreview(session.hasPermission);
@@ -70,6 +87,9 @@ export function Editor({ workflowId, onBack, onOpenWorkflows, onOpenExecution, o
       onBack={onBack}
       onOpenWorkflows={onOpenWorkflows}
       onOpenExecution={onOpenExecution}
+      onOpenTests={onOpenTests}
+      onOpenVersion={onOpenVersion}
+      renderTestTrace={renderTestTrace}
       layers={<Layers />}
       canvas={<CanvasArea openTable={openTable} onCloseTable={closeGrid} />}
       properties={

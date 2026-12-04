@@ -219,7 +219,7 @@ describe('Editor, por papel, com a fonte do lote', () => {
     const editor = await region();
 
     expect(within(editor).getByText('Só leitura')).toBeInTheDocument();
-    expect(tabNames(editor)).toEqual(['Problemas', 'Prévia', 'Calcular']);
+    expect(tabNames(editor)).toEqual(['Problemas', 'Testes', 'Prévia', 'Calcular']);
     expect(within(editor).queryByRole('toolbar', { name: 'Incluir bloco' })).not.toBeInTheDocument();
 
     // Prévia: the draft is the saved one (nothing is saved by someone who cannot edit).
@@ -285,7 +285,7 @@ describe('Editor, por papel, com a fonte do lote', () => {
     const editor = await region();
 
     expect(within(editor).getByText('Só leitura')).toBeInTheDocument();
-    expect(tabNames(editor)).toEqual(['Problemas']);
+    expect(tabNames(editor)).toEqual(['Problemas', 'Testes']);
     expect(within(editor).queryByRole('toolbar', { name: 'Incluir bloco' })).not.toBeInTheDocument();
 
     fireEvent.click(await node('Fonte do lote'));
@@ -302,6 +302,6 @@ describe('Editor, por papel, com a fonte do lote', () => {
   it('o Configurador vê Problemas, Prévia e Calcular, nessa ordem', async () => {
     open();
     const editor = await region();
-    expect(tabNames(editor)).toEqual(['Problemas', 'Prévia', 'Calcular']);
+    expect(tabNames(editor)).toEqual(['Problemas', 'Testes', 'Prévia', 'Calcular']);
   });
 });

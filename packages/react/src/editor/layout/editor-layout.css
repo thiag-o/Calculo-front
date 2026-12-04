@@ -289,3 +289,65 @@
     transition: none;
   }
 }
+
+/* Versions and tests in the bar (E10-26; estilos.md §3, §9 and §14) */
+
+/* "baseado na v1": the version in mono-13, secondary. */
+.fc-editor-based-on {
+  flex: none;
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fc-text-secondary);
+  white-space: nowrap;
+}
+
+.fc-editor-bar-action {
+  flex: none;
+}
+
+/* The reason of the disabled "Enviar para revisão" stays on the bar's line, before the button, which keeps the right edge. */
+.fc-editor-bar .fc-button-with-reason {
+  flex: none;
+  flex-direction: row-reverse;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* The Testes tab: the compact panel of the tests, with "Abrir em Testes" on top, at the right. */
+.fc-editor-tests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  padding: var(--fc-space-12);
+}
+
+.fc-editor-tests-link {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+/* A link that is a button (it opens another screen of the module): link color, no underline until hover (estilos.md §3). */
+.fc-editor-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  outline: 2px solid transparent;
+}
+
+.fc-editor-link:hover {
+  text-decoration: underline;
+}
+
+.fc-editor-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}

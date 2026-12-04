@@ -11,6 +11,11 @@ export interface TestRunPanelProps {
   target: Exclude<TestRunTarget, { kind: 'saved-draft' }>;
   /** Draws the trace of a test in the drawer of **Ver trace**; without it there is no **Ver trace**. */
   renderTrace?: RenderTestTrace;
+  /**
+   * Without **Rodar testes** (default `false`): the Testes tab of the editor, whose bar already has the button (E10-26, "sem
+   * botão duplicado"). The summary, the error of the run and the results stay.
+   */
+  hideRunButton?: boolean;
 }
 
 const ORIGIN: Record<'client' | 'configurator', { label: string; tone: 'blue' | 'gray' }> = {
@@ -24,12 +29,12 @@ const ORIGIN: Record<'client' | 'configurator', { label: string; tone: 'blue' | 
  * against obtained, the error of the record with its node, the warnings and the problems of the line. In a version it opens
  * with the results saved in it. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function TestRunPanel({ workflowId, target, renderTrace }: TestRunPanelProps) {
+export function TestRunPanel({ workflowId, target, renderTrace, hideRunButton = false }: TestRunPanelProps) {
   const runner = useTestRun(workflowId, target);
   const { run } = runner;
   return (
     <section className="fc-test-run-panel" aria-label="Testes do workflow">
-      <TestRunControls runner={runner} />
+      <TestRunControls runner={runner} hideRunButton={hideRunButton} />
       {run && run.results.length === 0 ? (
         <Text as="p" variant="label-14" emphasis="secondary">
           Este workflow ainda não tem testes.

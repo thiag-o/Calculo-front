@@ -136,7 +136,7 @@ test('o Auditor vê o bloco, o painel e o extrato só para leitura, sem Ajustar 
   const writes: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith('/v1/') && !path.startsWith('/v1/session') && !['GET', 'OPTIONS'].includes(request.method())) writes.push(`${request.method()} ${path}`);
+    if (path.startsWith('/v1/') && !path.startsWith('/v1/session') && !path.endsWith('/draft/test-runs') && !['GET', 'OPTIONS'].includes(request.method())) writes.push(`${request.method()} ${path}`);
   });
   await expect(estadosLink(page)).toBeVisible();
 
@@ -144,7 +144,7 @@ test('o Auditor vê o bloco, o painel e o extrato só para leitura, sem Ajustar 
     await openWorkflowEditor(page, BUDGET_WORKFLOW);
     await expect(page.getByText('Só leitura', { exact: true })).toBeVisible();
     await expect(toolbar(page)).toHaveCount(0);
-    await expect(page.getByRole('tablist', { name: 'Painel inferior' }).getByRole('tab')).toHaveText(['Problemas']);
+    await expect(page.getByRole('tablist', { name: 'Painel inferior' }).getByRole('tab')).toHaveText(['Problemas', 'Testes']);
     // The blocks overlap on the canvas of the reference campaign: the layers select it.
     await expect(stateBlockNode(page, 'Orçamento')).toBeVisible();
     await layers(page).getByRole('treeitem', { name: /^Orçamento , Estado/ }).click();
@@ -171,7 +171,7 @@ test('o Auditor vê o bloco, o painel e o extrato só para leitura, sem Ajustar 
   });
 
   expect(writes, 'o Auditor não grava nada').toEqual([]);
-  expect(states.calls().some((call) => call.method !== 'GET')).toBe(false);
+  expect(states.calls().some((call) => call.method !== 'GET' && !call.path.endsWith('/draft/test-runs'))).toBe(false);
 });
 
 test('sem states.view o item Estados some', async ({ page, states }) => {

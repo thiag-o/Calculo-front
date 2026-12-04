@@ -52,7 +52,7 @@ describe('Editor, montagem', () => {
     expect(within(editor).getByRole('treeitem', { name: /Elegibilidade/ })).toBeInTheDocument();
     // Nothing selected: the workflow settings.
     expect(within(editor).getByText('Política de erro')).toBeInTheDocument();
-    expect(tabNames(editor)).toEqual(['Problemas', 'Prévia', 'Calcular']);
+    expect(tabNames(editor)).toEqual(['Problemas', 'Testes', 'Prévia', 'Calcular']);
     expect(within(editor).getByText('Nenhum problema')).toBeInTheDocument();
   });
 
@@ -83,7 +83,7 @@ describe('Editor, por permissão', () => {
     const editor = await region();
 
     expect(within(editor).getByText('Só leitura')).toBeInTheDocument();
-    expect(tabNames(editor)).toEqual(['Problemas']);
+    expect(tabNames(editor)).toEqual(['Problemas', 'Testes']);
     expect(within(editor).queryByRole('toolbar', { name: 'Incluir bloco' })).not.toBeInTheDocument();
   });
 
@@ -93,7 +93,7 @@ describe('Editor, por permissão', () => {
     const editor = await region();
 
     expect(within(editor).getByText('Só leitura')).toBeInTheDocument();
-    expect(tabNames(editor)).toEqual(['Problemas', 'Prévia', 'Calcular']);
+    expect(tabNames(editor)).toEqual(['Problemas', 'Testes', 'Prévia', 'Calcular']);
     await user.click(within(editor).getByRole('tab', { name: 'Calcular' }));
     expect(await within(editor).findByRole('button', { name: 'Calcular' }, SLOW)).toBeInTheDocument();
   });
