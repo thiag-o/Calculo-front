@@ -2493,7 +2493,7 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 **F179 · Início e sino: as aprovações**
 - dep: F175
 - modelo: sonnet
-- arquivos: `packages/react/src/home/`, `packages/react/src/notifications/`
+- arquivos: `packages/react/src/home/`, `packages/react/src/notifications/`; posse estendida pela global: os simulados `e2e/epic-2/support/simulation.ts` a `e2e/epic-7/support/simulation.ts`, `e2e/support/simulated-api.ts`, `e2e/support/history-simulation.ts` e `e2e/support/states-simulation.ts`, só o `GET /v1/versions` respondendo `{items: [], next_cursor: null}` ao lado do `GET /v1/notifications`; esses simulados também são da F177 e da F174, então a ordem na main é F177, F174 e F179, cada uma com rebase
 - Fazer (E10-33): o "Precisa de você" com as versões em revisão e as aprovadas, por permissão, e os dois tipos novos no sino, com o destino na tela da versão.
 - Aceite: testes do "Precisa de você" com a v2 em revisão para quem tem `versions.approve` ("**Revisar versão**") e vazio para o Operador; com uma aprovada para quem tem `versions.publish`; do sino com `version_submitted`, `version_returned` e `execution_delivery_stalled` (D147: ícone de execução, destino o painel da execução) (texto da API, ícone e destino). Os testes do Início e do sino (épicos 1 e 7) seguem verdes.
 
