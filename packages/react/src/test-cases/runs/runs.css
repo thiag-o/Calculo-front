@@ -1,0 +1,276 @@
+/*
+ * Testes › rodadas: the summary and Rodar testes, the grid of expected against obtained, the drawer of the trace and the
+ * compact panel (estilos.md §3, §4, §5, §7.4, §7.5, §7.6, §11, §14 and §16). Only fc- classes and --fc-* variables; no global
+ * reset, no z-index and no full-window measurement (ADR 0002): the drawer lives in the module portal.
+ */
+
+.fc-test-run-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-test-run-top {
+  margin-top: var(--fc-space-12);
+}
+
+.fc-test-run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fc-space-12);
+}
+
+.fc-test-run-summary {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-test-run-hint,
+.fc-test-run-note {
+  margin: 0;
+}
+
+/* The result of a test as an icon and a word: green or red, never the color alone (estilos.md §11). */
+.fc-test-run-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--fc-space-4);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.fc-test-run-mark svg {
+  flex: none;
+}
+
+.fc-test-run-mark-passed {
+  color: var(--fc-green-900);
+}
+
+.fc-test-run-mark-failed {
+  color: var(--fc-red-900);
+}
+
+.fc-test-run-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-8);
+  min-width: 0;
+  padding-top: var(--fc-space-8);
+}
+
+.fc-test-run-details > .fc-test-run-first-difference,
+.fc-test-run-details > .fc-test-run-grid,
+.fc-test-run-details > .fc-test-run-list {
+  max-width: 100%;
+}
+
+.fc-test-run-first-difference {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-test-run-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-test-run-code {
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+}
+
+.fc-test-run-list {
+  margin: var(--fc-space-4) 0 0;
+  padding-left: var(--fc-space-20);
+}
+
+/* The grid: Campo · Esperado · Obtido (estilos.md §7.6: header of 32px in tertiary label-12, 1px divider between rows). */
+.fc-test-run-grid {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--fc-border);
+  border-radius: 6px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background-color: var(--fc-background-100);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.fc-test-run-grid th,
+.fc-test-run-grid td {
+  padding: var(--fc-space-6) var(--fc-space-12);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.fc-test-run-grid thead th {
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  color: var(--fc-text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.fc-test-run-grid tbody tr + tr > th,
+.fc-test-run-grid tbody tr + tr > td {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-test-run-grid-name {
+  font-family: var(--fc-font-mono);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.fc-test-run-grid-value {
+  font-family: var(--fc-font-mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* The different row: a tinted background and the mark with the word "diferente" (never only the color). */
+.fc-test-run-grid-different > th,
+.fc-test-run-grid-different > td {
+  background-color: var(--fc-red-100);
+}
+
+.fc-test-run-grid-mark {
+  white-space: nowrap;
+}
+
+/* The compact panel. */
+.fc-test-run-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-test-run-results {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background-color: var(--fc-background-100);
+  overflow: hidden;
+}
+
+.fc-test-run-result {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 48px;
+  padding: var(--fc-space-12) var(--fc-space-16);
+}
+
+.fc-test-run-result + .fc-test-run-result {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-test-run-result-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+/* The trace drawer: a panel on the right side of the module, full height (estilos.md §4: border, modal shadow). */
+.fc-test-run-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--fc-overlay);
+  animation: fc-test-run-drawer-fade 200ms ease-out;
+}
+
+.fc-test-run-drawer {
+  box-sizing: border-box;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  background-color: var(--fc-background-100);
+  color: var(--fc-text);
+  box-shadow: var(--fc-shadow-modal);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  animation: fc-test-run-drawer-enter 200ms ease-out;
+}
+
+.fc-test-run-drawer:focus {
+  outline: none;
+}
+
+.fc-test-run-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--fc-space-12);
+  padding: var(--fc-space-16) var(--fc-space-24);
+  border-bottom: 1px solid var(--fc-border);
+}
+
+.fc-test-run-drawer-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-test-run-drawer-title h2,
+.fc-test-run-drawer-title p {
+  margin: 0;
+}
+
+.fc-test-run-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-height: 0;
+  padding: var(--fc-space-24);
+  overflow-y: auto;
+}
+
+@keyframes fc-test-run-drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fc-test-run-drawer-enter {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-test-run-drawer-backdrop,
+  .fc-test-run-drawer {
+    animation: none;
+  }
+}

@@ -1,6 +1,6 @@
 # 0078. Vertical `test-cases/` depende de `executions`, chaves sob `['test-cases', …]` e `pathParams` no `client.upload`
 
-- **Status:** aceita, revisar no checkpoint (complementada por [0086](0086-tela-observa-o-query-cache-para-o-draft-conflict.md) e [0087](0087-importacao-de-testes-usa-client-upload-sem-progresso.md))
+- **Status:** aceita, revisar no checkpoint (complementada por [0086](0086-tela-observa-o-query-cache-para-o-draft-conflict.md), [0087](0087-importacao-de-testes-usa-client-upload-sem-progresso.md) e [0088](0088-test-cases-runs-sem-importar-workflows-e-chaves-da-versao.md))
 - **Data:** 2026-11-25
 - **Quem decidiu:** orquestração (tarefa F129)
 - **Relacionadas:** ADRs 0003, 0035, 0038, 0062, 0063, 0064, 0073; plano.md E7-20; F131; `packages/react/src/test-cases/`, `packages/react/src/api/client/upload.ts`

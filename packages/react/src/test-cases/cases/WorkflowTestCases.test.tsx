@@ -786,6 +786,9 @@ describe('Testes do workflow › teclado', () => {
     const first = TESTS[0]!;
 
     await screen.findByText('5 testes · 4 do cliente');
+    // Rodar testes, at the top of the screen, comes first (E10-28).
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Rodar testes' })).toHaveFocus();
     await user.tab();
     expect(within(section()).getByRole('button', { name: 'Novo teste' })).toHaveFocus();
     await user.tab();

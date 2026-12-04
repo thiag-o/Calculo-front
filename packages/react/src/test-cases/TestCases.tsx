@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { Text } from '../design-system';
 import { WorkflowTestCases } from './cases';
 import { ReferenceFiles } from './reference-files';
+import { TestRunControls, useTestRun, type RenderTestTrace } from './runs';
 import './test-cases.css';
 
 export interface TestCasesProps {
@@ -12,17 +13,38 @@ export interface TestCasesProps {
    * last comparison of a reference file.
    */
   onOpenExecution: (id: string) => void;
+  /**
+   * Draws the trace of a test in the drawer of **Ver trace** (E10-28). The `module/` gives it, with the `UnitRunResult` of the
+   * editor; without it the results have no **Ver trace**.
+   */
+  renderTrace?: RenderTestTrace;
 }
 
 /**
- * Testes of a workflow (design §15, E7-25 and E10-27): the **Testes do workflow** section (the inline tests, with their
- * origin, history and import) above the **Arquivo de referência**. Needs `ApiProvider`, `QueryClientProvider` and
- * `FluxoRoot` (portal of the dialogs, of the menus and of the drawer).
+ * Testes of a workflow (design §15, E7-25, E10-27 and E10-28): **Rodar testes** and the summary of the last run on top, the
+ * **Testes do workflow** section (the inline tests, with their origin, history, import and the result of each one) and the
+ * **Arquivo de referência**. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (portal of the dialogs, of the menus and
+ * of the drawer).
  */
-export function TestCases({ workflowId, onOpenExecution }: TestCasesProps) {
+export function TestCases({ workflowId, onOpenExecution, renderTrace }: TestCasesProps) {
   const titleId = useId();
   return (
     <div className="fc-test-cases" role="region" aria-labelledby={titleId}>
+      {/* Another workflow starts from scratch: no run, no open dialog, open row or message of the previous one. */}
+      <TestRunSection key={`run-${workflowId}`} workflowId={workflowId} titleId={titleId} renderTrace={renderTrace} />
+      <ReferenceFiles key={workflowId} workflowId={workflowId} onOpenExecution={onOpenExecution} />
+    </div>
+  );
+}
+
+/**
+ * The top of the screen (title, **Rodar testes** and the summary of the last run) and the tests with their results. The run
+ * is on the saved draft, at the revision it has when **Rodar testes** is pressed (the screen does not read the draft before).
+ */
+function TestRunSection({ workflowId, titleId, renderTrace }: { workflowId: string; titleId: string; renderTrace?: RenderTestTrace }) {
+  const runner = useTestRun(workflowId, { kind: 'saved-draft' });
+  return (
+    <>
       <header className="fc-test-cases-top">
         <Text as="h1" variant="heading-24" id={titleId}>
           Testes
@@ -30,10 +52,11 @@ export function TestCases({ workflowId, onOpenExecution }: TestCasesProps) {
         <Text as="p" variant="label-14" emphasis="secondary">
           Confira o workflow com resultados que você já conhece, antes de executar o lote
         </Text>
+        <div className="fc-test-run-top">
+          <TestRunControls runner={runner} />
+        </div>
       </header>
-      {/* Another workflow starts from scratch: no chosen file, open dialog, open row or message of the previous one. */}
-      <WorkflowTestCases key={`cases-${workflowId}`} workflowId={workflowId} />
-      <ReferenceFiles key={workflowId} workflowId={workflowId} onOpenExecution={onOpenExecution} />
-    </div>
+      <WorkflowTestCases workflowId={workflowId} run={runner.run} renderTrace={renderTrace} />
+    </>
   );
 }

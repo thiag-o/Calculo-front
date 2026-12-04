@@ -7,6 +7,7 @@ import { ChevronIcon, CopyIcon, ListChecksIcon, MoreActionsIcon } from './icons'
 import { ImportTestCasesDialog } from './ImportTestCasesDialog';
 import { CLIENT_TEST_REASON, CONFIGURATOR_TEST_REASON, isFinalListError, listErrorMessage } from './messages';
 import { TEST_CASES_EDIT } from '../reference-files';
+import { TestResultDetails, TestResultMark, type RenderTestTrace, type TestResult, type TestRun } from '../runs';
 import { CLIENT_TEST_CASES_EDIT, useTestCaseList, type TestCase } from './queries';
 import { TestCaseEditorDialog } from './TestCaseEditorDialog';
 import { TestCaseHistory } from './TestCaseHistory';
@@ -25,6 +26,13 @@ type CopyResult = { status: 'copied' | 'failed'; test: TestCase } | null;
 
 export interface WorkflowTestCasesProps {
   workflowId: string;
+  /**
+   * The last run of the tests (E10-28): each row shows the result of its test (icon and word, and for a test that did not
+   * pass the grid of expected against obtained). A test changed after the run says so instead of showing an old result.
+   */
+  run?: TestRun;
+  /** Draws the trace of a test in the drawer of **Ver trace**; without it there is no **Ver trace**. */
+  renderTrace?: RenderTestTrace;
 }
 
 /**
@@ -35,7 +43,7 @@ export interface WorkflowTestCasesProps {
  * configurator; without it, disabled with the reason. With `test_cases.edit`, **Novo teste** and **Importar testes**.
  * Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function WorkflowTestCases({ workflowId }: WorkflowTestCasesProps) {
+export function WorkflowTestCases({ workflowId, run, renderTrace }: WorkflowTestCasesProps) {
   const titleId = useId();
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -59,6 +67,14 @@ export function WorkflowTestCases({ workflowId }: WorkflowTestCasesProps) {
   function lockedReason(test: TestCase): string | undefined {
     if (test.origin === 'client') return canEditClient ? undefined : CLIENT_TEST_REASON;
     return canCreate ? undefined : CONFIGURATOR_TEST_REASON;
+  }
+
+  /** The result of a test in the last run, unless the test was changed after it ran (then the result is about an old line). */
+  function resultOf(test: TestCase): { result: TestResult | null; changedAfterRun: boolean } {
+    const result = run?.results.find((candidate) => candidate.test_case_id === test.id) ?? null;
+    if (!run || !result) return { result: null, changedAfterRun: false };
+    const changedAfterRun = new Date(test.updated_at).getTime() > new Date(run.ran_at).getTime();
+    return { result: changedAfterRun ? null : result, changedAfterRun };
   }
 
   /** The "…" of a row, looked up only inside the section (ADR 0002). */
@@ -166,6 +182,8 @@ export function WorkflowTestCases({ workflowId }: WorkflowTestCasesProps) {
           <TestCaseRow
             key={test.id}
             test={test}
+            {...resultOf(test)}
+            renderTrace={renderTrace}
             open={open.has(test.id)}
             onToggle={() => toggle(test.id)}
             lockedReason={lockedReason(test)}
@@ -272,6 +290,11 @@ export function WorkflowTestCases({ workflowId }: WorkflowTestCasesProps) {
 
 interface TestCaseRowProps {
   test: TestCase;
+  /** The result in the last run; `null` when there is none for this test. */
+  result: TestResult | null;
+  /** The test was changed after the last run: its old result is not shown. */
+  changedAfterRun: boolean;
+  renderTrace?: RenderTestTrace;
   open: boolean;
   onToggle: () => void;
   lockedReason: string | undefined;
@@ -283,7 +306,20 @@ interface TestCaseRowProps {
 }
 
 /** One test in the deploys list (estilos.md §7.6): name + origin, the line in mono, the "…" menu; the detail when open. */
-function TestCaseRow({ test, open, onToggle, lockedReason, copied, onCopy, onEdit, onHistory, onDelete }: TestCaseRowProps) {
+function TestCaseRow({
+  test,
+  result,
+  changedAfterRun,
+  renderTrace,
+  open,
+  onToggle,
+  lockedReason,
+  copied,
+  onCopy,
+  onEdit,
+  onHistory,
+  onDelete,
+}: TestCaseRowProps) {
   const detailId = useId();
   const origin = ORIGIN_BADGE[test.origin];
   const file = test.source_file;
@@ -296,8 +332,15 @@ function TestCaseRow({ test, open, onToggle, lockedReason, copied, onCopy, onEdi
             <span className={textClasses({ variant: 'heading-14' })}>{test.name}</span>
           </button>
           <Badge tone={origin.tone}>{origin.label}</Badge>
+          {result ? <TestResultMark outcome={result.outcome} /> : null}
+          {changedAfterRun ? (
+            <Text variant="label-13" emphasis="secondary">
+              Alterado depois da última rodada
+            </Text>
+          ) : null}
         </div>
         <p className={`fc-test-case-line ${textClasses({ variant: 'mono-13', emphasis: 'secondary' })}`}>{test.line}</p>
+        {result ? <TestResultDetails result={result} renderTrace={renderTrace} /> : null}
         {open ? (
           <dl id={detailId} className="fc-test-case-values fc-test-case-detail">
             <div className="fc-test-case-value">
