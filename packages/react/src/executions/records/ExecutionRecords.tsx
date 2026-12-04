@@ -15,7 +15,7 @@ import {
 import { EmptyFilterIcon, ListIcon } from './icons';
 import { RECORD_STATUS, RECORD_STATUS_CHOICES, nodelessName, recordKeyText } from './labels';
 import { recordsErrorMessage, recordsSummary } from './messages';
-import { RecordTraceDrawer, type RenderRecordTrace } from './RecordTraceDrawer';
+import { RecordTraceDrawer, type RenderRecordAction, type RenderRecordTrace } from './RecordTraceDrawer';
 import './records.css';
 
 /** Value of "Todos" in the status filter (Radix Select does not accept an empty value). */
@@ -58,6 +58,8 @@ export interface ExecutionRecordsProps {
   onFilterChange: (filter: RecordsFilter) => void;
   /** The trace of a record in the drawer (the component of the editor, wired by the module, ADR 0062). */
   renderRecordTrace?: RenderRecordTrace;
+  /** An action of the open record in the drawer (**Salvar como teste**, wired by the module, ADR 0078). */
+  renderRecordAction?: RenderRecordAction;
 }
 
 /**
@@ -66,7 +68,7 @@ export interface ExecutionRecordsProps {
  * record opens its trace in the side drawer. While the execution runs, the list is read again at each new chunk.
  */
 export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsProps>(function ExecutionRecords(
-  { execution, filter, onFilterChange, renderRecordTrace },
+  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction },
   headingRef,
 ) {
   const titleId = useId();
@@ -328,9 +330,11 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
 
       <RecordTraceDrawer
         executionId={execution.id}
+        workflowId={execution.workflow_id}
         resultKey={openKey}
         onClose={() => setOpenKey(null)}
         renderRecordTrace={renderRecordTrace}
+        renderRecordAction={renderRecordAction}
         focusOnClose={() => opener.current}
       />
     </section>

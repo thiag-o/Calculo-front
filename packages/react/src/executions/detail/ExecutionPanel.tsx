@@ -9,6 +9,7 @@ import {
   nodelessName,
   type ErrorGroupFilter,
   type RecordsFilter,
+  type RenderRecordAction,
   type RenderRecordTrace,
 } from '../records';
 import { TRIGGER_PERMISSION } from '../trigger';
@@ -52,6 +53,8 @@ export interface ExecutionPanelProps {
    * the outputs and the hashes.
    */
   renderRecordTrace?: RenderRecordTrace;
+  /** An action of the open record in the trace drawer (**Salvar como teste**, E10-29), wired by the module (ADR 0078). */
+  renderRecordAction?: RenderRecordAction;
   /**
    * Opens the panel of another execution (`/executions/:id` in the module): the execution this one ran again over (a
    * confirmed overlap, E7-21). Without it, that execution is plain text.
@@ -74,7 +77,7 @@ export interface ExecutionPanelProps {
  * "Cancelar execução" (with the permission of the mode, while it runs). Asks the API again every 2 s until a final state.
  * Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (portals).
  */
-export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution, onOpenState }: ExecutionPanelProps) {
+export function ExecutionPanel({ executionId, renderRecordTrace, renderRecordAction, onOpenExecution, onOpenState }: ExecutionPanelProps) {
   const titleId = useId();
   const session = useSession();
   const query = useExecution(executionId);
@@ -249,6 +252,7 @@ export function ExecutionPanel({ executionId, renderRecordTrace, onOpenExecution
           filter={recordsFilter}
           onFilterChange={setRecordsFilter}
           renderRecordTrace={renderRecordTrace}
+          renderRecordAction={renderRecordAction}
         />
       ) : null}
     </section>

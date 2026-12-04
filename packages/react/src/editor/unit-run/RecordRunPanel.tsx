@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, EmptyState, Loading, Notice, Skeleton, Status, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom, type ParameterValue } from '../../executions';
+import { SaveAsTest } from '../../test-cases';
 import { useDraftEditor } from '../draft';
 import { parametersChanged, useLastPreview, useRunParameters, type PreviewRecord } from '../preview';
 import { useProblemCounts } from '../problems';
@@ -313,6 +314,14 @@ export function RecordRunPanel() {
                   ? 'Resultado de outro registro. Calcule de novo para ver o do registro escolhido.'
                   : 'Resultado de parâmetros anteriores. Calcule de novo para ver o dos parâmetros atuais.'}
               </Text>
+            ) : null}
+            {request.recordKey !== undefined ? (
+              // The proposal is of the run on screen: its revision, key and parameters (E10-29).
+              <SaveAsTest
+                key={request.id}
+                workflowId={workflowId}
+                source={{ kind: 'draft_record', revision: request.revision, record_key: request.recordKey, parameters: request.parameters }}
+              />
             ) : null}
             <UnitRunResult
               run={run.data}

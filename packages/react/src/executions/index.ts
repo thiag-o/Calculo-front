@@ -45,7 +45,7 @@ export type { TriggerExecutionProps, TriggerExecutionDialogProps } from './trigg
 // module passes the trace component of the editor, because executions never imports the editor (ADR 0062).
 export { ExecutionPanel, TRACES_PERMISSION as EXECUTIONS_TRACES_PERMISSION } from './detail';
 export type { ExecutionPanelProps } from './detail';
-export type { RecordTraceRenderProps, RenderRecordTrace } from './records';
+export type { RecordActionRenderProps, RecordTraceRenderProps, RenderRecordAction, RenderRecordTrace } from './records';
 
 // The schedules (E7-24), for the Agendamentos tab of the two Execuções screens and the workflow Overview (F131): the list
 // (the workflow one with "Novo agendamento"), the dialog, the recurrence in words and the next run of a workflow

@@ -30,8 +30,31 @@ export type RenderRecordTrace = (props: RecordTraceRenderProps) => ReactNode;
 /** The note of the minimal level (E6-21). */
 export const MINIMAL_TRACE_NOTE = 'Esta execução guardou o trace mínimo.';
 
+/** What the drawer gives the action of a record (E10-29): which record is open. */
+export interface RecordActionRenderProps {
+  workflowId: string;
+  executionId: string;
+  /** The key of the record in the execution (`result_key`). */
+  resultKey: string;
+  /** The record as the execution kept it. */
+  record: ExecutionRecord;
+}
+
+/**
+ * Renders an action of the open record, beside its status and key (**Salvar como teste**, wired by the module so executions
+ * never imports `test-cases`, ADR 0078). The module decides the permissions.
+ */
+export type RenderRecordAction = (props: RecordActionRenderProps) => ReactNode;
+
 export interface RecordTraceDrawerProps {
   executionId: string;
+  /**
+   * The workflow the execution ran, for `renderRecordAction`. Without it, or without the render prop, the drawer has no
+   * action.
+   */
+  workflowId?: string;
+  /** An action of the record (E10-29), drawn beside its status and key. Without it, the drawer is as it was. */
+  renderRecordAction?: RenderRecordAction;
   /** The record whose trace is open; `null` closes the drawer. */
   resultKey: string | null;
   onClose: () => void;
@@ -46,7 +69,7 @@ export interface RecordTraceDrawerProps {
  * and the hashes). Modal: the focus stays inside, Esc and "Fechar" close and the focus goes back to the record. The portal
  * sits in the module root (ADR 0011).
  */
-export function RecordTraceDrawer({ executionId, resultKey, onClose, renderRecordTrace, focusOnClose }: RecordTraceDrawerProps) {
+export function RecordTraceDrawer({ executionId, workflowId, resultKey, onClose, renderRecordTrace, renderRecordAction, focusOnClose }: RecordTraceDrawerProps) {
   const portal = useFluxoPortal();
   const panel = useRef<HTMLDivElement>(null);
   return (
@@ -83,7 +106,12 @@ export function RecordTraceDrawer({ executionId, resultKey, onClose, renderRecor
               </RadixDialog.Close>
             </div>
             <div className="fc-record-drawer-body">
-              <DrawerContent executionId={executionId} resultKey={resultKey} renderRecordTrace={renderRecordTrace} />
+              <DrawerContent
+                executionId={executionId} workflowId={workflowId}
+                resultKey={resultKey}
+                renderRecordTrace={renderRecordTrace}
+                renderRecordAction={renderRecordAction}
+              />
             </div>
           </RadixDialog.Content>
         </RadixDialog.Portal>
@@ -92,7 +120,19 @@ export function RecordTraceDrawer({ executionId, resultKey, onClose, renderRecor
   );
 }
 
-function DrawerContent({ executionId, resultKey, renderRecordTrace }: { executionId: string; resultKey: string; renderRecordTrace?: RenderRecordTrace }) {
+function DrawerContent({
+  executionId,
+  workflowId,
+  resultKey,
+  renderRecordTrace,
+  renderRecordAction,
+}: {
+  executionId: string;
+  workflowId?: string;
+  resultKey: string;
+  renderRecordTrace?: RenderRecordTrace;
+  renderRecordAction?: RenderRecordAction;
+}) {
   const query = useExecutionRecord(executionId, resultKey);
   const record = query.data;
 
@@ -134,6 +174,7 @@ function DrawerContent({ executionId, resultKey, renderRecordTrace }: { executio
           {recordKeyText(record.record_key)}
         </Text>
       </div>
+      {workflowId !== undefined && renderRecordAction ? renderRecordAction({ workflowId, executionId, resultKey, record }) : null}
 
       {record.trace_level === 'minimal' || record.trace === null ? (
         <>

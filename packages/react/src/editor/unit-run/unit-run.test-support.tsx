@@ -39,13 +39,13 @@ export const RUN_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/draft/unit-runs`;
 
 const BRUNO = { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' };
 
-export function session(userId = '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c'): Schemas['Session'] {
+export function session(userId = '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c', permissions: readonly string[] = ['workflows.view', 'workflows.edit']): Schemas['Session'] {
   const tenant = { id: '20000000-0000-0000-0000-000000000001', name: 'Distribuidora Exemplo' };
   return {
     user: { id: userId, name: 'Ana Souza', email: 'ana@exemplo.com' },
     tenants: [tenant],
     current_tenant: tenant,
-    permissions: ['workflows.view', 'workflows.edit'],
+    permissions: [...permissions],
   };
 }
 

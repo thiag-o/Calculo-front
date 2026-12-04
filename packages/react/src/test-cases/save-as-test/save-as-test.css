@@ -1,0 +1,54 @@
+/*
+ * Salvar como teste (estilos.md §7.7 and §14). Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-save-as-test {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-save-as-test p {
+  margin: 0;
+}
+
+.fc-dialog.fc-save-as-test-dialog {
+  width: min(720px, calc(100% - 32px));
+}
+
+.fc-save-as-test-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-save-as-test-line-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-6);
+  min-width: 0;
+}
+
+.fc-save-as-test-line-field > p {
+  margin: 0;
+}
+
+.fc-save-as-test-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-height: 48px;
+  justify-content: center;
+}
+
+.fc-save-as-test-text {
+  margin: 0;
+}
+
+.fc-save-as-test-list {
+  margin: var(--fc-space-4) 0 0;
+  padding-left: var(--fc-space-20);
+}

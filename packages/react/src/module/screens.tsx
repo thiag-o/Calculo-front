@@ -11,12 +11,13 @@ import {
   NO_EXECUTION_LIST_CHOICES,
   ScheduleList,
   type ExecutionListChoices,
+  type RenderRecordAction,
   type RenderRecordTrace,
 } from '../executions';
 import { Home } from '../home';
 import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, statesLocation, statesPath, type StatesLocation } from '../states';
-import { TestCases } from '../test-cases';
+import { SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, type WorkflowsLocation } from '../workflows';
 import { ExecutionsTabs } from './ExecutionsTabs';
 import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, StatesIcon, WorkflowsIcon } from './icons';
@@ -225,6 +226,9 @@ export function RoutedWorkflows({ executions = false, states = false }: { execut
  * The trace of a stored record is the one of "Calcular", drawn by the editor with the definition the execution froze: the
  * module hands it to the panel, because `executions` never imports `editor` (ADR 0062). Outside the editor no block is selected.
  */
+/** What reading the stored trace of a record takes (the trace drawer and **Salvar como teste** there). */
+const TRACES_VIEW_PERMISSION = 'traces.view';
+
 const renderRecordTrace: RenderRecordTrace = ({ trace, definition, symbols }) => <RecordTrace trace={trace} definition={definition} symbols={symbols} />;
 
 type TraceProps = Parameters<RenderRecordTrace>[0];
@@ -348,6 +352,13 @@ export function RoutedExecutions({ standalone = false, states = false }: { stand
   const id = executionId(pathname);
   // The filters of the list stay here, not in the list: the list leaves the screen with the Agendamentos tab (and with the panel).
   const [choices, setChoices] = useState<ExecutionListChoices>(NO_EXECUTION_LIST_CHOICES);
+  const canViewTraces = useSession().hasPermission(TRACES_VIEW_PERMISSION);
+  // **Salvar como teste** in the trace drawer: reading the stored trace takes `traces.view`; `<SaveAsTest>` itself asks for `test_cases.edit`.
+  const renderRecordAction: RenderRecordAction | undefined = canViewTraces
+    ? ({ workflowId, executionId: recordExecutionId, resultKey }) => (
+        <SaveAsTest key={resultKey} workflowId={workflowId} source={{ kind: 'execution_record', execution_id: recordExecutionId, result_key: resultKey }} />
+      )
+    : undefined;
   const openExecution = (opened: string) => void navigate(executionPath(opened), { state: openedFrom(pathname) });
   if (id === null || (!standalone && id === SCHEDULES_SEGMENT)) {
     const tab = id === null ? 'executions' : 'schedules';
@@ -375,6 +386,7 @@ export function RoutedExecutions({ standalone = false, states = false }: { stand
         key={id}
         executionId={id}
         renderRecordTrace={renderRecordTrace}
+        renderRecordAction={renderRecordAction}
         onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
         onOpenState={states ? (stateId) => void navigate(statePath(stateId), { state: openedFrom(pathname) }) : undefined}
       />

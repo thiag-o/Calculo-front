@@ -1,0 +1,207 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { currentSession } from '../../session';
+import {
+  ANALYSIS_ROUTE,
+  CONFIGURATOR,
+  CREATE_ROUTE,
+  DRAFT_ROUTE,
+  DRAFT_SOURCE,
+  EXECUTION_SOURCE,
+  NO_TEST_EDIT,
+  PROPOSAL,
+  TRACE_LACKS_ITEMS_TEXT,
+  WORKFLOW_ID,
+  json,
+  problem,
+  problemBody,
+  proposalRoute,
+  renderAction,
+  respondEditor,
+  simulateApi,
+} from './save-as-test.test-support';
+
+// Monaco does not load in jsdom: the line editor is the plain text field of the formula (E4-21).
+vi.mock('monaco-editor/editor/editor.api', () => {
+  throw new Error('Monaco não carrega no jsdom');
+});
+
+const PROPOSALS = proposalRoute(WORKFLOW_ID);
+
+async function bodyOf(request: Request): Promise<unknown> {
+  return request.clone().json();
+}
+
+const action = () => screen.findByRole('button', { name: 'Salvar como teste' });
+
+describe('Salvar como teste', () => {
+  it('pelo Calcular: pede a proposta com a revisão, a chave e os parâmetros e abre o diálogo com o nome e a linha da API', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json(PROPOSAL));
+    respondEditor(api);
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await user.click(await action());
+
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    expect(await bodyOf(api.callsTo(PROPOSALS)[0]!)).toEqual({ source: DRAFT_SOURCE });
+    expect(within(dialog).getByRole('textbox', { name: 'Nome' })).toHaveValue('Registro nota_id 10, item_seq 2');
+    expect(await within(dialog).findByRole('textbox', { name: 'Linha do teste' })).toHaveValue(PROPOSAL.line);
+    expect(within(dialog).getByText('Confira as saídas esperadas: elas vieram do resultado de hoje.')).toBeInTheDocument();
+    // The line is checked against the revision of the saved draft, as in the editor of the tests.
+    await waitFor(() => expect(api.callsTo(ANALYSIS_ROUTE).length).toBeGreaterThan(0));
+  });
+
+  it('pela gaveta do trace: pede a proposta com o id da execução e a chave do resultado', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json(PROPOSAL));
+    respondEditor(api);
+    const { user } = renderAction(WORKFLOW_ID, EXECUTION_SOURCE);
+
+    await user.click(await action());
+
+    await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    expect(await bodyOf(api.callsTo(PROPOSALS)[0]!)).toEqual({
+      source: {
+        kind: 'execution_record',
+        execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c32',
+        result_key: '4f6c1d2e9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d',
+      },
+    });
+  });
+
+  it('Salvar teste cria o teste com o nome e a linha editados, fecha o diálogo e devolve o foco à ação', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json(PROPOSAL));
+    respondEditor(api);
+    const created = { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e09', name: 'PE com 15 unidades' };
+    api.respond(CREATE_ROUTE, json(created, 201));
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await user.click(await action());
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    const name = within(dialog).getByRole('textbox', { name: 'Nome' });
+    await user.clear(name);
+    await user.click(name);
+    await user.paste('PE com 15 unidades');
+    const line = await within(dialog).findByRole('textbox', { name: 'Linha do teste' });
+    const edited = PROPOSAL.line.replace('quantidade = 15', 'quantidade = 16');
+    await user.clear(line);
+    await user.click(line);
+    await user.paste(edited);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+
+    await waitFor(() => expect(api.callsTo(CREATE_ROUTE)).toHaveLength(1));
+    expect(await bodyOf(api.callsTo(CREATE_ROUTE)[0]!)).toEqual({ name: 'PE com 15 unidades', line: edited });
+    expect(await screen.findByText('Teste PE com 15 unidades criado.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar como teste' })).toHaveFocus());
+  });
+
+  it('o nome já usado fica no diálogo, no campo do nome, com o texto da API', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json(PROPOSAL));
+    respondEditor(api);
+    api.respond(CREATE_ROUTE, problem(409, 'test_case_name_taken'));
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await user.click(await action());
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    await within(dialog).findByRole('textbox', { name: 'Linha do teste' });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+
+    expect(await within(dialog).findByText(problemBody(409, 'test_case_name_taken').detail)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Salvar como teste' })).toBeInTheDocument();
+  });
+
+  it('Cancelar fecha sem criar e devolve o foco à ação', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json(PROPOSAL));
+    respondEditor(api);
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await user.click(await action());
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.callsTo(CREATE_ROUTE)).toHaveLength(0);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar como teste' })).toHaveFocus());
+  });
+
+  it('Esc fecha o diálogo e devolve o foco à ação', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json(PROPOSAL));
+    respondEditor(api);
+    const { user } = renderAction(WORKFLOW_ID, EXECUTION_SOURCE);
+
+    await user.click(await action());
+    await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar como teste' })).toHaveFocus());
+  });
+
+  it('o 409 trace_lacks_items diz o texto da API sob a ação, sem abrir o diálogo', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(
+      PROPOSALS,
+      new Response(
+        JSON.stringify({ type: 'about:blank', title: 'Conflito', status: 409, detail: TRACE_LACKS_ITEMS_TEXT, code: 'trace_lacks_items' }),
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    );
+    const { user } = renderAction(WORKFLOW_ID, EXECUTION_SOURCE);
+
+    await user.click(await action());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRACE_LACKS_ITEMS_TEXT);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(0);
+  });
+
+  it('outros 409 (registro que não chegou ao fim) também dizem o texto da API', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, problem(409, 'record_not_ok'));
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await user.click(await action());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(problemBody(409, 'record_not_ok').detail);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('mostra os avisos do registro no diálogo, para conferir antes de salvar', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(
+      PROPOSALS,
+      json({ ...PROPOSAL, warnings: [{ node_id: 'pontos', code: 'null_input', message: 'valor_item veio vazio e foi tratado como 0.', values: {} }] }),
+    );
+    respondEditor(api);
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await user.click(await action());
+
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    expect(within(dialog).getByRole('list', { name: 'Avisos do registro' })).toHaveTextContent('valor_item veio vazio e foi tratado como 0.');
+  });
+
+  it('sem test_cases.edit a ação não aparece, com a sessão já resolvida', async () => {
+    const api = simulateApi(NO_TEST_EDIT);
+    const { queryClient } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    // The session arrived with the permissions: only then the absence says something.
+    await waitFor(() => expect(currentSession(queryClient)?.permissions).toEqual(NO_TEST_EDIT));
+    expect(screen.queryByRole('button', { name: 'Salvar como teste' })).not.toBeInTheDocument();
+    expect(api.callsTo(PROPOSALS)).toHaveLength(0);
+  });
+
+  it('com test_cases.edit, a mesma sessão resolvida mostra a ação', async () => {
+    simulateApi(CONFIGURATOR);
+    const { queryClient } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+
+    await waitFor(() => expect(currentSession(queryClient)?.permissions).toEqual(CONFIGURATOR));
+    expect(screen.getByRole('button', { name: 'Salvar como teste' })).toBeInTheDocument();
+  });
+});
