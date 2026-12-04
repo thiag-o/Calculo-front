@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { LIST_ROUTE as CASES_ROUTE, T1, changesRoute, respondEditor, testList } from './cases/cases.test-support';
 import {
   COMPARED_FILE,
   DRAFT_ROUTE,
@@ -16,6 +17,12 @@ import {
 
 const OTHER_WORKFLOW_ID = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const OTHER_LIST_ROUTE = `GET /v1/workflows/${OTHER_WORKFLOW_ID}/reference-files`;
+const OTHER_CASES_ROUTE = `GET /v1/workflows/${OTHER_WORKFLOW_ID}/test-cases`;
+
+// Monaco does not load in jsdom: the line editor is the plain text field of the formula (E4-21).
+vi.mock('monaco-editor/editor/editor.api', () => {
+  throw new Error('Monaco não carrega no jsdom');
+});
 
 function fileInput(): HTMLInputElement {
   return screen.getByLabelText<HTMLInputElement>('Arquivo de referência (.csv)');
@@ -26,6 +33,7 @@ describe('Testes › troca de workflow com a tela aberta', () => {
     const api = simulateApi();
     api.respond(LIST_ROUTE, fileList([]));
     api.respond(OTHER_LIST_ROUTE, fileList([]));
+    api.respond(OTHER_CASES_ROUTE, json({ items: [] }));
     const uploads = simulateUploads();
     const { user, showWorkflow } = renderTestCases();
     await screen.findByText('Nenhum arquivo de referência');
@@ -46,6 +54,7 @@ describe('Testes › troca de workflow com a tela aberta', () => {
     const api = simulateApi();
     api.respond(LIST_ROUTE, fileList([]));
     api.respond(OTHER_LIST_ROUTE, fileList([]));
+    api.respond(OTHER_CASES_ROUTE, json({ items: [] }));
     const uploads = simulateUploads();
     const { user, showWorkflow } = renderTestCases();
     await screen.findByText('Nenhum arquivo de referência');
@@ -71,6 +80,7 @@ describe('Testes › troca de workflow com a tela aberta', () => {
     api.respond(LIST_ROUTE, fileList([COMPARED_FILE]));
     api.respond(DRAFT_ROUTE, json(savedDraft(5)));
     api.respond(OTHER_LIST_ROUTE, fileList([]));
+    api.respond(OTHER_CASES_ROUTE, json({ items: [] }));
     const { user, showWorkflow } = renderTestCases();
 
     await user.click(await screen.findByRole('button', { name: 'Simular com esperado-outubro.csv' }));
@@ -86,6 +96,7 @@ describe('Testes › troca de workflow com a tela aberta', () => {
     const api = simulateApi();
     api.respond(LIST_ROUTE, fileList([COMPARED_FILE]));
     api.respond(OTHER_LIST_ROUTE, fileList([]));
+    api.respond(OTHER_CASES_ROUTE, json({ items: [] }));
     const { user, showWorkflow } = renderTestCases();
 
     await user.click(await screen.findByRole('button', { name: 'Mais ações para o arquivo esperado-outubro.csv' }));
@@ -98,5 +109,45 @@ describe('Testes › troca de workflow com a tela aberta', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Nenhum arquivo de referência')).toBeInTheDocument();
     expect(api.callsTo(`DELETE /v1/workflows/${OTHER_WORKFLOW_ID}/reference-files/${COMPARED_FILE.id}`)).toHaveLength(0);
+  });
+
+  it('com a gaveta do histórico de um teste aberta: a gaveta fecha e o workflow novo mostra os testes dele', async () => {
+    const api = simulateApi(['workflows.view', 'test_cases.edit']);
+    api.respond(LIST_ROUTE, fileList([]));
+    api.respond(CASES_ROUTE, testList());
+    api.respond(changesRoute(T1.id), json({ items: [], next_cursor: null }));
+    api.respond(OTHER_LIST_ROUTE, fileList([]));
+    api.respond(OTHER_CASES_ROUTE, json({ items: [] }));
+    const { user, showWorkflow } = renderTestCases();
+
+    await user.click(await screen.findByRole('button', { name: `Mais ações para o teste ${T1.name}` }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ver histórico' }));
+    await screen.findByRole('dialog', { name: 'Histórico do teste' });
+
+    showWorkflow(OTHER_WORKFLOW_ID);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Nenhum teste ainda')).toBeInTheDocument();
+    expect(screen.queryByText(T1.name)).not.toBeInTheDocument();
+  });
+
+  it('com o editor de um teste aberto: o editor fecha e nada é salvo no workflow novo', async () => {
+    const api = simulateApi(['workflows.view', 'test_cases.edit', 'client_test_cases.edit']);
+    api.respond(LIST_ROUTE, fileList([]));
+    api.respond(CASES_ROUTE, testList());
+    respondEditor(api);
+    api.respond(OTHER_LIST_ROUTE, fileList([]));
+    api.respond(OTHER_CASES_ROUTE, json({ items: [] }));
+    const { user, showWorkflow } = renderTestCases();
+
+    await user.click(await screen.findByRole('button', { name: `Mais ações para o teste ${T1.name}` }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    await screen.findByRole('dialog', { name: 'Editar teste' });
+
+    showWorkflow(OTHER_WORKFLOW_ID);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Nenhum teste ainda')).toBeInTheDocument();
+    expect(api.callsTo(`PUT /v1/workflows/${OTHER_WORKFLOW_ID}/test-cases/${T1.id}`)).toHaveLength(0);
   });
 });

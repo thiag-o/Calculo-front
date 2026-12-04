@@ -481,6 +481,9 @@ export class Epic7Simulation {
         return denied('executions.schedule') ?? this.withWorkflow(id, (w) => this.createSchedule(w, request, caller));
       case 'GET /v1/workflows/{id}/reference-files':
         return denied('workflows.view') ?? this.withWorkflow(id, (w) => this.referenceFiles(w, caller));
+      // The "Testes do workflow" section (E10-27) lists the tests above the reference file; the flows of epics 7 to 9 have none.
+      case 'GET /v1/workflows/{id}/test-cases':
+        return denied('workflows.view') ?? this.withWorkflow(id, () => json(200, { items: [] } satisfies Schemas['TestCaseList']));
       case 'POST /v1/workflows/{id}/reference-files':
         return denied('test_cases.edit') ?? this.withWorkflow(id, (w) => this.upload(w, request, caller));
       case 'DELETE /v1/workflows/{id}/reference-files/{file_id}':

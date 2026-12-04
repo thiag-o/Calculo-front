@@ -233,6 +233,8 @@ export function simulateApi(permissions: readonly string[] = CONFIGURATOR_PERMIS
   const queues = new Map<string, RouteResponse[]>();
   const calls: Request[] = [];
   queues.set('GET /v1/session', [json(session(permissions))]);
+  // The Testes do workflow section, above this one (E10-27): no test, unless the test says otherwise.
+  queues.set(`GET /v1/workflows/${WORKFLOW_ID}/test-cases`, [json({ items: [] })]);
   const simulatedFetch = vi.fn(async (request: Request) => {
     calls.push(request.clone());
     const url = new URL(request.url);
@@ -364,9 +366,9 @@ export interface Screen {
 }
 
 /** Renders the Testes screen of the workflow with the API (cookie mode), the product QueryClient and the module root. */
-export function renderTestCases(): Screen {
-  // No pause between actions: the default piles up when the machine is busy (F43).
-  const user = userEvent.setup({ delay: null });
+export function renderTestCases(userOptions: Parameters<typeof userEvent.setup>[0] = {}): Screen {
+  // No pause between actions: the default piles up when the machine is busy (F43). `userOptions` adds to it (e.g. `applyAccept`).
+  const user = userEvent.setup({ delay: null, ...userOptions });
   const queryClient = createQueryClient();
   // Without retrying failed queries: the error tests do not wait for the 3 retries.
   queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });

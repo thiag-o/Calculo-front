@@ -1,0 +1,493 @@
+/*
+ * Testes › Testes do workflow: the list, the line editor, the justification, the import and the history drawer (estilos.md
+ * §3, §4, §5, §7.4, §7.6, §7.7, §11 and §14). Only fc- classes and --fc-* variables; no global reset, no z-index and no
+ * full-window measurement (ADR 0002): the dialogs and the drawer live in the module portal.
+ */
+
+.fc-test-cases-section {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-test-cases-section-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-16);
+}
+
+.fc-test-cases-section-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-test-cases-section-title h2,
+.fc-test-cases-section-title p {
+  margin: 0;
+}
+
+/* The title gets the focus after a test is deleted (its row goes away). */
+.fc-test-cases-heading:focus {
+  outline: none;
+}
+
+.fc-test-cases-heading:focus-visible {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-test-cases-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-8);
+}
+
+/* Read by screen readers only: the copy is seen beside the button. */
+.fc-test-cases-copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The deploys list (estilos.md §7.6): a box with rows of ~64px, two lines of text and a 1px divider between them. */
+.fc-test-cases-list {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background-color: var(--fc-background-100);
+  overflow: hidden;
+}
+
+.fc-test-case {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fc-space-12);
+  min-height: 64px;
+  padding: var(--fc-space-12) var(--fc-space-16);
+  transition: background-color 150ms ease-out;
+}
+
+.fc-test-case + .fc-test-case {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-test-case:hover {
+  background-color: var(--fc-hover);
+}
+
+.fc-test-case-skeleton {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--fc-space-8);
+}
+
+.fc-test-case-skeleton:hover {
+  background-color: transparent;
+}
+
+.fc-test-case-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-test-case-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+/* The name opens and closes the row: a button that looks like the text (heading-14), with the chevron that turns. */
+.fc-test-case-toggle {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fc-space-6);
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 var(--fc-space-4) 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fc-test-case-toggle > span {
+  overflow-wrap: anywhere;
+}
+
+.fc-test-case-toggle svg {
+  flex: none;
+  color: var(--fc-text-secondary);
+  transition: transform 150ms ease-out;
+}
+
+.fc-test-case-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.fc-test-case-toggle:focus {
+  outline: none;
+}
+
+.fc-test-case-toggle:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* The line: cut to one line in the list, whole when the row is open. */
+.fc-test-case-line {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-test-case-open .fc-test-case-line {
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fc-test-case-actions {
+  flex: none;
+}
+
+.fc-test-case-detail {
+  padding-top: var(--fc-space-8);
+}
+
+/* Label/value pairs (estilos.md §7.6: label-13 secondary label). */
+.fc-test-case-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+}
+
+.fc-test-case-value {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+  gap: var(--fc-space-12);
+  align-items: baseline;
+}
+
+.fc-test-case-value dt {
+  color: var(--fc-text-secondary);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.fc-test-case-value dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.fc-test-case-hash {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fc-space-4);
+  white-space: nowrap;
+}
+
+.fc-test-case-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-test-case-mono,
+.fc-test-case-full-hash,
+.fc-test-case-notice-line,
+.fc-test-case-example {
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.fc-test-case-full-hash {
+  user-select: all;
+}
+
+.fc-test-case-notice-text,
+.fc-test-case-notice-line {
+  margin: 0;
+}
+
+.fc-test-case-problems {
+  margin: var(--fc-space-4) 0 0;
+  padding-left: var(--fc-space-20);
+}
+
+/* Dialogs: the editor of the line is wider than the default dialog. */
+.fc-dialog.fc-test-case-editor,
+.fc-dialog.fc-test-case-import {
+  width: min(720px, calc(100% - 32px));
+}
+
+.fc-test-case-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-test-case-line-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-6);
+  min-width: 0;
+}
+
+.fc-test-case-line-field > p {
+  margin: 0;
+}
+
+.fc-test-case-editor-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-height: 48px;
+  justify-content: center;
+}
+
+/* The justification: a text area that looks like the fields of §7.2 (6px radius, border as a shadow, ring on focus). */
+.fc-test-case-textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 80px;
+  margin: 0;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--fc-background-100);
+  color: var(--fc-text);
+  box-shadow: 0 0 0 1px var(--fc-border);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  resize: vertical;
+  outline: none;
+  transition: box-shadow 150ms ease-out;
+}
+
+.fc-test-case-textarea:hover {
+  box-shadow: 0 0 0 1px var(--fc-border-hover);
+}
+
+.fc-test-case-textarea:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--fc-border-hover),
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-test-case-import-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+}
+
+.fc-test-case-import-help p {
+  margin: 0;
+}
+
+.fc-test-case-example {
+  display: block;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border-radius: 6px;
+  background-color: var(--fc-background-200);
+  color: var(--fc-text);
+}
+
+.fc-test-case-file {
+  max-width: 100%;
+  color: var(--fc-text);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+}
+
+.fc-test-case-file:focus {
+  outline: none;
+}
+
+.fc-test-case-file:focus-visible {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* History drawer: a panel on the right side of the module, full height (estilos.md §4: border, modal shadow). */
+.fc-test-case-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--fc-overlay);
+  animation: fc-test-case-drawer-fade 200ms ease-out;
+}
+
+.fc-test-case-drawer {
+  box-sizing: border-box;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  background-color: var(--fc-background-100);
+  color: var(--fc-text);
+  box-shadow: var(--fc-shadow-modal);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  animation: fc-test-case-drawer-enter 200ms ease-out;
+}
+
+.fc-test-case-drawer:focus {
+  outline: none;
+}
+
+.fc-test-case-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--fc-space-12);
+  padding: var(--fc-space-16) var(--fc-space-24);
+  border-bottom: 1px solid var(--fc-border);
+}
+
+.fc-test-case-drawer-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-test-case-drawer-title h2,
+.fc-test-case-drawer-title p {
+  margin: 0;
+}
+
+.fc-test-case-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-height: 0;
+  padding: var(--fc-space-24);
+  overflow-y: auto;
+}
+
+.fc-test-case-drawer-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}
+
+.fc-test-case-changes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-test-case-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  padding: var(--fc-space-16) 0;
+}
+
+.fc-test-case-change:first-child {
+  padding-top: 0;
+}
+
+.fc-test-case-change + .fc-test-case-change {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-test-case-change > p {
+  margin: 0;
+}
+
+.fc-test-case-change-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-8);
+}
+
+/* The justification in evidence: an inner box on background-200 (no colored side border, estilos.md §7.7). */
+.fc-test-case-justification-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border-radius: 6px;
+  background-color: var(--fc-background-200);
+}
+
+.fc-test-case-justification-note p {
+  margin: 0;
+}
+
+.fc-test-case-changes-more {
+  display: flex;
+  justify-content: center;
+}
+
+@keyframes fc-test-case-drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fc-test-case-drawer-enter {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-test-case,
+  .fc-test-case-toggle svg,
+  .fc-test-case-textarea,
+  .fc-test-case-drawer-backdrop,
+  .fc-test-case-drawer {
+    transition: none;
+    animation: none;
+  }
+}

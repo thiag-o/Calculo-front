@@ -2,7 +2,8 @@
 // Workflow test cases (inputs → expected outputs) and reference file.
 // This file is the vertical's public interface; the rest of the folder is private.
 
-// The Testes screen of a workflow (`/workflows/:id/tests`, E7-25): in epic 7, only the Arquivo de referência section.
+// The Testes screen of a workflow (`/workflows/:id/tests`, E7-25 and E10-27): the Testes do workflow and the Arquivo de
+// referência sections.
 export { TestCases } from './TestCases';
 export type { TestCasesProps } from './TestCases';
 // The permissions of the screen (E7-14) and the cache keys, all under `['test-cases', …]`.

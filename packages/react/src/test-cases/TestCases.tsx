@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Text } from '../design-system';
+import { WorkflowTestCases } from './cases';
 import { ReferenceFiles } from './reference-files';
 import './test-cases.css';
 
@@ -14,8 +15,9 @@ export interface TestCasesProps {
 }
 
 /**
- * Testes of a workflow (design §15, E7-25): in epic 7, only the Arquivo de referência section (the inline tests come in
- * epic 10). Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (portal of the dialogs and of the menus).
+ * Testes of a workflow (design §15, E7-25 and E10-27): the **Testes do workflow** section (the inline tests, with their
+ * origin, history and import) above the **Arquivo de referência**. Needs `ApiProvider`, `QueryClientProvider` and
+ * `FluxoRoot` (portal of the dialogs, of the menus and of the drawer).
  */
 export function TestCases({ workflowId, onOpenExecution }: TestCasesProps) {
   const titleId = useId();
@@ -29,7 +31,8 @@ export function TestCases({ workflowId, onOpenExecution }: TestCasesProps) {
           Confira o workflow com resultados que você já conhece, antes de executar o lote
         </Text>
       </header>
-      {/* Another workflow starts from scratch: no chosen file, open dialog or message of the previous one. */}
+      {/* Another workflow starts from scratch: no chosen file, open dialog, open row or message of the previous one. */}
+      <WorkflowTestCases key={`cases-${workflowId}`} workflowId={workflowId} />
       <ReferenceFiles key={workflowId} workflowId={workflowId} onOpenExecution={onOpenExecution} />
     </div>
   );
