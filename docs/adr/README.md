@@ -108,6 +108,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0086](0086-tela-observa-o-query-cache-para-o-draft-conflict.md) | A tela observa o `QueryCache` para reagir ao `draft_conflict` de uma consulta de outra vertical, em vez de uma prop `onError` na `formula/` (complementa 0078) | aceita, revisar no checkpoint | 2026-12-03 |
 | [0087](0087-importacao-de-testes-usa-client-upload-sem-progresso.md) | Importação de testes usa `client.upload` sem barra de progresso, pelo tipo do multipart (complementa 0035 e 0078) | aceita, revisar no checkpoint | 2026-12-03 |
 | [0088](0088-test-cases-runs-sem-importar-workflows-e-chaves-da-versao.md) | `test-cases/runs` não importa `workflows` (o sentido é `workflows → test-cases`), `relativeTime` copiado como dívida e chaves da rodada da versão sob `['workflows', …]` (complementa 0078, segue a 0076) | aceita, revisar no checkpoint | 2026-12-04 |
+| [0089](0089-vertical-reviews-com-chave-reviews-e-abertura-por-callback.md) | Vertical `reviews` (tela Revisões do tenant): depende só de `workflows` pelo `index.ts`, chave `['reviews', filtro]` e abertura da versão por callback do `module/` (complementa 0062) | aceita, revisar no checkpoint | 2026-12-04 |
 
 ## Pendentes (sem ADR ainda)
 
