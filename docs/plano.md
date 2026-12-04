@@ -2472,7 +2472,7 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 **F174 · Editor: a versão na barra, Rodar testes, Enviar para revisão e a aba Testes**
 - dep: F172, F175
 - modelo: opus
-- arquivos: `packages/react/src/editor/layout/`, `packages/react/src/editor/Editor.tsx` (só as props novas)
+- arquivos: `packages/react/src/editor/layout/`, `packages/react/src/editor/Editor.tsx` (só as props novas); posse estendida pela global: `packages/react/src/test-cases/runs/TestRunPanel.tsx` e `TestRunControls.tsx` (só a prop opcional `hideRunButton`, que esconde só o **Rodar testes** sem mudar o padrão) e `packages/react/src/test-cases/runs/TestRunPanel.test.tsx` (só o teste da prop)
 - Fazer (E10-26): "Rascunho" e "baseado na v1" na barra; **Rodar testes** e **Enviar para revisão** com as regras de desabilitado com o motivo; os testes rodando sozinhos ao abrir e depois de cada salvamento; o diálogo de envio da F175; a aba **Testes** com o painel compacto da F172; o **Executar lote** como secundário.
 - Aceite: testes da barra com "Rascunho" e "baseado na v1"; do **Enviar para revisão** desabilitado com "Resolva 1 problema e 1 teste para enviar", com "A versão 2 ainda está em revisão." e escondido sem `versions.submit`; do **Rodar testes** atualizando a aba; da rodada automática depois de um salvamento (com o tempo simulado); da aba Testes com "4 passando · 1 falhando"; do envio abrindo a nota com o link; e do só leitura. Os testes da barra e do painel inferior do editor (épicos 4 a 9) seguem verdes.
 
