@@ -45,10 +45,10 @@ export function FluxoScreenOnHost({ token, onExpire }: { token: string; onExpire
 |---|---|---|
 | `apiUrl` | `string` (obrigatória) | Endereço da API, **sem** o `/v1`. |
 | `token` | `string` | Token de incorporação (seção 3). Com ele, o módulo usa `Authorization: Bearer` e o layout incorporado (abas, sem menu lateral). Sem ele, usa o cookie de sessão (modo do app casca). |
-| `screen` | `FluxoScreen` | Tela em que o módulo abre: `'home'`, `'catalog'`, `'workflows'`, `'executions'`, `'states'`, `'audit'`, `'admin'`, `'users'`, `'roles'`, `'integration'` ou `'security'`. Sem a permissão da tela, abre na primeira tela permitida. |
+| `screen` | `FluxoScreen` | Tela em que o módulo abre: `'home'`, `'catalog'`, `'workflows'`, `'executions'`, `'states'`, `'reviews'`, `'audit'`, `'admin'`, `'users'`, `'roles'`, `'integration'` ou `'security'`. Sem a permissão da tela, abre na primeira tela permitida. |
 | `theme` | `'light' \| 'dark' \| 'system'` | Padrão `'system'`. Veja a seção 5. |
 | `navigation` | `'url' \| 'memory'` | Padrão `'memory'` com `token`, `'url'` sem. Veja a seção 7. |
-| `onEvent` | `(event: FluxoEvent) => void` | Avisos ao hospedeiro. Nenhum evento é emitido hoje (`FluxoEvent` é `never`); cada épico acrescenta os seus. |
+| `onEvent` | `(event: FluxoEvent) => void` | Avisos ao hospedeiro, só para informar. Hoje há um: `{ type: 'version_published', workflowId, number }`, quando alguém publica uma versão no módulo (**Publicar versão**); publicar por outro caminho, ou ler uma versão já publicada, não dispara. Cada épico acrescenta os seus. |
 | `onSessionExpired` | `() => void` | Chamado quando não há mais sessão. Veja a seção 3. |
 
 Os tipos `FluxoCalculoProps`, `FluxoScreen`, `FluxoNavigation`, `FluxoEvent` e `FluxoTheme` também saem do pacote.
@@ -64,6 +64,7 @@ No modo incorporado, as abas são as telas a que o usuário tem permissão; as s
 | Workflows | `workflows.view` | `workflows` |
 | Execuções | `executions.view` | `executions` |
 | Estados | `states.view` | `states` |
+| Revisões | `workflows.view` | `reviews` |
 | Auditoria | `audit.view` | `audit` |
 | Administração | a de cada área | `admin` (primeira área permitida), `users`, `roles`, `integration`, `security` |
 
@@ -71,13 +72,15 @@ A aba Catálogo tem as sub-abas Conexões, Datasets e Arquivos (cada uma com a s
 
 A aba Workflows tem a lista, a Visão geral de cada workflow e o editor. No modo `url`, as rotas são `/workflows`, `/workflows/:id` e `/workflows/:id/editor`. O **editor ocupa a área inteira do módulo**: no app casca, sem o menu lateral; incorporado, sem as abas (a seta ← volta à Visão geral). Quem só tem `workflows.view` (Operador, Auditor) vê a lista, a Visão geral e o editor para leitura, sem a aba Calcular; "Novo workflow", a edição do rascunho e o "Calcular" pedem `workflows.edit` (o Calcular também aceita `simulations.run`, caso do Aprovador, que não edita). No app casca, com um workflow aberto, o seletor de contexto mostra "cliente › workflow" e o menu do workflow tem só "Visão geral".
 
+A aba Workflows (épico 10) também tem as versões e a descrição: `/workflows/:id/versions` (a lista), `/workflows/:id/versions/:number` (a tela da versão, com os testes, o diff e as decisões **Aprovar**, **Devolver** e **Publicar versão**, cada uma com a sua permissão `versions.approve` ou `versions.publish`) e `/workflows/:id/description`. A aba Revisões lista as versões de todos os workflows que esperam uma decisão, as aprovadas que faltam publicar e as decididas há pouco; uma linha abre a tela da versão. A aba Auditoria tem as sub-abas Acessos (`/audit`) e Configuração (`/audit/configuration`). O Auditor vê tudo isso só para leitura.
+
 A aba Estados (épico 9) mostra os valores que os blocos de Estado guardam entre as execuções. No modo `url`, as rotas são `/states` (a lista), `/states/:id` (um estado, com o valor atual, o valor inicial, os valores por chave e o extrato) e `/states/:id/cascades/:cascadeId` (uma simulação de cascata). Quem tem só `states.view` (o Auditor) lê o valor e o extrato; **Ajustar valor** pede `states.adjust` e **Simular cascata** pede `states.adjust` ou `simulations.run`; **Ver registros**, nos passos da simulação, pede `traces.view` ou `simulations.run`. Os links para o workflow e para a execução de origem só aparecem com `workflows.view` e `executions.view`. No editor, o bloco de Estado traz **Abrir estado**, que leva a essa tela (com `states.view`); no painel de uma execução, a seção Estado também. No `<States>` avulso, o nome do workflow e a execução de origem ficam como texto, porque o componente não tem as rotas deles.
 
 A aba Administração tem sub-abas, cada uma com a sua permissão, e some se o usuário não tem nenhuma. Quais permissões o usuário tem vem dos papéis que o hospedeiro informa ao pedir o token.
 
 ### Componentes por tela
 
-Para mostrar só uma parte do produto, sem as abas do módulo, o pacote exporta `<Home>`, `<Catalog>`, `<Workflows>`, `<Executions>`, `<States>`, `<Audit>` e `<Admin>`. Cada um funciona sozinho, fora do `<FluxoCalculo>`: monta a própria raiz (tokens, tema e portais), o cliente da API e o cache.
+Para mostrar só uma parte do produto, sem as abas do módulo, o pacote exporta `<Home>`, `<Catalog>`, `<Workflows>`, `<Executions>`, `<States>`, `<Reviews>`, `<Audit>` e `<Admin>`. Cada um funciona sozinho, fora do `<FluxoCalculo>`: monta a própria raiz (tokens, tema e portais), o cliente da API e o cache.
 
 ```tsx
 import { Admin } from '@fluxo/react';
@@ -88,14 +91,14 @@ export function FluxoSettings({ token, onExpire }: { token: string; onExpire: ()
 }
 ```
 
-Props, iguais às do `<FluxoCalculo>` (tipos `HomeProps`, `CatalogProps`, `WorkflowsProps`, `ExecutionsProps`, `StatesProps`, `AuditProps`, `AdminProps` e `StandaloneScreenProps`):
+Props, iguais às do `<FluxoCalculo>` (tipos `HomeProps`, `CatalogProps`, `WorkflowsProps`, `ExecutionsProps`, `StatesProps`, `ReviewsProps`, `AuditProps`, `AdminProps` e `StandaloneScreenProps`):
 
 | Prop | Tipo | O que faz |
 |---|---|---|
 | `apiUrl` | `string` (obrigatória) | Endereço da API, **sem** o `/v1`. |
 | `token` | `string` | Com ele, `Authorization: Bearer` (seção 3). Sem ele, o cookie de sessão. |
 | `theme` | `'light' \| 'dark' \| 'system'` | Padrão `'system'` (seção 5). |
-| `onEvent` | `(event: FluxoEvent) => void` | Como no `<FluxoCalculo>`; nenhum evento hoje. |
+| `onEvent` | `(event: FluxoEvent) => void` | Como no `<FluxoCalculo>` (`version_published`, quando a tela publica uma versão). |
 | `onSessionExpired` | `() => void` | Como no `<FluxoCalculo>`: uma vez por token, depois de `401 no_session`. |
 
 Não há `screen` nem `navigation`:
@@ -110,6 +113,7 @@ Não há `screen` nem `navigation`:
 | `<Workflows>` | `workflows.view` |
 | `<Executions>` | `executions.view` |
 | `<States>` | `states.view` |
+| `<Reviews>` | `workflows.view` (a tela da versão abre dentro dele; **Voltar** leva à lista) |
 | `<Audit>` | `audit.view` |
 | `<Admin>` | pelo menos uma de `users.manage`, `roles.manage`, `integration.manage` e `security.manage`; só as sub-abas permitidas aparecem |
 

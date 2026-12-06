@@ -6,7 +6,7 @@ import { Home as HomeScreen } from '../../home';
 import { useSession, useSessionGeneration } from '../../session';
 import { STATES_VIEW_PERMISSION } from '../../states';
 import { EXECUTIONS_VIEW_PERMISSION } from '../../workflows';
-import { RoutedExecutions, RoutedStates, WORKFLOWS_VIEW_PERMISSION, WorkflowsWithExecutions } from '../screens';
+import { ReviewsWithVersion, RoutedExecutions, RoutedStates, WORKFLOWS_VIEW_PERMISSION, WorkflowsWithExecutions } from '../screens';
 import { ModuleLoading, ModuleError, NoAccess } from '../ModuleStates';
 import type { FluxoCalculoProps } from '../FluxoCalculo';
 import { ModuleProvider } from '../ModuleProvider';
@@ -25,6 +25,7 @@ export type CatalogProps = StandaloneScreenProps;
 export type WorkflowsProps = StandaloneScreenProps;
 export type ExecutionsProps = StandaloneScreenProps;
 export type StatesProps = StandaloneScreenProps;
+export type ReviewsProps = StandaloneScreenProps;
 
 interface StandaloneDefinition {
   /** Screen name: label of the region that wraps it. */
@@ -45,9 +46,9 @@ interface StandaloneDefinition {
  * tabs: only the screen, in a named region (the host app page already has its own `main`).
  */
 function StandaloneScreen({ definition, ...props }: StandaloneScreenProps & { definition: StandaloneDefinition }) {
-  const { apiUrl, token, theme, onSessionExpired } = props;
+  const { apiUrl, token, theme, onEvent, onSessionExpired } = props;
   return (
-    <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onSessionExpired={onSessionExpired}>
+    <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
       <section className="fc-module-content" aria-label={definition.name}>
         <StandaloneContent definition={definition} />
       </section>
@@ -142,6 +143,16 @@ const STATES_SCREEN: StandaloneDefinition = {
   content: <RoutedStates links={false} />,
 };
 
+const REVIEWS_SCREEN: StandaloneDefinition = {
+  name: 'Revisões',
+  target: 'as Revisões',
+  access: {
+    allowed: (hasPermission) => hasPermission(WORKFLOWS_VIEW_PERMISSION),
+    noAccess: 'Você não tem acesso às Revisões',
+  },
+  content: <ReviewsWithVersion />,
+};
+
 const ADMIN_SCREEN: StandaloneDefinition = {
   name: 'Administração',
   target: 'a Administração',
@@ -202,4 +213,13 @@ export function Executions(props: ExecutionsProps) {
  */
 export function States(props: StatesProps) {
   return <StandaloneScreen {...props} definition={STATES_SCREEN} />;
+}
+
+/**
+ * The Reviews, on its own, outside `<FluxoCalculo>`: the versions waiting for a decision and the decided ones and, opening one, the
+ * screen of the version (approve, return, publish), switched without touching the URL. Requires `workflows.view`; without it,
+ * shows the "no access" state.
+ */
+export function Reviews(props: ReviewsProps) {
+  return <StandaloneScreen {...props} definition={REVIEWS_SCREEN} />;
 }

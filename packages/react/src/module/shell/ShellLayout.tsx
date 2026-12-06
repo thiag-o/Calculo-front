@@ -2,7 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useMatch } from 'react-router';
 import { Notice, Button, Tooltip } from '../../design-system';
 import { useSessionGeneration, type Session } from '../../session';
-import { ExpandMenuIcon, CollapseMenuIcon, ExecutionsIcon, OverviewIcon, TestsIcon } from '../icons';
+import { CollapseMenuIcon, DescriptionIcon, ExecutionsIcon, ExpandMenuIcon, OverviewIcon, TestsIcon, VersionsIcon } from '../icons';
 import { NotificationBellSlot, hasNotificationBell } from '../NotificationBellSlot';
 import { groupBySection, type ScreenDefinition } from '../screens';
 import { signOutErrorMessage, switchErrorMessage } from './messages';
@@ -84,6 +84,11 @@ export function ShellLayout({ session, screens }: ShellLayoutProps) {
                 compact={compact}
                 end
               />
+              {/* Versões and Descrição (E10-35): `workflows.view`, like the rest of the workflow menu. */}
+              <SidebarItem
+                item={{ label: 'Versões', path: `workflows/${encodeURIComponent(workflowId)}/versions`, icon: <VersionsIcon /> }}
+                compact={compact}
+              />
               {allowsExecutions ? (
                 <SidebarItem
                   item={{
@@ -97,6 +102,10 @@ export function ShellLayout({ session, screens }: ShellLayoutProps) {
               {/* Testes (E7-25): `workflows.view`, which the whole workflow menu already needs (`workflowId` only exists with it). */}
               <SidebarItem
                 item={{ label: 'Testes', path: `workflows/${encodeURIComponent(workflowId)}/tests`, icon: <TestsIcon /> }}
+                compact={compact}
+              />
+              <SidebarItem
+                item={{ label: 'Descrição', path: `workflows/${encodeURIComponent(workflowId)}/description`, icon: <DescriptionIcon /> }}
                 compact={compact}
               />
             </>

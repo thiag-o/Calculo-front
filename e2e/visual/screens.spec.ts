@@ -55,7 +55,7 @@ for (const theme of THEMES) {
         await expect(page.getByRole('region', { name: 'Rascunho' })).toBeVisible();
         await inspect(page, 'overview', theme, width, { menu: true });
 
-        await page.getByRole('button', { name: 'Abrir editor', exact: true }).click();
+        await page.locator('header').getByRole('button', { name: 'Abrir editor', exact: true }).click();
         const layers = page.getByRole('tree', { name: 'Camadas' });
         await expect(layers.getByRole('treeitem', { name: 'Entradas' })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Canvas', exact: true })).toBeVisible();

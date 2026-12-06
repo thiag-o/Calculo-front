@@ -136,7 +136,8 @@ Muda na versão maior da F41 (changeset `.changeset/f41-codigo-em-ingles.md`).
 | prop `onSessaoExpirada` | prop `onSessionExpired` |
 | CSS publicado `@fluxo/react/estilos.css` | `@fluxo/react/styles.css` |
 | raiz do módulo `.fc-raiz` (onde se sobrescrevem os tokens) | `.fc-root` |
-| eventos (`EventoFluxo`): nenhum ainda | `FluxoEvent`: nenhum ainda; os do épico 5 em diante nascem em inglês, `<resource>_<participle>` como no back |
+| eventos (`EventoFluxo`): nenhum ainda | `FluxoEvent`: `{ type: 'version_published', workflowId, number }` (épico 10); os do épico 5 em diante nascem em inglês, `<resource>_<participle>` como no back |
+| `<Reviews>` (épico 10), `ReviewsProps` | a tela Revisões sozinha; valor de `screen`: `reviews` |
 
 ## Rotas da URL
 
@@ -148,6 +149,7 @@ Muda na versão maior da F41 (changeset `.changeset/f41-codigo-em-ingles.md`).
 | `/auditoria` | `/audit` |
 | `/administracao`, `/administracao/usuarios`, `/administracao/papeis`, `/administracao/integracao`, `/administracao/seguranca` | `/admin`, `/admin/users`, `/admin/roles`, `/admin/integration`, `/admin/security` |
 | `/catalogo` (épico 3) | `/catalog` |
+| (épico 10) | `/workflows/:id/versions`, `/workflows/:id/versions/:number`, `/workflows/:id/description`, `/reviews`, `/audit/configuration` (nascidas em inglês) |
 | `teste-incorporacao.html` (página de teste) | `embed-test.html` |
 | elemento `#raiz` do `index.html` | `#root` |
 
@@ -312,6 +314,34 @@ Nomes nascidos já em inglês no épico 9, pelo vocabulário do back (`backend/d
 | API simulada do épico 9 (e2e) | `StatesSimulation`, `analyzeWithStates`, `previewWithStates`, `unitRunWithStates` (`e2e/support/states-*.ts`); fixture `states` |
 | versão do esquema do rascunho | `schema_version: 6` (constante única do editor; lê de 1 a 6) |
 
+## Versões, aprovação, testes e descrição (épico 10, F170 a F181)
+
+Nomes nascidos já em inglês no épico 10, pelo vocabulário do back (`backend/docs/glossario.md`). A coluna da esquerda é o conceito. Verticais novas: `reviews` (ADR 0089) e, dentro de `workflows`, `versions` e `description`; dentro de `test-cases`, `cases`, `runs` e `save-as-test`; dentro de `audit`, `configuration`; dentro de `formula`, `test-line`.
+
+| Conceito | Nome no código |
+|---|---|
+| versão (o rascunho congelado e numerado: v1, v2…) | `WorkflowVersion` (`number`, `message`, `status`, `base_version`, `test_run`); `VersionStatus`: `in_review`, `approved`, `published`, `superseded`, `returned`; `VersionStatusBadge`; `WorkflowVersions` (a lista) e `VersionScreen` (a tela da versão); rota `/workflows/:id/versions/:number` |
+| versão em produção (a publicada: a que roda os lotes e os agendamentos) | `Workflow.published_version` (`PublishedVersion`: `number`, `message`, `published_at`, `published_by`); "Versão em produção" na Visão geral; `409 published_version_changed`; `no_published_version` |
+| versão aberta (a que ainda espera uma decisão: em revisão ou aprovada; só há uma por workflow) | `Workflow.open_version`; `409 version_open`; "v3 em revisão" |
+| enviar para revisão | `POST /v1/workflows/{id}/versions` (`NewWorkflowVersion`: `revision`, `message`); `useSubmitVersion`; `SubmitVersionDialog`; permissão `versions.submit` |
+| aprovar, devolver, publicar versão | `…/approval`, `…/return` (`{reason}`) e `…/publication`; `useApproveVersion`, `useReturnVersion`, `usePublishVersion`; permissões `versions.approve` e `versions.publish`; rótulos **Aprovar**, **Devolver**, **Publicar versão** |
+| devolver (a versão volta a quem enviou, com o motivo) | `status: 'returned'` e `decision` (`by`, `at`, `reason`); `ReturnVersionDialog`; o sino avisa com `version_returned` |
+| teste do workflow (uma linha com as entradas e as saídas esperadas, rodada no workflow inteiro) | `TestCase` (`name`, `line`, `origin`, `expected_revision`); `TestCases` (a tela `/workflows/:id/tests`) e `WorkflowTestCases` (a lista); `GET/POST /v1/workflows/{id}/test-cases`; permissões `test_cases.edit` e `client_test_cases.edit` |
+| linha do teste (`valor_item = 10, uf = "PE" => pontos = 16.50`) | `TestCase.line`; a análise `POST …/test-cases/line-analysis` (`TestLineAnalysis`, `names`, `problems`); o editor da linha de `formula/test-line` |
+| origem do teste (quem o escreveu) | `TestCaseOrigin`: `client` ("Cliente", do arquivo, com o SHA-256) e `configurator` ("Configurador") |
+| justificativa (o motivo de mudar a saída esperada ou de apagar um teste) | `justification` no corpo (`JustificationRequired`, `422`); "Justificativa da mudança"; "saída esperada alterada" no histórico e na versão |
+| rodada (a execução dos testes contra o rascunho ou contra uma versão) | `TestRun` (`target`: `DefinitionTarget` `draft` ou `version`, `ran_at`, `summary`, `results`); `TestResult` (`outcome`: `passed`, `failed`, `invalid`; `fields`, `error`, `warnings`, `trace`); `POST …/draft/test-runs`, `POST …/versions/{n}/test-runs`; `TestRunPanel`, `RunSummary`, `useTestRun`; **Rodar testes** |
+| trace do teste | `TestResult.trace` (um `UnitRunTrace`); `RenderTestTrace` (`renderTrace`/`renderTestTrace`); no módulo, `renderTestTraceFor` e `TestTraceView` (a definição do rascunho ou da versão) |
+| salvar como teste | `NewTestCaseProposal` (`source`: `draft_record` ou `execution_record`) e `TestCaseProposal`; `SaveAsTest`; **Salvar como teste** e **Salvar teste** |
+| descrição gerada (o texto do fluxo, escrito pela API) | `Description` (`objective`, `sections`, `items` com `segments` `text`, `code` e `value`); `WorkflowDescription`; rota `/workflows/:id/description`; **Baixar Markdown** |
+| diff (o que mudou entre o rascunho ou a versão e a base, em frases) | `DescriptionDiff` (`changes`: `kind` `changed`, `added`, `removed`, `moved`); `WorkflowDiff`, `DiffList`; "O que muda"; "Nenhuma mudança no fluxo." |
+| revisões (a lista do tenant) | vertical `reviews`; `Reviews`, `REVIEWS_PATH`, `useReviews`, `reviewsKey`; `GET /v1/versions` (`WorkflowVersion`, alias `TenantVersion`); rota `/reviews`; valor de `screen`: `reviews` |
+| evento de configuração (a auditoria do que se configura, ao lado dos eventos de acesso) | `ConfigurationEvent` (`type`, `entity`, `entity_label`, `detail`); `GET /v1/audit/configuration-events`; `ConfigurationEvents`; aba **Configuração** da `Audit` (`AuditTab`: `access` \| `configuration`); `EntityFilter` |
+| alertas de versão no sino | tipos `version_submitted`, `version_returned` e `execution_delivery_stalled`; `onOpenVersion` (`NotificationBell`, `Home`) |
+| evento do módulo ao hospedeiro | `FluxoEvent`: `{ type: 'version_published', workflowId, number }`; `watchModuleEvents` (`module/events.ts`) |
+| ligações do módulo | `versionPath`, `RoutedReviews`, `RoutedAudit`, `ReviewsWithVersion`; `onOpenCatalog` (`<ExecutionPanel>`, o botão **Abrir catálogo** do `catalog_changed`); `onOpenTests`, `onOpenVersion`, `renderTestTrace` (`<Editor>`); `onOpenAudit` (`<Workflows>`) |
+| API simulada do épico 10 (e2e) | `VersionsSimulation` (`e2e/support/versions-simulation.ts`); fixture `versions` |
+
 ## Chaves de cache (TanStack Query)
 
 | Português | Inglês |
@@ -325,6 +355,7 @@ Nomes nascidos já em inglês no épico 9, pelo vocabulário do back (`backend/d
 | `['auditoria', 'acessos', …]` | `['audit', 'access-events', …]` |
 | `['redefinicao', token]` | `['password-reset', token]` |
 | `['estados', …]` | `['states', …]`: `['states', 'list', filtro]`, `['states', id]` e, sob ele, `'values'`, `'statement'`, `'applications'` e `'cascades'` |
+| (épico 10) | `['workflows', id, 'versions', number]` (a versão; sob ela `'definition'`, `'test-run'` e `'test-results'`), `['workflows', id, 'description', alvo]`, `['test-cases', workflowId, 'list' \| 'run', …]`, `['reviews', filtro]` e `['audit', 'configuration', filtro]` |
 
 ## Scripts e projetos
 

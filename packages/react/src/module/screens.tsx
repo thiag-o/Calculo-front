@@ -1,10 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Admin, ADMIN_TAB_PERMISSIONS, type AdminTab } from '../admin';
-import { Audit } from '../audit';
+import { Audit, type AuditTab, type EntityFilter } from '../audit';
 import { Catalog, CATALOG_PERMISSION, useDatasetVariables, type CatalogLocation, type CatalogTab } from '../catalog';
 import { Button } from '../design-system';
-import { Editor, UnitRunResult, UnsavedChangesNotice, type UnitRunResultProps } from '../editor';
+import { Editor, UnitRunResult, UnsavedChangesNotice, VersionUnitRun, type UnitRunResultProps } from '../editor';
 import {
   ExecutionList,
   ExecutionPanel,
@@ -15,12 +15,14 @@ import {
   type RenderRecordTrace,
 } from '../executions';
 import { Home } from '../home';
+import { Reviews, REVIEWS_PATH } from '../reviews';
 import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, statesLocation, statesPath, type StatesLocation } from '../states';
 import { SaveAsTest, TestCases } from '../test-cases';
-import { EXECUTIONS_VIEW_PERMISSION, Workflows, type WorkflowsLocation } from '../workflows';
+import { EXECUTIONS_VIEW_PERMISSION, Workflows, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
+import { renderTestTraceFor } from './TestTraceView';
 import { ExecutionsTabs } from './ExecutionsTabs';
-import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, StatesIcon, WorkflowsIcon } from './icons';
+import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, ReviewsIcon, StatesIcon, WorkflowsIcon } from './icons';
 
 /** Sidebar sections (estilos.md §9). Screens without a section stay at the top of the menu. */
 export type MenuSection = 'admin';
@@ -44,12 +46,13 @@ export const SECTIONS: Record<MenuSection, { label: string; path: string; icon: 
  * - `workflows`: Workflows, with the list, the Overview, the workflow executions and the editor (`workflows.view`);
  * - `executions`: Execuções, the tenant list and the panel of each one (`executions.view`);
  * - `states`: Estados, the list, the screen of each state and its cascade simulations (`states.view`);
+ * - `reviews`: Revisões, the versions waiting for a decision and the decided ones (`workflows.view`);
  * - `audit`: Auditoria (`audit.view`);
  * - `admin`: Administração, on the first allowed area;
  * - `users`, `roles`, `integration` and `security`: Administração already on one area, each with its own permission.
  * Without the permission, the module opens on the first allowed screen.
  */
-export type FluxoScreen = 'home' | 'catalog' | 'workflows' | 'executions' | 'states' | 'audit' | MenuSection | AdminTab;
+export type FluxoScreen = 'home' | 'catalog' | 'workflows' | 'executions' | 'states' | 'reviews' | 'audit' | MenuSection | AdminTab;
 
 /** A module screen: internal route and sidebar item (shell) or tab (embedded). */
 export interface ScreenDefinition {
@@ -127,6 +130,7 @@ function RoutedCatalog() {
 const WORKFLOWS_PATH = 'workflows';
 const EDITOR_SEGMENT = 'editor';
 export const WORKFLOWS_VIEW_PERMISSION = 'workflows.view';
+const AUDIT_VIEW_PERMISSION = 'audit.view';
 
 /** Route path of the workflow editor. */
 export const WORKFLOW_EDITOR_PATH = `${WORKFLOWS_PATH}/:id/${EDITOR_SEGMENT}`;
@@ -136,11 +140,15 @@ const EXECUTIONS_SEGMENT = 'executions';
 const EXECUTIONS_PATH = 'executions';
 const SCHEDULES_SEGMENT = 'schedules';
 const TESTS_SEGMENT = 'tests';
+const VERSIONS_SEGMENT = 'versions';
+const DESCRIPTION_SEGMENT = 'description';
+const AUDIT_PATH = 'audit';
+const CONFIGURATION_SEGMENT = 'configuration';
 
 /**
  * Reads the Workflows location from the address: `/workflows`, `/workflows/:id`, `/workflows/:id/executions`,
- * `/workflows/:id/executions/schedules` (the Agendamentos tab) and `/workflows/:id/editor`. `/workflows/:id/tests` is the module's
- * own route (see `RoutedWorkflows`).
+ * `/workflows/:id/executions/schedules` (the Agendamentos tab), `/workflows/:id/versions`, `/workflows/:id/versions/:number`,
+ * `/workflows/:id/description` and `/workflows/:id/editor`. `/workflows/:id/tests` is the module's own route (see `RoutedWorkflows`).
  */
 function workflowsLocation(pathname: string): WorkflowsLocation {
   const [, , id, segment, tab] = pathname.split('/');
@@ -148,6 +156,12 @@ function workflowsLocation(pathname: string): WorkflowsLocation {
   if (segment === EDITOR_SEGMENT) return { view: 'editor', id: safeDecode(id) };
   if (segment === EXECUTIONS_SEGMENT) {
     return { view: 'executions', id: safeDecode(id), tab: tab === SCHEDULES_SEGMENT ? 'schedules' : 'executions' };
+  }
+  if (segment === DESCRIPTION_SEGMENT) return { view: 'description', id: safeDecode(id) };
+  if (segment === VERSIONS_SEGMENT) {
+    // Only a whole positive number opens a version: anything else is the list (the API would answer 422 for it).
+    const number = tab !== undefined && /^[1-9]\d*$/.test(tab) ? Number(tab) : null;
+    return number === null ? { view: 'versions', id: safeDecode(id) } : { view: 'version', id: safeDecode(id), number };
   }
   return { view: 'overview', id: safeDecode(id) };
 }
@@ -157,10 +171,21 @@ function workflowsPath(location: WorkflowsLocation): string {
   if (location.view === 'list') return `/${WORKFLOWS_PATH}`;
   const base = `/${WORKFLOWS_PATH}/${encodeURIComponent(location.id)}`;
   if (location.view === 'editor') return `${base}/${EDITOR_SEGMENT}`;
+  if (location.view === 'description') return `${base}/${DESCRIPTION_SEGMENT}`;
+  if (location.view === 'versions') return `${base}/${VERSIONS_SEGMENT}`;
+  if (location.view === 'version') return `${base}/${VERSIONS_SEGMENT}/${String(location.number)}`;
   if (location.view === 'executions') {
     return location.tab === 'schedules' ? `${base}/${EXECUTIONS_SEGMENT}/${SCHEDULES_SEGMENT}` : `${base}/${EXECUTIONS_SEGMENT}`;
   }
   return base;
+}
+
+/** The "Calcular" of the screen of a version, drawn by the editor (workflows never imports it, ADR 0062). */
+const renderVersionUnitRun: RenderVersionUnitRun = ({ workflowId, version }) => <VersionUnitRun workflowId={workflowId} version={version} />;
+
+/** Route path of the screen of a version (the review), where Revisões, the Início and the bell take the person. */
+export function versionPath(workflowId: string, number: number): string {
+  return workflowsPath({ view: 'version', id: workflowId, number });
 }
 
 /** Route path of the panel of an execution. */
@@ -183,9 +208,20 @@ export function statePath(id: string): string {
  * editor fills the module (the router mounts it outside the sidebar and the tabs) and the module hands it over, so `workflows`
  * does not depend on `editor`. With `executions`, the screens also trigger a batch ("Executar lote") and open the panel of the
  * execution (`/executions/:id`); the standalone `<Workflows>` has no executions route and goes without. With `states`, the editor
- * also opens the screen of a state ("Abrir estado", `/states/:id`); only the module has that route.
+ * also opens the screen of a state ("Abrir estado", `/states/:id`); only the module has that route. With `audit` (and `audit.view`),
+ * the list of versions links to the configuration audit of the workflow (`/audit/configuration`), a route only the module has.
+ * The versions, their review and the Descrição are routes of the workflow in every case; the trace of a test is the one of
+ * "Calcular", drawn by the editor with the definition of the draft or of the version (`renderTestTraceFor`).
  */
-export function RoutedWorkflows({ executions = false, states = false }: { executions?: boolean; states?: boolean }) {
+export function RoutedWorkflows({
+  executions = false,
+  states = false,
+  audit = false,
+}: {
+  executions?: boolean;
+  states?: boolean;
+  audit?: boolean;
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const session = useSession();
@@ -194,6 +230,8 @@ export function RoutedWorkflows({ executions = false, states = false }: { execut
   const canOpenStates = states && session.hasPermission(STATES_VIEW_PERMISSION);
   // The panel remembers where it was opened from, so the standalone screen can go back there.
   const openExecution = executions ? (id: string) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined;
+  const canOpenAudit = audit && session.hasPermission(AUDIT_VIEW_PERMISSION);
+  const location = workflowsLocation(pathname);
   // `/workflows/:id/tests` is the module's own screen, not the workflows' one: `workflows` does not import `test-cases`.
   const [, , testsId, segment] = pathname.split('/');
   if (executions && openExecution && testsId && segment === TESTS_SEGMENT) {
@@ -201,19 +239,26 @@ export function RoutedWorkflows({ executions = false, states = false }: { execut
     const open = (id: string) => {
       if (canViewExecutions) openExecution(id);
     };
-    return <TestCases key={testsId} workflowId={safeDecode(testsId)} onOpenExecution={open} />;
+    const workflowId = safeDecode(testsId);
+    return <TestCases key={testsId} workflowId={workflowId} onOpenExecution={open} renderTrace={renderTestTraceFor(workflowId, { kind: 'draft' })} />;
   }
   return (
     <Workflows
-      location={workflowsLocation(pathname)}
+      location={location}
       onLocationChange={(next) => void navigate(workflowsPath(next))}
       onOpenExecution={openExecution}
+      renderTestTrace={location.view === 'version' ? renderTestTraceFor(location.id, { kind: 'version', number: location.number }) : undefined}
+      renderVersionUnitRun={renderVersionUnitRun}
+      onOpenAudit={canOpenAudit ? (id) => void navigate(`/${AUDIT_PATH}/${CONFIGURATION_SEGMENT}?entity=workflow&entity_id=${encodeURIComponent(id)}`) : undefined}
       renderEditor={(props) => (
         <div className="fc-module-fill">
           <Editor
             {...props}
             onOpenExecution={openExecution}
             onOpenState={canOpenStates ? (id) => void navigate(statePath(id), { state: openedFrom(pathname) }) : undefined}
+            onOpenTests={executions ? () => void navigate(`/${WORKFLOWS_PATH}/${encodeURIComponent(props.workflowId)}/${TESTS_SEGMENT}`) : undefined}
+            onOpenVersion={(number) => void navigate(versionPath(props.workflowId, number))}
+            renderTestTrace={renderTestTraceFor(props.workflowId, { kind: 'draft' })}
           />
         </div>
       )}
@@ -344,15 +389,26 @@ function executionId(pathname: string): string | null {
  * and a new batch open the panel; the panel goes back to the list. In the standalone `<Workflows>` (`standalone`) there is no
  * tenant list nor schedules: the panel goes back to where it was opened from (the Overview, the workflow executions or the
  * editor) or, without that, to the workflow list. With `states` (only in the module, which has the route), the panel opens the
- * screen of the state an execution applied ("Abrir estado", `/states/:id`).
+ * screen of the state an execution applied ("Abrir estado", `/states/:id`). With `catalog` (only in the module, which has the route)
+ * and `connections.view`, an execution aborted by a change in the catalog offers "Abrir catálogo" (`/catalog`).
  */
-export function RoutedExecutions({ standalone = false, states = false }: { standalone?: boolean; states?: boolean }) {
+export function RoutedExecutions({
+  standalone = false,
+  states = false,
+  catalog = false,
+}: {
+  standalone?: boolean;
+  states?: boolean;
+  catalog?: boolean;
+}) {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const id = executionId(pathname);
   // The filters of the list stay here, not in the list: the list leaves the screen with the Agendamentos tab (and with the panel).
   const [choices, setChoices] = useState<ExecutionListChoices>(NO_EXECUTION_LIST_CHOICES);
-  const canViewTraces = useSession().hasPermission(TRACES_VIEW_PERMISSION);
+  const session = useSession();
+  const canViewTraces = session.hasPermission(TRACES_VIEW_PERMISSION);
+  const canOpenCatalog = catalog && session.hasPermission(CATALOG_PERMISSION);
   // **Salvar como teste** in the trace drawer: reading the stored trace takes `traces.view`; `<SaveAsTest>` itself asks for `test_cases.edit`.
   const renderRecordAction: RenderRecordAction | undefined = canViewTraces
     ? ({ workflowId, executionId: recordExecutionId, resultKey }) => (
@@ -389,6 +445,7 @@ export function RoutedExecutions({ standalone = false, states = false }: { stand
         renderRecordAction={renderRecordAction}
         onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
         onOpenState={states ? (stateId) => void navigate(statePath(stateId), { state: openedFrom(pathname) }) : undefined}
+        onOpenCatalog={canOpenCatalog ? () => void navigate(catalogPath({ tab: 'connections', id: null })) : undefined}
       />
     </div>
   );
@@ -437,12 +494,59 @@ export function RoutedStates({ links = true }: { links?: boolean }) {
 /** The Home inside the module: the recent workflows open their Overview and "Ver todos" opens the list. */
 function RoutedHome() {
   const navigate = useNavigate();
+  const canOpenVersions = useSession().hasPermission(WORKFLOWS_VIEW_PERMISSION);
   return (
     <Home
       onOpenWorkflow={(id) => void navigate(workflowsPath({ view: 'overview', id }))}
       onOpenWorkflows={() => void navigate(workflowsPath({ view: 'list' }))}
+      // "Revisar versão" and "Publicar versão" of "Precisa de você" open the screen of the version (a Workflows route).
+      onOpenVersion={canOpenVersions ? (workflowId, number) => void navigate(versionPath(workflowId, number)) : undefined}
     />
   );
+}
+
+/**
+ * The Auditoria inside the module: the tabs Acessos (`/audit`) and Configuração (`/audit/configuration`) are the route, and the
+ * configuration list can come narrowed to a workflow (`?entity=workflow&entity_id=…`, the link of the list of versions).
+ */
+function RoutedAudit() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const tab: AuditTab = pathname.split('/')[2] === CONFIGURATION_SEGMENT ? 'configuration' : 'access';
+  const params = new URLSearchParams(search);
+  const workflowFilter = params.get('entity') === 'workflow' ? params.get('entity_id') : null;
+  const entityFilter: EntityFilter | null = tab === 'configuration' && workflowFilter ? { entity: 'workflow', id: workflowFilter } : null;
+  return (
+    <Audit
+      tab={tab}
+      onTabChange={(next) => void navigate(next === 'configuration' ? `/${AUDIT_PATH}/${CONFIGURATION_SEGMENT}` : `/${AUDIT_PATH}`)}
+      entityFilter={entityFilter}
+      onEntityFilterClear={() => void navigate(`/${AUDIT_PATH}/${CONFIGURATION_SEGMENT}`)}
+    />
+  );
+}
+
+/**
+ * The Revisões inside the module: the list of versions waiting for a decision at `/reviews`. A row opens the screen of the version
+ * (`/workflows/:id/versions/:number`, in Workflows), where it is approved, returned or published.
+ */
+function RoutedReviews() {
+  const navigate = useNavigate();
+  return <Reviews onOpenVersion={(workflowId, number) => void navigate(versionPath(workflowId, number))} />;
+}
+
+/**
+ * The standalone `<Reviews>`: the list and, once a version opens, its screen, in the same in-memory router. Going back from the
+ * version returns to the list: the other workflow screens are not part of this one.
+ */
+export function ReviewsWithVersion() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const location = workflowsLocation(pathname);
+  if (location.view === 'version') {
+    return <Workflows location={location} onLocationChange={() => void navigate('/')} renderEditor={() => null} renderTestTrace={renderTestTraceFor(location.id, { kind: 'version', number: location.number })} renderVersionUnitRun={renderVersionUnitRun} />;
+  }
+  return <Reviews onOpenVersion={(workflowId, number) => void navigate(versionPath(workflowId, number))} />;
 }
 
 /** An Admin area: route with its permission, inside the Administração section (internal tab of `<Admin>`). */
@@ -458,9 +562,9 @@ function adminArea(id: AdminTab, label: string): ScreenDefinition & { id: FluxoS
 }
 
 /**
- * The module screens, in menu order (design.md §15): Início, Catálogo, Workflows, Execuções, Estados and Auditoria; then the Administração
+ * The module screens, in menu order (design.md §15): Início, Catálogo, Workflows, Execuções, Estados, Revisões and Auditoria; then the Administração
  * section, with Usuários, Papéis, Integração and Segurança, each with its area's permission. The sidebar items and the
- * embedded mode tabs are the same: Início, Catálogo, Workflows, Execuções, Estados, Auditoria and Administração.
+ * embedded mode tabs are the same: Início, Catálogo, Workflows, Execuções, Estados, Revisões, Auditoria and Administração.
  */
 export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
   { id: 'home', label: 'Início', path: 'home', icon: <HomeIcon />, content: <RoutedHome /> },
@@ -481,7 +585,7 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     permission: WORKFLOWS_VIEW_PERMISSION,
     nested: true,
     fullScreenPath: WORKFLOW_EDITOR_PATH,
-    content: <RoutedWorkflows executions states />,
+    content: <RoutedWorkflows executions states audit />,
   },
   {
     id: 'executions',
@@ -490,7 +594,7 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     icon: <ExecutionsIcon />,
     permission: EXECUTIONS_VIEW_PERMISSION,
     nested: true,
-    content: <RoutedExecutions states />,
+    content: <RoutedExecutions states catalog />,
   },
   {
     id: 'states',
@@ -502,12 +606,21 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     content: <RoutedStates />,
   },
   {
+    id: 'reviews',
+    label: 'Revisões',
+    path: REVIEWS_PATH.slice(1),
+    icon: <ReviewsIcon />,
+    permission: WORKFLOWS_VIEW_PERMISSION,
+    content: <RoutedReviews />,
+  },
+  {
     id: 'audit',
     label: 'Auditoria',
-    path: 'audit',
+    path: AUDIT_PATH,
     icon: <AuditIcon />,
-    permission: 'audit.view',
-    content: <Audit />,
+    permission: AUDIT_VIEW_PERMISSION,
+    nested: true,
+    content: <RoutedAudit />,
   },
   adminArea('users', 'Usuários'),
   adminArea('roles', 'Papéis'),

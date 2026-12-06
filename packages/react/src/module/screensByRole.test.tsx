@@ -61,7 +61,7 @@ describe('telas por papel no casca', () => {
     renderScreen({ navigation: 'memory' });
 
     await initiallyOpen();
-    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Auditoria', 'Administração']);
+    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões', 'Auditoria', 'Administração']);
     for (const area of ['Usuários', 'Papéis', 'Integração', 'Segurança']) {
       expect(within(mainNavigation()).queryByRole('link', { name: area })).not.toBeInTheDocument();
     }
@@ -74,7 +74,7 @@ describe('telas por papel no casca', () => {
     renderScreen({ navigation: 'url' });
 
     await initiallyOpen();
-    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções']);
+    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões']);
     expect(adminItem()).not.toBeInTheDocument();
     expect(screen.queryByText('Administração')).not.toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/home'));
@@ -87,7 +87,7 @@ describe('telas por papel no casca', () => {
     const { user } = renderScreen({ navigation: 'memory' });
 
     await initiallyOpen();
-    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Auditoria']);
+    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões', 'Auditoria']);
     expect(adminItem()).not.toBeInTheDocument();
 
     await user.click(within(mainNavigation()).getByRole('link', { name: 'Auditoria' }));
@@ -265,7 +265,7 @@ describe('abas do modo incorporado', () => {
     const { user } = renderScreen({ token: 'token' });
 
     await initiallyOpen();
-    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Auditoria', 'Administração']);
+    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões', 'Auditoria', 'Administração']);
 
     await user.click(within(tabs()).getByRole('tab', { name: 'Administração' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' })).toBeInTheDocument();
@@ -304,7 +304,7 @@ describe('abas do modo incorporado', () => {
     renderScreen({ token: 'token' });
 
     await initiallyOpen();
-    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções']);
+    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões']);
     expect(screen.queryByText('Administração')).not.toBeInTheDocument();
   });
 
@@ -313,7 +313,7 @@ describe('abas do modo incorporado', () => {
     renderScreen({ token: 'token' });
 
     await initiallyOpen();
-    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Auditoria']);
+    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões', 'Auditoria']);
   });
 
   it('as abas internas da Administração seguem a permissão de cada área', async () => {

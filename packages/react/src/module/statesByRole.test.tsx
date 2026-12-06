@@ -190,7 +190,7 @@ describe('o item Estados', () => {
     render(<FluxoCalculo apiUrl={API} navigation="memory" />);
 
     await initiallyOpen();
-    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Workflows', 'Execuções', 'Estados']);
+    expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Workflows', 'Execuções', 'Estados', 'Revisões']);
   });
 
   it('sem states.view, o item não aparece, e a rota /states volta para a primeira tela', async () => {
@@ -209,7 +209,7 @@ describe('o item Estados', () => {
     render(<FluxoCalculo apiUrl={API} token="token-do-hospedeiro" />);
 
     await initiallyOpen();
-    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Workflows', 'Execuções', 'Estados']);
+    expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Workflows', 'Execuções', 'Estados', 'Revisões']);
   });
 
   it('screen="states" abre a lista dos estados', async () => {

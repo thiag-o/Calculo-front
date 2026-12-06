@@ -3,6 +3,8 @@
 // sample of the last preview or the key typed). The result is the trace of the saved draft for one record. It reads and
 // saves the draft only through useDraftEditor (ADR 0042).
 export { UnitRunPanel } from './UnitRunPanel';
+export { VersionUnitRun } from './VersionUnitRun';
+export type { VersionUnitRunProps } from './VersionUnitRun';
 export { UNIT_RUN_LABEL } from './messages';
 // The table of the items of a Multiple Source block (E8-23), also for the record trace of an execution (F148).
 export { RecordItemsTable, itemsCountText, itemsCutNote, EMPTY_ITEM_VALUE } from './RecordItemsTable';

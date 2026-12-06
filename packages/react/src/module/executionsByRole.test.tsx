@@ -214,12 +214,12 @@ describe('Execuções no casca, por papel', () => {
     expect(api.calls().filter((call) => call === `POST /v1/workflows/${WORKFLOW_ID}/executions`)).toHaveLength(1);
   });
 
-  it('a Visão geral leva à lista do workflow, e o menu do workflow tem Visão geral, Execuções e Testes', async () => {
+  it('a Visão geral leva à lista do workflow, e o menu do workflow tem Visão geral, Versões, Execuções, Testes e Descrição', async () => {
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}`);
     simulateApiWith(OPERATOR);
     const { user } = renderScreen();
     await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW);
-    await waitFor(() => expect(menuLinks()).toEqual(['Visão geral', 'Execuções', 'Testes']), SLOW);
+    await waitFor(() => expect(menuLinks()).toEqual(['Visão geral', 'Versões', 'Execuções', 'Testes', 'Descrição']), SLOW);
     expect(within(mainNavigation()).getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(within(mainNavigation()).getByRole('link', { name: 'Execuções' }));
@@ -313,7 +313,7 @@ describe('Execuções no casca, por papel', () => {
     simulateApiWith(OPERATOR);
     const { user } = renderScreen({ token: 'embed', navigation: 'memory' });
     const tabs = await screen.findByRole('tablist', { name: 'Telas do Fluxo de Cálculo' }, SLOW);
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Início', 'Workflows', 'Execuções']);
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Início', 'Workflows', 'Execuções', 'Revisões']);
 
     await user.click(within(tabs).getByRole('tab', { name: 'Execuções' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
@@ -327,7 +327,7 @@ describe('Execuções: executions.view e troca de cliente', () => {
     renderScreen();
 
     expect(await screen.findByRole('heading', { level: 1, name: WORKFLOW.name }, SLOW)).toBeInTheDocument();
-    await waitFor(() => expect(menuLinks()).toEqual(['Visão geral', 'Testes']), SLOW);
+    await waitFor(() => expect(menuLinks()).toEqual(['Visão geral', 'Versões', 'Testes', 'Descrição']), SLOW);
     expect(screen.queryByRole('button', { name: 'Ver execuções' })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Executar lote' }, SLOW)).toBeInTheDocument();
     expect(api.calls().filter((call) => call === 'GET /v1/executions')).toHaveLength(0);

@@ -5,15 +5,12 @@ import { ShellLayout } from './shell/ShellLayout';
 import { ModuleLoading, ModuleError, NoScreens } from './ModuleStates';
 import { EmbeddedLayout } from './embedded/EmbeddedLayout';
 import { FullScreen } from './FullScreen';
+import type { FluxoEvent } from './events';
 import { ModuleProvider } from './ModuleProvider';
 import { ModuleRouter, type FluxoNavigation } from './router/ModuleRouter';
 import { groupBySection, initialScreen, SCREENS, allowedScreens, type ScreenDefinition, type FluxoScreen } from './screens';
 
-/**
- * Events the module reports to the host app (design.md §3: execution finished, version published…), for information only.
- * Epic 1 emits none yet; each epic adds its own to this union.
- */
-export type FluxoEvent = never;
+export type { FluxoEvent };
 
 export interface FluxoCalculoProps {
   /** API address, without `/v1`. */
@@ -29,7 +26,7 @@ export interface FluxoCalculoProps {
   theme?: FluxoTheme;
   /** `url` (shell) or `memory`, which does not touch the host app URL. Default: `memory` with `token`, `url` without. */
   navigation?: FluxoNavigation;
-  /** Notifications to the host app (none yet in epic 1). */
+  /** Notices to the host app of what the module did, for information only (see `FluxoEvent`: `version_published`). */
   onEvent?: (event: FluxoEvent) => void;
   /**
    * Called when there is no session anymore: the API answered `401 no_session` (expired, revoked, token expired) or
@@ -57,11 +54,11 @@ export interface FluxoModuleProps extends Omit<FluxoCalculoProps, 'screen'> {
  * The module with the given screens: the internal provider (root, API, cache and session end) and, inside it, the
  * router and the mode layout (shell or embedded).
  */
-export function FluxoModule({ apiUrl, token, screen, theme, navigation, onSessionExpired, screens }: FluxoModuleProps) {
+export function FluxoModule({ apiUrl, token, screen, theme, navigation, onEvent, onSessionExpired, screens }: FluxoModuleProps) {
   const embedded = token !== undefined;
   const navigationMode: FluxoNavigation = navigation ?? (embedded ? 'memory' : 'url');
   return (
-    <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onSessionExpired={onSessionExpired}>
+    <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
       <ModuleContent embedded={embedded} navigation={navigationMode} screen={screen} screens={screens} />
     </ModuleProvider>
   );

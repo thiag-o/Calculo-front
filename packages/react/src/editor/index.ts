@@ -14,3 +14,6 @@ export type { UnsavedChangesNoticeProps } from './draft';
 // The trace of one record (the result of "Calcular"), for the trace drawer of the execution panel (E6-16, F102): the
 // module passes it to `ExecutionPanel` by `renderRecordTrace` (executions never imports the editor, ADR 0062).
 export { UnitRunResult, type UnitRunResultProps } from './unit-run/UnitRunResult';
+
+// "Calcular" on a version (E10-31, F181): the screen of the version gets it by `renderUnitRun` (workflows never imports the editor, ADR 0062).
+export { VersionUnitRun, type VersionUnitRunProps } from './unit-run/VersionUnitRun';

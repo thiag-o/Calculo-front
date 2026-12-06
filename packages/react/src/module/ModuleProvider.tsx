@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createQueryClient, ApiProvider } from '../api';
 import { FluxoRoot, type FluxoTheme } from '../design-system';
 import { clearSessionData } from '../session';
+import { watchModuleEvents, type FluxoEvent } from './events';
 import { EndSessionContext } from './sessionEnd';
 import { EndedSession } from './ModuleStates';
 import './module.css';
@@ -14,6 +15,8 @@ export interface ModuleProviderProps {
   token?: string;
   /** Default: `system`. */
   theme?: FluxoTheme;
+  /** Notices to the host app of what the module did (a version published…). */
+  onEvent?: (event: FluxoEvent) => void;
   /** Called once per token when there is no session anymore (`401 no_session` or "Sair"). */
   onSessionExpired?: () => void;
   children: ReactNode;
@@ -30,7 +33,7 @@ interface SessionEnd {
  * `<FluxoCalculo>` and by the standalone screens (`<Home>`, `<Admin>`, `<Audit>`). Internal to the package.
  * Without a session, shows the session-ended notice in place of the content and clears the cache (ADR 0008, 0015 and 0019).
  */
-export function ModuleProvider({ apiUrl, token, theme, onSessionExpired, children }: ModuleProviderProps) {
+export function ModuleProvider({ apiUrl, token, theme, onEvent, onSessionExpired, children }: ModuleProviderProps) {
   const [queryClient] = useState(createQueryClient);
 
   const [sessionEnd, setSessionEnd] = useState<SessionEnd | null>(null);
@@ -39,11 +42,16 @@ export function ModuleProvider({ apiUrl, token, theme, onSessionExpired, childre
   // Latest values, without recreating `end` (and the client subscription) on every render.
   const currentToken = useRef(token);
   const notifyHostApp = useRef(onSessionExpired);
+  const notifyEvent = useRef(onEvent);
   const lastSessionEnd = useRef<SessionEnd | null>(null);
   useLayoutEffect(() => {
     currentToken.current = token;
     notifyHostApp.current = onSessionExpired;
-  }, [token, onSessionExpired]);
+    notifyEvent.current = onEvent;
+  }, [token, onSessionExpired, onEvent]);
+
+  // What the module did that the host app wants to know (E10-35): read from the cache, so the screens need no callback for it.
+  useEffect(() => watchModuleEvents(queryClient, (event) => notifyEvent.current?.(event)), [queryClient]);
 
   const end = useCallback(() => {
     const current = currentToken.current;
