@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { Button, type ButtonSize, type ButtonVariant } from '../../design-system';
 import { useSession } from '../../session';
 import type { Execution } from '../api';
+import { NO_PUBLISHED_REASON } from './messages';
+import { useWorkflowForTrigger } from './queries';
 import { TriggerExecutionDialog } from './TriggerExecutionDialog';
 
 /** Permission to trigger batch executions. */
@@ -11,7 +13,10 @@ export interface TriggerExecutionProps {
   workflowId: string;
   /** Called with the new execution, after the dialog closes: the caller opens the execution panel (E6-19). */
   onTriggered: (execution: Execution) => void;
-  /** Opens the Problemas tab of the editor (see `TriggerExecutionDialogProps`). */
+  /**
+   * No longer used: the batch runs the published version, which never has problems (E10-12), so the dialog has no "Ver
+   * problemas". Kept so the callers that still pass it keep compiling.
+   */
   onOpenProblems?: () => void;
   /** Opens the panel of an execution of the same scope listed in the note of a scope already delivered (E7-22). */
   onOpenExecution?: (id: string) => void;
@@ -22,14 +27,14 @@ export interface TriggerExecutionProps {
 }
 
 /**
- * The "Executar lote" button and its dialog (E6-19), for the editor header, the workflow Overview and the workflow
- * execution list. Without `executions.trigger`, nothing is shown. Needs `ApiProvider`, `QueryClientProvider` and
+ * The "Executar lote" button and its dialog (E6-19, E10-32), for the editor header, the workflow Overview and the workflow
+ * execution list. It runs the published version: without one, the button is disabled with "Publique uma versão para
+ * executar o lote.". Without `executions.trigger`, nothing is shown. Needs `ApiProvider`, `QueryClientProvider` and
  * `FluxoRoot`.
  */
 export function TriggerExecution({
   workflowId,
   onTriggered,
-  onOpenProblems,
   onOpenExecution,
   variant = 'secondary',
   size = 'default',
@@ -37,12 +42,22 @@ export function TriggerExecution({
   const session = useSession();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const allowed = session.hasPermission(TRIGGER_PERMISSION);
+  // Only a workflow read without a published version disables the button; while it loads (or fails to) the dialog tells.
+  const workflow = useWorkflowForTrigger(workflowId, { enabled: allowed });
+  const noVersion = workflow.data !== undefined && workflow.data.published_version === null;
 
-  if (!session.hasPermission(TRIGGER_PERMISSION)) return null;
+  if (!allowed) return null;
 
   return (
     <>
-      <Button ref={button} variant={variant} size={size} onClick={() => setOpen(true)}>
+      <Button
+        ref={button}
+        variant={variant}
+        size={size}
+        disabledReason={noVersion ? NO_PUBLISHED_REASON : undefined}
+        onClick={() => setOpen(true)}
+      >
         Executar lote
       </Button>
       {open ? (
@@ -50,7 +65,6 @@ export function TriggerExecution({
           workflowId={workflowId}
           focusOnClose={button}
           onClose={() => setOpen(false)}
-          onOpenProblems={onOpenProblems}
           onOpenExecution={onOpenExecution}
           onTriggered={(execution) => {
             setOpen(false);

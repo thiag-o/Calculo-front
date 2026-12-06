@@ -47,7 +47,7 @@ test('um agendamento diário com o período fixo de fevereiro dispara sozinho e 
   const row = scheduleRow(page, schedule);
   await expect(row).toContainText(`Todo dia às ${time}`);
   await expect(row).toContainText(`periodo: ${periodText(DATA_MONTH)}`);
-  await expect(row).toContainText(/Revisão \d+/);
+  await expect(row).toContainText(/Roda a versão publicada/);
   await expect(row.getByRole('switch', { name: `${schedule} ativo` })).toHaveAttribute('aria-checked', 'true');
 
   await waitForTrigger(page, epic7, schedule, 'Disparou');

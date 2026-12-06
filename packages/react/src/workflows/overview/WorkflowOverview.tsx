@@ -2,12 +2,24 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, EmptyState, Loading, Menu, Notice, Skeleton, Text } from '../../design-system';
 import { NextScheduledRun, TriggerExecution } from '../../executions';
 import { useSession } from '../../session';
+import { useTestRun } from '../../test-cases';
 import { EDIT_PERMISSION, relativeTime } from '../list';
 import { useWorkflow, type Workflow } from '../queries';
+import { VERSIONS_SUBMIT, versionLabel } from '../versions';
 import { DeleteWorkflowDialog } from './DeleteWorkflowDialog';
 import { RenameWorkflowDialog } from './RenameWorkflowDialog';
 import { BackIcon, ExecutionIcon, MoreActionsIcon, VersionIcon } from './icons';
-import { isNoPermission, isNotFound, loadErrorMessage } from './messages';
+import {
+  NO_PUBLISHED_DESCRIPTION,
+  NO_PUBLISHED_TITLE,
+  isNoPermission,
+  isNotFound,
+  loadErrorMessage,
+  openVersionText,
+  submitBlockReason,
+  draftIssues,
+  testCountText,
+} from './messages';
 import './overview.css';
 
 export interface WorkflowOverviewProps {
@@ -29,15 +41,21 @@ export interface WorkflowOverviewProps {
   onOpenExecution?: (id: string) => void;
   /** Opens the executions of this workflow (`/workflows/:id/executions`). With it and `executions.view`, the section shows "Ver execuções". */
   onOpenExecutions?: () => void;
+  /**
+   * Opens the screen of a version (`/workflows/:id/versions/:number` in the module). With it, "v3 em revisão" in the draft
+   * row is a link; without it, plain text.
+   */
+  onOpenVersion?: (number: number) => void;
 }
 
 /** The permission to read the executions: the list of the workflow, the panel and the way to them (one place for the module). */
 export const EXECUTIONS_VIEW_PERMISSION = 'executions.view';
 
 /**
- * Workflow Overview (estilos.md §16): name and objective with "Abrir editor" and "Executar lote"; "Versão em produção"
- * empty (versions come in a later epic); the draft in one row; "Execuções" with the way to the list of the workflow's
- * runs. With `workflows.edit`, the "…" menu renames and removes. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`
+ * Workflow Overview (estilos.md §16, E10-32): name and objective with "Abrir editor" and "Executar lote" (which runs the
+ * published version); "Versão em produção" (the version, who published it and when, the message, the tests and the next
+ * run; without one, "Nenhuma versão publicada" with "Abrir editor"); the draft in one row, with the reason the submission
+ * is blocked and the open version ("v3 em revisão"); "Execuções" with the way to the list of the workflow's runs. With `workflows.edit`, the "…" menu renames and removes. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`
  * (menu and dialog portals).
  */
 export function WorkflowOverview({
@@ -47,6 +65,7 @@ export function WorkflowOverview({
   onDeleted,
   onOpenExecution,
   onOpenExecutions,
+  onOpenVersion,
 }: WorkflowOverviewProps) {
   // Kept by id: another workflow on the same screen starts fresh.
   const [deletedId, setDeletedId] = useState<string | null>(null);
@@ -73,6 +92,7 @@ export function WorkflowOverview({
       onOpenEditor={onOpenEditor}
       onOpenExecution={onOpenExecution}
       onOpenExecutions={onOpenExecutions}
+      onOpenVersion={onOpenVersion}
       onDeleted={() => {
         setDeletedId(workflowId);
         onDeleted?.();
@@ -88,6 +108,7 @@ function OverviewContent({
   onOpenEditor,
   onOpenExecution,
   onOpenExecutions,
+  onOpenVersion,
   onDeleted,
 }: {
   workflowId: string;
@@ -96,6 +117,7 @@ function OverviewContent({
   onOpenEditor: (id: string) => void;
   onOpenExecution?: (id: string) => void;
   onOpenExecutions?: () => void;
+  onOpenVersion?: (number: number) => void;
   onDeleted: () => void;
 }) {
   const session = useSession();
@@ -153,9 +175,11 @@ function OverviewContent({
       back={back}
       canEdit={session.hasPermission(EDIT_PERMISSION)}
       canViewExecutions={session.hasPermission(EXECUTIONS_VIEW_PERMISSION)}
+      canSubmit={session.hasPermission(VERSIONS_SUBMIT)}
       onOpenEditor={onOpenEditor}
       onOpenExecution={onOpenExecution}
       onOpenExecutions={onOpenExecutions}
+      onOpenVersion={onOpenVersion}
       onDeleted={onDeleted}
     />
   );
@@ -168,18 +192,22 @@ function LoadedOverview({
   back,
   canEdit,
   canViewExecutions,
+  canSubmit,
   onOpenEditor,
   onOpenExecution,
   onOpenExecutions,
+  onOpenVersion,
   onDeleted,
 }: {
   workflow: Workflow;
   back: ReactNode;
   canEdit: boolean;
   canViewExecutions: boolean;
+  canSubmit: boolean;
   onOpenEditor: (id: string) => void;
   onOpenExecution?: (id: string) => void;
   onOpenExecutions?: () => void;
+  onOpenVersion?: (number: number) => void;
   onDeleted: () => void;
 }) {
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -231,17 +259,11 @@ function LoadedOverview({
       ) : null}
 
       <Section title="Versão em produção">
-        <Card>
-          <EmptyState
-            icon={<VersionIcon />}
-            title="Nenhuma versão publicada"
-            description="Quando uma versão do rascunho for aprovada, ela aparece aqui."
-          />
-        </Card>
+        <ProductionVersion workflow={workflow} canViewExecutions={canViewExecutions} onOpenEditor={() => onOpenEditor(workflow.id)} />
       </Section>
 
       <Section title="Rascunho">
-        <DraftRow workflow={workflow} />
+        <DraftRow workflow={workflow} canSubmit={canSubmit} onOpenVersion={onOpenVersion} />
       </Section>
 
       <Section title="Execuções">
@@ -252,7 +274,6 @@ function LoadedOverview({
                 <Text as="p" variant="label-14" emphasis="secondary">
                   Os lotes deste workflow, do mais novo para o mais antigo, com o andamento de cada um.
                 </Text>
-                <NextScheduledRun workflowId={workflow.id} />
               </div>
               <Button size="small" onClick={onOpenExecutions}>
                 Ver execuções
@@ -290,16 +311,76 @@ function blocks(count: number): string {
   return count === 1 ? '1 bloco' : `${count.toLocaleString('pt-BR')} blocos`;
 }
 
-function problems(count: number): string {
-  return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
+
+/**
+ * "Versão em produção" (estilos.md §7.6, E10-32): "v2 · publicada por Bruno há 2 h", the message, the tests and the next run.
+ * Without a published version, the empty state with "Abrir editor".
+ */
+function ProductionVersion({
+  workflow,
+  canViewExecutions,
+  onOpenEditor,
+}: {
+  workflow: Workflow;
+  canViewExecutions: boolean;
+  onOpenEditor: () => void;
+}) {
+  const published = workflow.published_version;
+  if (!published) {
+    return (
+      <Card>
+        <EmptyState
+          icon={<VersionIcon />}
+          title={NO_PUBLISHED_TITLE}
+          description={NO_PUBLISHED_DESCRIPTION}
+          action={
+            <Button size="small" onClick={onOpenEditor}>
+              Abrir editor
+            </Button>
+          }
+        />
+      </Card>
+    );
+  }
+  return (
+    <Card className="fc-workflow-overview-version">
+      <dl className="fc-workflow-overview-pairs">
+        <div className="fc-workflow-overview-pair">
+          <dt>Versão</dt>
+          <dd>
+            <Text variant="mono-13" medium>
+              {versionLabel(published.number)}
+            </Text>
+            {` · publicada por ${published.published_by.name} ${relativeTime(published.published_at, new Date())}`}
+          </dd>
+        </div>
+        <div className="fc-workflow-overview-pair">
+          <dt>Mensagem</dt>
+          <dd>{published.message}</dd>
+        </div>
+        <div className="fc-workflow-overview-pair">
+          <dt>Testes</dt>
+          <dd>{testCountText(workflow.test_case_count)}</dd>
+        </div>
+      </dl>
+      {canViewExecutions ? <NextScheduledRun workflowId={workflow.id} /> : null}
+    </Card>
+  );
 }
 
 /**
  * The draft in one row (estilos.md §7.6, "Linha de rascunho"): the revision in mono and the block count, who changed
- * it and when below, and the red problem-count badge on the right (estilos.md §7.4), when there are problems.
+ * it and when below, the red badges with the problems and the failing tests (the tests only when the editor already ran them
+ * on this revision), the open version ("v3 em revisão", a link with `onOpenVersion`) and, below, why the submission is
+ * blocked (for whoever can submit).
  */
-function DraftRow({ workflow }: { workflow: Workflow }) {
-  const { draft } = workflow;
+function DraftRow({ workflow, canSubmit, onOpenVersion }: { workflow: Workflow; canSubmit: boolean; onOpenVersion?: (number: number) => void }) {
+  const { draft, open_version: openVersion } = workflow;
+  // Nothing is run here: the summary shows only if the tests of this revision already ran (the editor runs them) in this session.
+  const { run } = useTestRun(workflow.id, { kind: 'draft', revision: draft.revision });
+  const failing = run ? run.summary.failed + run.summary.invalid : 0;
+  const reason = canSubmit ? submitBlockReason(draft.problem_count, failing, openVersion) : null;
+  const open = openVersion ? openVersionText(openVersion) : null;
   return (
     <Card className="fc-workflow-overview-draft">
       <div className="fc-workflow-overview-draft-text">
@@ -312,8 +393,24 @@ function DraftRow({ workflow }: { workflow: Workflow }) {
         <Text variant="label-13" emphasis="secondary">
           {`editado por ${draft.updated_by.name} ${relativeTime(draft.updated_at, new Date())}`}
         </Text>
+        {reason ? (
+          <Text variant="label-13" emphasis="secondary">
+            {reason}
+          </Text>
+        ) : null}
       </div>
-      {draft.problem_count > 0 ? <Badge tone="red">{problems(draft.problem_count)}</Badge> : null}
+      <div className="fc-workflow-overview-draft-badges">
+        {open && openVersion ? (
+          onOpenVersion ? (
+            <button type="button" className="fc-workflow-overview-link" onClick={() => onOpenVersion(openVersion.number)}>
+              {open}
+            </button>
+          ) : (
+            <Text variant="label-14">{open}</Text>
+          )
+        ) : null}
+        {draft.problem_count > 0 || failing > 0 ? <Badge tone="red">{draftIssues(draft.problem_count, failing)}</Badge> : null}
+      </div>
     </Card>
   );
 }

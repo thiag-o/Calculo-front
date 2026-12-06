@@ -17,7 +17,15 @@ export function useWorkflowOptions(enabled: boolean) {
     queryKey: [...EXECUTIONS_KEY, 'workflow-options'] as const,
     queryFn: ({ signal }) =>
       dataOrError(client.GET('/v1/workflows', { params: { query: { limit: WORKFLOW_OPTIONS_LIMIT } }, signal })),
-    select: (data) => ({ items: data.items.map((workflow) => ({ id: workflow.id, name: workflow.name })), more: data.next_cursor !== null }),
+    select: (data) => ({
+      items: data.items.map((workflow) => ({
+        id: workflow.id,
+        name: workflow.name,
+        /** The number of the published version today, or `null` without one (E10-32). */
+        publishedVersion: workflow.published_version?.number ?? null,
+      })),
+      more: data.next_cursor !== null,
+    }),
     enabled,
   });
 }

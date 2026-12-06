@@ -68,6 +68,30 @@ describe('Workflows: lista', () => {
     expect(within(bonus).getByText('2 problemas')).toHaveClass('fc-badge-amber');
   });
 
+  it('o card da versão publicada mostra a mensagem e "v2 · Bruno · há 2 h"; sem publicada, não mostra a linha', async () => {
+    // "Now" is 2 h after the publication, on the same local day in any time zone.
+    vi.setSystemTime(new Date(2026, 10, 18, 14, 0));
+    const published = {
+      ...SCORING,
+      published_version: {
+        number: 2,
+        message: 'Ajusta multiplicador de PE para 1,25',
+        published_at: new Date(2026, 10, 18, 12, 0).toISOString(),
+        published_by: SCORING.updated_by,
+      },
+    };
+    api.respond('GET /v1/workflows', page([published, BONUS]));
+    renderScreen(<WorkflowList />);
+
+    await screen.findByText('2 workflows');
+    const scoring = cardOf('Pontuação de exemplo');
+    expect(within(scoring).getByText('Ajusta multiplicador de PE para 1,25')).toBeInTheDocument();
+    expect(within(scoring).getByText('v2')).toHaveClass('fc-workflows-card-version-number');
+    expect(scoring).toHaveTextContent('v2 · Bruno Lima · há 2 h');
+    const bonus = cardOf('Bônus de metas');
+    expect(within(bonus).queryByText(/^v\d/)).not.toBeInTheDocument();
+  });
+
   it('abre a Visão geral ao clicar no card, quando a tela recebe onOpenWorkflow', async () => {
     api.respond('GET /v1/workflows', page([SCORING, BONUS]));
     const onOpenWorkflow = vi.fn();

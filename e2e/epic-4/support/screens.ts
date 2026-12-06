@@ -63,7 +63,7 @@ export const editorOf = (page: Page, name: string) => page.getByRole('region', {
 
 /** "Abrir editor" on the Overview; waits for the editor with the draft loaded (the layers show "Entradas"). */
 export async function openEditor(page: Page, name: string): Promise<Locator> {
-  await page.getByRole('button', { name: 'Abrir editor', exact: true }).click();
+  await page.locator('.fc-workflow-overview-top').getByRole('button', { name: 'Abrir editor', exact: true }).click();
   const editor = editorOf(page, name);
   await expect(editor).toBeVisible();
   await expect(layers(page).getByRole('treeitem', { name: 'Entradas' })).toBeVisible();

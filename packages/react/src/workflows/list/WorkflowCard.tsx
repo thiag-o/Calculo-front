@@ -20,11 +20,12 @@ export interface WorkflowCardProps {
 }
 
 /**
- * Workflow card (estilos.md §7.6): outline icon, name, "Rascunho · N blocos", who changed it last and when, and the
- * amber badge with the draft problems, when there are any. The whole card opens the Overview (the name is the button).
+ * Workflow card (estilos.md §7.6): outline icon, name, "Rascunho · N blocos", the message of the published version with
+ * "v2 · Bruno · há 2 h" below it (when there is one), who changed the draft last and when, and the amber badge with the
+ * draft problems, when there are any. The whole card opens the Overview (the name is the button).
  */
 export function WorkflowCard({ workflow, onOpen, now }: WorkflowCardProps) {
-  const { draft } = workflow;
+  const { draft, published_version: published } = workflow;
   const nameClasses = textClasses({ variant: 'heading-14' });
   return (
     <Card as="li" className={onOpen ? 'fc-workflows-card fc-workflows-card-clickable' : 'fc-workflows-card'}>
@@ -47,6 +48,17 @@ export function WorkflowCard({ workflow, onOpen, now }: WorkflowCardProps) {
           </Text>
         </div>
       </div>
+      {published ? (
+        <div className="fc-workflows-card-version">
+          <Text variant="label-14" className="fc-workflows-card-message" title={published.message}>
+            {published.message}
+          </Text>
+          <Text variant="label-13" emphasis="secondary">
+            <span className="fc-workflows-card-version-number">v{published.number}</span>
+            {` · ${published.published_by.name} · ${relativeTime(published.published_at, now)}`}
+          </Text>
+        </div>
+      ) : null}
       <div className="fc-workflows-card-foot">
         <Text variant="label-12" emphasis="tertiary" className="fc-workflows-card-edited">
           editado por {workflow.updated_by.name} {relativeTime(workflow.updated_at, now)}

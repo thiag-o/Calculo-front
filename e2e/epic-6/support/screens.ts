@@ -50,7 +50,7 @@ export async function openTrigger(page: Page, from: Locator = page.getByRole('ma
   await from.getByRole('button', { name: 'Executar lote', exact: true }).first().click();
   const dialog = triggerDialog(page);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText(/^Executa o rascunho salvo/)).toBeVisible();
+  await expect(dialog.getByText('Versão 1', { exact: true })).toBeVisible();
   return dialog;
 }
 

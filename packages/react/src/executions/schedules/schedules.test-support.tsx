@@ -1,7 +1,7 @@
 // Support for the schedule tests (not a test and not shipped in the package): schedules as in the contract example
 // (`Schedule`, epic 7), on top of the execution test support (simulated API, providers and the saved draft).
 import type { Schemas } from '../../api';
-import { OPERATOR_PERMISSIONS, VIEWER_PERMISSIONS, WORKFLOW_ID, json } from '../api/executions.test-support';
+import { OPERATOR_PERMISSIONS, VIEWER_PERMISSIONS, WORKFLOW_ID, json, publishedWorkflow, savedDraft } from '../api/executions.test-support';
 
 export * from '../api/executions.test-support';
 
@@ -12,7 +12,9 @@ export const SCHEDULE_VIEWER_PERMISSIONS = VIEWER_PERMISSIONS;
 
 export const LIST = 'GET /v1/schedules';
 export const CREATE = `POST /v1/workflows/${WORKFLOW_ID}/schedules`;
-export const DRAFT = `GET /v1/workflows/${WORKFLOW_ID}/draft`;
+export const WORKFLOW = `GET /v1/workflows/${WORKFLOW_ID}`;
+/** The frozen definition of the published version 1: where the dialog reads the declared parameters. */
+export const DEFINITION = `GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`;
 export const update = (id: string) => `PUT /v1/schedules/${id}`;
 export const remove = (id: string) => `DELETE /v1/schedules/${id}`;
 
@@ -41,6 +43,22 @@ export function schedule(partial: Partial<Schedule> = {}): Schedule {
     updated_at: '2026-10-20T13:00:00Z',
     ...partial,
   };
+}
+
+/** The workflow with the version `number` published (v1 by default): "Roda a versão publicada (hoje v1)". */
+export function workflowPublishedAt(number: number): Response {
+  const base = publishedWorkflow();
+  return json({ ...base, published_version: { ...base.published_version!, number } });
+}
+
+/** The workflow with no published version. */
+export function workflowWithoutPublished(): Response {
+  return json({ ...publishedWorkflow(), published_version: null });
+}
+
+/** The frozen definition of a version (contract `WorkflowVersionDefinition`) with the declared parameters. */
+export function versionDefinition(parameters: Parameters<typeof savedDraft>[1] = []): Response {
+  return json({ draft_revision: 5, definition: savedDraft(5, parameters).definition });
 }
 
 /** A page of the schedule list. */

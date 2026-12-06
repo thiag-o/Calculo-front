@@ -28,7 +28,7 @@ test('o Admin cria um workflow por Novo workflow, cai na Visão geral e abre o e
   await expect(page.getByText('Bônus por meta atingida.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Rascunho' })).toContainText('0 blocos');
 
-  await page.getByRole('button', { name: 'Abrir editor', exact: true }).click();
+  await page.locator('.fc-workflow-overview-top').getByRole('button', { name: 'Abrir editor', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/workflows/${workflow.id}/editor$`));
   const editor = editorOf(page, name);
   await expect(editor.getByRole('navigation', { name: 'Você está em' })).toContainText(name);

@@ -127,7 +127,8 @@
   opacity: 0.6;
 }
 
-.fc-schedules-switch:disabled {
+.fc-schedules-switch:disabled,
+.fc-schedules-switch[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -177,21 +178,8 @@
   gap: var(--fc-space-12);
 }
 
-.fc-schedules-revision {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fc-space-8);
-}
-
-.fc-schedules-revision p {
+.fc-schedules-runs {
   margin: 0;
-}
-
-.fc-schedules-revision-moved {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--fc-space-8) var(--fc-space-12);
 }
 
 .fc-schedules-recurrence,

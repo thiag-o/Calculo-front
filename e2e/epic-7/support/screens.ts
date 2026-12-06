@@ -215,7 +215,7 @@ export interface NewSchedule {
 export async function createSchedule(page: Page, epic7: Epic7, schedule: NewSchedule): Promise<Schemas['Schedule']> {
   await page.getByRole('button', { name: 'Novo agendamento', exact: true }).first().click();
   const dialog = scheduleDialog(page);
-  await expect(dialog.getByText(/^Roda a revisão \d+ do rascunho salvo\.$/)).toBeVisible();
+  await expect(dialog.getByText('Roda a versão publicada (hoje v1)', { exact: true })).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Nome', exact: true }).fill(schedule.name);
   await expect(dialog.getByRole('radiogroup', { name: 'Recorrência' }).getByRole('radio', { name: 'Diária' })).toBeChecked();
   await dialog.getByRole('textbox', { name: 'Horário', exact: true }).fill(schedule.time);

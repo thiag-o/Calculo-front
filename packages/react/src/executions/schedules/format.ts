@@ -69,24 +69,8 @@ export function scheduleParametersSummary(parameters: Schedule['parameters']): s
     .join(' · ');
 }
 
-function revision(value: number): string {
-  return value.toLocaleString('pt-BR');
-}
-
-/** "Roda a revisão 42 do rascunho salvo." (E7-24). */
-export function runsRevisionNote(value: number): string {
-  return `Roda a revisão ${revision(value)} do rascunho salvo.`;
-}
-
-/** "O rascunho está na revisão 57." (E7-24), when the draft moved after the schedule froze it. */
-export function draftMovedNote(value: number): string {
-  return `O rascunho está na revisão ${revision(value)}.`;
-}
-
-/** The second line of a schedule in the list: the frozen revision and, when the draft moved, where it is now. */
-export function revisionLine(schedule: Pick<Schedule, 'draft_revision' | 'current_draft_revision'>): string {
-  const base = `Revisão ${revision(schedule.draft_revision)}`;
-  return schedule.current_draft_revision !== schedule.draft_revision
-    ? `${base} · rascunho na ${revision(schedule.current_draft_revision)}`
-    : base;
+/** "Roda a versão publicada (hoje v2)" (E10-32): what a schedule runs, with the version that is published today when it is known. */
+export function runsPublishedNote(today: number | null | undefined): string {
+  if (today === undefined) return 'Roda a versão publicada';
+  return today === null ? 'Roda a versão publicada (nenhuma hoje)' : `Roda a versão publicada (hoje v${today.toLocaleString('pt-BR')})`;
 }

@@ -144,6 +144,7 @@ function simulateApiWith(permissions: string[]) {
     'GET /v1/workflows': json({ items: [WORKFLOW], next_cursor: null }),
     [`GET /v1/workflows/${WORKFLOW_ID}`]: json(WORKFLOW),
     [`GET /v1/workflows/${WORKFLOW_ID}/draft`]: json(DRAFT),
+    [`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`]: json({ draft_revision: 3, definition: DRAFT.definition }),
     [`POST /v1/workflows/${WORKFLOW_ID}/executions`]: json(CREATED, 201),
     'GET /v1/executions': json({ items: [RUNNING], next_cursor: null }),
     [`GET /v1/executions/${RUNNING.id}`]: json(RUNNING),

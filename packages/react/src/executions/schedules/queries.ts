@@ -1,7 +1,9 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { EXECUTIONS_KEY } from '../api';
+import { useWorkflowOptions } from '../list/queries';
+import { useWorkflowForTrigger } from '../trigger/queries';
 
 /** A schedule (generated from the contract). */
 export type Schedule = Schemas['Schedule'];
@@ -17,17 +19,13 @@ export const SCHEDULES_VIEW_PERMISSION = 'executions.view';
 
 /**
  * Cache keys, under `['executions', 'schedules', …]` (ADR 0063): the list of the tenant or of one workflow, from the first
- * page, and the saved draft the schedule dialog reads (its own key, read again at every opening).
+ * page.
  */
 export const SCHEDULES_KEY = [...EXECUTIONS_KEY, 'schedules'] as const;
 export const SCHEDULE_LISTS_KEY = [...SCHEDULES_KEY, 'list'] as const;
 
 export function scheduleListKey(workflowId?: string) {
   return [...SCHEDULE_LISTS_KEY, workflowId ? { workflowId } : {}] as const;
-}
-
-export function scheduleDraftKey(workflowId: string) {
-  return [...SCHEDULES_KEY, 'saved-draft', workflowId] as const;
 }
 
 /**
@@ -53,20 +51,17 @@ export function useScheduleList(workflowId?: string, options: { enabled?: boolea
 }
 
 /**
- * The saved draft (`GET /v1/workflows/{id}/draft`) the schedule dialog freezes: its revision, the declared parameters and
- * the problems. Read again at every opening (`gcTime: 0`), because a schedule runs what is saved, never what the editor
- * still holds.
+ * The number of the published version of a workflow today, for "Roda a versão publicada (hoje v2)" (E10-32): `null` when it
+ * has none, `undefined` while it is not known (loading, an error, no `workflows.view`, or a workflow beyond the first 200 of
+ * the tenant list). With `workflowId`, only that workflow is read; without it, the workflow list of the tenant.
  */
-export function useScheduleDraft(workflowId: string) {
-  const client = useApiClient();
-  return useQuery({
-    queryKey: scheduleDraftKey(workflowId),
-    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })),
-    gcTime: 0,
-    staleTime: 0,
-    // The dialog that reads it is open on the revision it showed: a refresh on focus would change it under the person's hands.
-    refetchOnWindowFocus: false,
-  });
+export function usePublishedVersionOf(workflowId: string | undefined, canViewWorkflows: boolean): (id: string) => number | null | undefined {
+  const one = useWorkflowForTrigger(workflowId ?? '', { enabled: workflowId !== undefined && canViewWorkflows });
+  const all = useWorkflowOptions(workflowId === undefined && canViewWorkflows);
+  return (id) => {
+    if (workflowId !== undefined) return id === workflowId && one.data ? (one.data.published_version?.number ?? null) : undefined;
+    return all.data?.items.find((item) => item.id === id)?.publishedVersion;
+  };
 }
 
 /** Puts the schedule the API returned in every loaded list that has it, in place. */
@@ -85,9 +80,9 @@ function replaceInLists(queryClient: QueryClient, schedule: Schedule) {
 }
 
 /**
- * Creates a schedule of the workflow (`POST /v1/workflows/{id}/schedules`); the lists are fetched again. Errors are
- * `ApiError`: `409 schedule_name_taken`, `too_many_schedules`, `draft_conflict` (with `current_revision`),
- * `draft_has_problems` (with `problems`), `no_batch_source`, `workflow_busy`; `422 missing_parameter`,
+ * Creates a schedule of the workflow (`POST /v1/workflows/{id}/schedules`); the lists are fetched again. It runs the
+ * published version, so the body has no `revision` (D161). Errors are `ApiError`: `409 schedule_name_taken`,
+ * `too_many_schedules`, `no_published_version`, `no_batch_source`, `workflow_busy`; `422 missing_parameter`,
  * `invalid_parameter` (by parameter in `fields`) and `invalid_data` (by field).
  */
 export function useCreateSchedule(workflowId: string) {
@@ -106,11 +101,11 @@ export function useCreateSchedule(workflowId: string) {
 }
 
 /** The errors of a change that say the schedule the screen holds is out of date. */
-const REFRESH_LISTS_CODES: ReadonlySet<string> = new Set(['not_found', 'draft_conflict', 'draft_has_problems', 'schedule_name_taken']);
+const REFRESH_LISTS_CODES: ReadonlySet<string> = new Set(['not_found', 'schedule_name_taken']);
 
 /**
- * Changes a schedule (`PUT /v1/schedules/{id}`), replacing every field: the dialog, the "Ativo" switch and "Usar a revisão
- * atual" all send the whole body. The schedule returned goes into the loaded lists in place, and they are fetched again.
+ * Changes a schedule (`PUT /v1/schedules/{id}`), replacing every field: the dialog and the "Ativo" switch both send the
+ * whole body. Changing or turning on needs a published version (`409 no_published_version`); turning off does not (D162). The schedule returned goes into the loaded lists in place, and they are fetched again.
  * Errors as in the creation, plus `404 not_found` (the schedule was removed: the lists are fetched again).
  */
 export function useUpdateSchedule() {

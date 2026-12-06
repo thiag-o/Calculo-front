@@ -2,7 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Loading, Notice, Skeleton, Status, Text } from '../../design-system';
 import { useSession } from '../../session';
 import { isRunning, statusPresentation, useExecution, useProceedExecution, type Execution, type ExecutionMode } from '../api';
-import { dateTime, executionDuration, shortDateTime, triggeredByText } from '../list/format';
+import { dateTime, executionDuration, executionVersionText, shortDateTime, triggeredByText } from '../list/format';
 import {
   ExecutionRecords,
   NO_RECORDS_FILTER,
@@ -65,6 +65,12 @@ export interface ExecutionPanelProps {
    * `states.view`. The module passes it, because executions never imports `states` (ADR 0081). Without it, the link does not show.
    */
   onOpenState?: (stateId: string) => void;
+  /**
+   * Opens the catalog (`/catalog` in the module): the "Abrir catálogo" of an execution aborted by `catalog_changed` (E10-32),
+   * which says a variable changed in the catalog since the version. Executions never imports `catalog`, so the button shows
+   * only when whoever mounts the panel passes this prop.
+   */
+  onOpenCatalog?: () => void;
 }
 
 /**
@@ -77,7 +83,14 @@ export interface ExecutionPanelProps {
  * "Cancelar execução" (with the permission of the mode, while it runs). Asks the API again every 2 s until a final state.
  * Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (portals).
  */
-export function ExecutionPanel({ executionId, renderRecordTrace, renderRecordAction, onOpenExecution, onOpenState }: ExecutionPanelProps) {
+export function ExecutionPanel({
+  executionId,
+  renderRecordTrace,
+  renderRecordAction,
+  onOpenExecution,
+  onOpenState,
+  onOpenCatalog,
+}: ExecutionPanelProps) {
   const titleId = useId();
   const session = useSession();
   const query = useExecution(executionId);
@@ -127,6 +140,7 @@ export function ExecutionPanel({ executionId, renderRecordTrace, renderRecordAct
   }
 
   const presentation = statusPresentation(execution);
+  const version = executionVersionText(execution);
   const canDecide = session.hasPermission(MODE_PERMISSIONS[execution.mode]);
   const awaitingDecision = execution.status === 'awaiting_decision';
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
@@ -153,9 +167,16 @@ export function ExecutionPanel({ executionId, renderRecordTrace, renderRecordAct
               <span className="fc-visually-hidden">Execução </span>
               {shortId(execution.id)}
             </Text>
-            <Text variant="label-13" emphasis="secondary">
-              {`Revisão ${countText(execution.draft_revision)} do rascunho`}
-            </Text>
+            {version ? (
+              <Text variant="mono-13" title={execution.workflow_version === null ? undefined : `Versão ${execution.workflow_version}`}>
+                {version}
+              </Text>
+            ) : null}
+            {execution.workflow_version === null ? (
+              <Text variant="label-13" emphasis="secondary">
+                {`Revisão ${countText(execution.draft_revision)} do rascunho`}
+              </Text>
+            ) : null}
           </div>
           {execution.overlap_of ? <Overlap overlap={execution.overlap_of} onOpenExecution={onOpenExecution} /> : null}
         </div>
@@ -210,7 +231,7 @@ export function ExecutionPanel({ executionId, renderRecordTrace, renderRecordAct
         </Notice>
       ) : null}
 
-      <StatusNotes execution={execution} onOpenExecution={onOpenExecution} />
+      <StatusNotes execution={execution} onOpenExecution={onOpenExecution} onOpenCatalog={onOpenCatalog} />
 
       {/* A simulation with a reference file: the comparison goes at the top (E7-26). */}
       {execution.mode === 'simulation' && execution.reference_file ? (
@@ -260,10 +281,28 @@ export function ExecutionPanel({ executionId, renderRecordTrace, renderRecordAct
 }
 
 /** The abort reason, the wait for the lock of the state, the cancel request and the wait for the source. */
-function StatusNotes({ execution, onOpenExecution }: { execution: Execution; onOpenExecution?: (id: string) => void }) {
+function StatusNotes({
+  execution,
+  onOpenExecution,
+  onOpenCatalog,
+}: {
+  execution: Execution;
+  onOpenExecution?: (id: string) => void;
+  onOpenCatalog?: () => void;
+}) {
   if (execution.status === 'aborted' && execution.abort_reason) {
     return (
-      <Notice type="error" title="Execução abortada">
+      <Notice
+        type="error"
+        title="Execução abortada"
+        actions={
+          execution.abort_reason.code === 'catalog_changed' && onOpenCatalog ? (
+            <Button size="small" onClick={onOpenCatalog}>
+              Abrir catálogo
+            </Button>
+          ) : undefined
+        }
+      >
         <span className="fc-execution-code">{execution.abort_reason.code}</span> {execution.abort_reason.message}{' '}
         {ABORT_GUIDANCE[execution.abort_reason.code]}
         {execution.abort_reason.code === 'duplicate_record_key' && execution.pre_validation ? (

@@ -1,4 +1,4 @@
-import { ApiError } from '../../api';
+import { ApiError, type Schemas } from '../../api';
 
 /** Fields of the rename form (name and objective). */
 export type WorkflowField = 'name' | 'objective';
@@ -74,4 +74,54 @@ export function deleteErrorMessage(error: unknown): string {
     default:
       return error.message || UNKNOWN_MESSAGE;
   }
+}
+
+/** The empty state of "Versão em produção" while nothing was published (E10-32). */
+export const NO_PUBLISHED_TITLE = 'Nenhuma versão publicada';
+export const NO_PUBLISHED_DESCRIPTION = 'Envie o rascunho para revisão e publique.';
+
+function problemCount(count: number): string {
+  return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
+}
+
+function testCount(count: number): string {
+  return count === 1 ? '1 teste' : `${count.toLocaleString('pt-BR')} testes`;
+}
+
+/** "5 testes", "1 teste" or "Nenhum teste": the tests the workflow has. */
+export function testCountText(count: number): string {
+  return count === 0 ? 'Nenhum teste' : testCount(count);
+}
+
+/** The badge of the draft row: "2 problemas", "1 teste falhando" or "1 problema · 1 teste falhando". */
+export function draftIssues(problems: number, failing: number): string {
+  const parts: string[] = [];
+  if (problems > 0) parts.push(problemCount(problems));
+  if (failing > 0) parts.push(`${failing.toLocaleString('pt-BR')} ${failing === 1 ? 'teste falhando' : 'testes falhando'}`);
+  return parts.join(' · ');
+}
+
+/** "v3 em revisão" or "v3 aprovada": the open version beside the draft. */
+export function openVersionText(version: NonNullable<Schemas['Workflow']['open_version']>): string {
+  return `v${version.number} ${version.status === 'approved' ? 'aprovada' : 'em revisão'}`;
+}
+
+/**
+ * Why the draft cannot be submitted (estilos.md §14), or `null` when it can: "Resolva 1 problema e 1 teste para enviar", "A
+ * versão 3 ainda está em revisão." (one open version at a time).
+ */
+export function submitBlockReason(
+  problems: number,
+  failingTests: number,
+  openVersion: Schemas['Workflow']['open_version'],
+): string | null {
+  if (openVersion) {
+    return openVersion.status === 'approved'
+      ? `A versão ${openVersion.number} foi aprovada e ainda não foi publicada.`
+      : `A versão ${openVersion.number} ainda está em revisão.`;
+  }
+  if (problems > 0 && failingTests > 0) return `Resolva ${problemCount(problems)} e ${testCount(failingTests)} para enviar`;
+  if (problems > 0) return `Resolva ${problemCount(problems)} para enviar`;
+  if (failingTests > 0) return `Resolva ${testCount(failingTests)} para enviar`;
+  return null;
 }

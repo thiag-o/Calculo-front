@@ -25,6 +25,11 @@ const WORKFLOWS = 'GET /v1/workflows';
 
 let api: SimulatedApi;
 
+/** The frozen definition of the published version (v1), without parameters. */
+function versionDefinition() {
+  return json({ draft_revision: 5, definition: savedDraft(5).definition });
+}
+
 function workflowsPage() {
   return json({
     items: [
@@ -123,18 +128,20 @@ describe('Execuções: lista', () => {
   it('mostra workflow, id curto, quem disparou, início, duração, registros e parâmetros', async () => {
     const done = completed({
       id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01',
+      workflow_version: 2,
       started_at: localIso(21, 15, 0, 5),
       finished_at: localIso(21, 15, 4, 17),
       totals: { read: 1192, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 0, filtered: 0 },
       parameters: { periodo: { start: '2026-10-01', end: '2026-10-31' }, categorias: ['A', 'B', 'C', 'D'], meta_minima: '1500.00', ativo: true },
     });
-    const queued = execution({ workflow_name: 'Bônus de metas', parameters: {} });
+    const queued = execution({ workflow_name: 'Bônus de metas', parameters: {}, workflow_version: 2 });
     api.respond(LIST, page([queued, done]));
     renderScreen(<ExecutionList />);
 
     await screen.findByText('2 execuções');
     const row = rowOf('Pontuação de exemplo');
     expect(within(row).getByText('6a7b8c9d')).toBeInTheDocument();
+    expect(within(row).getByText('v2')).toHaveClass('fc-mono-13');
     expect(within(row).getByText('Ana Souza')).toBeInTheDocument();
     expect(within(row).getByText('21/11/2026 às 15:00')).toBeInTheDocument();
     expect(within(row).getByText('4m 12s')).toBeInTheDocument();
@@ -147,6 +154,24 @@ describe('Execuções: lista', () => {
     const queuedRow = rowOf('Bônus de metas');
     expect(within(queuedRow).getAllByText('—')).toHaveLength(4);
     expect(rows()).toHaveLength(2);
+  });
+
+  it('a coluna Versão mostra "v2" no lote e "rascunho" na simulação do rascunho; na simulação de uma versão, o número', async () => {
+    api.respond(
+      LIST,
+      page([
+        completed({ workflow_name: 'Lote da versão', workflow_version: 2 }),
+        completed({ workflow_name: 'Simulação do rascunho', mode: 'simulation', workflow_version: null }),
+        completed({ workflow_name: 'Simulação da versão', mode: 'simulation', workflow_version: 1 }),
+      ]),
+    );
+    renderScreen(<ExecutionList />);
+
+    await screen.findByText('3 execuções');
+    expect(screen.getByRole('columnheader', { name: 'Versão' })).toBeInTheDocument();
+    expect(within(rowOf('Lote da versão')).getByText('v2')).toBeInTheDocument();
+    expect(within(rowOf('Simulação do rascunho')).getByText('rascunho')).toBeInTheDocument();
+    expect(within(rowOf('Simulação da versão')).getByText('v1')).toBeInTheDocument();
   });
 
   it('abre o painel da execução pelo nome do workflow', async () => {
@@ -427,18 +452,28 @@ describe('Execuções do workflow: Executar lote', () => {
     const created = execution({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c06' });
     api.respond(LIST, page([completed()]));
     api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json(publishedWorkflow()));
-    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(savedDraft(5)));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`, versionDefinition());
     api.respond(`POST /v1/workflows/${WORKFLOW_ID}/executions`, json(created, 202));
     const { user } = renderScreen(<ExecutionList workflowId={WORKFLOW_ID} onOpenExecution={onOpenExecution} />);
     await screen.findByText('Entregue');
 
     await user.click(screen.getByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await screen.findByText(/revisão 5/);
+    await within(dialog).findByText('Versão 1');
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
 
     await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith(created.id));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('sem versão publicada, o Executar lote fica desabilitado com o motivo', async () => {
+    api.respond(LIST, page([completed()]));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json({ ...publishedWorkflow(), published_version: null }));
+    renderScreen(<ExecutionList workflowId={WORKFLOW_ID} onOpenExecution={vi.fn()} />);
+    await screen.findByText('Entregue');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Executar lote' })).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getByRole('button', { name: 'Executar lote' })).toHaveAccessibleDescription('Publique uma versão para executar o lote.');
   });
 
   it('sem executions.trigger, o botão não aparece, nem no vazio', async () => {
@@ -646,7 +681,7 @@ describe('Execuções: nota de sobreposição do "Executar lote"', () => {
     };
     api.respond(LIST, page([]));
     api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json(publishedWorkflow()));
-    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(savedDraft(5)));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`, versionDefinition());
     api.respond(`POST /v1/workflows/${WORKFLOW_ID}/executions`, problem(409, 'scope_already_delivered', { overlapping: [overlap] }));
     const { user } = renderScreen(<ExecutionList workflowId={WORKFLOW_ID} onOpenExecution={onOpenExecution} />);
 
@@ -655,7 +690,7 @@ describe('Execuções: nota de sobreposição do "Executar lote"', () => {
     for (const index of [0, 1]) {
       await user.click(screen.getAllByRole('button', { name: 'Executar lote' })[index]!);
       const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-      await screen.findByText(/revisão 5/);
+      await within(dialog).findByText('Versão 1');
       await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
       await user.click(await within(dialog).findByRole('button', { name: /Abrir a execução de/ }));
       expect(onOpenExecution).toHaveBeenLastCalledWith(overlap.id);

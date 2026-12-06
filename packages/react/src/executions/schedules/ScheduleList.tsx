@@ -5,10 +5,18 @@ import { Button, EmptyState, Menu, Notice, Status, Table, Text, textClasses, typ
 import { isSameSessionData, useSession } from '../../session';
 import { useNarrowModule } from '../list/useNarrowModule';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog';
-import { OUTCOME_PRESENTATION, revisionLine, scheduleDateTime, scheduleParametersSummary } from './format';
+import { OUTCOME_PRESENTATION, runsPublishedNote, scheduleDateTime, scheduleParametersSummary } from './format';
 import { CalendarClockIcon, MoreActionsIcon } from './icons';
-import { changeErrorMessage, listErrorMessage, listSummary } from './messages';
-import { SCHEDULE_PERMISSION, scheduleBody, scheduleListKey, useScheduleList, useUpdateSchedule, type Schedule } from './queries';
+import { NO_PUBLISHED_REASON, changeErrorMessage, listErrorMessage, listSummary } from './messages';
+import {
+  SCHEDULE_PERMISSION,
+  scheduleBody,
+  scheduleListKey,
+  usePublishedVersionOf,
+  useScheduleList,
+  useUpdateSchedule,
+  type Schedule,
+} from './queries';
 import { recurrenceText } from './recurrence';
 import { ScheduleDialog } from './ScheduleDialog';
 import { Switch } from './Switch';
@@ -25,10 +33,13 @@ export interface ScheduleListProps {
   onOpenExecution?: (id: string) => void;
 }
 
+/** The permission to read the workflows: the version published today comes from them. */
+const WORKFLOWS_VIEW_PERMISSION = 'workflows.view';
+
 type OpenDialog = { kind: 'new' } | { kind: 'edit'; schedule: Schedule } | { kind: 'delete'; schedule: Schedule };
 
 /**
- * Agendamentos (E7-24): the schedules in name order, in a table (name and frozen revision, workflow in the tenant list,
+ * Agendamentos (E7-24, E10-32): the schedules in name order, in a table (name and "Roda a versão publicada (hoje v2)", workflow in the tenant list,
  * recurrence in words, parameters, next run, last trigger as dot + word with a link to the execution, and "Ativo"), with
  * "Carregar mais agendamentos" by cursor. With `executions.schedule`: the "Ativo" switch, **Novo agendamento** (only in the
  * list of a workflow) and the "…" menu with "Editar agendamento" and "Remover agendamento"; without it, all of them are
@@ -46,6 +57,8 @@ export function ScheduleList({ workflowId, onOpenExecution }: ScheduleListProps 
   const canSchedule = session.hasPermission(SCHEDULE_PERMISSION);
   const list = useScheduleList(workflowId);
   const schedules = list.data;
+  // The version published today, for "Roda a versão publicada (hoje v2)" and for turning a schedule on (E10-32).
+  const publishedToday = usePublishedVersionOf(workflowId, session.hasPermission(WORKFLOWS_VIEW_PERMISSION));
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [changeError, setChangeError] = useState<{ name: string; message: string } | null>(null);
   // Another workflow takes the place of this one while the list stays mounted: nothing of the previous one stays open or on screen.
@@ -79,7 +92,7 @@ export function ScheduleList({ workflowId, onOpenExecution }: ScheduleListProps 
             {schedule.name}
           </Text>
           <Text variant="label-13" emphasis="secondary">
-            {revisionLine(schedule)}
+            {runsPublishedNote(publishedToday(schedule.workflow_id))}
           </Text>
         </span>
       ),
@@ -148,6 +161,8 @@ export function ScheduleList({ workflowId, onOpenExecution }: ScheduleListProps 
         canSchedule ? (
           <ActiveSwitch
             schedule={schedule}
+            // Turning off needs no version (D162); turning on does: a schedule that cannot run would only fail.
+            turnOnBlocked={publishedToday(schedule.workflow_id) === null}
             onError={(error) => setChangeError({ name: schedule.name, message: changeErrorMessage(error) })}
             onChanged={() => setChangeError(null)}
           />
@@ -371,12 +386,14 @@ function LastRun({ schedule, onOpenExecution }: LastRunProps) {
 
 interface ActiveSwitchProps {
   schedule: Schedule;
+  /** The workflow has no published version: the switch cannot be turned on. */
+  turnOnBlocked: boolean;
   onError: (error: unknown) => void;
   onChanged: () => void;
 }
 
-/** "Ativo" of one row: turns the schedule on or off, keeping the rest (the frozen revision included). */
-function ActiveSwitch({ schedule, onError, onChanged }: ActiveSwitchProps) {
+/** "Ativo" of one row: turns the schedule on or off, keeping the rest. */
+function ActiveSwitch({ schedule, turnOnBlocked, onError, onChanged }: ActiveSwitchProps) {
   const queryClient = useQueryClient();
   const update = useUpdateSchedule();
   return (
@@ -384,6 +401,7 @@ function ActiveSwitch({ schedule, onError, onChanged }: ActiveSwitchProps) {
       label={`${schedule.name} ativo`}
       checked={schedule.enabled}
       busy={update.isPending}
+      disabledReason={!schedule.enabled && turnOnBlocked ? NO_PUBLISHED_REASON : undefined}
       onCheckedChange={(enabled) =>
         update.mutate(
           { id: schedule.id, body: scheduleBody(schedule, { enabled }) },

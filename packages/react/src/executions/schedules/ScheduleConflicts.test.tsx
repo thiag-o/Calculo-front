@@ -5,20 +5,20 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  DRAFT,
+  DEFINITION,
   LIST,
   SCHEDULER_PERMISSIONS,
+  WORKFLOW,
   WORKFLOW_ID,
-  bodyOf,
-  json,
   parameter,
   problem,
   renderScreen,
-  savedDraft,
   schedule,
   schedulePage,
   simulateApi,
   update,
+  versionDefinition,
+  workflowPublishedAt,
 } from './schedules.test-support';
 import { scheduleDateTime } from './format';
 import { ScheduleList } from '.';
@@ -39,42 +39,36 @@ async function openEdit(user: ReturnType<typeof renderScreen>['user']) {
 }
 
 describe('Agendamentos: conflito ao editar', () => {
-  it('draft_conflict: texto próprio, a lista é lida de novo e o próximo Salvar envia a revisão do agendamento atualizado', async () => {
+  it('not_found: nota no diálogo e a lista é lida de novo, sem o agendamento removido', async () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(DRAFT, json(savedDraft(43, PERIOD_ONLY)));
-    const old = schedule({ draft_revision: 42, current_draft_revision: 43 });
-    const fresh = { ...old, draft_revision: 43 };
-    api.respond(LIST, schedulePage([old]), schedulePage([fresh]));
-    api.respond(update(old.id), problem(409, 'draft_conflict', { current_revision: 43 }), json(fresh));
+    api.respond(WORKFLOW, workflowPublishedAt(1));
+    api.respond(DEFINITION, versionDefinition(PERIOD_ONLY));
+    const item = schedule();
+    api.respond(LIST, schedulePage([item]), schedulePage([]));
+    api.respond(update(item.id), problem(404, 'not_found'));
     const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
 
     const opened = await openEdit(user);
-    await within(opened).findByText('Roda a revisão 42 do rascunho salvo.');
+    await within(opened).findByText('Roda a versão publicada (hoje v1)');
     await user.click(save());
 
-    expect(await within(opened).findByText('O agendamento mudou')).toBeInTheDocument();
-    expect(within(opened).getByText(/A janela já leu a versão atual/)).toBeInTheDocument();
-    expect(within(opened).queryByText('O rascunho foi salvo de novo')).not.toBeInTheDocument();
-    // The list was read again and the dialog took the schedule from it: no conflict repeated.
+    expect(
+      await within(opened).findByText('Este agendamento não existe mais. Ele pode ter sido removido por outra pessoa.'),
+    ).toBeInTheDocument();
     await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2));
-    expect(await within(opened).findByText('Roda a revisão 43 do rascunho salvo.')).toBeInTheDocument();
-
-    await user.click(save());
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await bodyOf(api.callsTo(update(old.id))[0]!)).not.toHaveProperty('revision');
-    expect(await bodyOf(api.callsTo(update(old.id))[1]!)).not.toHaveProperty('revision');
   });
 
   it('schedule_name_taken: no campo Nome, e a lista é lida de novo', async () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(DRAFT, json(savedDraft(42, PERIOD_ONLY)));
+    api.respond(WORKFLOW, workflowPublishedAt(1));
+    api.respond(DEFINITION, versionDefinition(PERIOD_ONLY));
     const item = schedule();
     api.respond(LIST, schedulePage([item]));
     api.respond(update(item.id), problem(409, 'schedule_name_taken'));
     const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
 
     const opened = await openEdit(user);
-    await within(opened).findByText('Roda a revisão 42 do rascunho salvo.');
+    await within(opened).findByText('Roda a versão publicada (hoje v1)');
     await user.click(save());
 
     await waitFor(() =>
@@ -85,32 +79,17 @@ describe('Agendamentos: conflito ao editar', () => {
     await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2));
   });
 
-  it('draft_has_problems: a nota fica no diálogo e a lista é lida de novo', async () => {
-    const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(DRAFT, json(savedDraft(42, PERIOD_ONLY)));
-    const item = schedule();
-    api.respond(LIST, schedulePage([item]));
-    api.respond(update(item.id), problem(409, 'draft_has_problems', { problems: [] }));
-    const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
-
-    const opened = await openEdit(user);
-    await within(opened).findByText('Roda a revisão 42 do rascunho salvo.');
-    await user.click(save());
-
-    expect(await within(opened).findByText('O rascunho salvo tem problemas')).toBeInTheDocument();
-    await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2));
-  });
-
   it('o erro de recurrence.day aparece sob o dia do mês, não sob o horário', async () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(DRAFT, json(savedDraft(42, PERIOD_ONLY)));
+    api.respond(WORKFLOW, workflowPublishedAt(1));
+    api.respond(DEFINITION, versionDefinition(PERIOD_ONLY));
     const item = schedule();
     api.respond(LIST, schedulePage([item]));
     api.respond(update(item.id), problem(422, 'invalid_data', { fields: { 'recurrence.day': 'O dia do mês vai de 1 a 28 ou o último dia.' } }));
     const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
 
     const opened = await openEdit(user);
-    await within(opened).findByText('Roda a revisão 42 do rascunho salvo.');
+    await within(opened).findByText('Roda a versão publicada (hoje v1)');
     await user.click(save());
 
     await waitFor(() =>
@@ -121,31 +100,31 @@ describe('Agendamentos: conflito ao editar', () => {
     expect(within(opened).getByLabelText('Horário')).not.toHaveAccessibleDescription(/dia do mês/);
   });
 
-  it('o rascunho do diálogo aberto não é lido de novo quando a janela volta a ter o foco', async () => {
+  it('a definição da versão do diálogo aberto não é lida de novo quando a janela volta a ter o foco', async () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(DRAFT, json(savedDraft(42, PERIOD_ONLY)), json(savedDraft(57, PERIOD_ONLY)));
+    api.respond(WORKFLOW, workflowPublishedAt(1));
+    api.respond(DEFINITION, versionDefinition(PERIOD_ONLY));
     api.respond(LIST, schedulePage([schedule()]));
     const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
 
     const opened = await openEdit(user);
-    await within(opened).findByText('Roda a revisão 42 do rascunho salvo.');
-    expect(api.callsTo(DRAFT)).toHaveLength(1);
+    await within(opened).findByText('Roda a versão publicada (hoje v1)');
+    expect(api.callsTo(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`)).toHaveLength(1);
 
     await act(async () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
-    expect(api.callsTo(DRAFT)).toHaveLength(1);
-    expect(within(opened).getByText('Roda a revisão 42 do rascunho salvo.')).toBeInTheDocument();
+    expect(api.callsTo(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`)).toHaveLength(1);
+    expect(within(opened).getByText('Roda a versão publicada (hoje v1)')).toBeInTheDocument();
     focusManager.setFocused(undefined);
   });
 });
 
 describe('Agendamentos: o switch Ativo diante de um conflito', () => {
   it.each([
-    ['draft_conflict', /O agendamento ou o rascunho mudou depois que a lista foi lida/],
-    ['draft_has_problems', /O rascunho salvo tem problemas e o agendamento não pode ser mudado agora/],
-    ['no_batch_source', /O rascunho salvo não tem fonte do lote/],
+    ['no_published_version', /Publique uma versão para executar o lote\./],
+    ['no_batch_source', /A versão publicada não tem fonte do lote/],
     ['workflow_busy', /O workflow está ocupado com outra mudança/],
     ['schedule_name_taken', /Já existe um agendamento com esse nome neste workflow/],
   ])('%s: texto próprio, sem a mensagem crua da API', async (code, text) => {
@@ -161,11 +140,11 @@ describe('Agendamentos: o switch Ativo diante de um conflito', () => {
     expect(screen.queryByText(`Texto do servidor para ${code}.`)).not.toBeInTheDocument();
   });
 
-  it('draft_conflict também lê a lista de novo', async () => {
+  it('not_found também lê a lista de novo', async () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
     const item = schedule();
-    api.respond(LIST, schedulePage([item]));
-    api.respond(update(item.id), problem(409, 'draft_conflict', { current_revision: 43 }));
+    api.respond(LIST, schedulePage([item]), schedulePage([]));
+    api.respond(update(item.id), problem(404, 'not_found'));
     const { user } = renderScreen(<ScheduleList />);
 
     await user.click(await screen.findByRole('switch', { name: 'Fechamento mensal ativo' }));
@@ -189,7 +168,8 @@ describe('Agendamentos: outro workflow no lugar da lista montada', () => {
 
   it('o diálogo aberto e a nota de erro do workflow anterior somem', async () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(DRAFT, json(savedDraft(42, PERIOD_ONLY)));
+    api.respond(WORKFLOW, workflowPublishedAt(1));
+    api.respond(DEFINITION, versionDefinition(PERIOD_ONLY));
     const item = schedule();
     api.respond(LIST, schedulePage([item]));
     api.respond(update(item.id), problem(404, 'not_found'));

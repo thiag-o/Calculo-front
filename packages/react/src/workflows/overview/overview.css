@@ -150,3 +150,68 @@
   gap: var(--fc-space-16);
   margin: 0;
 }
+
+/* "Versão em produção": pairs label (secondary) / value, then the next run (estilos.md §7.6). */
+.fc-workflow-overview-version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-workflow-overview-pairs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--fc-space-8) var(--fc-space-24);
+  margin: 0;
+}
+
+.fc-workflow-overview-pair {
+  display: contents;
+}
+
+.fc-workflow-overview-pair dt {
+  margin: 0;
+  color: var(--fc-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.fc-workflow-overview-pair dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.fc-workflow-overview-draft-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12);
+}
+
+.fc-workflow-overview-link {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  font: inherit;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-workflow-overview-link:hover {
+  text-decoration: underline;
+}
+
+.fc-workflow-overview-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}

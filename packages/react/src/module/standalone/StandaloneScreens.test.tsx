@@ -374,6 +374,7 @@ describe('Executions avulso e Workflows com execuções', () => {
         'GET /v1/workflows': json({ items: [WORKFLOW], next_cursor: null }),
         [`GET /v1/workflows/${WORKFLOW.id}`]: json(WORKFLOW),
         [`GET /v1/workflows/${WORKFLOW.id}/draft`]: json(DRAFT),
+        [`GET /v1/workflows/${WORKFLOW.id}/versions/1/definition`]: json({ draft_revision: 3, definition: DRAFT.definition }),
         [`POST /v1/workflows/${WORKFLOW.id}/executions`]: json(EXECUTION, 201),
         'GET /v1/executions': json({ items: [EXECUTION], next_cursor: null }),
         [`GET /v1/executions/${EXECUTION.id}`]: json(EXECUTION),

@@ -160,3 +160,22 @@
   gap: var(--fc-space-16);
   margin: 0;
 }
+
+/* The published version on the card (estilos.md §7.6): its message and "v2 · Bruno · há 2 h" (the number in mono). */
+.fc-workflows-card-version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-workflows-card-message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-workflows-card-version-number {
+  font-family: var(--fc-font-mono);
+  font-weight: 500;
+}

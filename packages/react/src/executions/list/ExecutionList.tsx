@@ -14,7 +14,7 @@ import {
   type ExecutionMode,
 } from '../api';
 import { TRIGGER_PERMISSION, TriggerExecution } from '../trigger';
-import { dateTime, executionDuration, parametersSummary, recordsSummary, triggeredByText } from './format';
+import { dateTime, executionDuration, executionVersionText, parametersSummary, recordsSummary, triggeredByText } from './format';
 import { EmptyFilterIcon, PlayIcon } from './icons';
 import { filterError, listErrorMessage, listSummary } from './messages';
 import { useWorkflowOptions } from './queries';
@@ -71,7 +71,7 @@ export interface ExecutionListProps {
 }
 
 /**
- * Execuções (E6-20, E7-21): the batch executions and the simulations, newest first, in a table (workflow, status, who
+ * Execuções (E6-20, E7-21, E10-32): the batch executions and the simulations, newest first, in a table (workflow, status, the version in mono, who
  * triggered or "Agendada · <schedule>", start, duration, records and parameters), with the status filter (one label at a
  * time), the mode filter (Lotes, Simulações) and, in the tenant list, the workflow filter;
  * "Carregar mais execuções" by cursor. While an execution on screen still runs, the list is fetched again every 5 s.
@@ -161,6 +161,19 @@ export function ExecutionList({ workflowId, onOpenExecution, onOpenProblems, cho
             {presentation.label}
           </Status>
         );
+      },
+    },
+    {
+      key: 'version',
+      title: 'Versão',
+      skeletonWidth: 48,
+      cell: (execution) => {
+        const version = executionVersionText(execution);
+        return version ? (
+          <Text variant="mono-13" className="fc-executions-nowrap">
+            {version}
+          </Text>
+        ) : null;
       },
     },
     {

@@ -10,14 +10,20 @@ export interface SwitchProps {
   /** The change is on its way: the switch ignores clicks and says it is busy, without losing focus. */
   busy?: boolean;
   disabled?: boolean;
+  /**
+   * The switch cannot be turned on now, and says why (estilos.md §14): it stays focusable (`aria-disabled`), with the reason as
+   * its description and `title`, and ignores clicks.
+   */
+  disabledReason?: string;
 }
 
 /**
  * Switch, 32×18 pill (estilos.md §7.2), as a `button` with `role="switch"`: Space and Enter toggle. It only lives in the
  * schedules for now; it goes to the design system when another screen needs one.
  */
-export function Switch({ checked, onCheckedChange, label, showLabel = false, busy = false, disabled = false }: SwitchProps) {
+export function Switch({ checked, onCheckedChange, label, showLabel = false, busy = false, disabled = false, disabledReason }: SwitchProps) {
   const id = useId();
+  const reasonId = useId();
   const button = (
     <button
       id={id}
@@ -27,21 +33,37 @@ export function Switch({ checked, onCheckedChange, label, showLabel = false, bus
       aria-checked={checked}
       aria-label={showLabel ? undefined : label}
       aria-busy={busy || undefined}
+      aria-disabled={disabledReason ? true : undefined}
+      aria-describedby={disabledReason ? reasonId : undefined}
+      title={disabledReason}
       disabled={disabled}
       onClick={() => {
-        if (!busy) onCheckedChange(!checked);
+        if (!busy && !disabledReason) onCheckedChange(!checked);
       }}
     >
       <span className="fc-schedules-switch-knob" aria-hidden="true" />
     </button>
   );
-  if (!showLabel) return button;
+  const reason = disabledReason ? (
+    <span id={reasonId} hidden>
+      {disabledReason}
+    </span>
+  ) : null;
+  if (!showLabel) {
+    return (
+      <>
+        {button}
+        {reason}
+      </>
+    );
+  }
   return (
     <div className="fc-schedules-switch-field">
       {button}
       <label htmlFor={id} className={textClasses({ variant: 'copy-14' })}>
         {label}
       </label>
+      {reason}
     </div>
   );
 }

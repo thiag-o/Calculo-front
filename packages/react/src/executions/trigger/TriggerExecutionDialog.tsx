@@ -1,27 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
-import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, type DialogProps } from '../../design-system';
+import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { ApiError } from '../../api';
 import { isSameSessionData } from '../../session';
 import { useTriggerExecution, type Execution } from '../api';
 import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../parameter-form';
 import {
-  draftErrorMessage,
+  NO_PUBLISHED_REASON,
+  VERSION_NOTE,
   overlappingFrom,
-  problemCount,
-  problemsReason,
-  revisionNote,
+  readErrorMessage,
   triggerErrorMessage,
+  versionTitle,
   type OverlappingExecution,
 } from './messages';
 import { OverlapNote } from './OverlapNote';
-import { useSavedDraft, useWorkflowForTrigger } from './queries';
+import { usePinnedWorkflow, usePublishedDefinition } from './queries';
 import './trigger.css';
 
 const NO_PARAMETERS: readonly WorkflowParameter[] = [];
 
-/** The `409` that say the saved draft is no longer the one on screen (new revision or problems): it is read again. */
-const DRAFT_CHANGED_CODES: ReadonlySet<string> = new Set(['draft_conflict', 'draft_has_problems']);
+/** The `409` that say the published version is no longer the one on screen (another one, or none): the workflow is read again. */
+const VERSION_CHANGED_CODES: ReadonlySet<string> = new Set(['published_version_changed', 'no_published_version']);
 
 /** The reason beside the disabled "Cancelar" while the trigger is in flight (estilos.md §14). */
 export const SENDING_REASON = 'Aguarde o envio do lote';
@@ -33,11 +33,6 @@ export interface TriggerExecutionDialogProps {
   /** Called with the new execution (`pending`). The caller closes the dialog and opens the execution panel (E6-19). */
   onTriggered: (execution: Execution) => void;
   /**
-   * Opens the Problemas tab of the editor. With it, the dialog offers "Ver problemas" when the saved draft has problems;
-   * the dialog closes before calling it.
-   */
-  onOpenProblems?: () => void;
-  /**
    * Opens the panel of an execution. With it, the note of a scope already delivered (E7-22) links each execution of that
    * scope; the dialog closes before calling it. Without it, the note lists them as text.
    */
@@ -47,33 +42,35 @@ export interface TriggerExecutionDialogProps {
 }
 
 /**
- * "Executar lote" (E6-19): runs the **saved** draft in batch, with the parameters form. The `409` of the trigger are explained
- * in a note and the `422` of a parameter goes to its field; `scope_already_delivered` (E7-22) asks to confirm, until a
- * parameter changes. Locked while the trigger is in flight (ADR 0064). Mount it only while open.
+ * "Executar lote" (E6-19, E10-32): runs the **published version** in batch ("Versão 2" at the top; the parameters form comes
+ * from the frozen definition of that version, never from the draft). The `409` of the trigger are explained in a note and the
+ * `422` of a parameter goes to its field; `published_version_changed` reads the workflow again, so the dialog shows the new
+ * version; `scope_already_delivered` (E7-22) asks to confirm, until a parameter changes. Locked while the trigger is in flight
+ * (ADR 0064). Mount it only while open.
  */
 export function TriggerExecutionDialog({
   workflowId,
   onClose,
   onTriggered,
-  onOpenProblems,
   onOpenExecution,
   focusOnClose,
 }: TriggerExecutionDialogProps) {
   const formId = useId();
-  const draftQuery = useSavedDraft(workflowId);
-  const workflowQuery = useWorkflowForTrigger(workflowId);
+  // The version is pinned while the dialog is open: a refetch on window focus must not swap it under the person.
+  const { query: workflowQuery, workflow, reread } = usePinnedWorkflow(workflowId);
   const trigger = useTriggerExecution(workflowId);
   const queryClient = useQueryClient();
   const sending = trigger.isPending;
-  const draft = draftQuery.data;
-  const workflow = workflowQuery.data;
-  const reading = draftQuery.isPending || workflowQuery.isPending;
-  const ready = draft !== undefined && workflow !== undefined;
   // The number of the published version the person saw: the batch runs it (E10-12).
-  const version = workflow?.published_version?.number;
-  const form = useParameterForm(draft?.definition.parameters ?? NO_PARAMETERS, { workflowId });
+  const published = workflow?.published_version ?? null;
+  const version = published?.number;
+  const definitionQuery = usePublishedDefinition(workflowId, version);
+  const definition = definitionQuery.data;
+  const reading = (workflow === undefined && workflowQuery.isPending) || (version !== undefined && definitionQuery.isPending);
+  const noVersion = workflow !== undefined && published === null;
+  const ready = workflow !== undefined && definition !== undefined && version !== undefined;
+  const form = useParameterForm(definition?.definition.parameters ?? NO_PARAMETERS, { workflowId });
 
-  const problems = draft?.problems.length ?? 0;
   // A parameter error is shown at its field; any other error, in the note.
   const triggerError =
     trigger.error && parameterErrorsFrom(trigger.error) === null && overlappingFrom(trigger.error) === null
@@ -91,11 +88,6 @@ export function TriggerExecutionDialog({
     },
   };
 
-  function openProblems() {
-    onClose();
-    onOpenProblems?.();
-  }
-
   function openExecution(id: string) {
     onClose();
     onOpenExecution?.(id);
@@ -103,7 +95,7 @@ export function TriggerExecutionDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || version === undefined || problems > 0 || sending) return;
+    if (!ready || sending) return;
     trigger.reset();
     const parametersReading = form.read();
     if (!parametersReading.ok) return;
@@ -121,23 +113,17 @@ export function TriggerExecutionDialog({
             setOverlap(overlapping);
             return;
           }
-          // The saved draft is no longer the one on screen: read it again (new revision, parameters or problems).
-          if (error instanceof ApiError && DRAFT_CHANGED_CODES.has(error.code)) void draftQuery.refetch();
+          // Another version is the published one now (or none): read the workflow again, so the dialog shows it.
+          if (error instanceof ApiError && VERSION_CHANGED_CODES.has(error.code)) void reread();
         },
       },
     );
   }
 
-  const problemsButton = onOpenProblems ? (
-    <Button size="small" onClick={openProblems}>
-      Ver problemas
-    </Button>
-  ) : undefined;
-
   let body;
   if (reading) {
     body = (
-      <Loading label="Carregando o rascunho salvo">
+      <Loading label="Carregando a versão publicada">
         <div className="fc-trigger-skeleton">
           <Skeleton width="80%" />
           <Skeleton width="40%" />
@@ -145,40 +131,48 @@ export function TriggerExecutionDialog({
         </div>
       </Loading>
     );
+  } else if (noVersion) {
+    body = (
+      <Notice type="warning" title="Este workflow não tem versão publicada">
+        Envie o rascunho para revisão e publique uma versão para executar o lote.
+      </Notice>
+    );
   } else if (!ready) {
     body = (
       <Notice
         type="error"
-        title="Não foi possível ler o rascunho salvo"
+        title="Não foi possível ler a versão publicada"
         actions={
           <Button
             size="small"
-            loading={draftQuery.isFetching || workflowQuery.isFetching}
+            loading={workflowQuery.isFetching || definitionQuery.isFetching}
             onClick={() => {
-              if (draftQuery.isError) void draftQuery.refetch();
-              if (workflowQuery.isError) void workflowQuery.refetch();
+              if (workflowQuery.isError) void reread();
+              if (definitionQuery.isError) void definitionQuery.refetch();
             }}
           >
             Tentar de novo
           </Button>
         }
       >
-        {draftErrorMessage(draftQuery.error ?? workflowQuery.error)}
+        {readErrorMessage(workflowQuery.error ?? definitionQuery.error)}
       </Notice>
     );
   } else {
     body = (
       <form id={formId} className="fc-trigger-form" onSubmit={submit} noValidate>
-        {problems > 0 ? (
-          <Notice type="warning" title={`O rascunho salvo tem ${problemCount(problems)}`} actions={problemsButton}>
-            Corrija-os no editor e salve antes de executar o lote.
-          </Notice>
-        ) : null}
+        <div className="fc-trigger-version">
+          <Text as="p" variant="heading-14">
+            {versionTitle(version)}
+          </Text>
+          <Text as="p" variant="label-13" emphasis="secondary">
+            {published?.message}
+          </Text>
+        </div>
         <ParameterForm {...formProps} disabled={sending} />
         {overlapNote ? <OverlapNote executions={overlapNote} onOpenExecution={onOpenExecution ? openExecution : undefined} /> : null}
-        {/* The problems read again are already in the note above. */}
-        {triggerError && !(triggerError.showProblems && problems > 0) ? (
-          <Notice type="error" title={triggerError.title} actions={triggerError.showProblems ? problemsButton : undefined}>
+        {triggerError ? (
+          <Notice type="error" title={triggerError.title}>
             {triggerError.message}
           </Notice>
         ) : null}
@@ -195,7 +189,7 @@ export function TriggerExecutionDialog({
         if (!open && !sending) onClose();
       }}
       title="Executar lote"
-      description={ready ? revisionNote(draft.revision) : undefined}
+      description={VERSION_NOTE}
       actions={
         <>
           <DialogClose>
@@ -208,14 +202,12 @@ export function TriggerExecutionDialog({
             loading={sending}
             disabledReason={
               reading
-                ? 'Aguarde a leitura do rascunho salvo'
-                : !ready
-                  ? 'Não foi possível ler o rascunho salvo'
-                  : problems > 0
-                    ? problemsReason(problems)
-                    : version === undefined
-                      ? 'Este workflow não tem versão publicada'
-                      : undefined
+                ? 'Aguarde a leitura da versão publicada'
+                : noVersion
+                  ? NO_PUBLISHED_REASON
+                  : !ready
+                    ? 'Não foi possível ler a versão publicada'
+                    : undefined
             }
             showReason="beside"
           >

@@ -383,6 +383,7 @@ export class Epic7Simulation {
       ids.push(parts[3] ?? '');
       parts[3] = '{id}';
     }
+    if (parts[2] === 'workflows' && parts[4] === 'versions' && parts.length >= 6) parts[5] = '{number}';
     if (parts[2] === 'executions' && parts[4] === 'records' && parts.length >= 6) {
       ids.push(parts[5] ?? '');
       parts[5] = '{result_key}';
@@ -465,6 +466,8 @@ export class Epic7Simulation {
         return denied('workflows.view') ?? this.withWorkflow(id, (w) => json(200, this.workflowBody(w)));
       case 'GET /v1/workflows/{id}/draft':
         return denied('workflows.view') ?? this.withWorkflow(id, (w) => json(200, this.draftBody(w)));
+      case 'GET /v1/workflows/{id}/versions/{number}/definition':
+        return denied('workflows.view') ?? this.withWorkflow(id, (w) => this.versionDefinition(w, url));
       case 'PUT /v1/workflows/{id}/draft':
         return denied('workflows.edit') ?? this.withWorkflow(id, (w) => this.saveDraft(w, request, caller));
       case 'POST /v1/workflows/{id}/draft/analysis':
@@ -676,6 +679,13 @@ export class Epic7Simulation {
 
   private workflowBody(workflow: StoredWorkflow): Schemas['Workflow'] {
     return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy, test_case_count: 0 };
+  }
+
+  /** The simulation of the epics 6 to 9 has no frozen copy: the published version is read as the saved draft (as the trigger does). */
+  private versionDefinition(workflow: StoredWorkflow, url: URL): RouteResponse {
+    const number = Number(url.pathname.split('/')[5]);
+    if (!workflow.published || number !== workflow.published.number) return problem(ERRORS.VersionNotFound);
+    return json(200, { draft_revision: workflow.draft.revision, definition: workflow.draft.definition } satisfies Schemas['WorkflowVersionDefinition']);
   }
 
   private draftBody(workflow: StoredWorkflow): Schemas['Draft'] {

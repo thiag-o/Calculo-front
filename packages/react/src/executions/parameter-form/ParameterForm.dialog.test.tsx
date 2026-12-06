@@ -4,7 +4,7 @@ import { WORKFLOW_ID, json, parameter, publishedWorkflow, renderScreen, savedDra
 import { TriggerExecutionDialog } from '../trigger';
 import { QUERY } from './parameter-form.test-support';
 
-const DRAFT = `GET /v1/workflows/${WORKFLOW_ID}/draft`;
+const DEFINITION = `GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`;
 const ALLOWED = `GET /v1/workflows/${WORKFLOW_ID}/parameters/regiao/allowed-values`;
 const REGIONS = ['Centro-Oeste', 'Nordeste', 'Norte', 'Sudeste', 'Sul'];
 
@@ -16,7 +16,7 @@ describe('ParameterForm dentro do diálogo Executar lote', () => {
   it('Esc com a lista aberta fecha só a lista; o segundo Esc fecha o diálogo', async () => {
     const api = simulateApi();
     api.respond(`GET /v1/workflows/${WORKFLOW_ID}`, json(publishedWorkflow()));
-    api.respond(DRAFT, json(savedDraft(5, [parameter('regiao', 'text', { allowed_values: QUERY }), parameter('meta', 'text')])));
+    api.respond(DEFINITION, json({ draft_revision: 5, definition: savedDraft(5, [parameter('regiao', 'text', { allowed_values: QUERY }), parameter('meta', 'text')]).definition }));
     api.respond(ALLOWED, json({ values: REGIONS, truncated: false }));
     const onClose = vi.fn();
     const { user } = renderScreen(<TriggerExecutionDialog workflowId={WORKFLOW_ID} onClose={onClose} onTriggered={vi.fn()} />);

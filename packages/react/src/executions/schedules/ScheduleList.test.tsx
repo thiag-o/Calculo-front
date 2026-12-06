@@ -4,6 +4,7 @@ import {
   LIST,
   SCHEDULER_PERMISSIONS,
   SCHEDULE_VIEWER_PERMISSIONS,
+  WORKFLOW,
   WORKFLOW_ID,
   bodyOf,
   json,
@@ -14,6 +15,8 @@ import {
   schedulePage,
   simulateApi,
   update,
+  workflowPublishedAt,
+  workflowWithoutPublished,
 } from './schedules.test-support';
 import { ScheduleList } from '.';
 
@@ -168,15 +171,103 @@ describe('Agendamentos: lista', () => {
     });
   });
 
-  it('a revisão desatualizada aparece na linha', async () => {
-    const api = simulateApi(SCHEDULER_PERMISSIONS);
-    api.respond(LIST, schedulePage([schedule({ draft_revision: 42, current_draft_revision: 57 })]));
-    renderScreen(<ScheduleList />);
-    expect(await screen.findByText('Revisão 42 · rascunho na 57')).toBeInTheDocument();
+  describe('versão publicada', () => {
+    const OTHER = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
+
+    function workflowSummary(id: string, name: string, publishedNumber: number | null) {
+      const person = { id: 'b1b2c3d4-0000-4000-8000-000000000002', name: 'Maria Souza' };
+      return {
+        id,
+        name,
+        objective: null,
+        kind: 'batch',
+        updated_at: '2026-11-18T14:05:00Z',
+        updated_by: person,
+        draft: { revision: 5, updated_at: '2026-11-18T14:05:00Z', updated_by: person, node_count: 3, problem_count: 0 },
+        published_version:
+          publishedNumber === null ? null : { number: publishedNumber, message: 'Ajusta fator', published_at: '2026-11-18T15:00:00Z', published_by: person },
+        open_version: null,
+      };
+    }
+
+    it('lista do tenant: cada linha diz "Roda a versão publicada (hoje vN)" com a versão do workflow dela', async () => {
+      const api = simulateApi(SCHEDULER_PERMISSIONS);
+      api.respond(
+        LIST,
+        schedulePage([schedule(), schedule({ name: 'Conferência semanal', workflow_id: OTHER, workflow_name: 'Bônus de metas' })]),
+      );
+      api.respond(
+        'GET /v1/workflows',
+        json({ items: [workflowSummary(WORKFLOW_ID, 'Pontuação de exemplo', 2), workflowSummary(OTHER, 'Bônus de metas', null)], next_cursor: null }),
+      );
+      renderScreen(<ScheduleList />);
+
+      await screen.findByText('Conferência semanal');
+      expect(await within(rowOf('Fechamento mensal')).findByText('Roda a versão publicada (hoje v2)')).toBeInTheDocument();
+      expect(within(rowOf('Conferência semanal')).getByText('Roda a versão publicada (nenhuma hoje)')).toBeInTheDocument();
+    });
+
+    it('lista do workflow: lê o workflow e mostra a versão publicada de hoje', async () => {
+      const api = simulateApi(SCHEDULER_PERMISSIONS);
+      api.respond(LIST, schedulePage([schedule({ workflow_version: 1 })]));
+      api.respond(WORKFLOW, workflowPublishedAt(2));
+      renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
+
+      expect(await screen.findByText('Roda a versão publicada (hoje v2)')).toBeInTheDocument();
+      expect(api.callsTo('GET /v1/workflows')).toHaveLength(0);
+    });
+
+    it('sem a versão conhecida (sem workflows.view), diz só "Roda a versão publicada"', async () => {
+      const api = simulateApi(['executions.view', 'executions.schedule']);
+      api.respond(LIST, schedulePage([schedule()]));
+      renderScreen(<ScheduleList />);
+
+      expect(await screen.findByText('Roda a versão publicada')).toBeInTheDocument();
+      expect(api.callsTo('GET /v1/workflows')).toHaveLength(0);
+    });
+
+    it('sem versão publicada: desligar continua permitido, mas ligar fica desabilitado com o motivo', async () => {
+      const api = simulateApi(SCHEDULER_PERMISSIONS);
+      const on = schedule();
+      const off = schedule({ name: 'Conferência', enabled: false, next_run_at: null });
+      api.respond(LIST, schedulePage([on, off]));
+      api.respond(WORKFLOW, workflowWithoutPublished());
+      api.respond(update(on.id), json({ ...on, enabled: false, next_run_at: null }));
+      const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
+
+      await screen.findAllByText('Roda a versão publicada (nenhuma hoje)');
+      const turnedOff = screen.getByRole('switch', { name: 'Conferência ativo' });
+      expect(turnedOff).toHaveAttribute('aria-disabled', 'true');
+      expect(turnedOff).toHaveAccessibleDescription('Publique uma versão para executar o lote.');
+      await user.click(turnedOff);
+      expect(api.callsTo(update(off.id))).toHaveLength(0);
+
+      const turnedOn = screen.getByRole('switch', { name: 'Fechamento mensal ativo' });
+      expect(turnedOn).not.toHaveAttribute('aria-disabled');
+      await user.click(turnedOn);
+      await waitFor(() => expect(api.callsTo(update(on.id))).toHaveLength(1));
+      expect(await bodyOf(api.callsTo(update(on.id))[0]!)).toMatchObject({ enabled: false });
+    });
+
+    it('o "Não disparou" por parameters_changed mostra a mensagem da API', async () => {
+      const api = simulateApi(SCHEDULER_PERMISSIONS);
+      const message = 'O parâmetro regiao mudou de tipo na versão publicada. Edite o agendamento.';
+      api.respond(
+        LIST,
+        schedulePage([
+          schedule({ last_run: { scheduled_for: '2026-12-01T05:00:00Z', fired_at: '2026-12-01T05:00:03Z', outcome: 'failed', execution_id: null, message } }),
+        ]),
+      );
+      renderScreen(<ScheduleList />);
+
+      const row = await screen.findByText('Não disparou');
+      expect(within(row.closest('tr')!).getByText(message)).toBeInTheDocument();
+      expect(dotOf(row)).toBe('fc-status-red');
+    });
   });
 
   describe('Ativo', () => {
-    it('desativar envia o agendamento inteiro com enabled falso e a mesma revisão; ativar de novo envia verdadeiro', async () => {
+    it('desativar envia o agendamento inteiro com enabled falso e sem revision; ativar de novo envia verdadeiro', async () => {
       const api = simulateApi(SCHEDULER_PERMISSIONS);
       const item = schedule({ draft_revision: 42, current_draft_revision: 57 });
       const off = { ...item, enabled: false, next_run_at: null };

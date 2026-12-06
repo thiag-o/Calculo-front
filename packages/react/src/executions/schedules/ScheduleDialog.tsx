@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
-import { ApiError, type Schemas } from '../../api';
+import { ApiError } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, TextField, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import { ParameterForm, scheduleFormValues, useScheduleParameterForm } from '../parameter-form';
-import { draftMovedNote, runsRevisionNote, timeZoneNote } from './format';
-import { NAME_TAKEN_MESSAGE, draftErrorMessage, problemCount, problemsReason, saveErrorMessage } from './messages';
-import { useCreateSchedule, useScheduleDraft, useUpdateSchedule, type Schedule, type ScheduleData } from './queries';
+import { usePinnedWorkflow, usePublishedDefinition } from '../trigger/queries';
+import { runsPublishedNote, timeZoneNote } from './format';
+import { NAME_TAKEN_MESSAGE, NO_PUBLISHED_REASON, readErrorMessage, saveErrorMessage } from './messages';
+import { useCreateSchedule, useUpdateSchedule, type Schedule, type ScheduleData } from './queries';
 import { NEW_RECURRENCE, readRecurrence, recurrenceFields, type RecurrenceErrors, type RecurrenceFields } from './recurrence';
 import { RecurrenceFieldset } from './RecurrenceFieldset';
 import { Switch } from './Switch';
@@ -17,10 +18,10 @@ const NAME_LIMIT = 100;
 /** The reason beside the disabled "Cancelar" while the schedule is on its way (ADR 0064). */
 export const SENDING_REASON = 'Aguarde o envio do agendamento';
 
-/** The `409` that say the saved draft is no longer the one on screen (new revision or problems): it is read again. */
-const DRAFT_CHANGED_CODES: ReadonlySet<string> = new Set(['draft_conflict', 'draft_has_problems']);
+/** The `409` that say the published version is not the one on screen (none now): the workflow is read again. */
+const VERSION_CHANGED_CODES: ReadonlySet<string> = new Set(['no_published_version']);
 
-type SavedDraft = Schemas['Draft'];
+type PublishedDefinition = NonNullable<ReturnType<typeof usePublishedDefinition>['data']>;
 
 export interface ScheduleDialogProps {
   workflowId: string;
@@ -37,27 +38,27 @@ export interface ScheduleDialogProps {
 }
 
 /**
- * "Novo agendamento" and the change of a schedule (E7-24), in a dialog: the name, the recurrence, the time zone as text,
- * the parameters form in the schedule mode (each parameter Fixo or Relativo) and "Ativo". The schedule freezes the **saved**
- * draft: the dialog reads it at every opening and says which revision runs ("Roda a revisão 42 do rascunho salvo."). When
- * the draft moved after the schedule froze it, "O rascunho está na revisão 57." and **Usar a revisão atual**, which makes
- * "Salvar" freeze the current revision. Errors go where they belong: the name taken to the name, a parameter to its field,
- * the rest in a note. While the schedule is on its way the dialog is locked (ADR 0064). Mount it only while open; needs
- * `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (dialog portal).
+ * "Novo agendamento" and the change of a schedule (E7-24, E10-32), in a dialog: the name, the recurrence, the time zone as text,
+ * the parameters form in the schedule mode (each parameter Fixo or Relativo) and "Ativo". The schedule runs the **published
+ * version** at the time of each trigger: the dialog says "Roda a versão publicada (hoje v2)" and takes the declared parameters
+ * from the frozen definition of that version (the body has no `revision`, D161). Without a published version, "Salvar" is
+ * disabled with "Publique uma versão para executar o lote.". Errors go where they belong: the name taken to the name, a parameter
+ * to its field, the rest in a note. While the schedule is on its way the dialog is locked (ADR 0064). Mount it only while open;
+ * needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (dialog portal).
  */
 export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSaved, focusOnClose }: ScheduleDialogProps) {
   const formId = useId();
-  const draftQuery = useScheduleDraft(workflowId);
+  // The version is pinned while the dialog is open: a refetch on window focus must not unmount the form (see usePinnedWorkflow).
+  const { query: workflowQuery, workflow, reread } = usePinnedWorkflow(workflowId);
+  const published = workflow?.published_version ?? null;
+  const version = published?.number;
+  const definitionQuery = usePublishedDefinition(workflowId, version);
+  const definition = definitionQuery.data;
   const create = useCreateSchedule(workflowId);
   const update = useUpdateSchedule();
   const sending = create.isPending || update.isPending;
-  const draft = draftQuery.data;
-  // "Usar a revisão atual": the change freezes the current revision of the saved draft, not the one the schedule had.
-  const [useCurrent, setUseCurrent] = useState(false);
-
-  const problems = draft?.problems.length ?? 0;
-  const freezesCurrent = !schedule || useCurrent;
-  const blockedByProblems = freezesCurrent && problems > 0;
+  const reading = (workflow === undefined && workflowQuery.isPending) || (version !== undefined && definitionQuery.isPending);
+  const noVersion = workflow !== undefined && published === null;
 
   return (
     <Dialog
@@ -79,12 +80,12 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
             variant="primary"
             loading={sending}
             disabledReason={
-              draftQuery.isPending
-                ? 'Aguarde a leitura do rascunho salvo'
-                : !draft
-                  ? 'Não foi possível ler o rascunho salvo'
-                  : blockedByProblems
-                    ? problemsReason(problems)
+              reading
+                ? 'Aguarde a leitura da versão publicada'
+                : noVersion
+                  ? NO_PUBLISHED_REASON
+                  : !definition
+                    ? 'Não foi possível ler a versão publicada'
                     : undefined
             }
             showReason="beside"
@@ -94,25 +95,36 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
         </>
       }
     >
-      {draftQuery.isPending ? (
-        <Loading label="Carregando o rascunho salvo">
+      {reading ? (
+        <Loading label="Carregando a versão publicada">
           <div className="fc-schedules-skeleton">
             <Skeleton width="60%" />
             <Skeleton width="100%" />
             <Skeleton width="40%" />
           </div>
         </Loading>
-      ) : !draft ? (
+      ) : noVersion ? (
+        <Notice type="warning" title="Este workflow não tem versão publicada">
+          Envie o rascunho para revisão e publique uma versão para agendar o lote.
+        </Notice>
+      ) : !definition || version === undefined ? (
         <Notice
           type="error"
-          title="Não foi possível ler o rascunho salvo"
+          title="Não foi possível ler a versão publicada"
           actions={
-            <Button size="small" loading={draftQuery.isFetching} onClick={() => void draftQuery.refetch()}>
+            <Button
+              size="small"
+              loading={workflowQuery.isFetching || definitionQuery.isFetching}
+              onClick={() => {
+                if (workflowQuery.isError) void reread();
+                if (definitionQuery.isError) void definitionQuery.refetch();
+              }}
+            >
               Tentar de novo
             </Button>
           }
         >
-          {draftErrorMessage(draftQuery.error)}
+          {readErrorMessage(workflowQuery.error ?? definitionQuery.error)}
         </Notice>
       ) : (
         <ScheduleForm
@@ -120,10 +132,8 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
           workflowId={workflowId}
           schedule={schedule}
           timeZone={timeZone ?? schedule?.timezone}
-          draft={draft}
-          useCurrent={useCurrent}
-          onUseCurrent={() => setUseCurrent(true)}
-          blockedByProblems={blockedByProblems}
+          definition={definition}
+          version={version}
           sending={sending}
           error={schedule ? update.error : create.error}
           onSubmit={(body, handlers) => {
@@ -132,7 +142,7 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
             if (schedule) update.mutate({ id: schedule.id, body }, handlers);
             else create.mutate(body, handlers);
           }}
-          onDraftChanged={() => void draftQuery.refetch()}
+          onVersionChanged={() => void reread()}
           onSaved={onSaved}
         />
       )}
@@ -150,14 +160,14 @@ interface ScheduleFormProps {
   workflowId: string;
   schedule: Schedule | undefined;
   timeZone: string | undefined;
-  draft: SavedDraft;
-  useCurrent: boolean;
-  onUseCurrent: () => void;
-  blockedByProblems: boolean;
+  /** The frozen definition of the published version: where the parameters are declared. */
+  definition: PublishedDefinition;
+  /** The number of the published version today. */
+  version: number;
   sending: boolean;
   error: Error | null;
   onSubmit: (body: ScheduleData, handlers: SubmitHandlers) => void;
-  onDraftChanged: () => void;
+  onVersionChanged: () => void;
   onSaved: (schedule: Schedule) => void;
 }
 
@@ -178,24 +188,22 @@ function fieldErrors(error: unknown): { name?: string; recurrence: RecurrenceErr
   return name || recurrence.time || recurrence.weekdays || recurrence.day ? { name, recurrence } : null;
 }
 
-/** The body of the dialog once the saved draft is read: it owns what is typed (the parameters start from the declaration). */
+/** The body of the dialog once the published version is read: it owns what is typed (the parameters start from the declaration). */
 function ScheduleForm({
   formId,
   workflowId,
   schedule,
   timeZone,
-  draft,
-  useCurrent,
-  onUseCurrent,
-  blockedByProblems,
+  definition,
+  version,
   sending,
   error,
   onSubmit,
-  onDraftChanged,
+  onVersionChanged,
   onSaved,
 }: ScheduleFormProps) {
   const queryClient = useQueryClient();
-  const parameters = draft.definition.parameters;
+  const parameters = definition.definition.parameters;
   const form = useScheduleParameterForm(parameters, {
     workflowId,
     initial: schedule ? scheduleFormValues(parameters, schedule.parameters) : {},
@@ -208,15 +216,11 @@ function ScheduleForm({
   // The errors the API gave by field stay until the field changes.
   const [apiFieldErrors, setApiFieldErrors] = useState<ReturnType<typeof fieldErrors>>(null);
 
-  const frozen = schedule?.draft_revision;
-  const moved = schedule !== undefined && draft.revision !== frozen;
-  const revision = schedule && !useCurrent ? schedule.draft_revision : draft.revision;
-  const problems = draft.problems.length;
-  const noteError = error && fieldErrors(error) === null && !isParameterError(error) ? saveErrorMessage(error, schedule !== undefined) : null;
+  const noteError = error && fieldErrors(error) === null && !isParameterError(error) ? saveErrorMessage(error) : null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending || blockedByProblems) return;
+    if (sending) return;
     const trimmed = name.trim();
     const localNameError =
       trimmed === '' ? 'Dê um nome ao agendamento.' : trimmed.length > NAME_LIMIT ? `Use no máximo ${NAME_LIMIT} caracteres.` : undefined;
@@ -240,8 +244,8 @@ function ScheduleForm({
             setApiFieldErrors(byField);
             return;
           }
-          // The saved draft is no longer the one on screen: read it again (new revision, parameters or problems).
-          if (failure instanceof ApiError && DRAFT_CHANGED_CODES.has(failure.code)) onDraftChanged();
+          // The workflow has no published version now: read it again, so the dialog says so.
+          if (failure instanceof ApiError && VERSION_CHANGED_CODES.has(failure.code)) onVersionChanged();
         },
       },
     );
@@ -256,39 +260,9 @@ function ScheduleForm({
 
   return (
     <form id={formId} className="fc-schedules-form" onSubmit={submit} noValidate>
-      <div className="fc-schedules-revision" role="group" aria-label="Revisão do rascunho">
-        <Text as="p" variant="label-14">
-          {runsRevisionNote(revision)}
-        </Text>
-        {moved && !useCurrent ? (
-          <div className="fc-schedules-revision-moved">
-            <Text as="p" variant="label-14" emphasis="secondary">
-              {draftMovedNote(draft.revision)}
-            </Text>
-            <Button
-              size="small"
-              disabledReason={
-                problems > 0 ? `Resolva ${problemCount(problems)} do rascunho para usar a revisão atual` : sending ? SENDING_REASON : undefined
-              }
-              showReason="beside"
-              onClick={onUseCurrent}
-            >
-              Usar a revisão atual
-            </Button>
-          </div>
-        ) : null}
-        {moved && useCurrent ? (
-          <Text as="p" variant="label-13" emphasis="secondary">
-            Ao salvar, o agendamento passa a rodar esta revisão.
-          </Text>
-        ) : null}
-      </div>
-
-      {blockedByProblems ? (
-        <Notice type="warning" title={`O rascunho salvo tem ${problemCount(problems)}`}>
-          Corrija-os no editor e salve antes de agendar.
-        </Notice>
-      ) : null}
+      <Text as="p" variant="label-14" className="fc-schedules-runs">
+        {runsPublishedNote(version)}
+      </Text>
 
       <TextField
         label="Nome"
@@ -321,8 +295,7 @@ function ScheduleForm({
 
       <Switch label="Ativo" showLabel checked={enabled} disabled={sending} onCheckedChange={setEnabled} />
 
-      {/* The problems read again are already in the note above. */}
-      {noteError && !(blockedByProblems && error instanceof ApiError && error.code === 'draft_has_problems') ? (
+      {noteError ? (
         <Notice type="error" title={noteError.title}>
           {noteError.message}
         </Notice>

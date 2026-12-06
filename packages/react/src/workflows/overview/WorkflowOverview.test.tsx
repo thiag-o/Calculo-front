@@ -11,17 +11,18 @@ import {
   problem,
   renderScreen,
   simulateApi,
+  testQueryClient,
   type SimulatedApi,
 } from './overview.test-support';
 
 let api: SimulatedApi;
 
 const DETAIL = `GET /v1/workflows/${SCORING.id}`;
-/** The saved draft the "Executar lote" dialog reads (revision 3, no parameters, no problems). */
-function savedDraftOf(workflowId: string) {
+/** The frozen definition of the published version 1 the "Executar lote" dialog reads (no parameters). */
+const DEFINITION = `GET /v1/workflows/${SCORING.id}/versions/1/definition`;
+function versionDefinitionOf() {
   return {
-    workflow_id: workflowId,
-    revision: 3,
+    draft_revision: 3,
     definition: {
       schema_version: 3,
       kind: 'batch',
@@ -29,15 +30,21 @@ function savedDraftOf(workflowId: string) {
       parameters: [],
       root: { batch_source: null, inputs: [], nodes: [], output: { fields: [] } },
     },
-    problems: [],
-    symbols: [],
-    dependencies: [],
-    order: [],
-    groups: [],
-    updated_at: SCORING.draft.updated_at,
-    updated_by: SCORING.draft.updated_by,
   };
 }
+
+const BRUNO = SCORING.updated_by;
+/** The workflow with the version 2 published, 2 h before "now" (local time: the same day in any time zone). */
+const PUBLISHED_V2 = {
+  ...SCORING,
+  published_version: {
+    number: 2,
+    message: 'Ajusta multiplicador de PE para 1,25',
+    published_at: new Date(2026, 10, 18, 12, 0).toISOString(),
+    published_by: BRUNO,
+  },
+};
+const WITHOUT_PUBLISHED = { ...SCORING, published_version: null };
 
 const SCHEDULES = 'GET /v1/schedules';
 /** A schedule of the workflow, monthly at 02:00 (contract example `Schedule`, in short). */
@@ -53,6 +60,7 @@ function scheduleOf(name: string, nextRunAt: string) {
     parameters: {},
     draft_revision: 3,
     current_draft_revision: 3,
+    workflow_version: 1,
     next_run_at: nextRunAt,
     last_run: null,
     created_by: SCORING.created_by,
@@ -121,17 +129,42 @@ describe('Visão geral do workflow: partes', () => {
     expect(title.parentElement?.querySelector('p')).toBeNull();
   });
 
-  it('Versão em produção e Execuções aparecem vazias', async () => {
-    api.respond(DETAIL, json(SCORING));
-    renderOverview();
+  it('sem versão publicada, a Versão em produção mostra o vazio com Abrir editor, e Execuções também', async () => {
+    api.respond(DETAIL, json(WITHOUT_PUBLISHED));
+    const { user, onOpenEditor } = renderOverview();
     await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
 
-    expect(within(section('Versão em produção')).getByText('Nenhuma versão publicada')).toBeInTheDocument();
+    const production = section('Versão em produção');
+    expect(within(production).getByText('Nenhuma versão publicada')).toBeInTheDocument();
+    expect(within(production).getByText('Envie o rascunho para revisão e publique.')).toBeInTheDocument();
+    await user.click(within(production).getByRole('button', { name: 'Abrir editor' }));
+    expect(onOpenEditor).toHaveBeenCalledWith(SCORING.id);
     const executions = section('Execuções');
     expect(within(executions).getByText('Nenhuma execução ainda')).toBeInTheDocument();
     expect(within(executions).getByText('Publique uma versão e execute o primeiro lote.')).toBeInTheDocument();
-    // Running a batch comes in a later epic: no action that leads nowhere.
     expect(within(executions).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('com a v2 publicada, a Versão em produção mostra "v2 · publicada por Bruno há 2 h", a mensagem e os testes', async () => {
+    vi.setSystemTime(new Date(2026, 10, 18, 14, 0));
+    api.respond(DETAIL, json({ ...PUBLISHED_V2, test_case_count: 5 }));
+    renderOverview();
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const production = section('Versão em produção');
+    expect(within(production).getByText('v2')).toHaveClass('fc-mono-13');
+    expect(production).toHaveTextContent('v2 · publicada por Bruno Lima há 2 h');
+    expect(within(production).getByText('Ajusta multiplicador de PE para 1,25')).toBeInTheDocument();
+    expect(within(production).getByText('5 testes')).toBeInTheDocument();
+    expect(within(production).queryByText('Nenhuma versão publicada')).not.toBeInTheDocument();
+  });
+
+  it('sem testes, a Versão em produção diz "Nenhum teste"', async () => {
+    api.respond(DETAIL, json(PUBLISHED_V2));
+    renderOverview();
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    expect(within(section('Versão em produção')).getByText('Nenhum teste')).toBeInTheDocument();
   });
 
   it('mostra o rascunho em uma linha: revisão, blocos, quem editou e quando, sem selo quando não há problema', async () => {
@@ -497,14 +530,14 @@ describe('Visão geral do workflow: execuções', () => {
     expect(within(section('Execuções')).queryByRole('button', { name: 'Ver execuções' })).not.toBeInTheDocument();
   });
 
-  it('mostra a próxima execução agendada na seção Execuções', async () => {
+  it('mostra a próxima execução agendada na Versão em produção', async () => {
     api = simulateApi(['workflows.view', 'executions.view']);
     api.respond(DETAIL, json(SCORING));
     api.respond(SCHEDULES, json({ items: [scheduleOf('Fechamento mensal', '2026-12-01T05:00:00Z'), scheduleOf('Conferência', '2026-12-08T11:00:00Z')], next_cursor: null }));
     renderOverview({ onOpenExecution: vi.fn(), onOpenExecutions: vi.fn() });
     await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
 
-    expect(await within(section('Execuções')).findByText('Próxima execução: 01/12 às 02:00 · Fechamento mensal')).toBeInTheDocument();
+    expect(await within(section('Versão em produção')).findByText('Próxima execução: 01/12 às 02:00 · Fechamento mensal')).toBeInTheDocument();
   });
 
   it('sem agendamento ativo, diz que nenhuma execução está agendada', async () => {
@@ -514,7 +547,7 @@ describe('Visão geral do workflow: execuções', () => {
     renderOverview({ onOpenExecution: vi.fn(), onOpenExecutions: vi.fn() });
     await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
 
-    expect(await within(section('Execuções')).findByText('Nenhuma execução agendada')).toBeInTheDocument();
+    expect(await within(section('Versão em produção')).findByText('Nenhuma execução agendada')).toBeInTheDocument();
   });
 
   it('sem executions.view, não mostra nem pede a próxima execução', async () => {
@@ -530,13 +563,13 @@ describe('Visão geral do workflow: execuções', () => {
   it('workflow_busy ao executar o lote mostra a mensagem da API no diálogo, sem fechá-lo', async () => {
     api = simulateApi(OPERATOR);
     api.respond(DETAIL, json(SCORING));
-    api.respond(`GET /v1/workflows/${SCORING.id}/draft`, json(savedDraftOf(SCORING.id)));
+    api.respond(DEFINITION, json(versionDefinitionOf()));
     api.respond(`POST /v1/workflows/${SCORING.id}/executions`, problem(409, 'workflow_busy'));
     const { user } = renderOverview({ onOpenExecution: vi.fn(), onOpenExecutions: vi.fn() });
 
     await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await within(dialog).findByText(/revisão 3/);
+    await within(dialog).findByText('Versão 1');
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
 
     expect(await within(dialog).findByText('Texto do servidor para workflow_busy.')).toBeInTheDocument();
@@ -567,14 +600,14 @@ describe('Visão geral do workflow: nota de sobreposição', () => {
   it('a execução da nota de "este escopo já foi entregue" abre o painel dela, com executions.view', async () => {
     api = simulateApi(['workflows.view', 'executions.view', 'executions.trigger']);
     api.respond(DETAIL, json(SCORING));
-    api.respond(`GET /v1/workflows/${SCORING.id}/draft`, json(savedDraftOf(SCORING.id)));
+    api.respond(DEFINITION, json(versionDefinitionOf()));
     api.respond(`POST /v1/workflows/${SCORING.id}/executions`, problem(409, 'scope_already_delivered', { overlapping: [OVERLAP] }));
     const onOpenExecution = vi.fn();
     const { user } = renderOverview({ onOpenExecution, onOpenExecutions: vi.fn() });
 
     await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await within(dialog).findByText(/revisão 3/);
+    await within(dialog).findByText('Versão 1');
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
     await user.click(await within(dialog).findByRole('button', { name: /Abrir a execução de/ }));
 
@@ -585,16 +618,160 @@ describe('Visão geral do workflow: nota de sobreposição', () => {
   it('sem executions.view, a nota lista as execuções sem link (o painel não abriria)', async () => {
     api = simulateApi(['workflows.view', 'executions.trigger']);
     api.respond(DETAIL, json(SCORING));
-    api.respond(`GET /v1/workflows/${SCORING.id}/draft`, json(savedDraftOf(SCORING.id)));
+    api.respond(DEFINITION, json(versionDefinitionOf()));
     api.respond(`POST /v1/workflows/${SCORING.id}/executions`, problem(409, 'scope_already_delivered', { overlapping: [OVERLAP] }));
     const { user } = renderOverview({ onOpenExecution: vi.fn(), onOpenExecutions: vi.fn() });
 
     await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await within(dialog).findByText(/revisão 3/);
+    await within(dialog).findByText('Versão 1');
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
 
     expect(await within(dialog).findByText('Este escopo já foi entregue')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /Abrir a execução de/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Visão geral do workflow: o rascunho e a versão aberta', () => {
+  const SUBMITTER = ['workflows.view', 'workflows.edit', 'versions.submit'];
+  /** The draft at revision 3 with one problem. */
+  const WITH_PROBLEM = { ...SCORING, draft: { ...SCORING.draft, problem_count: 1 } };
+
+  /** The run of the tests of the draft (revision 3) the editor left in the cache, with the given counts. */
+  function runOf(failed: number, invalid = 0) {
+    return {
+      target: { kind: 'draft', revision: 3, version: null },
+      ran_at: SCORING.draft.updated_at,
+      summary: { total: 5, passed: 5 - failed - invalid, failed, invalid },
+      results: [],
+    };
+  }
+
+  function cachedRun(failed: number) {
+    const queryClient = testQueryClient();
+    queryClient.setQueryData(['test-cases', SCORING.id, 'run', 3], runOf(failed));
+    return queryClient;
+  }
+
+  it('com 1 problema e 1 teste falhando (a rodada do editor), mostra os dois e o motivo do bloqueio do envio', async () => {
+    api = simulateApi(SUBMITTER);
+    api.respond(DETAIL, json(WITH_PROBLEM));
+    renderScreen(<WorkflowOverview workflowId={SCORING.id} onOpenEditor={vi.fn()} />, cachedRun(1));
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const draft = section('Rascunho');
+    expect(within(draft).getByText('1 problema · 1 teste falhando')).toHaveClass('fc-badge-red');
+    expect(within(draft).getByText('Resolva 1 problema e 1 teste para enviar')).toBeInTheDocument();
+  });
+
+  it('só testes falhando: "2 testes falhando" e "Resolva 2 testes para enviar"', async () => {
+    api = simulateApi(SUBMITTER);
+    api.respond(DETAIL, json(SCORING));
+    const queryClient = testQueryClient();
+    queryClient.setQueryData(['test-cases', SCORING.id, 'run', 3], runOf(2));
+    renderScreen(<WorkflowOverview workflowId={SCORING.id} onOpenEditor={vi.fn()} />, queryClient);
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const draft = section('Rascunho');
+    expect(within(draft).getByText('2 testes falhando')).toHaveClass('fc-badge-red');
+    expect(within(draft).getByText('Resolva 2 testes para enviar')).toBeInTheDocument();
+  });
+
+  it('sem a rodada do editor, só os problemas aparecem: nenhuma rodada é pedida à API', async () => {
+    api = simulateApi(SUBMITTER);
+    api.respond(DETAIL, json(WITH_PROBLEM));
+    renderOverview();
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const draft = section('Rascunho');
+    expect(within(draft).getByText('1 problema')).toBeInTheDocument();
+    expect(within(draft).getByText('Resolva 1 problema para enviar')).toBeInTheDocument();
+    expect(api.callsTo(`POST /v1/workflows/${SCORING.id}/draft/test-runs`)).toHaveLength(0);
+  });
+
+  it('sem versions.submit, o motivo do bloqueio não aparece, mas o selo continua', async () => {
+    api.respond(DETAIL, json(WITH_PROBLEM));
+    renderOverview();
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const draft = section('Rascunho');
+    expect(within(draft).getByText('1 problema')).toBeInTheDocument();
+    expect(within(draft).queryByText(/para enviar/)).not.toBeInTheDocument();
+  });
+
+  it('com a v3 em revisão, mostra "v3 em revisão" como link e o motivo "A versão 3 ainda está em revisão."', async () => {
+    api = simulateApi(SUBMITTER);
+    api.respond(DETAIL, json({ ...SCORING, open_version: { number: 3, status: 'in_review' } }));
+    const onOpenVersion = vi.fn();
+    const { user } = renderOverview({ onOpenVersion });
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const draft = section('Rascunho');
+    expect(within(draft).getByText('A versão 3 ainda está em revisão.')).toBeInTheDocument();
+    await user.click(within(draft).getByRole('button', { name: 'v3 em revisão' }));
+    expect(onOpenVersion).toHaveBeenCalledWith(3);
+  });
+
+  it('com a v3 aprovada, diz "v3 aprovada"; sem onOpenVersion, é texto', async () => {
+    api.respond(DETAIL, json({ ...SCORING, open_version: { number: 3, status: 'approved' } }));
+    renderOverview();
+    await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' });
+
+    const draft = section('Rascunho');
+    expect(within(draft).getByText('v3 aprovada')).toBeInTheDocument();
+    expect(within(draft).queryByRole('button', { name: /v3/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Visão geral do workflow: Executar lote na versão publicada', () => {
+  const OPERATOR = ['workflows.view', 'executions.view', 'executions.trigger'];
+  const TRIGGER = `POST /v1/workflows/${SCORING.id}/executions`;
+
+  it('sem versão publicada, o Executar lote fica desabilitado com "Publique uma versão para executar o lote."', async () => {
+    api = simulateApi(OPERATOR);
+    api.respond(DETAIL, json(WITHOUT_PUBLISHED));
+    const { user } = renderOverview({ onOpenExecution: vi.fn(), onOpenExecutions: vi.fn() });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Executar lote' })).toHaveAttribute('aria-disabled', 'true'));
+    const button = screen.getByRole('button', { name: 'Executar lote' });
+    expect(button).toHaveAccessibleDescription('Publique uma versão para executar o lote.');
+    await user.click(button);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('com a v2 publicada, o diálogo diz "Versão 2" e o envio leva { version: 2, … }', async () => {
+    api = simulateApi(OPERATOR);
+    api.respond(DETAIL, json(PUBLISHED_V2));
+    api.respond(`GET /v1/workflows/${SCORING.id}/versions/2/definition`, json(versionDefinitionOf()));
+    api.respond(TRIGGER, json({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c06' }, 202));
+    const onOpenExecution = vi.fn();
+    const { user } = renderOverview({ onOpenExecution, onOpenExecutions: vi.fn() });
+
+    await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
+    expect(await within(dialog).findByText('Versão 2')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
+
+    await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith('6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c06'));
+    expect(JSON.parse(await api.callsTo(TRIGGER)[0]!.clone().text())).toEqual({ version: 2, parameters: {}, confirm_overlap: false });
+  });
+
+  it('published_version_changed: "A versão publicada mudou para a v3. Confira e execute de novo." e o diálogo recarrega na v3', async () => {
+    api = simulateApi(OPERATOR);
+    const v3 = { ...PUBLISHED_V2, published_version: { ...PUBLISHED_V2.published_version, number: 3, message: 'Corrige a meta' } };
+    // The Overview, the button and the dialog read the workflow; the third read, after the 409, brings the v3.
+    api.respond(DETAIL, json(PUBLISHED_V2), json(PUBLISHED_V2), json(PUBLISHED_V2), json(v3));
+    api.respond(`GET /v1/workflows/${SCORING.id}/versions/2/definition`, json(versionDefinitionOf()));
+    api.respond(`GET /v1/workflows/${SCORING.id}/versions/3/definition`, json(versionDefinitionOf()));
+    api.respond(TRIGGER, problem(409, 'published_version_changed', { current_version: 3 }));
+    const { user } = renderOverview({ onOpenExecution: vi.fn(), onOpenExecutions: vi.fn() });
+
+    await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
+    await within(dialog).findByText('Versão 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('A versão publicada mudou para a v3. Confira e execute de novo.');
+    expect(await within(dialog).findByText('Versão 3')).toBeInTheDocument();
   });
 });

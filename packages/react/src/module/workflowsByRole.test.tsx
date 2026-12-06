@@ -43,7 +43,7 @@ const summary = (id: string, name: string, nodes: number): Schemas['WorkflowSumm
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,
   draft: { revision: 3, updated_at: '2026-11-18T14:05:00Z', updated_by: BRUNO, node_count: nodes, problem_count: 0 },
-  published_version: null,
+  published_version: { number: 1, message: 'Primeira versão', published_at: '2026-11-18T15:00:00Z', published_by: BRUNO },
   open_version: null,
 });
 const SCORING = summary('3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f', 'Pontuação de exemplo', 3);

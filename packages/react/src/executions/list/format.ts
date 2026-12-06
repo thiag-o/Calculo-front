@@ -32,6 +32,15 @@ export function shortDateTime(iso: string | null): string {
 }
 
 /**
+ * The version an execution ran, for the Versão column and the panel (E10-32): "v2", or "rascunho" for a simulation of the
+ * draft (`workflow_version` null). Empty for a batch without a version (executions from before the versions).
+ */
+export function executionVersionText(execution: Pick<Execution, 'workflow_version' | 'mode'>): string {
+  if (execution.workflow_version !== null) return `v${execution.workflow_version.toLocaleString('pt-BR')}`;
+  return execution.mode === 'simulation' ? 'rascunho' : '';
+}
+
+/**
  * Who triggered the execution: the person or, for a scheduled one (`triggered_by` null), "Agendada · Fechamento mensal"
  * with the name the schedule had (E7-21, estilos.md §7.6).
  */

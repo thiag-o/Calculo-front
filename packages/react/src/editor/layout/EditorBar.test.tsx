@@ -54,6 +54,7 @@ afterEach(() => {
 function openEditor(permissions: string[], onOpenExecution?: (id: string) => void) {
   api = simulateApi(permissions);
   api.respond(TRIGGER_ROUTE, json(CREATED, 201));
+  api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`, json({ draft_revision: DRAFT.revision, definition: DRAFT.definition }));
   return renderScreen(
     <EditorScreen workflowId={WORKFLOW_ID} onBack={() => {}} onOpenExecution={onOpenExecution} canvas={<DraftProbe />} />,
   );
@@ -72,7 +73,7 @@ describe('Editor: Executar lote na barra', () => {
 
     await user.click(await within(await screen.findByRole('banner')).findByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    expect(within(dialog).getByText(/Executa o rascunho salvo \(revisão/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Versão 1')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
 
     await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith(EXECUTION_ID));
@@ -124,7 +125,7 @@ describe('Editor: nota de sobreposição do Executar lote', () => {
     api.respond(TRIGGER_ROUTE, json({ type: 'about:blank', title: 'Erro', status: 409, detail: 'x', code: 'scope_already_delivered', overlapping: [OVERLAP] }, 409));
     await user.click(await within(await screen.findByRole('banner')).findByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
-    await within(dialog).findByText(/Executa o rascunho salvo \(revisão/);
+    await within(dialog).findByText('Versão 1');
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
     return { user, dialog };
   }
