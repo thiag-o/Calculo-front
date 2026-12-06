@@ -183,6 +183,9 @@ export class HistorySimulation {
         const found = HISTORY_CATALOG.find((each) => each.id === id);
         return catalog ?? (found ? json(200, { items: variablesOf(found) } satisfies Schemas['VariableList']) : problem(EXAMPLES.NotFound));
       }
+      case 'GET /v1/versions':
+        // "Precisa de você" on the Home reads the versions waiting for review; none here.
+        return json(200, { items: [], next_cursor: null });
       case 'GET /v1/notifications':
         // The bell and the "Próxima execução" of the overview read these two; the contract's examples serve.
         return json(200, EXAMPLES.NotificationList);

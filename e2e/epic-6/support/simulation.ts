@@ -295,6 +295,9 @@ export class Epic6Simulation {
         const found = this.catalog().find((each) => each.id === id);
         return denied('connections.view') ?? (found ? json(200, { items: epic6VariablesOf(found) } satisfies Schemas['VariableList']) : problem(ERRORS.NotFound));
       }
+      case 'GET /v1/versions':
+        // "Precisa de você" on the Home reads the versions waiting for review; none here.
+        return json(200, { items: [], next_cursor: null });
       case 'GET /v1/notifications':
         // The bell (F130, mounted by F131) and the "Próxima execução" of the overview read these two; the contract's examples serve.
         return json(200, EXAMPLES.NotificationList);

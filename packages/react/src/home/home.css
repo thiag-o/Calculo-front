@@ -102,3 +102,38 @@
   padding: var(--fc-space-8) var(--fc-space-12);
   border-top: 1px solid var(--fc-border);
 }
+
+/* "Precisa de você" (E10-33): rows of a list inside a box (estilos.md §7.6), status + item, who and when, and the action. */
+.fc-home-needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-home-needs-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-16);
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: var(--fc-space-8) var(--fc-space-16);
+}
+
+.fc-home-needs-row + .fc-home-needs-row {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-home-needs-main {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-4) var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-home-needs-number {
+  font-family: var(--fc-font-mono);
+  font-weight: 400;
+}

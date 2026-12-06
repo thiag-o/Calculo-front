@@ -2,8 +2,11 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../api';
 import { Badge, Button, Card, EmptyState, Loading, Notice, Skeleton, Text } from '../design-system';
 import { useSession } from '../session';
+import { NeedsYou } from './NeedsYou';
 import {
   NewWorkflowDialog,
+  VERSIONS_APPROVE,
+  VERSIONS_PUBLISH,
   WORKFLOWS_EDIT_PERMISSION,
   relativeTime,
   useWorkflowList,
@@ -24,6 +27,11 @@ export interface HomeScreenProps {
   onOpenWorkflow?: (id: string) => void;
   /** Opens the whole workflow list. Without it, the link is not shown. */
   onOpenWorkflows?: () => void;
+  /**
+   * Opens the screen of a version (the module goes to `/workflows/:id/versions/:number`, E10-33): the action **Revisar
+   * versão** or **Publicar versão** of "Precisa de você". Without it, those items are shown without the action.
+   */
+  onOpenVersion?: (workflowId: string, versionNumber: number) => void;
 }
 
 function count(total: number): string {
@@ -39,17 +47,25 @@ function problems(total: number): string {
 }
 
 /**
- * Home screen (estilos.md §16): "Precisa de você", "Workflows recentes" (up to 6, with the real data, E4-25) and "Execuções
+ * Home screen (estilos.md §16): "Precisa de você" (the versions in review and the approved ones, by permission, E10-33), "Workflows recentes" (up to 6, with the real data, E4-25) and "Execuções
  * recentes". "Novo workflow" needs `workflows.edit`; without `workflows.view` the workflows are not shown at all. The
  * executions come in a later epic: that section shows its designed empty state (§14).
  */
-export function Home({ onOpenWorkflow, onOpenWorkflows }: HomeScreenProps = {}) {
+export function Home({ onOpenWorkflow, onOpenWorkflows, onOpenVersion }: HomeScreenProps = {}) {
   const session = useSession();
-  if (!session.hasPermission(VIEW_PERMISSION)) return <HomeFrame subtitle={null} action={null} workflows={null} />;
-  return <HomeWithWorkflows onOpenWorkflow={onOpenWorkflow} onOpenWorkflows={onOpenWorkflows} />;
+  // The versions need `workflows.view` too (the API reads them with it): the approvals are shown only with both.
+  const needs = (
+    <NeedsYou
+      canApprove={session.hasPermission(VIEW_PERMISSION) && session.hasPermission(VERSIONS_APPROVE)}
+      canPublish={session.hasPermission(VIEW_PERMISSION) && session.hasPermission(VERSIONS_PUBLISH)}
+      onOpenVersion={onOpenVersion}
+    />
+  );
+  if (!session.hasPermission(VIEW_PERMISSION)) return <HomeFrame subtitle={null} action={null} workflows={null} needs={needs} />;
+  return <HomeWithWorkflows onOpenWorkflow={onOpenWorkflow} onOpenWorkflows={onOpenWorkflows} needs={needs} />;
 }
 
-function HomeWithWorkflows({ onOpenWorkflow, onOpenWorkflows }: HomeScreenProps) {
+function HomeWithWorkflows({ onOpenWorkflow, onOpenWorkflows, needs }: HomeScreenProps & { needs: ReactNode }) {
   const session = useSession();
   const list = useWorkflowList({ limit: RECENT_WORKFLOWS });
   const [creating, setCreating] = useState(false);
@@ -140,7 +156,7 @@ function HomeWithWorkflows({ onOpenWorkflow, onOpenWorkflows }: HomeScreenProps)
 
   return (
     <>
-      <HomeFrame subtitle={subtitle} action={recent?.length === 0 ? null : newWorkflow('top')} workflows={body} />
+      <HomeFrame subtitle={subtitle} action={recent?.length === 0 ? null : newWorkflow('top')} workflows={body} needs={needs} />
       {creating ? (
         <NewWorkflowDialog
           onClose={() => setCreating(false)}
@@ -185,9 +201,11 @@ interface HomeFrameProps {
   action: ReactNode;
   /** The content of "Workflows recentes". `null`: the section is not shown. */
   workflows: ReactNode;
+  /** The content of "Precisa de você". */
+  needs: ReactNode;
 }
 
-function HomeFrame({ subtitle, action, workflows }: HomeFrameProps) {
+function HomeFrame({ subtitle, action, workflows, needs }: HomeFrameProps) {
   return (
     <div className="fc-home">
       <header className="fc-home-top">
@@ -208,12 +226,7 @@ function HomeFrame({ subtitle, action, workflows }: HomeFrameProps) {
         <Text as="h2" variant="heading-16" id="fc-home-needs">
           Precisa de você
         </Text>
-        <Card as="div">
-          <EmptyState
-            title="Nada precisa de você agora"
-            description="Aprovações, execuções com erro e alertas aparecem aqui, do mais urgente."
-          />
-        </Card>
+        {needs}
       </section>
 
       {workflows ? (

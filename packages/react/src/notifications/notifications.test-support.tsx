@@ -96,6 +96,35 @@ export function oneOfEachKind(): Notification[] {
   ];
 }
 
+/** The epic 10 alerts (E10-20, D147), with the titles and details of the contract: submitted, returned and a stalled delivery. */
+export function versionAlerts(): Notification[] {
+  return [
+    alert({
+      kind: 'version_submitted',
+      title: 'Versão para revisão',
+      detail: 'Versão 2 de Pontuação de exemplo enviada para revisão por Carla Dias.',
+      execution: null,
+      version_number: 2,
+      created_at: minutesAgo(5),
+    }),
+    alert({
+      kind: 'version_returned',
+      title: 'Versão devolvida',
+      detail: 'A versão 2 de Pontuação de exemplo foi devolvida: a regra 4 ficou sem teste.',
+      execution: null,
+      version_number: 2,
+      created_at: minutesAgo(10),
+    }),
+    alert({
+      kind: 'execution_delivery_stalled',
+      title: 'Arquivo da execução atrasado',
+      detail:
+        'O estado de Pontuação de exemplo foi aplicado, mas o arquivo ainda não foi gerado. O Fluxo tenta de novo a cada 10 minutos.',
+      created_at: minutesAgo(15),
+    }),
+  ];
+}
+
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }

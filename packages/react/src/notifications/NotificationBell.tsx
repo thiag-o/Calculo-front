@@ -1,9 +1,19 @@
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Badge, Button, EmptyState, Loading, Notice, Skeleton, Status, Text, useFluxoPortal } from '../design-system';
 import { relativeTime } from '../workflows';
-import { BellIcon } from './icons';
-import { KIND_TONE, badgeText, bellLabel, listErrorMessage, markAllErrorMessage } from './presentation';
+import { BellIcon, ExecutionIcon, ScheduleIcon, VersionIcon } from './icons';
+import {
+  DESTINATION_LABEL,
+  KIND_ICON,
+  KIND_TONE,
+  alertDestination,
+  badgeText,
+  bellLabel,
+  listErrorMessage,
+  markAllErrorMessage,
+  type KindIcon,
+} from './presentation';
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, type Notification } from './queries';
 import './notifications.css';
 
@@ -15,6 +25,11 @@ export interface NotificationBellProps {
    * execution (`schedule_failed`, `schedule_skipped`).
    */
   onOpenSchedules: (workflowId: string) => void;
+  /**
+   * Opens the screen of the version of an alert (`version_submitted`, `version_returned`; the module maps it to
+   * `/workflows/:id/versions/:number`, E10-33). Without it, those alerts have no link.
+   */
+  onOpenVersion?: (workflowId: string, versionNumber: number) => void;
 }
 
 /**
@@ -24,7 +39,7 @@ export interface NotificationBellProps {
  * again every 30 s and stops after a failure (ADR 0067). Keyboard: Enter or Space opens; Esc closes and gives the focus
  * back to the button. The module shows it only with `executions.view`.
  */
-export function NotificationBell({ onOpenExecution, onOpenSchedules }: NotificationBellProps) {
+export function NotificationBell({ onOpenExecution, onOpenSchedules, onOpenVersion }: NotificationBellProps) {
   const portal = useFluxoPortal();
   const [open, setOpen] = useState(false);
   const list = useNotifications();
@@ -44,7 +59,9 @@ export function NotificationBell({ onOpenExecution, onOpenSchedules }: Notificat
   function openAlert(notification: Notification) {
     if (!notification.read) markOne.mutate(notification.id);
     changeOpen(false);
-    if (notification.execution) onOpenExecution(notification.execution.id);
+    const destination = alertDestination(notification);
+    if (destination === 'execution') onOpenExecution(notification.execution!.id);
+    else if (destination === 'version') onOpenVersion?.(notification.workflow.id, notification.version_number!);
     else onOpenSchedules(notification.workflow.id);
   }
 
@@ -128,7 +145,12 @@ export function NotificationBell({ onOpenExecution, onOpenSchedules }: Notificat
               <>
                 <ul className="fc-notifications-list">
                   {list.data.items.map((notification) => (
-                    <AlertItem key={notification.id} notification={notification} onOpen={openAlert} />
+                    <AlertItem
+                      key={notification.id}
+                      notification={notification}
+                      onOpen={openAlert}
+                      canOpenVersion={onOpenVersion !== undefined}
+                    />
                   ))}
                 </ul>
                 {list.data.next_cursor ? (
@@ -145,15 +167,34 @@ export function NotificationBell({ onOpenExecution, onOpenSchedules }: Notificat
   );
 }
 
-function AlertItem({ notification, onOpen }: { notification: Notification; onOpen: (notification: Notification) => void }) {
+const ICONS: Record<KindIcon, () => ReactNode> = {
+  execution: ExecutionIcon,
+  schedule: ScheduleIcon,
+  version: VersionIcon,
+};
+
+interface AlertItemProps {
+  notification: Notification;
+  onOpen: (notification: Notification) => void;
+  canOpenVersion: boolean;
+}
+
+function AlertItem({ notification, onOpen, canOpenVersion }: AlertItemProps) {
   const id = useId();
   const titleId = `${id}-titulo`;
   const unread = !notification.read;
+  const destination = alertDestination(notification);
+  const Icon = ICONS[KIND_ICON[notification.kind]];
   return (
     <li className={['fc-notifications-item', unread ? 'fc-notifications-item-unread' : null].filter(Boolean).join(' ')}>
-      <Status tone={KIND_TONE[notification.kind]} id={titleId} className="fc-notifications-title">
-        {notification.title}
-      </Status>
+      <div className="fc-notifications-heading">
+        <Status tone={KIND_TONE[notification.kind]} id={titleId} className="fc-notifications-title">
+          {notification.title}
+        </Status>
+        <span className="fc-notifications-kind" data-kind-icon={KIND_ICON[notification.kind]}>
+          <Icon />
+        </span>
+      </div>
       <Text as="p" variant="label-13" emphasis="secondary" className="fc-notifications-detail">
         {notification.detail}
       </Text>
@@ -162,9 +203,11 @@ function AlertItem({ notification, onOpen }: { notification: Notification; onOpe
           <time dateTime={notification.created_at}>{relativeTime(notification.created_at)}</time>
           {unread ? ' · não lido' : null}
         </Text>
-        <button type="button" className="fc-notifications-link" aria-describedby={titleId} onClick={() => onOpen(notification)}>
-          {notification.execution ? 'Abrir execução' : 'Abrir agendamentos'}
-        </button>
+        {destination === 'version' && !canOpenVersion ? null : (
+          <button type="button" className="fc-notifications-link" aria-describedby={titleId} onClick={() => onOpen(notification)}>
+            {DESTINATION_LABEL[destination]}
+          </button>
+        )}
       </div>
     </li>
   );

@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider, createQueryClient, type Schemas } from '../api';
 import { FluxoRoot } from '../design-system';
+import { currentSession } from '../session';
 import { Home, type HomeScreenProps } from '.';
 
 // Browser features jsdom lacks and Radix uses (the "Novo workflow" dialog).
@@ -99,7 +100,7 @@ function open(props: HomeScreenProps = {}) {
       </ApiProvider>
     </FluxoRoot>,
   );
-  return { user };
+  return { user, queryClient };
 }
 
 const recent = () => screen.findByRole('region', { name: 'Workflows recentes' });
@@ -231,5 +232,156 @@ describe('Início, Novo workflow', () => {
     expect(api.calls('POST /v1/workflows')).toHaveLength(1);
     expect(await screen.findByText('Bônus de metas')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+const CARLA = { id: '7a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d', name: 'Carla Dias' };
+const BRUNO = { id: '9b2c3d4e-5f6a-4b7c-9d8e-9f0a1b2c3d4e', name: 'Bruno Lima' };
+const CAMPAIGN = { id: '3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f', name: 'Campanha de referência — versões' };
+
+function version(partial: Partial<Schemas['WorkflowVersion']> = {}): Schemas['WorkflowVersion'] {
+  return {
+    workflow_id: CAMPAIGN.id,
+    workflow: CAMPAIGN,
+    number: 2,
+    status: 'in_review',
+    message: 'Ajusta multiplicador de PE para 1,25',
+    draft_revision: 31,
+    base_version: 1,
+    submitted_by: CARLA,
+    submitted_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    decision: null,
+    published_by: null,
+    published_at: null,
+    superseded_by: null,
+    superseded_at: null,
+    test_run: { ran_at: '2026-12-10T14:00:00Z', total: 5, passed: 5, failed: 0, invalid: 0 },
+    test_changes: { total: 0, client_expected_changed: 0 },
+    ...partial,
+  };
+}
+
+const APPROVED = version({
+  status: 'approved',
+  decision: { kind: 'approved', by: BRUNO, at: new Date(Date.now() - 30 * 60_000).toISOString(), reason: null },
+});
+
+const WORKFLOWS_ROUTE = { 'GET /v1/workflows': () => json({ items: [SCORING], next_cursor: null }) };
+/** The section is drawn again when the session arrives, so each query looks it up anew. */
+const needsRegion = () => screen.getByRole('region', { name: 'Precisa de você' });
+
+describe('Início, Precisa de você: as versões (E10-33)', () => {
+  it('com versions.approve, mostra a versão em revisão com Revisar versão, e a ação abre a tela da versão', async () => {
+    const api = simulate([...VIEWER, 'versions.approve'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () => json({ items: [version()], next_cursor: null }),
+    });
+    const onOpenVersion = vi.fn();
+    const { user } = open({ onOpenVersion });
+
+    const row = (await screen.findByText('Campanha de referência — versões', { exact: false })).closest('li')!;
+    expect(within(row).getByText('Em revisão')).toBeInTheDocument();
+    expect(within(row).getByText('v2')).toBeInTheDocument();
+    expect(within(row).getByText('enviada por Carla Dias há 2 h')).toBeInTheDocument();
+    expect(within(needsRegion()).queryByText('Nada precisa de você agora')).not.toBeInTheDocument();
+    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['in_review']);
+
+    await user.click(within(row).getByRole('button', { name: 'Revisar versão' }));
+    expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
+  });
+
+  it('o Operador (sem versions.approve nem versions.publish) vê o vazio e a API de versões não é consultada', async () => {
+    const api = simulate(EDITOR, WORKFLOWS_ROUTE);
+    open();
+
+    await screen.findByText('Pontuação de exemplo');
+    expect(within(needsRegion()).getByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(api.calls('GET /v1/versions')).toHaveLength(0);
+  });
+
+  it('com versions.publish, mostra a aprovada com Publicar versão e quem aprovou', async () => {
+    const api = simulate([...VIEWER, 'versions.publish'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () => json({ items: [APPROVED], next_cursor: null }),
+    });
+    const onOpenVersion = vi.fn();
+    const { user } = open({ onOpenVersion });
+
+    const row = (await screen.findByText('Campanha de referência — versões', { exact: false })).closest('li')!;
+    expect(within(row).getByText('Aprovada')).toBeInTheDocument();
+    expect(within(row).getByText('aprovada por Bruno Lima há 30 min')).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Revisar versão' })).not.toBeInTheDocument();
+    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['approved']);
+
+    await user.click(within(row).getByRole('button', { name: 'Publicar versão' }));
+    expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
+  });
+
+  it('com as duas permissões, pede os dois estados numa lista só, cada item com a sua ação', async () => {
+    const api = simulate([...VIEWER, 'versions.approve', 'versions.publish'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () =>
+    json({ items: [version({ number: 3, message: 'Outra' }), { ...APPROVED, number: 2 }], next_cursor: null }),
+    });
+    open({ onOpenVersion: vi.fn() });
+
+    expect(await screen.findByRole('button', { name: 'Revisar versão' })).toBeInTheDocument();
+    expect(within(needsRegion()).getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(api.calls('GET /v1/versions')).toHaveLength(1);
+    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['in_review', 'approved']);
+  });
+
+  it('sem nada esperando, o vazio de hoje continua', async () => {
+    simulate([...VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/versions': () => json({ items: [], next_cursor: null }) });
+    open();
+
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+  });
+
+  it('enquanto carrega, mostra o esqueleto anunciado', async () => {
+    let release: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => (release = resolve));
+    simulate([...VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/versions': () => pending });
+    open({ onOpenVersion: vi.fn() });
+
+    expect(await screen.findByText('Carregando o que precisa de você')).toBeInTheDocument();
+    release(json({ items: [version()], next_cursor: null }));
+    expect(await screen.findByRole('button', { name: 'Revisar versão' })).toBeInTheDocument();
+    expect(await screen.findByText('enviada por Carla Dias há 2 h')).toBeInTheDocument();
+  });
+
+  it('com a lista falhando, diz o que houve e Tentar de novo carrega as versões', async () => {
+    let fails = true;
+    simulate([...VIEWER, 'versions.approve'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () => (fails ? problem(500, 'internal_error') : json({ items: [version()], next_cursor: null })),
+    });
+    const { user } = open();
+
+    expect(await screen.findByText('Não foi possível carregar as versões que esperam você')).toBeInTheDocument();
+    fails = false;
+    await user.click(within(needsRegion()).getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('enviada por Carla Dias há 2 h')).toBeInTheDocument();
+  });
+
+  it('sem workflows.view, mesmo com versions.approve, não consulta as versões', async () => {
+    const api = simulate(['versions.approve']);
+    const { queryClient } = open();
+
+    // Nothing visible tells the session arrived (without `workflows.view` there is no workflows section): waits for it in
+    // the cache, because before that `hasPermission` is false for everything.
+    await waitFor(() => expect(currentSession(queryClient)?.permissions).toEqual(['versions.approve']));
+    expect(within(needsRegion()).getByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(api.calls('GET /v1/versions')).toHaveLength(0);
+  });
+
+  it('com workflows.view e versions.approve, a mesma tela consulta as versões', async () => {
+    const api = simulate([...VIEWER, 'versions.approve'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () => json({ items: [], next_cursor: null }),
+    });
+    open();
+
+    await waitFor(() => expect(api.calls('GET /v1/versions')).toHaveLength(1));
   });
 });

@@ -522,6 +522,9 @@ export class Epic7Simulation {
         return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? this.record(e, second));
       case 'GET /v1/executions/{id}/comparison/records':
         return denied('simulations.run', 'traces.view') ?? this.withExecution(id, caller, (e) => this.comparisonRecords(e, url));
+      case 'GET /v1/versions':
+        // "Precisa de você" on the Home reads the versions waiting for review; none here.
+        return json(200, { items: [], next_cursor: null });
       case 'GET /v1/notifications':
         return denied('executions.view') ?? this.notificationList(url, caller);
       case 'POST /v1/notifications/read':

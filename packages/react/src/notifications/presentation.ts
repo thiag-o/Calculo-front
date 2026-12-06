@@ -16,10 +16,42 @@ export const KIND_TONE: Readonly<Record<NotificationKind, StatusTone>> = {
   execution_completed_with_errors: 'red',
   schedule_failed: 'red',
   schedule_skipped: 'amber',
-  // Provisional tones until the F180/F181 screens give the epic 10 kinds their place in the bell.
+  // Epic 10 (E10-33): a version waiting for the review, a returned one and a delivery that stalled ask for attention
+  // without being a failure of the execution itself.
   version_submitted: 'amber',
   version_returned: 'amber',
   execution_delivery_stalled: 'amber',
+};
+
+/** The icon family of each alert kind: what the alert is about (the execution, the schedule or the version). */
+export type KindIcon = 'execution' | 'schedule' | 'version';
+
+export const KIND_ICON: Readonly<Record<NotificationKind, KindIcon>> = {
+  awaiting_decision: 'execution',
+  pre_validation_alert: 'execution',
+  execution_aborted: 'execution',
+  execution_completed_with_errors: 'execution',
+  schedule_failed: 'schedule',
+  schedule_skipped: 'schedule',
+  version_submitted: 'version',
+  version_returned: 'version',
+  // D147: a stalled delivery is about the execution, so it has the execution icon and opens the execution panel.
+  execution_delivery_stalled: 'execution',
+};
+
+/** Where the link of an alert goes: its execution, its version (E10-33) or the schedules of its workflow. */
+export type AlertDestination = 'execution' | 'version' | 'schedules';
+
+export function alertDestination(notification: Pick<Schemas['Notification'], 'execution' | 'version_number'>): AlertDestination {
+  if (notification.execution) return 'execution';
+  if (notification.version_number !== null) return 'version';
+  return 'schedules';
+}
+
+export const DESTINATION_LABEL: Readonly<Record<AlertDestination, string>> = {
+  execution: 'Abrir execução',
+  version: 'Abrir versão',
+  schedules: 'Abrir agendamentos',
 };
 
 /** The bell name with the unread count (E7-27): "Alertas, 3 não lidos". Without the count yet: "Alertas". */

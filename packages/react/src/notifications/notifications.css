@@ -134,6 +134,20 @@
   border-top: 1px solid var(--fc-border);
 }
 
+.fc-notifications-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fc-space-8);
+}
+
+/* What the alert is about (execution, schedule, version): decorative, the title already says it (estilos.md §11). */
+.fc-notifications-kind {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--fc-text-secondary);
+}
+
 .fc-notifications-title {
   font-size: 14px;
   line-height: 20px;

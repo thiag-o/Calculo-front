@@ -129,6 +129,8 @@ export class SimulatedApi {
       case 'GET /v1/workflows':
         // The Início lists the recent workflows (F57); these tests do not look at them.
         return this.session ? json(200, EMPTY_WORKFLOW_LIST) : problem(EXAMPLES.NoSession);
+      case 'GET /v1/versions':
+        return this.session ? json(200, { items: [], next_cursor: null }) : problem(EXAMPLES.NoSession);
       case 'GET /v1/notifications':
         // The bell (F130) and the "Próxima execução" of the overview (F131) read these two; the contract's examples serve.
         return this.session ? json(200, EXAMPLES.NotificationList) : problem(EXAMPLES.NoSession);

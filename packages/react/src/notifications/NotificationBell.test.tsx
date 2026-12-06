@@ -12,6 +12,7 @@ import {
   page,
   problem,
   renderScreen,
+  versionAlerts,
   simulateApi,
   type SimulatedApi,
 } from './notifications.test-support';
@@ -32,11 +33,13 @@ vi.mock('../design-system', async (original) => {
 let api: SimulatedApi;
 const onOpenExecution = vi.fn();
 const onOpenSchedules = vi.fn();
+const onOpenVersion = vi.fn();
 
 beforeEach(() => {
   api = simulateApi();
   onOpenExecution.mockReset();
   onOpenSchedules.mockReset();
+  onOpenVersion.mockReset();
 });
 
 afterEach(() => {
@@ -46,8 +49,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderBell(options: { advanceTimers?: (ms: number) => unknown } = {}) {
-  return renderScreen(<NotificationBell onOpenExecution={onOpenExecution} onOpenSchedules={onOpenSchedules} />, options);
+function renderBell(options: { advanceTimers?: (ms: number) => unknown; withVersions?: boolean } = {}) {
+  const { withVersions = true, ...rest } = options;
+  return renderScreen(
+    <NotificationBell
+      onOpenExecution={onOpenExecution}
+      onOpenSchedules={onOpenSchedules}
+      {...(withVersions ? { onOpenVersion } : {})}
+    />,
+    rest,
+  );
 }
 
 function bell() {
@@ -555,5 +566,88 @@ describe('NotificationBell: foco e portal', () => {
 
     expect(bell()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('NotificationBell: alertas de versão e de entrega (E10-33, D147)', () => {
+  it('mostra o texto da API, o ícone de versão e o de execução, e o link de cada um', async () => {
+    api.respond(LIST, page(versionAlerts()));
+    const { user } = renderBell();
+    await screen.findByRole('button', { name: 'Alertas, 3 não lidos' });
+
+    const popover = await openBell(user);
+    const items = within(popover).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+
+    const expected = [
+      {
+        title: 'Versão para revisão',
+        detail: 'Versão 2 de Pontuação de exemplo enviada para revisão por Carla Dias.',
+        icon: 'version',
+        link: 'Abrir versão',
+      },
+      {
+        title: 'Versão devolvida',
+        detail: 'A versão 2 de Pontuação de exemplo foi devolvida: a regra 4 ficou sem teste.',
+        icon: 'version',
+        link: 'Abrir versão',
+      },
+      {
+        title: 'Arquivo da execução atrasado',
+        detail:
+          'O estado de Pontuação de exemplo foi aplicado, mas o arquivo ainda não foi gerado. O Fluxo tenta de novo a cada 10 minutos.',
+        icon: 'execution',
+        link: 'Abrir execução',
+      },
+    ];
+    expected.forEach((row, index) => {
+      const item = within(items[index]!);
+      expect(item.getByText(row.title).closest('.fc-status')).toHaveClass('fc-status-amber');
+      expect(item.getByText(row.detail)).toBeInTheDocument();
+      expect(items[index]!.querySelector(`[data-kind-icon="${row.icon}"] svg`)).not.toBeNull();
+      expect(item.getByRole('button', { name: row.link })).toHaveAccessibleDescription(row.title);
+    });
+  });
+
+  it('o alerta de versão abre a tela da versão e marca como lido', async () => {
+    const [submitted] = versionAlerts();
+    api.respond(LIST, page([submitted!]));
+    api.respond(READ, noContent());
+    const { user } = renderBell();
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+
+    const popover = await openBell(user);
+    await user.click(within(popover).getByRole('button', { name: 'Abrir versão' }));
+
+    expect(onOpenVersion).toHaveBeenCalledWith(WORKFLOW.id, 2);
+    expect(onOpenExecution).not.toHaveBeenCalled();
+    expect(onOpenSchedules).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(api.callsTo(READ)).toHaveLength(1));
+    expect(await readBody(api.callsTo(READ)[0]!)).toEqual({ ids: [submitted!.id] });
+  });
+
+  it('a entrega atrasada abre o painel da execução, não a versão', async () => {
+    const stalled = versionAlerts()[2]!;
+    api.respond(LIST, page([stalled]));
+    api.respond(READ, noContent());
+    const { user } = renderBell();
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+
+    const popover = await openBell(user);
+    await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
+
+    expect(onOpenExecution).toHaveBeenCalledWith(stalled.execution!.id);
+    expect(onOpenVersion).not.toHaveBeenCalled();
+  });
+
+  it('sem quem abra a versão, o alerta de versão aparece sem o link', async () => {
+    api.respond(LIST, page([versionAlerts()[0]!]));
+    const { user } = renderBell({ withVersions: false });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+
+    const popover = await openBell(user);
+    expect(within(popover).getByText('Versão para revisão')).toBeInTheDocument();
+    expect(within(popover).queryByRole('button', { name: 'Abrir versão' })).not.toBeInTheDocument();
   });
 });
