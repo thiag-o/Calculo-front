@@ -2571,6 +2571,10 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
   - (revisão React da F177) a coluna **Versão** não mostra célula vazia (traço ou texto do estilo).
   - (revisão React da F177) sai o `title` redundante em "v2".
   - (revisão React da F177) a coluna **Versão** não chama `new Date()` no render (relógio injetado ou `useNow`).
+  - (revisão React da F177, tentativa 2) `executions/trigger/queries.ts:40-41`, `usePinnedWorkflow`: deixa de fixar o dado velho do cache ao abrir o diálogo (o agendamento não tem `published_version_changed` para corrigir e mostraria "hoje vN" com os parâmetros da vN velha): fixa só um dado que não esteja em refetch (`!query.isFetching`) ou o primeiro fetch concluído depois da montagem; o comentário de `queries.ts:12` passa a dizer o que o código faz.
+  - (revisão React da F177, tentativa 2) `executions/trigger/queries.ts:40`: o pin guarda o `workflowId` e é ignorado quando o id muda com o diálogo montado (o `TriggerExecutionDialog` é exportado), ou o diálogo exige `key={workflowId}`, documentado.
+  - (revisão React da F177, tentativa 2) `ScheduleDialog.test.tsx:~392-410` e `TriggerExecution.test.tsx:~313-333`: a espera passa a ser pela v3 no cache (`queryClient.isFetching() === 0` ou um sinal visível), não pela saída da requisição; provar que os dois testes falham com `const pinned = query.data`.
+  - (revisão React da F177, tentativa 2, baixos) o `readErrorMessage(workflowQuery.error ?? definitionQuery.error)` de `ScheduleDialog.tsx:~122` e `TriggerExecutionDialog.tsx:~158` mostra o erro certo, não o do refetch de fundo; o pin em `useState` é limpo na troca de sessão (ADR 0015); o `focusManager.setFocused(undefined)` de `ScheduleDialog.test.tsx:412` e do equivalente em `TriggerExecution.test.tsx` vai para `afterEach` ou `try/finally`.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F184 · Portão do épico 10**
