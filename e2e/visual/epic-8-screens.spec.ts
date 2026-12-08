@@ -9,7 +9,7 @@
 // The autocomplete of the `onde` (the suggestion list open right after `onde`, with Ctrl+Space) entered with F154 (ADR 0080):
 // the list opens without changing the formula, so the shared workflow stays as it is.
 import type { Locator, Page } from '@playwright/test';
-import { formulaOf, layers } from '../epic-4/support/screens';
+import { formulaOf, layers, waitForFormulaField } from '../epic-4/support/screens';
 import { openBottomTab, openWorkflowEditor, previewCounts, previewPanel, runPreview, traceBlock } from '../epic-5/support/screens';
 import { fixPeriod, recordsTable } from '../epic-6/support/screens';
 import { executionPanel, expectStatus, finishRun, keyText, openTriggerFor, openWorkflow, traceDrawer, triggerConfirmingOverlap } from '../epic-7/support/screens';
@@ -60,7 +60,7 @@ for (const theme of THEMES) {
 
         // The formula with the `onde` of "Pontos já ganhos".
         await blockLayer(page, HISTORY_BLOCKS.earnedPoints, 'Cálculo').click();
-        await expect(formulaOf(page, HISTORY_BLOCKS.earnedPoints)).toBeVisible();
+        await waitForFormulaField(formulaOf(page, HISTORY_BLOCKS.earnedPoints));
         await inspect(page, 'epic8-where-formula', theme, width);
 
         // The autocomplete right after the `onde`: the fields of the list first, then the variables and the parameters.

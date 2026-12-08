@@ -101,10 +101,20 @@ export async function choose(page: Page, select: Locator, option: string): Promi
 }
 
 /**
+ * Waits for a formula field to show up. The field is Monaco, loaded on demand ("Carregando o editor de fórmula"): the first
+ * load of its chunk takes longer than the 5 s of `expect` when the machine is loaded, so the wait is for the field itself,
+ * with no clock but the test's own (`waitFor` has no timeout of its own: actionTimeout is 0).
+ */
+export async function waitForFormulaField(field: Locator): Promise<void> {
+  await field.waitFor({ state: 'visible' });
+}
+
+/**
  * Replaces the text of a formula field (Monaco). The text is inserted at once, like a paste: typed key by key, Monaco
  * would close the parentheses by itself.
  */
 export async function writeFormula(page: Page, field: Locator, text: string): Promise<void> {
+  await waitForFormulaField(field);
   await field.focus();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText(text);
@@ -116,6 +126,7 @@ export async function writeFormula(page: Page, field: Locator, text: string): Pr
  * for the screen readers: the check focuses it first.
  */
 export async function expectFormula(field: Locator, text: string): Promise<void> {
+  await waitForFormulaField(field);
   await field.focus();
   await expect(field).toHaveValue(text);
 }
