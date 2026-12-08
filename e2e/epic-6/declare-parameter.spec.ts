@@ -93,7 +93,10 @@ test('o Admin declara o periodo, usa no filtro da data de emissão e um parâmet
     });
     await layers(page).getByRole('treeitem', { name: new RegExp(`^${escape(BLOCKS.points)} ,`) }).click();
     const formula = formulaOf(page, BLOCKS.points);
-    await expect(formula).toBeVisible();
+    // The formula field is Monaco, loaded on demand ("Carregando o editor de fórmula"). The first load of its chunk takes
+    // longer than the 5 s of `expect` when the machine is loaded, so the wait is for the field itself, with no clock but the
+    // test's own: `waitFor` has no timeout of its own (actionTimeout 0).
+    await formula.waitFor({ state: 'visible' });
     await writeFormula(page, formula, POINTS_WITH_PARAMETER);
     const definition = ((await saved).request().postDataJSON() as Schemas['DraftUpdate']).definition;
     expect(definition.parameters).toEqual([
