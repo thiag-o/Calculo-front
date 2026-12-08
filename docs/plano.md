@@ -2775,6 +2775,13 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
     - o "— falhas" do `prepare-local` é usado por cópia, para não mudar o dele.
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 10 verdes. O modo real é exercitado no teste de integração do CK11.
 
+**F204 · Correção: captura estável do autocomplete do WHERE (épico 8)**
+- dep: —
+- modelo: sonnet
+- arquivos: `e2e/visual/epic-8-screens.spec.ts` (só a captura `epic8-where-autocomplete`) e, se a imagem certa mudar, os PNGs `e2e/visual/__screenshots__/epic8-where-autocomplete-*.png`
+- Fazer (decidido pela global em 2026-12-08, achado do portão F184; a mesma captura já tinha sido estabilizada na F167): `epic8-where-autocomplete-light-900` falha 3 de 3 rodando sozinha e 1 de 3 no `e2e:visual` completo, com 1060 px de diferença vindos da barra de rolagem da lista de sugestões do Monaco, capturada antes de a lista terminar de desenhar. Espere a lista estabilizar de forma determinística (número de itens e posição fixos, sem animação) ou esconda a barra de rolagem só na captura (`mask` ou CSS de teste), sem aumentar a tolerância de pixels nem o timeout global.
+- Aceite: a captura passa 5 de 5 rodando sozinha e o `e2e:visual` completo passa 2 vezes seguidas; nenhum outro PNG muda (`git status`).
+
 **F200 · Manutenção: acabamentos agrupados do épico 11 (achados médios e baixos)**
 - dep: F198
 - modelo: sonnet
@@ -2788,6 +2795,6 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204
 - modelo: sonnet
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
