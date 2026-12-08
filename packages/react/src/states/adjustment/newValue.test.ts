@@ -48,6 +48,13 @@ describe('valor novo de um ajuste', () => {
     expect(readNewValue('datetime', null, '2026-11-27T10:00:00+25:00').ok).toBe(false);
   });
 
+  it('a data dos anos 0 a 99 é conferida no ano dela, não em 1900 a 1999', () => {
+    // Year 0 is leap (divisible by 400); 1900, where `Date.UTC` would take it, is not.
+    expect(readNewValue('date', null, '0000-02-29')).toEqual({ ok: true, value: '0000-02-29' });
+    expect(readNewValue('date', null, '0100-02-29').ok).toBe(false);
+    expect(readNewValue('date', null, '0099-02-29').ok).toBe(false);
+  });
+
   it('o valor de partida do campo é o atual, no padrão da tela', () => {
     expect(initialValueText('decimal', '1500.00')).toBe('1.500,00');
     expect(initialValueText('boolean', true)).toBe('true');

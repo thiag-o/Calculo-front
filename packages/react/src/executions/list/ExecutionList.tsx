@@ -59,8 +59,6 @@ export interface ExecutionListProps {
    * and an execution triggered from the list opens right away. Without it, the rows are plain text.
    */
   onOpenExecution?: (id: string) => void;
-  /** Opens the Problemas tab of the editor, from the "Executar lote" dialog (see `TriggerExecutionDialogProps`). */
-  onOpenProblems?: () => void;
   /**
    * The filters chosen, when the screen keeps them (the tenant screen: Execuções and Agendamentos are two tabs of it, and the
    * list leaves the screen with the tab). Without it the list keeps them itself, and loses them when it leaves.
@@ -78,7 +76,7 @@ export interface ExecutionListProps {
  * Below 1180px of module width, the records column goes away (estilos.md §15). Needs `ApiProvider`, `QueryClientProvider`
  * and `FluxoRoot` (portal of the filter lists and of the dialog).
  */
-export function ExecutionList({ workflowId, onOpenExecution, onOpenProblems, choices, onChoicesChange }: ExecutionListProps = {}) {
+export function ExecutionList({ workflowId, onOpenExecution, choices, onChoicesChange }: ExecutionListProps = {}) {
   const titleId = useId();
   const section = useRef<HTMLElement>(null);
   const statusFilter = useRef<HTMLButtonElement>(null);
@@ -169,11 +167,16 @@ export function ExecutionList({ workflowId, onOpenExecution, onOpenProblems, cho
       skeletonWidth: 48,
       cell: (execution) => {
         const version = executionVersionText(execution);
+        // An execution from before the versions has none: the cell says so instead of staying empty.
         return version ? (
           <Text variant="mono-13" className="fc-executions-nowrap">
             {version}
           </Text>
-        ) : null;
+        ) : (
+          <Text variant="label-13" emphasis="secondary" className="fc-executions-nowrap">
+            sem versão
+          </Text>
+        );
       },
     },
     {
@@ -249,7 +252,6 @@ export function ExecutionList({ workflowId, onOpenExecution, onOpenProblems, cho
       <TriggerExecution
         workflowId={workflowId}
         variant="primary"
-        onOpenProblems={onOpenProblems}
         onOpenExecution={onOpenExecution}
         onTriggered={(execution) => onOpenExecution?.(execution.id)}
       />
@@ -259,7 +261,6 @@ export function ExecutionList({ workflowId, onOpenExecution, onOpenProblems, cho
       <TriggerExecution
         workflowId={workflowId}
         size="small"
-        onOpenProblems={onOpenProblems}
         onOpenExecution={onOpenExecution}
         onTriggered={(execution) => onOpenExecution?.(execution.id)}
       />

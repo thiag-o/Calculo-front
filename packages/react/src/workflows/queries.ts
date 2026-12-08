@@ -62,19 +62,27 @@ export function workflowVersionKey(id: string, number: number) {
   return [...workflowVersionsKey(id), number] as const;
 }
 
+/** The queries under a version that do not change with it: its "Calcular" runs and its frozen definition. */
+function isFrozenVersionQuery(queryKey: readonly unknown[]): boolean {
+  return typeof queryKey[3] === 'number' && (queryKey[4] === 'unit-run' || queryKey[4] === 'definition');
+}
+
 /**
  * What changes once a version is submitted, decided or published, read again: the workflow (its `published_version` and
  * `open_version`), the lists of workflows (the version on the card), the versions (the list, each version and the saved
  * results of its tests) and the descriptions (the published one is the default of the Description screen). The run of the
  * tests of the version that changed is dropped (`resetQueries`: a run is a POST without effect, ADR 0025, that only goes on
  * **Rodar testes**), so the screen shows the results saved by the decision. The draft is not touched.
+ *
+ * What a version freezes is not read again: the "Calcular" runs (`…, number, 'unit-run', runId`, a POST without effect that
+ * would run again and could change the result on screen) and its definition (it never changes).
  */
 export function refreshAfterVersionChange(queryClient: QueryClient, id: string, number?: number): Promise<void> {
   if (number !== undefined) void queryClient.resetQueries({ queryKey: [...workflowVersionKey(id, number), 'test-run'], exact: true });
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: workflowKey(id), exact: true }),
     queryClient.invalidateQueries({ queryKey: WORKFLOW_LISTS_KEY }),
-    queryClient.invalidateQueries({ queryKey: workflowVersionsKey(id) }),
+    queryClient.invalidateQueries({ queryKey: workflowVersionsKey(id), predicate: (query) => !isFrozenVersionQuery(query.queryKey) }),
     queryClient.invalidateQueries({ queryKey: [...workflowKey(id), 'description'] }),
   ]).then(() => undefined);
 }

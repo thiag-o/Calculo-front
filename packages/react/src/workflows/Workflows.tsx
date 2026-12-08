@@ -88,7 +88,6 @@ export function Workflows({
         workflowId={id}
         onOpenExecution={(executionId) => onOpenExecution?.(executionId)}
         onBack={() => onLocationChange({ view: 'overview', id })}
-        onOpenProblems={() => openEditor(id)}
         tab={location.tab}
         onTabChange={(tab) => onLocationChange({ view: 'executions', id, tab })}
       />

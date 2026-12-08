@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { ApiError } from '../../api';
-import { Button, Checkbox, EmptyState, Notice, Select, Status, Table, Text, TextField } from '../../design-system';
-import type { SelectOption, TableColumn } from '../../design-system';
-import { dateTime, invertedPeriod, validDay, EmptyFilterIcon, HistoryIcon, INVERTED_PERIOD_MESSAGE } from '../access';
+import { Button, Checkbox, EmptyState, Notice, Select, Table, Text, TextField } from '../../design-system';
+import type { SelectOption } from '../../design-system';
+import { invertedPeriod, validDay, EmptyFilterIcon, HistoryIcon, INVERTED_PERIOD_MESSAGE } from '../access';
+import { configurationColumns } from './ConfigurationColumns';
 import { ConfigurationEventDetail } from './ConfigurationEventDetail';
-import { EVENT_KINDS, ENTITIES, DRAFT_SAVED, entityName, kindPresentation, shortId } from './eventTypes';
+import { EVENT_KINDS, ENTITIES, DRAFT_SAVED, entityName, shortId } from './eventTypes';
 import type { ConfigurationEntity, ConfigurationEventType } from './eventTypes';
 import { fieldError, filterError, listErrorMessage } from './messages';
-import { configurationEventsKey, NO_FILTERS, useConfigurationEventList } from './queries';
-import type { ConfigurationEvent, ConfigurationFilters } from './queries';
-import { shortDateTime } from './shortDate';
+import { configurationEventsKey, useConfigurationEventList } from './queries';
+import type { ConfigurationEvent } from './queries';
+import { useConfigurationFilters } from './useConfigurationFilters';
+import type { EntityFilter } from './useConfigurationFilters';
 import './configuration-events.css';
 
 /** Value of "Todos …" in the filters (Radix Select does not accept an empty value). */
@@ -21,13 +23,11 @@ const ENTITY_OPTIONS: readonly SelectOption[] = [
   ...ENTITIES.map((item) => ({ value: item.entity, label: item.label })),
 ];
 
+const LOADING_TEXT = 'Carregando eventos';
+
 const SUBTITLE = 'Mudanças de configuração neste tenant: conexões, catálogo, workflows, versões, testes, agendamentos e estados';
 
-/** The entity the list is already narrowed to by whoever uses the screen (the "Ver histórico na auditoria" link). */
-export interface EntityFilter {
-  entity: ConfigurationEntity;
-  id: string;
-}
+export type { EntityFilter };
 
 export interface ConfigurationEventsProps {
   /** Narrows the list to one entity (`?entity=workflow&entity_id=…`). The person can remove it. */
@@ -42,13 +42,6 @@ function summary(total: number, hasMore: boolean, filtered: boolean): string {
   return filtered ? `${base} com esses filtros` : base;
 }
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0]?.[0] ?? '';
-  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : '';
-  return (first + last).toLocaleUpperCase('pt-BR');
-}
-
 /**
  * Audit › Configuration: the tenant configuration events, from newest to oldest, with the filters (event, entity, period),
  * "Mostrar salvamentos do rascunho", the detail of each event in a dialog and "Carregar mais eventos" by cursor. The
@@ -60,48 +53,15 @@ export function ConfigurationEvents({ entityFilter = null, onEntityFilterClear }
   const queryClient = useQueryClient();
   const firstFilter = useRef<HTMLButtonElement>(null);
   const detailTrigger = useRef<HTMLElement | null>(null);
+  // The event whose detail is open; it stays after the dialog closes, so the content does not empty during the exit animation.
   const [selected, setSelected] = useState<ConfigurationEvent | null>(null);
-  // What is in the fields and what applies to the list: an inverted period stays only in the fields, with the error, and the list
-  // keeps the last valid period.
-  const [fields, setFields] = useState<ConfigurationFilters>(NO_FILTERS);
-  const [filters, setFilters] = useState<ConfigurationFilters>(NO_FILTERS);
-  // The key of the outside filter the person removed, so that it does not come back until it changes.
-  const [dismissed, setDismissed] = useState<string | null>(null);
-
-  const outsideKey = entityFilter ? `${entityFilter.entity}:${entityFilter.id}` : null;
-  if (outsideKey === null && dismissed !== null) setDismissed(null);
-  const outside = entityFilter && dismissed !== outsideKey ? entityFilter : null;
-
-  const applied: ConfigurationFilters = outside
-    ? { ...filters, entity: outside.entity, entityId: outside.id }
-    : filters;
+  const [detailOpen, setDetailOpen] = useState(false);
+  const { fields, applied, outside, filtered, change, toggleDraftSaves, clearFilters, removeOutsideFilter } = useConfigurationFilters(
+    entityFilter,
+    onEntityFilterClear,
+    firstFilter,
+  );
   const list = useConfigurationEventList(applied);
-
-  function change(newOnes: ConfigurationFilters) {
-    setFields(newOnes);
-    const from = validDay(newOnes.from) ? newOnes.from : '';
-    const until = validDay(newOnes.until) ? newOnes.until : '';
-    // With the period inverted, the other filters still apply; the period stays at the last valid one until fixed.
-    setFilters((current) =>
-      invertedPeriod(from, until) ? { ...newOnes, from: current.from, until: current.until } : { ...newOnes, from, until },
-    );
-  }
-
-  function toggleDraftSaves(show: boolean) {
-    // Hiding the draft saves while "Rascunho salvo" is the chosen event would leave nothing to show: back to all events.
-    change({ ...fields, showDraftSaves: show, type: !show && fields.type === DRAFT_SAVED ? null : fields.type });
-  }
-
-  function clearFilters() {
-    setFields(NO_FILTERS);
-    setFilters(NO_FILTERS);
-    firstFilter.current?.focus();
-  }
-
-  function removeOutsideFilter() {
-    setDismissed(outsideKey);
-    onEntityFilterClear?.();
-  }
 
   const typeOptions: readonly SelectOption[] = [
     { value: ALL, label: 'Todos os eventos' },
@@ -112,12 +72,6 @@ export function ConfigurationEvents({ entityFilter = null, onEntityFilterClear }
   ];
 
   const events = list.data;
-  const filtered =
-    applied.type !== null ||
-    applied.entity !== null ||
-    applied.from !== '' ||
-    applied.until !== '' ||
-    applied.showDraftSaves;
   const noDataError = list.isError && events === undefined ? list.error : null;
   const noPermission = noDataError instanceof ApiError && noDataError.code === 'no_permission';
   const inverted = invertedPeriod(fields.from, fields.until);
@@ -125,86 +79,11 @@ export function ConfigurationEvents({ entityFilter = null, onEntityFilterClear }
   const untilError = inverted ? INVERTED_PERIOD_MESSAGE : fieldError(noDataError, 'until');
   const invalidCursor = list.error instanceof ApiError && list.error.code === 'invalid_cursor';
 
-  const columns: readonly TableColumn<ConfigurationEvent>[] = [
-    {
-      key: 'when',
-      title: 'Quando',
-      width: '112px',
-      skeletonWidth: 88,
-      cell: (event) => (
-        <Text variant="label-14" className="fc-config-number" title={dateTime(event.occurred_at)}>
-          {shortDateTime(event.occurred_at)}
-        </Text>
-      ),
-    },
-    {
-      key: 'who',
-      title: 'Quem',
-      skeletonWidth: 140,
-      cell: (event) =>
-        event.user ? (
-          <span className="fc-config-person">
-            <span className="fc-config-avatar" aria-hidden="true">
-              {initials(event.user.name)}
-            </span>
-            <Text variant="label-14" className="fc-config-wrap">
-              {event.user.name}
-            </Text>
-          </span>
-        ) : (
-          <Text variant="label-14" emphasis="secondary">
-            Pessoa removida
-          </Text>
-        ),
-    },
-    {
-      key: 'event',
-      title: 'Evento',
-      skeletonWidth: 160,
-      cell: (event) => {
-        const kind = kindPresentation(event.type);
-        return <Status tone={kind.tone}>{kind.label}</Status>;
-      },
-    },
-    {
-      key: 'entity',
-      title: 'Entidade',
-      skeletonWidth: 180,
-      cell: (event) => (
-        <Text variant="label-14" className="fc-config-wrap">
-          {entityName(event.entity)}
-          {' · '}
-          {event.entity_label ? (
-            event.entity_label
-          ) : (
-            <Text variant="mono-13" as="span">
-              {shortId(event.entity_id)}
-            </Text>
-          )}
-        </Text>
-      ),
-    },
-    {
-      key: 'actions',
-      title: 'Detalhe',
-      hiddenTitle: true,
-      align: 'end',
-      skeletonWidth: 88,
-      cell: (event) => (
-        <Button
-          size="small"
-          variant="secondary"
-          aria-label={`Ver detalhe: ${kindPresentation(event.type).label}, ${shortDateTime(event.occurred_at)}`}
-          onClick={(click) => {
-            detailTrigger.current = click.currentTarget;
-            setSelected(event);
-          }}
-        >
-          Ver detalhe
-        </Button>
-      ),
-    },
-  ];
+  const columns = configurationColumns((event, trigger) => {
+    detailTrigger.current = trigger;
+    setSelected(event);
+    setDetailOpen(true);
+  });
 
   const clearButton = (
     <Button size="small" variant="secondary" onClick={clearFilters}>
@@ -218,8 +97,13 @@ export function ConfigurationEvents({ entityFilter = null, onEntityFilterClear }
         <Text as="h2" variant="heading-16" id={titleId}>
           Configuração
         </Text>
-        <Text as="p" variant="label-14" emphasis="secondary">
-          {events && events.length > 0 ? summary(events.length, list.hasNextPage, filtered) : SUBTITLE}
+        {/* A status region: when a filter changes, the loading and then the count are said. */}
+        <Text as="p" variant="label-14" emphasis="secondary" role="status" aria-live="polite">
+          {list.isFetching && !list.isFetchingNextPage && !list.isError
+            ? LOADING_TEXT
+            : events && events.length > 0
+              ? summary(events.length, list.hasNextPage, filtered)
+              : SUBTITLE}
         </Text>
       </header>
 
@@ -311,7 +195,7 @@ export function ConfigurationEvents({ entityFilter = null, onEntityFilterClear }
               icon={<EmptyFilterIcon />}
               title="Nenhum evento com esses filtros"
               description="Mude o evento, a entidade ou o período, ou limpe os filtros para ver todos os eventos."
-              action={filtered ? clearButton : undefined}
+              action={clearButton}
             />
           ) : (
             <EmptyState
@@ -357,7 +241,7 @@ export function ConfigurationEvents({ entityFilter = null, onEntityFilterClear }
         </div>
       ) : null}
 
-      <ConfigurationEventDetail event={selected} onClose={() => setSelected(null)} focusOnClose={detailTrigger} />
+      <ConfigurationEventDetail event={selected} open={detailOpen} onClose={() => setDetailOpen(false)} focusOnClose={detailTrigger} />
     </section>
   );
 }

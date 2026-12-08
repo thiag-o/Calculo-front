@@ -17,8 +17,6 @@ export interface WorkflowExecutionsProps {
   onOpenExecution: (id: string) => void;
   /** Goes back to the workflow Overview ("Voltar para a visão geral"). */
   onBack: () => void;
-  /** Opens the editor, from the "Ver problemas" of the "Executar lote" dialog. */
-  onOpenProblems: () => void;
   /** The open tab (`/workflows/:id/executions` or `/workflows/:id/executions/schedules` in the module). Default: `executions`. */
   tab?: WorkflowExecutionsTab;
   /** Called when the person picks the other tab. Without it the screen has no tabs: only the list of executions. */
@@ -31,8 +29,8 @@ export interface WorkflowExecutionsProps {
  * `executions.trigger`); the second, the schedules of the workflow, with "Novo agendamento" (with `executions.schedule`). Needs
  * `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function WorkflowExecutions({ workflowId, onOpenExecution, onBack, onOpenProblems, tab = 'executions', onTabChange }: WorkflowExecutionsProps) {
-  const list = <ExecutionList workflowId={workflowId} onOpenExecution={onOpenExecution} onOpenProblems={onOpenProblems} />;
+export function WorkflowExecutions({ workflowId, onOpenExecution, onBack, tab = 'executions', onTabChange }: WorkflowExecutionsProps) {
+  const list = <ExecutionList workflowId={workflowId} onOpenExecution={onOpenExecution} />;
   return (
     <div className="fc-workflow-executions">
       <Button variant="ghost" size="small" icon={<BackIcon size={14} />} onClick={onBack} className="fc-workflow-executions-back">

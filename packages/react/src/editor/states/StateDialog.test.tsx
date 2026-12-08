@@ -141,6 +141,43 @@ describe('Novo estado', () => {
     expect(within(dialog()).getByRole('textbox', { name: 'Nome' })).not.toHaveAccessibleDescription('Já existe um estado com esse nome.');
   });
 
+  it('409 workflow_busy: diz a mensagem na nota, mantém o que foi digitado e deixa tentar de novo', async () => {
+    let attempt = 0;
+    simulateApi({
+      create: () => {
+        attempt += 1;
+        return { status: 409, code: 'workflow_busy', detail: 'O workflow está em uso por outra operação. Tente de novo em instantes.' };
+      },
+    });
+    const { user, onSaved } = renderDialog();
+
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome' }), 'Orçamento da campanha');
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Valor' }), '1.000,00');
+    await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+
+    expect(await within(dialog()).findByText('O workflow está em uso por outra operação. Tente de novo em instantes.')).toBeInTheDocument();
+    expect(within(dialog()).getByRole('textbox', { name: 'Nome' })).toHaveValue('Orçamento da campanha');
+    expect(within(dialog()).getByRole('textbox', { name: 'Valor' })).toHaveValue('1.000,00');
+    expect(within(dialog()).getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(attempt).toBe(2));
+  });
+
+  it('404 not_found (o workflow foi apagado no meio): diz a mensagem na nota, sem fechar o diálogo', async () => {
+    simulateApi({ create: () => ({ status: 404, code: 'not_found', detail: 'Este workflow não existe mais.' }) });
+    const { user, onSaved } = renderDialog();
+
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Nome' }), 'Orçamento da campanha');
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Valor' }), '1.000,00');
+    await user.click(within(dialog()).getByRole('button', { name: 'Salvar' }));
+
+    expect(await within(dialog()).findByText('Este workflow não existe mais.')).toBeInTheDocument();
+    expect(within(dialog()).getByRole('textbox', { name: 'Nome' })).toHaveValue('Orçamento da campanha');
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it('mostra o erro de um campo do valor inicial (422) junto do campo', async () => {
     simulateApi({
       create: () => ({ status: 422, code: 'invalid_data', detail: 'Dados inválidos.', fields: { 'initial_value.value': 'O valor não cabe no tipo do estado.' } }),

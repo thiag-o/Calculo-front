@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +41,7 @@ function Controlled(props: Partial<TestLineEditorProps> & { initial?: string }) 
   return (
     <>
       <TestLineEditor workflowId={WORKFLOW_ID} revision={31} aria-label="Linha do teste" {...rest} value={value} onChange={setValue} />
-      <span data-testid="valor">{value}</span>
+      <output aria-label="Valor da linha">{value}</output>
     </>
   );
 }
@@ -263,7 +263,7 @@ describe('TestLineEditor com o Monaco simulado', () => {
       expect(actions.map((action) => action.title)).toEqual(['Trocar por valor_item']);
 
       await user.click(screen.getByRole('button', { name: 'Trocar por valor_item' }));
-      expect(screen.getByTestId('valor')).toHaveTextContent('uf = "😀"; valor_item = 300.00 => pontos = 16.50');
+      expect(screen.getByRole('status', { name: 'Valor da linha' })).toHaveTextContent('uf = "😀"; valor_item = 300.00 => pontos = 16.50');
       await waitFor(() => expect(bodies.at(-1)?.line).toBe('uf = "😀"; valor_item = 300.00 => pontos = 16.50'));
       await waitFor(() => expect(fake.markers()).toHaveLength(0));
       expect(screen.queryByText(/não é uma entrada/)).not.toBeInTheDocument();
@@ -346,14 +346,16 @@ describe('TestLineEditor no campo simples (o Monaco não carregou)', () => {
 
   it('vira um campo de texto com o aviso, e o texto digitado chega ao onChange', async () => {
     simulateLineAnalysis();
+    const user = userEvent.setup({ delay: null });
     renderWithProviders(<Controlled initial="valor_item = 1" />);
     const field = await screen.findByRole('textbox', { name: 'Linha do teste' });
     expect(field).toHaveValue('valor_item = 1');
     expect(
       screen.getByText('O editor de fórmula não carregou. Escreva a linha do teste neste campo de texto; os problemas aparecem embaixo.'),
     ).toBeInTheDocument();
-    fireEvent.change(field, { target: { value: 'valor_item = 2' } });
-    expect(screen.getByTestId('valor')).toHaveTextContent('valor_item = 2');
+    await user.clear(field);
+    await user.paste('valor_item = 2');
+    expect(screen.getByRole('status', { name: 'Valor da linha' })).toHaveTextContent('valor_item = 2');
     expect(fake.state.editors).toHaveLength(0);
   });
 
@@ -380,7 +382,8 @@ describe('TestLineEditor no campo simples (o Monaco não carregou)', () => {
     await user.type(field, 'val');
     const inputs = await screen.findByRole('listbox', { name: 'Entradas, estados e parâmetros' });
     expect(within(inputs).getAllByRole('option').map((option) => option.textContent)).toEqual(['valor_itemdecimal(2) · Entrada']);
-    fireEvent.change(field, { target: { value: 'pontuacoes = [{', selectionStart: 15, selectionEnd: 15 } });
+    await user.clear(field);
+    await user.paste('pontuacoes = [{');
     const fields = await screen.findByRole('listbox', { name: 'Campos do item' });
     expect(within(fields).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'valor_compradecimal(2) · Campo de pontuacoes',

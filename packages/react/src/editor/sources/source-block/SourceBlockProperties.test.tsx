@@ -24,10 +24,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Two requests and a long panel on the first render: under load the 1 s default of `findBy*` ran out (F179). No global change (D12).
+const SLOW = { timeout: 4000 };
+
 /** Waits for the catalog: the dataset select and the variables' sections. */
 async function loaded() {
-  await screen.findByRole('combobox', { name: scoped('Dataset') });
-  await screen.findByRole('group', { name: 'Filtros' });
+  await screen.findByRole('combobox', { name: scoped('Dataset') }, SLOW);
+  await screen.findByRole('group', { name: 'Filtros' }, SLOW);
+}
+
+/**
+ * The catalog and the editor's calls, with the analysis answering the symbols of the draft, as the real one does for the same
+ * definition. The default analysis answers none, and it comes 400 ms after a change: a slow machine would take the variables
+ * from the lists in the middle of the test.
+ */
+function simulateApiKeepingSymbols() {
+  const simulated = simulateApi();
+  vi.stubGlobal('fetch', async (request: Request) => {
+    if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/draft/analysis')) {
+      const body = { problems: [], symbols: sourceDraft().symbols, dependencies: [], order: [], groups: [] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return simulated(request);
+  });
 }
 
 describe('propriedades do bloco Fonte', () => {
@@ -196,7 +215,7 @@ describe('propriedades do bloco Fonte', () => {
   });
 
   it('inclui, muda e remove ligações, só com as variáveis lidas, e avisa os tipos diferentes', async () => {
-    simulateApi();
+    simulateApiKeepingSymbols();
     const { user } = renderSource();
     await loaded();
 

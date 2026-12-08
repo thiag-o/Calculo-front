@@ -72,6 +72,23 @@ describe('aba Calcular pela chave: Salvar como teste', () => {
     expect(await within(dialog).findByRole('textbox', { name: 'Linha do teste' })).toHaveValue(LINE);
   });
 
+  it('depois de Salvar teste (201), a nota "Teste X criado." continua visível no Calcular, sem calcular de novo', async () => {
+    api.respond(PROPOSALS, json({ name: 'Registro nf_id 10, item_seq 1', line: LINE, warnings: [] }));
+    api.respond(`POST /v1/workflows/${WORKFLOW_ID}/test-cases`, json({ id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e09', name: 'Registro nf_id 10, item_seq 1' }, 201));
+    const { user } = await calculateAs(WITH_TEST_EDIT);
+
+    await user.click(await screen.findByRole('button', { name: 'Salvar como teste' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    await within(dialog).findByRole('textbox', { name: 'Linha do teste' });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+
+    expect(await screen.findByText('Teste Registro nf_id 10, item_seq 1 criado.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Teste Registro nf_id 10, item_seq 1 criado.')).toBeInTheDocument();
+    // Saving the test does not calculate again.
+    expect(api.bodiesTo(RUN_ROUTE)).toHaveLength(1);
+  });
+
   it('o 409 do Calcular de novo (rascunho com problemas) diz o texto da API sem abrir o diálogo', async () => {
     api.respond(PROPOSALS, problem(409, 'draft_has_problems'));
     const { user } = await calculateAs(WITH_TEST_EDIT);
@@ -92,6 +109,20 @@ describe('aba Calcular pela chave: Salvar como teste', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar como teste' })).toHaveFocus());
+  });
+
+  it('com o resultado de outro registro (a chave mudou depois do Calcular), a ação fica desabilitada dizendo o motivo', async () => {
+    const { user } = await calculateAs(WITH_TEST_EDIT);
+    expect(screen.getByRole('button', { name: 'Salvar como teste' })).not.toHaveAttribute('aria-disabled');
+
+    await user.clear(screen.getByRole('textbox', { name: 'item_seq' }));
+    await user.paste('2');
+
+    const action = await screen.findByRole('button', { name: 'Salvar como teste' });
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    expect(action).toHaveAccessibleDescription('O resultado não é mais o dos campos. Calcule de novo para salvar como teste.');
+    await user.click(action);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('sem test_cases.edit a ação não aparece', async () => {

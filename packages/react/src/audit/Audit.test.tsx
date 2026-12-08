@@ -1,4 +1,5 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Audit } from '.';
 import {
@@ -66,5 +67,26 @@ describe('Auditoria: abas', () => {
     await screen.findByText('Versão publicada');
     await waitFor(() => expect(api.fetchesOf(CONFIGURATION_ROUTE)[0]!.get('entity_id')).toBe(WORKFLOW_ID));
     expect(screen.getByRole('tab', { name: 'Configuração', selected: true })).toBeInTheDocument();
+  });
+
+  it('um filtro por entidade que chega depois, com a tela já aberta em Acessos, leva à Configuração filtrada', async () => {
+    function Host() {
+      const [filter, setFilter] = useState<{ entity: 'workflow'; id: string } | null>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setFilter({ entity: 'workflow', id: WORKFLOW_ID })}>
+            Ver histórico
+          </button>
+          <Audit entityFilter={filter} />
+        </>
+      );
+    }
+    const { user } = renderConfigurationEvents(<Host />);
+    await screen.findByRole('heading', { level: 2, name: 'Acessos' });
+
+    await user.click(screen.getByRole('button', { name: 'Ver histórico' }));
+
+    expect(await screen.findByRole('tab', { name: 'Configuração', selected: true })).toBeInTheDocument();
+    await waitFor(() => expect(api.fetchesOf(CONFIGURATION_ROUTE).at(-1)!.get('entity_id')).toBe(WORKFLOW_ID));
   });
 });

@@ -759,8 +759,8 @@ describe('Visão geral do workflow: Executar lote na versão publicada', () => {
   it('published_version_changed: "A versão publicada mudou para a v3. Confira e execute de novo." e o diálogo recarrega na v3', async () => {
     api = simulateApi(OPERATOR);
     const v3 = { ...PUBLISHED_V2, published_version: { ...PUBLISHED_V2.published_version, number: 3, message: 'Corrige a meta' } };
-    // The Overview, the button and the dialog read the workflow; the third read, after the 409, brings the v3.
-    api.respond(DETAIL, json(PUBLISHED_V2), json(PUBLISHED_V2), json(PUBLISHED_V2), json(v3));
+    // The Overview (which hands the version to the button) and the dialog read the workflow; the third read, after the 409, brings the v3.
+    api.respond(DETAIL, json(PUBLISHED_V2), json(PUBLISHED_V2), json(v3));
     api.respond(`GET /v1/workflows/${SCORING.id}/versions/2/definition`, json(versionDefinitionOf()));
     api.respond(`GET /v1/workflows/${SCORING.id}/versions/3/definition`, json(versionDefinitionOf()));
     api.respond(TRIGGER, problem(409, 'published_version_changed', { current_version: 3 }));
@@ -769,6 +769,7 @@ describe('Visão geral do workflow: Executar lote na versão publicada', () => {
     await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
     const dialog = await screen.findByRole('dialog', { name: 'Executar lote' });
     await within(dialog).findByText('Versão 2');
+    expect(api.callsTo(DETAIL)).toHaveLength(2);
     await user.click(within(dialog).getByRole('button', { name: 'Executar lote' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('A versão publicada mudou para a v3. Confira e execute de novo.');

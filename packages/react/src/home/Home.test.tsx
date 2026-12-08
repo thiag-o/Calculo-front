@@ -321,18 +321,22 @@ describe('Início, Precisa de você: as versões (E10-33)', () => {
     const api = simulate([...VIEWER, 'versions.approve', 'versions.publish'], {
       ...WORKFLOWS_ROUTE,
       'GET /v1/versions': () =>
-    json({ items: [version({ number: 3, message: 'Outra' }), { ...APPROVED, number: 2 }], next_cursor: null }),
+        json({ items: [version({ number: 3, message: 'Outra' }), { ...APPROVED, number: 2 }], next_cursor: null }),
     });
     open({ onOpenVersion: vi.fn() });
 
     expect(await screen.findByRole('button', { name: 'Revisar versão' })).toBeInTheDocument();
     expect(within(needsRegion()).getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
     expect(api.calls('GET /v1/versions')).toHaveLength(1);
-    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['in_review', 'approved']);
+    const statuses = new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status');
+    expect(statuses).toEqual(['in_review', 'approved']);
   });
 
   it('sem nada esperando, o vazio de hoje continua', async () => {
-    simulate([...VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/versions': () => json({ items: [], next_cursor: null }) });
+    simulate([...VIEWER, 'versions.approve'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () => json({ items: [], next_cursor: null }),
+    });
     open();
 
     expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();

@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { dataOrError, useApiClient } from '../../api';
 import { Button, EmptyState, Loading, Notice, Skeleton, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom, type ParameterValue } from '../../executions';
-import { workflowVersionKey } from '../../workflows';
-import type { WorkflowDefinition } from '../draft';
+import { useDefinitionSymbols, useVersionDefinition } from '../../workflows';
+import type { DraftSymbol, WorkflowDefinition } from '../draft';
 import { useRunParameters } from '../preview';
 import { CalculatorIcon } from './icons';
 import { UNIT_RUN_LABEL, invalidInputs, isRecordNotFound } from './messages';
@@ -29,14 +27,8 @@ export interface VersionUnitRunProps {
  * and nothing is stored; the result is the trace of that run, drawn by `UnitRunResult` with the definition of the version.
  */
 export function VersionUnitRun({ workflowId, version }: VersionUnitRunProps) {
-  const client = useApiClient();
-  const definition = useQuery({
-    queryKey: [...workflowVersionKey(workflowId, version), 'definition'],
-    queryFn: async ({ signal }) =>
-      (await dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number: version } }, signal })))
-        .definition,
-    staleTime: Infinity,
-  });
+  const definition = useVersionDefinition(workflowId, version);
+  const symbols = useDefinitionSymbols(workflowId, ['version', version], definition.data);
   if (definition.isPending) {
     return (
       <Loading label="Carregando a definição da versão">
@@ -60,15 +52,34 @@ export function VersionUnitRun({ workflowId, version }: VersionUnitRunProps) {
       </Notice>
     );
   }
-  return <VersionRunForm key={version} workflowId={workflowId} version={version} definition={definition.data} />;
+  return (
+    <VersionRunForm
+      key={version}
+      workflowId={workflowId}
+      version={version}
+      definition={definition.data}
+      symbols={symbols}
+      reloading={definition.isFetching}
+      onReload={() => void definition.refetch()}
+    />
+  );
 }
 
-function VersionRunForm({ workflowId, version, definition }: VersionUnitRunProps & { definition: WorkflowDefinition }) {
+interface VersionRunFormProps extends VersionUnitRunProps {
+  definition: WorkflowDefinition;
+  /** The symbols of the analysis of the definition, when it answered: the types of the catalog variables in the trace. */
+  symbols: readonly DraftSymbol[] | undefined;
+  /** The definition of the version is being read again: what "Recarregar" does when a run says the screen is out of date. */
+  reloading: boolean;
+  onReload: () => void;
+}
+
+function VersionRunForm({ workflowId, version, definition, symbols, reloading, onReload }: VersionRunFormProps) {
   const inputs = definition.root.inputs;
   const keyed = definition.root.batch_source !== undefined && definition.root.batch_source !== null;
   const fields = useMemo(() => keyFields(definition, []), [definition]);
   const parameters = definition.parameters;
-  const parameterForm = useRunParameters(workflowId, parameters);
+  const parameterForm = useRunParameters(workflowId, parameters, { version });
   const prefix = useId();
   const fieldId = useCallback((path: string) => `${prefix}-${path}`, [prefix]);
 
@@ -193,9 +204,9 @@ function VersionRunForm({ workflowId, version, definition }: VersionUnitRunProps
             description={keyed ? 'Digite a chave do registro e clique em Calcular para ver as saídas e cada bloco.' : 'Preencha os valores e clique em Calcular para ver as saídas e cada bloco.'}
           />
         ) : showError ? (
-          <RunError error={run.error} reloading={false} reloadError={false} onReload={() => undefined} />
+          <RunError error={run.error} reloading={reloading} reloadError={false} onReload={onReload} />
         ) : run.data ? (
-          <UnitRunResult run={run.data} definition={definition} />
+          <UnitRunResult run={run.data} definition={definition} symbols={symbols} />
         ) : null}
         <span className="fc-visually-hidden" role="status">
           {run.data && !run.isFetching ? `Resultado do cálculo: ${recordStatus[run.data.status].word}` : ''}

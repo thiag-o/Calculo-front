@@ -51,8 +51,10 @@ export function BlockRunValues({ name, run }: { name: string; run: NodeRunView }
         ) : null}
       </div>
       {run.stateChange !== undefined ? (
-        <p className={`fc-run-state ${textClasses({ variant: 'mono-12' })}`} role="group" aria-label={run.stateLabel}>
-          {run.stateChange}
+        <p className={`fc-run-state ${textClasses({ variant: 'mono-12' })}`}>
+          {/* The arrow reads badly: the screen reader gets the sentence, the eyes get the before and after. */}
+          <span className="fc-visually-hidden">{run.stateLabel}</span>
+          <span aria-hidden="true">{run.stateChange}</span>
         </p>
       ) : null}
       {run.values.length > 0 ? (

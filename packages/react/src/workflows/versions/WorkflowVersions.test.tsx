@@ -1,6 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
+import { workflowVersionListKey } from '../queries';
 import { WorkflowVersions } from './WorkflowVersions';
 import {
   AUDITOR,
@@ -149,6 +150,23 @@ describe('Versões: a lista', () => {
     const calls = api.callsTo(`GET ${BASE}/versions`);
     expect(new URL(calls[1]!.url).searchParams.get('cursor')).toBe('cursor-2');
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
+  });
+
+  it('uma recarga que falha diz que não atualizou, e "Tentar de novo" recarrega a lista (não pagina)', async () => {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(`GET ${BASE}`, json(PUBLISHED_WORKFLOW));
+    api.respond(`GET ${versionRoute(2, '/description')}`, json(DESCRIPTION_V2));
+    api.respond(`GET ${BASE}/versions`, json({ items: [V2_PUBLISHED], next_cursor: 'cursor-2' }), problem(500, 'internal_error'), json({ items: [V2_PUBLISHED], next_cursor: 'cursor-2' }));
+    const { user, queryClient } = renderScreen(<WorkflowVersions workflowId={WORKFLOW_ID} onOpenVersion={vi.fn()} onBack={vi.fn()} onOpenEditor={vi.fn()} />);
+    expect(await rows()).toHaveLength(1);
+
+    await queryClient.invalidateQueries({ queryKey: workflowVersionListKey(WORKFLOW_ID) });
+
+    expect(await screen.findByText('Não foi possível atualizar as versões')).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível carregar mais versões')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await vi.waitFor(() => expect(screen.queryByText('Não foi possível atualizar as versões')).not.toBeInTheDocument());
+    expect(api.callsTo(`GET ${BASE}/versions`).map((call) => new URL(call.url).searchParams.get('cursor'))).toEqual([null, null, null]);
   });
 
   it('"Ver histórico na auditoria" só aparece com audit.view', async () => {

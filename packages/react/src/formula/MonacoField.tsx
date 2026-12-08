@@ -42,9 +42,10 @@ const themesOf = new WeakMap<object, { defined: Set<string>; current: string | n
 
 /**
  * Applies the theme made from the tokens of the root around `host`. Monaco has one theme per page, so the editor applies it
- * again when it takes focus (another module root on the page may use the other theme).
+ * again when it takes focus (another module root on the page may use the other theme). The one `applyTheme` of the vertical:
+ * the test line editor uses it too, so the two keep the same record of the theme in use.
  */
-function applyTheme(monaco: Monaco, host: HTMLElement): string {
+export function applyTheme(monaco: Monaco, host: HTMLElement): string {
   const colors = readColors(host);
   const name = themeName(colors);
   let themes = themesOf.get(monaco.editor);

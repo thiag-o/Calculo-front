@@ -9,15 +9,18 @@ import { TriggerExecutionDialog } from './TriggerExecutionDialog';
 /** Permission to trigger batch executions. */
 export const TRIGGER_PERMISSION = 'executions.trigger';
 
+/** Permission to read the workflow: the published version it runs comes from it, for the button and for the dialog. */
+const WORKFLOW_VIEW_PERMISSION = 'workflows.view';
+
 export interface TriggerExecutionProps {
   workflowId: string;
   /** Called with the new execution, after the dialog closes: the caller opens the execution panel (E6-19). */
   onTriggered: (execution: Execution) => void;
   /**
-   * No longer used: the batch runs the published version, which never has problems (E10-12), so the dialog has no "Ver
-   * problemas". Kept so the callers that still pass it keep compiling.
+   * The number of the published version, for a host that already read the workflow (the Overview): `null` without one. The
+   * button then does not read the workflow again; the dialog still reads it when it opens.
    */
-  onOpenProblems?: () => void;
+  publishedVersion?: number | null;
   /** Opens the panel of an execution of the same scope listed in the note of a scope already delivered (E7-22). */
   onOpenExecution?: (id: string) => void;
   /** Default: `secondary` (the main action of the area is usually another one, like "Abrir editor"). */
@@ -29,23 +32,25 @@ export interface TriggerExecutionProps {
 /**
  * The "Executar lote" button and its dialog (E6-19, E10-32), for the editor header, the workflow Overview and the workflow
  * execution list. It runs the published version: without one, the button is disabled with "Publique uma versão para
- * executar o lote.". Without `executions.trigger`, nothing is shown. Needs `ApiProvider`, `QueryClientProvider` and
+ * executar o lote.". Without `executions.trigger` or without `workflows.view` (the version comes from the workflow), nothing is
+ * shown. Needs `ApiProvider`, `QueryClientProvider` and
  * `FluxoRoot`.
  */
 export function TriggerExecution({
   workflowId,
   onTriggered,
   onOpenExecution,
+  publishedVersion,
   variant = 'secondary',
   size = 'default',
 }: TriggerExecutionProps) {
   const session = useSession();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const allowed = session.hasPermission(TRIGGER_PERMISSION);
+  const allowed = session.hasPermission(TRIGGER_PERMISSION) && session.hasPermission(WORKFLOW_VIEW_PERMISSION);
   // Only a workflow read without a published version disables the button; while it loads (or fails to) the dialog tells.
-  const workflow = useWorkflowForTrigger(workflowId, { enabled: allowed });
-  const noVersion = workflow.data !== undefined && workflow.data.published_version === null;
+  const workflow = useWorkflowForTrigger(workflowId, { enabled: allowed && publishedVersion === undefined });
+  const noVersion = publishedVersion === undefined ? workflow.data?.published_version === null : publishedVersion === null;
 
   if (!allowed) return null;
 

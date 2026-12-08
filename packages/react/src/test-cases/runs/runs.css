@@ -73,8 +73,10 @@
 
 .fc-test-run-details > .fc-test-run-first-difference,
 .fc-test-run-details > .fc-test-run-grid,
-.fc-test-run-details > .fc-test-run-list {
+.fc-test-run-details > .fc-test-run-list,
+.fc-test-run-details > .fc-test-run-note {
   max-width: 100%;
+  min-width: 0;
 }
 
 .fc-test-run-first-difference {

@@ -1,10 +1,10 @@
 import { ApiError } from '../../api';
+import { VERSION_NOT_FOUND_MESSAGE } from '../../test-cases';
 import type { VersionStatus, WorkflowVersion } from './queries';
 
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
 const VIEW_NO_PERMISSION_MESSAGE = 'Você não tem permissão para ver os workflows deste tenant. Peça acesso a um Admin.';
 const WORKFLOW_NOT_FOUND_MESSAGE = 'Este workflow não existe neste tenant ou foi removido. Volte para a lista de workflows.';
-const VERSION_NOT_FOUND_MESSAGE = 'Este workflow não tem essa versão. Volte para a lista de versões.';
 
 /** The limits of the contract: the message of a version (1 to 200) and the reason of a return (1 to 500). */
 export const MESSAGE_MAX_LENGTH = 200;

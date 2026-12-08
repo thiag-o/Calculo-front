@@ -22,7 +22,10 @@ import { KeyIcon } from './icons';
 /** How long the filter waits after the last key before asking the API (ms). */
 export const FILTER_DELAY_MS = 300;
 
-/** Why a row without a key cannot be adjusted: in a per-key state it would be taken as the global value. */
+/**
+ * Why a row without a key cannot be adjusted: in a per-key state it would be taken as the global value. A global state has
+ * no key to miss: its one row is the global value.
+ */
 export const NO_KEY_REASON = 'Esta linha não tem chave.';
 
 /** "Nenhuma chave", "1 chave", "8 chaves", "Mais de 50 chaves". */
@@ -45,6 +48,7 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
   const [search, setSearch] = useState('');
   const values = useStateValues(state.id, search);
   const showAdjust = canAdjust(session.hasPermission);
+  const perKey = state.key.length > 0;
   // One modal for every row; the button of each row gets the focus back when it closes.
   const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
   const adjustButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -116,11 +120,11 @@ export function StateValues({ state, now, onAdjusted }: { state: State; now: Dat
               else adjustButtons.current.delete(rowKey);
             }}
             aria-label={row.key ? `Ajustar valor da chave ${stateKeyText(row.key, state.key)}` : 'Ajustar valor da linha sem chave'}
-            disabledReason={adjustReason(state) ?? (row.key ? undefined : NO_KEY_REASON)}
+            disabledReason={adjustReason(state) ?? (row.key || !perKey ? undefined : NO_KEY_REASON)}
             onClick={() => {
-              if (!row.key) return;
+              if (!row.key && perKey) return;
               lastAdjusted.current = rowKey;
-              setAdjusting({ key: row.key, value: row.value, version: row.version });
+              setAdjusting({ key: row.key ?? null, value: row.value, version: row.version });
             }}
           >
             Ajustar valor

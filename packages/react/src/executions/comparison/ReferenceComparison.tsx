@@ -4,7 +4,7 @@ import { ApiError } from '../../api';
 import { Button, EmptyState, Notice, Select, Status, Table, Text, type SelectOption, type TableColumn } from '../../design-system';
 import { useSession } from '../../session';
 import { isRunning, type Execution } from '../api';
-import { RecordTraceDrawer, recordKeyText, type RenderRecordTrace } from '../records';
+import { RecordTraceDrawer, recordKeyText, type RenderRecordAction, type RenderRecordTrace } from '../records';
 import { EmptyFilterIcon, FileCheckIcon } from './icons';
 import {
   COUNTS,
@@ -47,6 +47,8 @@ export interface ReferenceComparisonProps {
   execution: Execution;
   /** The trace of a record in the drawer (the component of the editor, wired by the module, ADR 0062). */
   renderRecordTrace?: RenderRecordTrace;
+  /** An action of the record in the drawer (**Salvar como teste**), by the same render prop as the panel's drawer. */
+  renderRecordAction?: RenderRecordAction;
 }
 
 /**
@@ -56,7 +58,7 @@ export interface ReferenceComparisonProps {
  * paginated by cursor. A record that the simulation calculated opens its trace in the side drawer. Until the `comparing`
  * ends there is no summary.
  */
-export function ReferenceComparison({ execution, renderRecordTrace }: ReferenceComparisonProps) {
+export function ReferenceComparison({ execution, renderRecordTrace, renderRecordAction }: ReferenceComparisonProps) {
   const titleId = useId();
   const session = useSession();
   const summary = execution.comparison;
@@ -76,7 +78,7 @@ export function ReferenceComparison({ execution, renderRecordTrace }: ReferenceC
       {summary ? (
         <>
           <Summary summary={summary} />
-          {canViewDiff ? <ComparisonTable execution={execution} renderRecordTrace={renderRecordTrace} /> : null}
+          {canViewDiff ? <ComparisonTable execution={execution} renderRecordTrace={renderRecordTrace} renderRecordAction={renderRecordAction} /> : null}
         </>
       ) : (
         <Text as="p" variant="label-13" emphasis="secondary">
@@ -107,7 +109,7 @@ function Summary({ summary }: { summary: ComparisonSummary }) {
   );
 }
 
-function ComparisonTable({ execution, renderRecordTrace }: ReferenceComparisonProps) {
+function ComparisonTable({ execution, renderRecordTrace, renderRecordAction }: ReferenceComparisonProps) {
   const queryClient = useQueryClient();
   const filterField = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -283,9 +285,11 @@ function ComparisonTable({ execution, renderRecordTrace }: ReferenceComparisonPr
 
       <RecordTraceDrawer
         executionId={execution.id}
+        workflowId={execution.workflow_id}
         resultKey={openKey}
         onClose={() => setOpenKey(null)}
         renderRecordTrace={renderRecordTrace}
+        renderRecordAction={renderRecordAction}
         focusOnClose={() => opener.current}
       />
     </div>

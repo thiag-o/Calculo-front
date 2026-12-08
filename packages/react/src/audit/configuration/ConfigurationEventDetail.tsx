@@ -52,8 +52,10 @@ const columns: readonly TableColumn<DetailPair>[] = [
 ];
 
 export interface ConfigurationEventDetailProps {
-  /** The event to show; `null` keeps the dialog closed. */
+  /** The event to show; `null` is none yet. It stays on screen while the dialog closes (the exit animation). */
   event: ConfigurationEvent | null;
+  /** Whether the dialog is open. */
+  open: boolean;
   onClose: () => void;
   /** Who gets the focus back on close (the "Ver detalhe" button). */
   focusOnClose: RefObject<HTMLElement | null>;
@@ -63,15 +65,15 @@ export interface ConfigurationEventDetailProps {
  * The detail of an event (a dialog): who, when and what; the justification and the reason highlighted; and the
  * `before` and the `after` as label/value pairs, with what changed marked by word (never only by color).
  */
-export function ConfigurationEventDetail({ event, onClose, focusOnClose }: ConfigurationEventDetailProps) {
+export function ConfigurationEventDetail({ event, open, onClose, focusOnClose }: ConfigurationEventDetailProps) {
   const kind = event ? kindPresentation(event.type) : null;
   const pairs = event ? detailPairs(event) : [];
   const notes = event ? highlights(event) : [];
   return (
     <Dialog
-      open={event !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+      open={open && event !== null}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
       focusOnClose={focusOnClose}
       className="fc-config-detail"

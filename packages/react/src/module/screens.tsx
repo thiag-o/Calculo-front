@@ -150,7 +150,7 @@ const CONFIGURATION_SEGMENT = 'configuration';
  * `/workflows/:id/executions/schedules` (the Agendamentos tab), `/workflows/:id/versions`, `/workflows/:id/versions/:number`,
  * `/workflows/:id/description` and `/workflows/:id/editor`. `/workflows/:id/tests` is the module's own route (see `RoutedWorkflows`).
  */
-function workflowsLocation(pathname: string): WorkflowsLocation {
+export function workflowsLocation(pathname: string): WorkflowsLocation {
   const [, , id, segment, tab] = pathname.split('/');
   if (!id) return { view: 'list' };
   if (segment === EDITOR_SEGMENT) return { view: 'editor', id: safeDecode(id) };
@@ -159,9 +159,10 @@ function workflowsLocation(pathname: string): WorkflowsLocation {
   }
   if (segment === DESCRIPTION_SEGMENT) return { view: 'description', id: safeDecode(id) };
   if (segment === VERSIONS_SEGMENT) {
-    // Only a whole positive number opens a version: anything else is the list (the API would answer 422 for it).
+    // Only a whole positive number opens a version: anything else is the list (the API would answer 422 for it). A number past
+    // 2^53 is not whole any more (`Number` rounds it), so it is the list too.
     const number = tab !== undefined && /^[1-9]\d*$/.test(tab) ? Number(tab) : null;
-    return number === null ? { view: 'versions', id: safeDecode(id) } : { view: 'version', id: safeDecode(id), number };
+    return number === null || !Number.isSafeInteger(number) ? { view: 'versions', id: safeDecode(id) } : { view: 'version', id: safeDecode(id), number };
   }
   return { view: 'overview', id: safeDecode(id) };
 }
@@ -348,6 +349,13 @@ function originOf(state: unknown): string | null {
   return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : null;
 }
 
+/** Why **Salvar como teste** cannot use a record: only a record calculated without error, with its trace kept, becomes a test. */
+function saveAsTestReason(record: { status: string; trace_level: string; trace: unknown }): string | undefined {
+  if (record.status !== 'ok') return 'Só um registro calculado sem erro vira teste.';
+  if (record.trace_level === 'minimal' || record.trace === null) return 'O trace deste registro guardou só os hashes: sem os valores, não dá para montar o teste.';
+  return undefined;
+}
+
 /** The first segment of an address of the module (`/states/1/cascades/2` is `states`): what the origin is compared by. */
 function firstSegment(path: string): string {
   return path.split('/')[1] ?? '';
@@ -359,9 +367,13 @@ function isPanelPath(path: string): boolean {
   return root === EXECUTIONS_PATH && Boolean(id) && id !== SCHEDULES_SEGMENT;
 }
 
-/** The `state` that tells the panel where it was opened from. */
-export function openedFrom(pathname: string): { from: string } {
-  return { from: pathname };
+/**
+ * The `state` that tells the screen where it was opened from. `previous` is the `state` of the screen the link is on: when that
+ * is a panel, its own origin goes along (`panelFrom`), so the way back to the panel keeps the "Voltar" the panel had.
+ */
+export function openedFrom(pathname: string, previous?: unknown): { from: string; panelFrom?: string } {
+  const panelFrom = originOf(previous);
+  return isPanelPath(pathname) && panelFrom !== null ? { from: pathname, panelFrom } : { from: pathname };
 }
 
 /** The "Voltar" of the panel, by the screen it goes back to. */
@@ -411,8 +423,13 @@ export function RoutedExecutions({
   const canOpenCatalog = catalog && session.hasPermission(CATALOG_PERMISSION);
   // **Salvar como teste** in the trace drawer: reading the stored trace takes `traces.view`; `<SaveAsTest>` itself asks for `test_cases.edit`.
   const renderRecordAction: RenderRecordAction | undefined = canViewTraces
-    ? ({ workflowId, executionId: recordExecutionId, resultKey }) => (
-        <SaveAsTest key={resultKey} workflowId={workflowId} source={{ kind: 'execution_record', execution_id: recordExecutionId, result_key: resultKey }} />
+    ? ({ workflowId, executionId: recordExecutionId, resultKey, record }) => (
+        <SaveAsTest
+          key={resultKey}
+          workflowId={workflowId}
+          source={{ kind: 'execution_record', execution_id: recordExecutionId, result_key: resultKey }}
+          disabledReason={saveAsTestReason(record)}
+        />
       )
     : undefined;
   const openExecution = (opened: string) => void navigate(executionPath(opened), { state: openedFrom(pathname) });
@@ -444,7 +461,7 @@ export function RoutedExecutions({
         renderRecordTrace={renderRecordTrace}
         renderRecordAction={renderRecordAction}
         onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
-        onOpenState={states ? (stateId) => void navigate(statePath(stateId), { state: openedFrom(pathname) }) : undefined}
+        onOpenState={states ? (stateId) => void navigate(statePath(stateId), { state: openedFrom(pathname, state) }) : undefined}
         onOpenCatalog={canOpenCatalog ? () => void navigate(catalogPath({ tab: 'connections', id: null })) : undefined}
       />
     </div>
@@ -455,10 +472,14 @@ export function RoutedExecutions({
  * Where the screen of a state was opened from, to go back there: the panel of an execution ("Voltar para a execução") or the
  * editor of a workflow ("Voltar para o editor"). Any other origin, or none, is the list of states.
  */
-function stateOrigin(state: unknown): { path: string; label: string } | null {
+export function stateOrigin(state: unknown): { path: string; label: string; state?: { from: string } } | null {
   const from = originOf(state);
   if (from === null) return null;
-  if (isPanelPath(from)) return { path: from, label: 'Voltar para a execução' };
+  if (isPanelPath(from)) {
+    // Back in the panel, it still goes back to where it was opened from (the Agendamentos tab, the screen of the bell, …).
+    const panelFrom = typeof state === 'object' && state !== null ? originOf({ from: (state as { panelFrom?: unknown }).panelFrom }) : null;
+    return { path: from, label: 'Voltar para a execução', ...(panelFrom !== null ? { state: { from: panelFrom } } : {}) };
+  }
   const [, root, id, segment] = from.split('/');
   if (root === WORKFLOWS_PATH && id && segment === EDITOR_SEGMENT) return { path: from, label: 'Voltar para o editor' };
   return null;
@@ -483,7 +504,7 @@ export function RoutedStates({ links = true }: { links?: boolean }) {
       location={location}
       // Inside a state (its cascades too) the origin stays; the list has none.
       onLocationChange={(next) => void navigate(statesPath(next), next.view === 'list' ? undefined : { state: routeState })}
-      origin={origin ? { label: origin.label, onBack: () => void navigate(origin.path) } : undefined}
+      origin={origin ? { label: origin.label, onBack: () => void navigate(origin.path, origin.state ? { state: origin.state } : undefined) } : undefined}
       onOpenWorkflow={canOpenWorkflows ? (id) => void navigate(workflowsPath({ view: 'overview', id })) : undefined}
       onOpenWorkflows={canOpenWorkflows ? () => void navigate(workflowsPath({ view: 'list' })) : undefined}
       onOpenExecution={canOpenExecutions ? (id) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined}
@@ -505,6 +526,8 @@ function RoutedHome() {
   );
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * The Auditoria inside the module: the tabs Acessos (`/audit`) and Configuração (`/audit/configuration`) are the route, and the
  * configuration list can come narrowed to a workflow (`?entity=workflow&entity_id=…`, the link of the list of versions).
@@ -514,7 +537,9 @@ function RoutedAudit() {
   const navigate = useNavigate();
   const tab: AuditTab = pathname.split('/')[2] === CONFIGURATION_SEGMENT ? 'configuration' : 'access';
   const params = new URLSearchParams(search);
-  const workflowFilter = params.get('entity') === 'workflow' ? params.get('entity_id') : null;
+  // The address is the person's to edit: an `entity_id` that is not an id is no filter (the API would answer 422).
+  const entityId = params.get('entity_id');
+  const workflowFilter = params.get('entity') === 'workflow' && entityId !== null && UUID_PATTERN.test(entityId) ? entityId : null;
   const entityFilter: EntityFilter | null = tab === 'configuration' && workflowFilter ? { entity: 'workflow', id: workflowFilter } : null;
   return (
     <Audit

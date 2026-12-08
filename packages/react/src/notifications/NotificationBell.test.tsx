@@ -30,6 +30,10 @@ vi.mock('../design-system', async (original) => {
   };
 });
 
+// The first render of the file pays for the module root and Radix: with the machine busy (the whole suite, the e2e) it took over
+// the 1 s default of `findBy*` (F179, F177: 3 occurrences). A longer wait on the first sight of the bell, no global change (F43, D12).
+const SLOW = { timeout: 4000 };
+
 let api: SimulatedApi;
 const onOpenExecution = vi.fn();
 const onOpenSchedules = vi.fn();
@@ -79,7 +83,7 @@ describe('NotificationBell: contagem', () => {
     api.respond(LIST, page([alert(), alert(), alert(), alert({ read: true })]));
     renderBell();
 
-    const button = await screen.findByRole('button', { name: 'Alertas, 3 não lidos' });
+    const button = await screen.findByRole('button', { name: 'Alertas, 3 não lidos' }, SLOW);
     expect(within(button).getByText('3')).toBeInTheDocument();
   });
 
@@ -87,7 +91,7 @@ describe('NotificationBell: contagem', () => {
     api.respond(LIST, page([alert()], { unread: 42, nextCursor: 'c2' }));
     renderBell();
 
-    const button = await screen.findByRole('button', { name: 'Alertas, 42 não lidos' });
+    const button = await screen.findByRole('button', { name: 'Alertas, 42 não lidos' }, SLOW);
     expect(within(button).getByText('42')).toBeInTheDocument();
   });
 
@@ -95,7 +99,7 @@ describe('NotificationBell: contagem', () => {
     api.respond(LIST, page([alert()], { unread: 1250 }));
     renderBell();
 
-    const button = await screen.findByRole('button', { name: 'Alertas, 1.250 não lidos' });
+    const button = await screen.findByRole('button', { name: 'Alertas, 1.250 não lidos' }, SLOW);
     expect(within(button).getByText('99+')).toBeInTheDocument();
   });
 
@@ -103,14 +107,14 @@ describe('NotificationBell: contagem', () => {
     api.respond(LIST, page([alert()]));
     renderBell();
 
-    expect(await screen.findByRole('button', { name: 'Alertas, 1 não lido' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW)).toBeInTheDocument();
   });
 
   it('sem não lidos, sem badge', async () => {
     api.respond(LIST, page([alert({ read: true })]));
     renderBell();
 
-    const button = await screen.findByRole('button', { name: 'Alertas, nenhum não lido' });
+    const button = await screen.findByRole('button', { name: 'Alertas, nenhum não lido' }, SLOW);
     expect(button).toHaveTextContent('');
   });
 
@@ -126,7 +130,7 @@ describe('NotificationBell: lista', () => {
   it('mostra cada tipo com ponto e título, o detalhe, quando e o link', async () => {
     api.respond(LIST, page(oneOfEachKind()));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 4 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 4 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     const items = within(popover).getAllByRole('listitem');
@@ -155,7 +159,7 @@ describe('NotificationBell: lista', () => {
   it('com mais páginas, diz que mostra só os mais recentes', async () => {
     api.respond(LIST, page([alert(), alert({ read: true })], { nextCursor: 'c2', unread: 30 }));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 30 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 30 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     expect(within(popover).getByText('Mostrando os 2 alertas mais recentes.')).toBeInTheDocument();
@@ -164,7 +168,7 @@ describe('NotificationBell: lista', () => {
   it('vazio: Nenhum alerta, e Marcar todos desabilitado com o motivo', async () => {
     api.respond(LIST, page([]));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, nenhum não lido' });
+    await screen.findByRole('button', { name: 'Alertas, nenhum não lido' }, SLOW);
 
     const popover = await openBell(user);
     expect(within(popover).getByText('Nenhum alerta')).toBeInTheDocument();
@@ -207,7 +211,7 @@ describe('NotificationBell: abrir um alerta', () => {
     api.respond(LIST, page([decision, alert()]), page([{ ...decision, read: true }, alert()]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 2 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 2 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     const [first] = within(popover).getAllByRole('listitem');
@@ -229,7 +233,7 @@ describe('NotificationBell: abrir um alerta', () => {
     api.respond(LIST, page([failed, skipped]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(within(popover).getAllByRole('listitem')[0]!).getByRole('button', { name: 'Abrir agendamentos' }));
@@ -244,7 +248,7 @@ describe('NotificationBell: abrir um alerta', () => {
     const read = alert({ read: true });
     api.respond(LIST, page([read]));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, nenhum não lido' });
+    await screen.findByRole('button', { name: 'Alertas, nenhum não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
@@ -259,7 +263,7 @@ describe('NotificationBell: abrir um alerta', () => {
     let fail: (response: Response) => void = () => {};
     api.respond(READ, () => new Promise<Response>((resolve) => (fail = resolve)));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
@@ -286,7 +290,7 @@ describe('NotificationBell: Marcar todos como lidos', () => {
     );
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 25 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 25 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Marcar todos como lidos' }));
@@ -303,7 +307,7 @@ describe('NotificationBell: Marcar todos como lidos', () => {
     api.respond(LIST, page(items, { unread: 35, nextCursor: 'cursor-2' }), problem(500, 'internal_error'));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 35 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 35 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Marcar todos como lidos' }));
@@ -318,7 +322,7 @@ describe('NotificationBell: Marcar todos como lidos', () => {
     api.respond(LIST, page([alert(), alert()]));
     api.respond(READ, problem(403, 'no_permission'));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 2 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 2 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Marcar todos como lidos' }));
@@ -335,7 +339,7 @@ describe('NotificationBell: atualização', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     api.respond(LIST, page([alert()]), page([alert(), alert(), alert()]));
     renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(29_900);
@@ -346,7 +350,7 @@ describe('NotificationBell: atualização', () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2));
-    expect(await screen.findByRole('button', { name: 'Alertas, 3 não lidos' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Alertas, 3 não lidos' }, SLOW)).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
@@ -358,7 +362,7 @@ describe('NotificationBell: atualização', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     api.respond(LIST, page([alert()]), problem(500, 'internal_error'), page([alert(), alert()]));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
@@ -391,7 +395,7 @@ describe('NotificationBell: teclado', () => {
   it('abre com Enter, fecha com Esc e devolve o foco ao botão', async () => {
     api.respond(LIST, page([alert()]));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     await user.tab();
     expect(bell()).toHaveFocus();
@@ -412,7 +416,7 @@ describe('NotificationBell: teclado', () => {
     api.respond(LIST, page([decision]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     await user.tab();
     await user.keyboard('{Enter}');
@@ -434,7 +438,7 @@ describe('NotificationBell: sondagem e marcação como lido', () => {
     let answer: (response: Response) => void = () => {};
     api.respond(READ, () => new Promise<Response>((resolve) => (answer = resolve)));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
@@ -467,7 +471,7 @@ describe('NotificationBell: sondagem e marcação como lido', () => {
     );
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
@@ -488,7 +492,7 @@ describe('NotificationBell: sondagem e marcação como lido', () => {
     api.respond(LIST, page([alert()]), problem(500, 'internal_error'), page([alert()]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
@@ -517,7 +521,7 @@ describe('NotificationBell: sondagem e marcação como lido', () => {
     let answer: (response: Response) => void = () => {};
     api.respond(READ, () => new Promise<Response>((resolve) => (answer = resolve)));
     const { user, queryClient } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
     await waitFor(() => expect(api.callsTo(READ)).toHaveLength(1));
@@ -535,7 +539,7 @@ describe('NotificationBell: foco e portal', () => {
     api.respond(LIST, page([alert()]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
@@ -548,7 +552,7 @@ describe('NotificationBell: foco e portal', () => {
   it('fechar sem abrir um alerta continua devolvendo o foco ao sino', async () => {
     api.respond(LIST, page([alert()]));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     await openBell(user);
     await user.keyboard('{Escape}');
@@ -562,7 +566,7 @@ describe('NotificationBell: foco e portal', () => {
     api.respond(LIST, page([alert()]));
     const { user } = renderBell();
 
-    await user.click(await screen.findByRole('button', { name: 'Alertas, 1 não lido' }));
+    await user.click(await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW));
 
     expect(bell()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -573,7 +577,7 @@ describe('NotificationBell: alertas de versão e de entrega (E10-33, D147)', () 
   it('mostra o texto da API, o ícone de versão e o de execução, e o link de cada um', async () => {
     api.respond(LIST, page(versionAlerts()));
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 3 não lidos' });
+    await screen.findByRole('button', { name: 'Alertas, 3 não lidos' }, SLOW);
 
     const popover = await openBell(user);
     const items = within(popover).getAllByRole('listitem');
@@ -614,7 +618,7 @@ describe('NotificationBell: alertas de versão e de entrega (E10-33, D147)', () 
     api.respond(LIST, page([submitted!]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir versão' }));
@@ -632,7 +636,7 @@ describe('NotificationBell: alertas de versão e de entrega (E10-33, D147)', () 
     api.respond(LIST, page([stalled]));
     api.respond(READ, noContent());
     const { user } = renderBell();
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
@@ -644,7 +648,7 @@ describe('NotificationBell: alertas de versão e de entrega (E10-33, D147)', () 
   it('sem quem abra a versão, o alerta de versão aparece sem o link', async () => {
     api.respond(LIST, page([versionAlerts()[0]!]));
     const { user } = renderBell({ withVersions: false });
-    await screen.findByRole('button', { name: 'Alertas, 1 não lido' });
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
 
     const popover = await openBell(user);
     expect(within(popover).getByText('Versão para revisão')).toBeInTheDocument();

@@ -205,6 +205,9 @@ export function RecordRunPanel() {
   else if (save.status === 'conflict' || conflict) disabledReason = CONFLICT_REASON;
 
   async function calculate(event: FormEvent) {
+    // The submit of the "Salvar como teste" dialog (a portal, but inside this form in the React tree) bubbles up to here: only
+    // this form's own submit calculates, or saving a test would run "Calcular" again and take the "Teste X criado." note away.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (disabledReason || running || busy.current) return;
     const before = readScreen();
@@ -321,6 +324,8 @@ export function RecordRunPanel() {
                 key={request.id}
                 workflowId={workflowId}
                 source={{ kind: 'draft_record', revision: request.revision, record_key: request.recordKey, parameters: request.parameters }}
+                // The result on screen is of another record or of other parameters: the test would be the old one, not the chosen.
+                disabledReason={stale ? 'O resultado não é mais o dos campos. Calcule de novo para salvar como teste.' : undefined}
               />
             ) : null}
             <UnitRunResult

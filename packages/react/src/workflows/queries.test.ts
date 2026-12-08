@@ -1,15 +1,17 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { createElement as h, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '../api';
 import { clearSessionData, replaceSessionInCache, type Session } from '../session';
 import {
   WORKFLOW_LISTS_KEY,
+  refreshAfterVersionChange,
   useCreateWorkflow,
   useDeleteWorkflow,
   useUpdateWorkflow,
   workflowKey,
+  workflowVersionKey,
   type NewWorkflow,
   type Workflow,
   type WorkflowUpdate,
@@ -176,5 +178,33 @@ describe('resposta que chega depois da troca de tenant (workflows)', () => {
   it('apagar workflow: o erro depois da troca não invalida nada', async () => {
     const { invalidated } = await runLate(useDeleteWorkflow, WORKFLOW_ID, FAILURE(404, NOT_FOUND), 'switch');
     expect(invalidated).not.toHaveBeenCalled();
+  });
+});
+
+describe('refreshAfterVersionChange', () => {
+  it('não lê de novo o que a versão congela: o Calcular dela (um POST só) e a definição', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const runs = vi.fn(() => Promise.resolve({ status: 'ok' }));
+    const definitions = vi.fn(() => Promise.resolve({ nodes: [] }));
+    const results = vi.fn(() => Promise.resolve([{ number: 2 }]));
+    const wrapper = ({ children }: { children: ReactNode }) => h(QueryClientProvider, { client: queryClient }, children);
+    renderHook(
+      () => {
+        useQuery({ queryKey: [...workflowVersionKey(WORKFLOW_ID, 2), 'unit-run', 1], queryFn: runs, staleTime: Infinity });
+        useQuery({ queryKey: [...workflowVersionKey(WORKFLOW_ID, 2), 'definition'], queryFn: definitions, staleTime: Infinity });
+        useQuery({ queryKey: [...workflowVersionKey(WORKFLOW_ID, 2), 'results'], queryFn: results, staleTime: Infinity });
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(results).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await refreshAfterVersionChange(queryClient, WORKFLOW_ID, 2);
+    });
+
+    // What the version holds that can change is read again; the run and the definition are not.
+    expect(results).toHaveBeenCalledTimes(2);
+    expect(runs).toHaveBeenCalledTimes(1);
+    expect(definitions).toHaveBeenCalledTimes(1);
   });
 });

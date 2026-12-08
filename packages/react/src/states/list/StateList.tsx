@@ -41,6 +41,17 @@ function count(total: number, hasMore: boolean): string {
   return total === 1 ? '1 estado' : `${total.toLocaleString('pt-BR')} estados`;
 }
 
+/**
+ * What the status line under the title says: the total shown. With a filter, the other pages are not filtered yet, so it says
+ * the total is of the loaded ones.
+ */
+function totalText(states: readonly State[] | undefined, shown: readonly State[] | undefined, name: string, hasMore: boolean): string {
+  if (!states || states.length === 0 || !shown) return 'Os valores guardados entre execuções, por nome';
+  if (!name) return shown.length === 0 ? 'Nenhum estado' : count(shown.length, hasMore);
+  const text = shown.length === 0 ? 'Nenhum estado' : count(shown.length, false);
+  return hasMore ? `${text} entre os já carregados` : text;
+}
+
 /** The name filter keeps the states whose name contains the text, ignoring case and accents. */
 function normalized(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
@@ -144,13 +155,9 @@ export function StateList({ onOpenState, onOpenWorkflows }: StateListProps = {})
         <Text as="h1" variant="heading-24" id={titleId}>
           Estados
         </Text>
-        {/* A status region once loaded: when the filter changes the rows, the total shown is said. */}
-        <Text as="p" variant="label-14" emphasis="secondary" role={states ? 'status' : undefined}>
-          {states && states.length > 0 && shown
-            ? shown.length === 0
-              ? 'Nenhum estado'
-              : count(shown.length, list.hasNextPage && !name)
-            : 'Os valores guardados entre execuções, por nome'}
+        {/* A status region from the load on (one that appears with its text may not be said): the filter changes the total. */}
+        <Text as="p" variant="label-14" emphasis="secondary" role="status">
+          {totalText(states, shown, name, list.hasNextPage)}
         </Text>
       </header>
 

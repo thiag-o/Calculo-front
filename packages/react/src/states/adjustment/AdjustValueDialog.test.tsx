@@ -248,6 +248,27 @@ describe('modal Ajustar valor', () => {
     expect(api.callsTo(POST_BUDGET)).toHaveLength(1);
   });
 
+  it('um onAdjusted que lança erro não deixa o modal aberto nem uma rejeição sem tratamento: o erro é relatado', async () => {
+    api = simulateApi();
+    const report = vi.fn();
+    vi.stubGlobal('reportError', report);
+    const failure = new Error('falha do hospedeiro');
+    onAdjusted.mockImplementation(() => {
+      throw failure;
+    });
+    api.respond(POST_BUDGET, json(adjustmentLine(), 201));
+    const { user, dialog } = await open();
+    const value = within(dialog).getByLabelText('Novo valor');
+    await user.clear(value);
+    await user.paste('500,00');
+    await user.click(within(dialog).getByLabelText('Motivo'));
+    await user.paste('Aporte');
+    await user.click(submitButton(dialog));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(report).toHaveBeenCalledWith(failure);
+  });
+
   it('a mensagem de erro do Motivo entra no aria-describedby do campo, antes do contador', async () => {
     api = simulateApi();
     api.respond(POST_BUDGET, problem(422, 'invalid_data', { fields: { reason: 'O motivo não pode ficar em branco.' } }));

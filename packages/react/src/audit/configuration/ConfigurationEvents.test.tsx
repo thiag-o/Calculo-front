@@ -272,6 +272,50 @@ describe('Auditoria › Configuração: filtros', () => {
   });
 });
 
+describe('Auditoria › Configuração: filtro de fora e anúncios', () => {
+  it('"Limpar filtros" tira também o filtro vindo de fora, no vazio e no filtro recusado', async () => {
+    api.respond(CONFIGURATION_ROUTE, pageResponse([]), pageResponse([PUBLISHED]));
+    const onClear = vi.fn();
+    const { user } = renderConfigurationEvents(
+      <ConfigurationEvents entityFilter={{ entity: 'workflow', id: WORKFLOW_ID }} onEntityFilterClear={onClear} />,
+    );
+    expect(await screen.findByText('Nenhum evento com esses filtros')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Versão publicada')).toBeInTheDocument();
+    expect(lastFetch().has('entity_id')).toBe(false);
+    expect(screen.queryByText(/Mostrando só o histórico/)).toBeNull();
+  });
+
+  it('com o filtro de fora recusado pela API (invalid_data), "Limpar filtros" também o tira', async () => {
+    api.respond(CONFIGURATION_ROUTE, problem(422, 'invalid_data', { fields: { entity_id: 'inválido' } }), pageResponse([PUBLISHED]));
+    const onClear = vi.fn();
+    const { user } = renderConfigurationEvents(
+      <ConfigurationEvents entityFilter={{ entity: 'workflow', id: WORKFLOW_ID }} onEntityFilterClear={onClear} />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Limpar filtros' }));
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Versão publicada')).toBeInTheDocument();
+    expect(lastFetch().has('entity_id')).toBe(false);
+  });
+
+  it('o resumo é uma região de status que anuncia o carregamento e depois a contagem', async () => {
+    const pending = pendingResponse(() => pageResponse([PUBLISHED]));
+    api.respond(CONFIGURATION_ROUTE, pending.promise);
+    renderConfigurationEvents();
+
+    const summary = screen.getByText('Carregando eventos');
+    expect(summary).toHaveAttribute('role', 'status');
+    expect(summary).toHaveAttribute('aria-live', 'polite');
+    pending.release();
+    await waitFor(() => expect(summary).toHaveTextContent('1 evento'));
+  });
+});
+
 describe('Auditoria › Configuração: Carregar mais', () => {
   it('carrega a próxima página pelo cursor e esconde o botão quando acaba', async () => {
     api.respond(

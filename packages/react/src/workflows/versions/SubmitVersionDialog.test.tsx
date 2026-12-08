@@ -1,6 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
+import { workflowDraftKey } from '../queries';
 import { SubmitVersionDialog } from './SubmitVersionDialog';
 import { BASE, CONFIGURATOR, DIFF_V2, NOW, V2_IN_REVIEW, WORKFLOW_ID, json, renderScreen, simulateApi, testQueryClient } from './versions.test-support';
 
@@ -122,6 +123,30 @@ describe('Enviar para revisão: o diálogo', () => {
     expect(within(scope).getByText('Há testes falhando')).toBeInTheDocument();
     expect(props.onSubmitted).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Enviar para revisão' })).toBeInTheDocument();
+  });
+
+  it.each(['draft_conflict', 'draft_has_problems'])('o 409 %s lê o rascunho de novo, para o envio seguinte não usar a revisão velha', async (code) => {
+    const { api, user, queryClient } = setup();
+    queryClient.setQueryData(workflowDraftKey(WORKFLOW_ID), { revision: 31 });
+    api.respond(SUBMIT_ROUTE, conflict(code, 'O rascunho mudou.'));
+    const scope = await dialog();
+    await typeMessage(user, scope, 'Atualiza o objetivo');
+    await user.click(sendButton(scope));
+
+    expect(await within(scope).findByText('O rascunho mudou.')).toBeInTheDocument();
+    expect(queryClient.getQueryState(workflowDraftKey(WORKFLOW_ID))?.isInvalidated).toBe(true);
+  });
+
+  it('o 409 que não é do rascunho (version_open) deixa o rascunho como está', async () => {
+    const { api, user, queryClient } = setup();
+    queryClient.setQueryData(workflowDraftKey(WORKFLOW_ID), { revision: 31 });
+    api.respond(SUBMIT_ROUTE, conflict('version_open', 'A versão 3 ainda está em revisão.', { open_version: { number: 3, status: 'in_review' } }));
+    const scope = await dialog();
+    await typeMessage(user, scope, 'Atualiza o objetivo');
+    await user.click(sendButton(scope));
+
+    expect(await within(scope).findByText('A versão 3 ainda está em revisão.')).toBeInTheDocument();
+    expect(queryClient.getQueryState(workflowDraftKey(WORKFLOW_ID))?.isInvalidated).toBe(false);
   });
 
   it('o 409 version_open mostra o texto da API', async () => {

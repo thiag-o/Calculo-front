@@ -24,13 +24,19 @@ function storeOf(queryClient: QueryClient): Map<string, ParameterFormValues> {
 
 /**
  * The parameters form of a run (preview or "Calcular") with the last values of the workflow already in it, and kept again
- * on each edit. Spread `formProps` into `<ParameterForm>`; `read()` gives the `parameters` of the request and
+ * on each edit. The draft's runs share them; the "Calcular" of a version (`options.version`) keeps its own, because the
+ * version freezes its own parameters and what was typed for the draft may not even exist in it. Spread `formProps` into `<ParameterForm>`; `read()` gives the `parameters` of the request and
  * `applyError(error)` puts the back's `422` at its field.
  */
-export function useRunParameters(workflowId: string, parameters: readonly WorkflowParameter[]): ParameterFormController {
+export function useRunParameters(
+  workflowId: string,
+  parameters: readonly WorkflowParameter[],
+  options: { version?: number } = {},
+): ParameterFormController {
   const queryClient = useQueryClient();
   const session = useSession();
-  const key = `${session.data?.user.id ?? ''}:${session.data?.current_tenant?.id ?? ''}:${workflowId}`;
+  const scope = options.version === undefined ? 'draft' : `version-${String(options.version)}`;
+  const key = `${session.data?.user.id ?? ''}:${session.data?.current_tenant?.id ?? ''}:${workflowId}:${scope}`;
   const store = storeOf(queryClient);
   // Read once, when the tab opens: from then on the form holds what is typed.
   const form = useParameterForm(parameters, { workflowId, initial: store.get(key) ?? {} });

@@ -1,4 +1,4 @@
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +22,7 @@ import {
   workflowPublishedAt,
   workflowWithoutPublished,
 } from './schedules.test-support';
+import { publishedVersionKey } from '../trigger/queries';
 import { ScheduleDialog, ScheduleList } from '.';
 
 afterEach(() => {
@@ -42,6 +43,12 @@ function prepare(parameters = PARAMETERS) {
 function renderNew(onSaved = vi.fn()) {
   const screenParts = renderScreen(<ScheduleDialog workflowId={WORKFLOW_ID} timeZone="America/Sao_Paulo" onClose={vi.fn()} onSaved={onSaved} />);
   return { ...screenParts, onSaved };
+}
+
+/** The number of the published version the shared workflow query holds now (the live one, not the one the dialog pinned). */
+function publishedNumberInCache(queryClient: QueryClient): number | undefined {
+  return queryClient.getQueryData<{ published_version: { number: number } | null }>(publishedVersionKey(WORKFLOW_ID))?.published_version
+    ?.number;
 }
 
 const dialog = () => screen.getByRole('dialog');
@@ -217,7 +224,7 @@ describe('Agendamentos: Novo agendamento', () => {
     api.respond(WORKFLOW, workflowPublishedAt(1));
     api.respond(DEFINITION, problem(500, 'internal_error'), versionDefinition(PARAMETERS));
     const { user } = renderNew();
-    expect(await screen.findByText('Não foi possível ler a versão publicada', { selector: 'p' })).toBeInTheDocument();
+    expect(await within(await screen.findByRole('alert')).findByText('Não foi possível ler a versão publicada')).toBeInTheDocument();
     await user.click(within(dialog()).getByRole('button', { name: 'Tentar de novo' }));
     expect(await within(dialog()).findByText('Roda a versão publicada (hoje v1)')).toBeInTheDocument();
   });
@@ -265,7 +272,7 @@ describe('Agendamentos: erros no lugar certo', () => {
     await fillAndSave(user);
 
     await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'true'));
-    expect(within(dialog()).getByText('Publique uma versão para executar o lote.', { selector: 'span' })).toBeInTheDocument();
+    expect(save()).toHaveAccessibleDescription('Publique uma versão para executar o lote.');
   });
 
   it.each([
@@ -393,22 +400,25 @@ describe('Agendamentos: a versão publicada com o diálogo aberto', () => {
     const api = simulateApi(SCHEDULER_PERMISSIONS);
     api.respond(WORKFLOW, workflowPublishedAt(1), workflowPublishedAt(3));
     api.respond(DEFINITION, versionDefinition(PARAMETERS));
-    const { user } = renderNew();
+    const { user, queryClient } = renderNew();
     await within(dialog()).findByText('Roda a versão publicada (hoje v1)');
     await typeInto(user, 'Nome', 'Diário');
     await typeInto(user, 'regiao', 'Sul');
-    const readsBefore = api.callsTo(WORKFLOW).length;
 
-    await act(async () => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
-    await waitFor(() => expect(api.callsTo(WORKFLOW).length).toBeGreaterThan(readsBefore));
+    try {
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      // The v3 is in the cache (the live query has it), and the dialog still shows what it opened with.
+      await waitFor(() => expect(publishedNumberInCache(queryClient)).toBe(3));
+    } finally {
+      focusManager.setFocused(undefined);
+    }
 
     expect(within(dialog()).getByText('Roda a versão publicada (hoje v1)')).toBeInTheDocument();
     expect(within(dialog()).getByLabelText('Nome')).toHaveValue('Diário');
     expect(within(dialog()).getByLabelText('regiao')).toHaveValue('Sul');
     expect(save()).toBeEnabled();
-    focusManager.setFocused(undefined);
   });
 });

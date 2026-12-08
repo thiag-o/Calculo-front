@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Card, Loading, Notice, Skeleton, Text } from '../../design-system';
-import { useSession } from '../../session';
+import { isSameSessionData, useSession } from '../../session';
 import { TestRunPanel, type RenderTestTrace } from '../../test-cases';
 import { WorkflowDiff } from '../description';
 import { EDIT_PERMISSION, relativeTime } from '../list';
@@ -158,6 +159,7 @@ function LoadedVersion({
   const label = versionLabel(version.number);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [done, setDone] = useState<Done>(null);
+  const queryClient = useQueryClient();
   const approve = useApproveVersion(workflowId, version.number);
   const heading = useRef<HTMLHeadingElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
@@ -203,7 +205,9 @@ function LoadedVersion({
           onClick={() => {
             setDone(null);
             approve.mutate(undefined, {
-              onSuccess: () => {
+              // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) says nothing (ADR 0015).
+              onSuccess: (_approved, _none, mark) => {
+                if (!isSameSessionData(queryClient, mark)) return;
                 setDone('approved');
                 // **Aprovar** goes away with the review: the focus goes to the title, not to the end of the page.
                 heading.current?.focus();

@@ -13,6 +13,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The first sight of the field waits for the catalog (two requests) and renders the whole filter list: with the machine busy (the
+// whole suite, the e2e) the 1 s default of `findBy*` ran out (F169, F174, F175, F178, F180). No global change (D12).
+const SLOW = { timeout: 4000 };
+
 type SourceFilter = SourceNode['filters'][number];
 
 function symbol(name: string, type: Schemas['DataType'] | null, origin: Schemas['SymbolOrigin'], nodeId: string | null = null, groupId: string | null = null): Schemas['Symbol'] {
@@ -79,7 +83,7 @@ describe('filtro do bloco Fonte com variável do registro', () => {
   it('Variável busca só as variáveis lidas e visíveis do tipo, inteiro e decimal juntos, e guarda o nome', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('preco', '>', ['10'])]) });
-    expect(await screen.findByRole('textbox', { name: 'Valor (filtro 1)' })).toHaveValue('10');
+    expect(await screen.findByRole('textbox', { name: 'Valor (filtro 1)' }, SLOW)).toHaveValue('10');
     expect(within(kind()).getByRole('radio', { name: 'Valor' })).toHaveAttribute('aria-checked', 'true');
 
     await chooseKind(user, 'Variável');
@@ -107,7 +111,7 @@ describe('filtro do bloco Fonte com variável do registro', () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('vigencia_inicio', '>=', ['emissao']), filter('estoque', '=', ['loja_id']), filter('ativo', '=', [''])]) });
     // A name in the values is a variable of the record: the row opens on "Variável".
-    const date = await screen.findByRole('combobox', { name: 'Valor (filtro 1)' });
+    const date = await screen.findByRole('combobox', { name: 'Valor (filtro 1)' }, SLOW);
     expect(date).toHaveValue('emissao');
     expect(within(kind(1)).getByRole('radio', { name: 'Variável' })).toHaveAttribute('aria-checked', 'true');
 
@@ -127,7 +131,7 @@ describe('filtro do bloco Fonte com variável do registro', () => {
   it('no ENTRE, De e Até são variáveis; EM e os de nulo voltam ao valor fixo', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('estoque', 'between', ['', ''])]) });
-    await screen.findByRole('textbox', { name: 'De (filtro 1)' });
+    await screen.findByRole('textbox', { name: 'De (filtro 1)' }, SLOW);
     await chooseKind(user, 'Variável');
 
     await user.type(screen.getByRole('combobox', { name: 'De (filtro 1)' }), 'loja_id');
@@ -144,7 +148,7 @@ describe('filtro do bloco Fonte com variável do registro', () => {
   it('o que não é nome fica só no campo, com o motivo', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('preco', '=', ['valor_item'])]) });
-    const field = await screen.findByRole('combobox', { name: 'Valor (filtro 1)' });
+    const field = await screen.findByRole('combobox', { name: 'Valor (filtro 1)' }, SLOW);
     await user.clear(field);
     await user.type(field, 'Valor Item');
     expect(field).toHaveAccessibleDescription(/Use o nome de uma variável, como cliente_id\. Enquanto o campo tiver erro, a mudança não é salva\./);
@@ -162,7 +166,7 @@ describe('filtro do bloco Fonte com variável do registro', () => {
     for (const [code, name, message] of cases) {
       simulateApi();
       renderSource({ draft: withFilters([filter('preco', '=', [name])], [problem(code, message, 'root.nodes[0].filters[0].values[0]', 'produto')]) });
-      const field = await screen.findByRole('combobox', { name: 'Valor (filtro 1)' });
+      const field = await screen.findByRole('combobox', { name: 'Valor (filtro 1)' }, SLOW);
       expect(field).toHaveAttribute('aria-invalid', 'true');
       expect(field).toHaveAccessibleDescription(message);
       cleanup();
@@ -175,7 +179,7 @@ describe('filtro do bloco Fonte com data relativa', () => {
   it('Data relativa grava "Nos últimos 30 dias antes de Hoje" e explica a janela', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('vigencia_inicio', '>=', ['DATA(2026, 1, 1)'])]) });
-    await screen.findByLabelText('Valor (filtro 1)');
+    await screen.findByLabelText('Valor (filtro 1)', undefined, SLOW);
 
     await chooseKind(user, 'Data relativa');
     expect(filters()).toEqual([filter('vigencia_inicio', 'last_days', ['30'], 'now')]);
@@ -200,7 +204,7 @@ describe('filtro do bloco Fonte com data relativa', () => {
   it('com @periodo.inicio, envia {"operator": "last_days", "values": ["30"], "anchor": "@periodo.inicio"}', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('vigencia_inicio', '>=', [''])]) });
-    await screen.findByLabelText('Valor (filtro 1)');
+    await screen.findByLabelText('Valor (filtro 1)', undefined, SLOW);
     await chooseKind(user, 'Data relativa');
 
     await user.click(screen.getByRole('combobox', { name: 'Dias antes de (filtro 1)' }));
@@ -219,7 +223,7 @@ describe('filtro do bloco Fonte com data relativa', () => {
   it('recusa N fora de 1 a 3.650 no campo, sem gravar', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('vigencia_inicio', 'last_days', ['30'], 'now')]) });
-    const days = await screen.findByRole('textbox', { name: 'Nos últimos (filtro 1)' });
+    const days = await screen.findByRole('textbox', { name: 'Nos últimos (filtro 1)' }, SLOW);
     const refusal = /Use um número inteiro de dias de 1 a 3\.650\. Enquanto o campo tiver erro, a mudança não é salva\./;
 
     for (const typed of ['0', '3651', '3.651', '1,5', '-2', 'trinta']) {
@@ -242,7 +246,7 @@ describe('filtro do bloco Fonte com data relativa', () => {
   it('só oferece a data relativa em colunas de data e de data e hora', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('preco', '=', ['']), filter('atualizado_em', 'last_days', ['7'], 'now')]) });
-    await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
+    await screen.findByRole('textbox', { name: 'Valor (filtro 1)' }, SLOW);
     expect(within(kind(1)).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Valor', 'Variável']);
     expect(within(kind(2)).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Valor', 'Variável', 'Data relativa']);
     expect(within(kind(2)).getByRole('radio', { name: 'Data relativa' })).toHaveAttribute('aria-checked', 'true');
@@ -274,7 +278,7 @@ describe('filtro do bloco Fonte com data relativa', () => {
       ),
     });
     const anchor = (number: number) => screen.getByRole('combobox', { name: `Dias antes de (filtro ${number})` });
-    expect(await screen.findByRole('combobox', { name: 'Dias antes de (filtro 1)' })).toHaveAccessibleDescription('@meta_minima é Decimal: a âncora é uma data.');
+    expect(await screen.findByRole('combobox', { name: 'Dias antes de (filtro 1)' }, SLOW)).toHaveAccessibleDescription('@meta_minima é Decimal: a âncora é uma data.');
     // An anchor the list does not offer stays on screen, with its problem.
     expect(anchor(1)).toHaveTextContent('@meta_minima');
     expect(anchor(2)).toHaveAccessibleDescription('@periodo é um período: use @periodo.inicio ou @periodo.fim.');
@@ -285,7 +289,7 @@ describe('filtro do bloco Fonte com data relativa', () => {
   it('em só leitura, o seletor e os campos ficam desabilitados', async () => {
     simulateApi();
     renderSource({ readOnly: true, draft: withFilters([filter('vigencia_inicio', 'last_days', ['30'], 'now'), filter('preco', '=', ['valor_item'])]) });
-    expect(await screen.findByRole('textbox', { name: 'Nos últimos (filtro 1)' })).toBeDisabled();
+    expect(await screen.findByRole('textbox', { name: 'Nos últimos (filtro 1)' }, SLOW)).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Dias antes de (filtro 1)' })).toBeDisabled();
     for (const radio of within(kind(1)).getAllByRole('radio')) expect(radio).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Valor (filtro 2)' })).toBeDisabled();

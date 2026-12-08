@@ -14,6 +14,9 @@ import {
   simulateWidth,
 } from './module.test-support';
 
+// Under the load of the whole suite the 1 s default of `findBy*` ran out on the first renders of the shell. No global change (D12).
+const SLOW = { timeout: 4000 };
+
 // The real <FluxoCalculo> screens (SCREENS): Início, Catálogo, Workflows, Execuções, Auditoria and the Administração section (Usuários, Papéis, Integração and
 // Segurança), each with its own permission. The section is a single item in the sidebar (shell) and a single tab (embedded
 // mode). In both, it opens <Admin>, with the internal tabs bound to the routes.
@@ -53,7 +56,7 @@ const tabs = () => screen.getByRole('tablist', { name: 'Telas do Fluxo de Cálcu
 const names = (elements: HTMLElement[]) => elements.map((element) => element.textContent);
 const adminTabs = () => screen.getByRole('tablist', { name: 'Administração' });
 const adminTabNames = () => names(within(adminTabs()).getAllByRole('tab'));
-const initiallyOpen = () => screen.findByRole('heading', { level: 1, name: 'Início' });
+const initiallyOpen = () => screen.findByRole('heading', { level: 1, name: 'Início' }, SLOW);
 
 describe('telas por papel no casca', () => {
   it('o Admin vê Início, Catálogo, Workflows, Execuções, Auditoria e um item Administração; as áreas ficam só nas abas internas', async () => {
@@ -91,7 +94,7 @@ describe('telas por papel no casca', () => {
     expect(adminItem()).not.toBeInTheDocument();
 
     await user.click(within(mainNavigation()).getByRole('link', { name: 'Auditoria' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Acessos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Acessos' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Auditoria' })).toBeInTheDocument();
     expect(within(mainNavigation()).getByRole('link', { name: 'Auditoria' })).toHaveAttribute('aria-current', 'page');
   });
@@ -104,7 +107,7 @@ describe('telas por papel no casca', () => {
     expect(names(within(mainNavigation()).getAllByRole('link'))).toEqual(['Início', 'Administração']);
 
     await user.click(adminItem() as HTMLElement);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Chaves de API' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Chaves de API' }, SLOW)).toBeInTheDocument();
     expect(adminTabNames()).toEqual(['Integração', 'Segurança']);
     expect(screen.queryByRole('tab', { name: 'Usuários' })).not.toBeInTheDocument();
   });
@@ -115,7 +118,7 @@ describe('telas por papel no casca', () => {
     await initiallyOpen();
 
     await user.click(adminItem() as HTMLElement);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Administração' })).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/admin/users'));
     expect(adminItem()).toHaveAttribute('aria-current', 'page');
@@ -123,15 +126,15 @@ describe('telas por papel no casca', () => {
     expect(screen.getByRole('tab', { name: 'Usuários' })).toHaveAttribute('aria-selected', 'true');
 
     await user.click(screen.getByRole('tab', { name: 'Papéis' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/roles');
 
     await user.click(screen.getByRole('tab', { name: 'Integração' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Chaves de API' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Chaves de API' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/integration');
 
     await user.click(screen.getByRole('tab', { name: 'Segurança' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/security');
     expect(screen.getByRole('tab', { name: 'Segurança' })).toHaveAttribute('aria-selected', 'true');
     // The sidebar item stays active on any Admin area.
@@ -144,15 +147,15 @@ describe('telas por papel no casca', () => {
     window.history.replaceState(null, '', '/admin/users');
     simulateApiWith(ADMIN_PERMISSIONS);
     const { user } = renderScreen();
-    await screen.findByRole('heading', { level: 2, name: 'Usuários' });
+    await screen.findByRole('heading', { level: 2, name: 'Usuários' }, SLOW);
     const before = window.history.length;
 
     await user.click(screen.getByRole('tab', { name: 'Papéis' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' }, SLOW)).toBeInTheDocument();
     expect(window.history.length).toBe(before + 1);
 
     window.history.back();
-    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Usuários' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -161,7 +164,7 @@ describe('telas por papel no casca', () => {
     simulateApiWith(ADMIN_PERMISSIONS);
     renderScreen();
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' }, SLOW)).toBeInTheDocument();
     expect(adminItem()).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('tab', { name: 'Papéis' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -170,16 +173,16 @@ describe('telas por papel no casca', () => {
     window.history.replaceState(null, '', '/admin/users');
     simulateApiWith(ADMIN_PERMISSIONS);
     const { user } = renderScreen();
-    const users = await screen.findByRole('tab', { name: 'Usuários' });
+    const users = await screen.findByRole('tab', { name: 'Usuários' }, SLOW);
 
     users.focus();
     await user.keyboard('{ArrowRight}');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' }, SLOW)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/roles');
     expect(screen.getByRole('tab', { name: 'Papéis' })).toHaveFocus();
 
     await user.keyboard('{End}');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Segurança' })).toHaveFocus();
   });
 
@@ -188,7 +191,7 @@ describe('telas por papel no casca', () => {
     simulateApiWith(['roles.manage', 'security.manage']);
     renderScreen();
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' }, SLOW)).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/admin/roles'));
     expect(adminTabNames()).toEqual(['Papéis', 'Segurança']);
   });
@@ -203,7 +206,7 @@ describe('telas por papel no casca', () => {
     const item = adminItem() as HTMLElement;
     expect(item).toBeInTheDocument();
     await user.hover(item);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Administração');
+    expect(await screen.findByRole('tooltip', undefined, SLOW)).toHaveTextContent('Administração');
   });
 });
 
@@ -212,7 +215,7 @@ describe('a propriedade tela', () => {
     simulateApiWith(ADMIN_PERMISSIONS);
     renderScreen({ navigation: 'memory', screen: 'security' });
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' }, SLOW)).toBeInTheDocument();
     expect(adminItem()).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('tab', { name: 'Segurança' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -221,7 +224,7 @@ describe('a propriedade tela', () => {
     simulateApiWith(ADMIN_PERMISSIONS);
     renderScreen({ token: 'token', screen: 'roles' });
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papéis' }, SLOW)).toBeInTheDocument();
     expect(within(tabs()).getByRole('tab', { name: 'Administração' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Papéis' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -230,7 +233,7 @@ describe('a propriedade tela', () => {
     simulateApiWith(['integration.manage', 'security.manage']);
     renderScreen({ token: 'token', screen: 'admin' });
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Chaves de API' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Chaves de API' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Integração' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -238,7 +241,7 @@ describe('a propriedade tela', () => {
     simulateApiWith(AUDITOR_PERMISSIONS);
     renderScreen({ token: 'token', screen: 'audit' });
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Acessos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Acessos' }, SLOW)).toBeInTheDocument();
     expect(within(tabs()).getByRole('tab', { name: 'Auditoria' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -268,20 +271,20 @@ describe('abas do modo incorporado', () => {
     expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Catálogo', 'Workflows', 'Execuções', 'Revisões', 'Auditoria', 'Administração']);
 
     await user.click(within(tabs()).getByRole('tab', { name: 'Administração' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Administração' })).toBeInTheDocument();
     expect(within(tabs()).getByRole('tab', { name: 'Administração' })).toHaveAttribute('aria-selected', 'true');
     expect(adminTabNames()).toEqual(['Usuários', 'Papéis', 'Integração', 'Segurança']);
     expect(screen.getByRole('tab', { name: 'Usuários' })).toHaveAttribute('aria-selected', 'true');
 
     await user.click(screen.getByRole('tab', { name: 'Integração' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Domínios autorizados' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Domínios autorizados' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Integração' })).toHaveAttribute('aria-selected', 'true');
     // The module tab stays open on any Admin area.
     expect(within(tabs()).getByRole('tab', { name: 'Administração' })).toHaveAttribute('aria-selected', 'true');
 
     await user.click(within(tabs()).getByRole('tab', { name: 'Auditoria' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Acessos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Acessos' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Auditoria' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: 'Administração' })).not.toBeInTheDocument();
     await waitFor(() => expect(api.calls()).toContain('GET /v1/audit/access-events'));
@@ -290,11 +293,11 @@ describe('abas do modo incorporado', () => {
   it('pelo teclado, as abas internas da Administração trocam a área e o foco continua nelas', async () => {
     simulateApiWith(ADMIN_PERMISSIONS);
     const { user } = renderScreen({ token: 'token', screen: 'admin' });
-    const users = await screen.findByRole('tab', { name: 'Usuários' });
+    const users = await screen.findByRole('tab', { name: 'Usuários' }, SLOW);
 
     users.focus();
     await user.keyboard('{ArrowLeft}');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Segurança' })).toHaveFocus();
     expect(within(tabs()).getByRole('tab', { name: 'Administração' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -324,7 +327,7 @@ describe('abas do modo incorporado', () => {
     expect(names(within(tabs()).getAllByRole('tab'))).toEqual(['Início', 'Administração']);
 
     await user.click(within(tabs()).getByRole('tab', { name: 'Administração' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Usuários' }, SLOW)).toBeInTheDocument();
     expect(adminTabNames()).toEqual(['Usuários', 'Papéis']);
   });
 
@@ -334,7 +337,7 @@ describe('abas do modo incorporado', () => {
 
     await initiallyOpen();
     await user.click(within(tabs()).getByRole('tab', { name: 'Administração' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Segurança' }, SLOW)).toBeInTheDocument();
     expect(adminTabNames()).toEqual(['Segurança']);
   });
 });

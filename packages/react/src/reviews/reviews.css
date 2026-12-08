@@ -43,10 +43,6 @@
   white-space: nowrap;
 }
 
-.fc-reviews-nowrap {
-  white-space: nowrap;
-}
-
 /* List in the style of the deploys (estilos.md §7.6): rows of ~64px with a 1px divider, hover --fc-hover. */
 .fc-reviews-list {
   margin: 0;

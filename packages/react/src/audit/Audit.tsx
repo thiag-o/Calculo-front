@@ -32,7 +32,13 @@ export interface AuditProps {
  * Audit screen: the "Auditoria" title (h1) and the internal tabs Acessos and Configuração, each with its own h2. Needs
  * `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function Audit({ tab, onTabChange, entityFilter, onEntityFilterClear }: AuditProps = {}) {
+export function Audit(props: AuditProps = {}) {
+  const { entityFilter } = props;
+  // The uncontrolled tab reads the outside filter only when it mounts: another filter mounts the screen again.
+  return <AuditTabs key={entityFilter ? `${entityFilter.entity}:${entityFilter.id}` : 'none'} {...props} />;
+}
+
+function AuditTabs({ tab, onTabChange, entityFilter, onEntityFilterClear }: AuditProps) {
   // An entity filter coming from outside opens the tab it narrows, when the screen is not controlled.
   const [localChoice, setLocalChoice] = useState<AuditTab>(entityFilter ? 'configuration' : 'access');
   const chosen = tab ?? localChoice;

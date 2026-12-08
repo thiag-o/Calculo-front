@@ -12,6 +12,8 @@ export interface SaveAsTestProps {
   workflowId: string;
   /** The real record the test comes from: `draft_record` (the "Calcular" by the key) or `execution_record` (the trace drawer). */
   source: TestCaseProposalSource;
+  /** Why the action cannot be used for this record (a record that failed, a trace of hashes only): the button says it, disabled. */
+  disabledReason?: string;
 }
 
 /**
@@ -21,7 +23,7 @@ export interface SaveAsTestProps {
  * text of the API, without the dialog. On close the focus goes back to the button. Mount it with a `key` of the record, so
  * another record starts without the notes of the previous one. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function SaveAsTest({ workflowId, source }: SaveAsTestProps) {
+export function SaveAsTest({ workflowId, source, disabledReason }: SaveAsTestProps) {
   const queryClient = useQueryClient();
   const session = useSession();
   const propose = useProposeTestCase(workflowId);
@@ -44,7 +46,7 @@ export function SaveAsTest({ workflowId, source }: SaveAsTestProps) {
 
   return (
     <div className="fc-save-as-test">
-      <Button ref={button} size="small" loading={propose.isPending} onClick={ask}>
+      <Button ref={button} size="small" loading={propose.isPending} disabledReason={disabledReason} showReason="beside" onClick={ask}>
         {ACTION_LABEL}
       </Button>
       {propose.isError ? <Notice type="error">{proposalErrorMessage(propose.error)}</Notice> : null}

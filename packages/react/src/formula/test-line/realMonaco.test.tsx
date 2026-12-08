@@ -134,4 +134,43 @@ describe('TestLineEditor com o Monaco de verdade', () => {
     expect(within(list).getByLabelText(/^elegivel /)).toBeInTheDocument();
     expect(within(list).queryByLabelText(/^valor_item /)).not.toBeInTheDocument();
   }, LOAD_TIMEOUT);
+
+  it('digitando o espaço depois do "=>", a lista de saídas abre sozinha (o gatilho do espaço)', async () => {
+    simulateLineAnalysis(() => ({ problems: [tooManyDecimals(13, 14)], names: NAMES }));
+    renderWithProviders(<Field initial="valor_item = 1 =>" />);
+    await screen.findByRole('textbox', { name: 'Linha do teste' }, { timeout: 30_000 });
+    const editor = monaco.editor.getEditors().find((candidate) => candidate.getModel()?.getLanguageId() === TEST_LINE_LANGUAGE_ID)!;
+    const model = editor.getModel()!;
+    await waitFor(() => expect(monaco.editor.getModelMarkers({ owner: TEST_LINE_MARKER_OWNER, resource: model.uri })).toHaveLength(1));
+    act(() => {
+      editor.focus();
+      editor.setPosition({ lineNumber: 1, column: 18 });
+      // The path of a typed key: the command Monaco runs for what the keyboard writes, which asks for the trigger characters.
+      editor.trigger('keyboard', 'type', { text: ' ' });
+    });
+
+    expect(model.getValue()).toBe('valor_item = 1 => ');
+    const list = await screen.findByRole('listbox', {}, { timeout: 10_000 });
+    expect(await within(list).findByLabelText(/^pontos /)).toBeInTheDocument();
+    expect(within(list).getByLabelText(/^elegivel /)).toBeInTheDocument();
+  }, LOAD_TIMEOUT);
+
+  it('digitando o "{" depois do "[", a lista dos campos do item abre sozinha (o gatilho da chave)', async () => {
+    simulateLineAnalysis(() => ({ problems: [tooManyDecimals(0, 1)], names: NAMES }));
+    renderWithProviders(<Field initial="pontuacoes = [" />);
+    await screen.findByRole('textbox', { name: 'Linha do teste' }, { timeout: 30_000 });
+    const editor = monaco.editor.getEditors().find((candidate) => candidate.getModel()?.getLanguageId() === TEST_LINE_LANGUAGE_ID)!;
+    const model = editor.getModel()!;
+    await waitFor(() => expect(monaco.editor.getModelMarkers({ owner: TEST_LINE_MARKER_OWNER, resource: model.uri })).toHaveLength(1));
+    act(() => {
+      editor.focus();
+      editor.setPosition({ lineNumber: 1, column: 15 });
+      editor.trigger('keyboard', 'type', { text: '{' });
+    });
+
+    expect(model.getValue().startsWith('pontuacoes = [{')).toBe(true);
+    const list = await screen.findByRole('listbox', {}, { timeout: 10_000 });
+    expect(await within(list).findByLabelText(/^valor_compra /)).toBeInTheDocument();
+    expect(within(list).getByLabelText(/^taxa /)).toBeInTheDocument();
+  }, LOAD_TIMEOUT);
 });

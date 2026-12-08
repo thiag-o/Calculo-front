@@ -116,7 +116,12 @@ export function AdjustValueDialog({
       .then(
         (line) => {
           // The adjustment was written, even if the modal was closed meanwhile: the screen still learns of the new line.
-          onAdjusted?.(line);
+          // A host that throws there neither keeps the modal open nor leaves a rejection nobody handles.
+          try {
+            onAdjusted?.(line);
+          } catch (error) {
+            reportError(error);
+          }
           if (closings.current === startedAt) close();
         },
         (error: unknown) => {

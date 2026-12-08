@@ -168,7 +168,7 @@ export function ExecutionPanel({
               {shortId(execution.id)}
             </Text>
             {version ? (
-              <Text variant="mono-13" title={execution.workflow_version === null ? undefined : `Versão ${execution.workflow_version}`}>
+              <Text variant="mono-13">
                 {version}
               </Text>
             ) : null}
@@ -235,7 +235,7 @@ export function ExecutionPanel({
 
       {/* A simulation with a reference file: the comparison goes at the top (E7-26). */}
       {execution.mode === 'simulation' && execution.reference_file ? (
-        <ReferenceComparison execution={execution} renderRecordTrace={renderRecordTrace} />
+        <ReferenceComparison execution={execution} renderRecordTrace={renderRecordTrace} renderRecordAction={renderRecordAction} />
       ) : null}
 
       <Phases execution={execution} />

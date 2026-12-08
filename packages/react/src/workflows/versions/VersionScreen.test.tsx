@@ -387,6 +387,19 @@ describe('Versão: Simular', () => {
     return { api, onOpenExecution, ...view };
   }
 
+  it.each([
+    [403, 'no_permission', 'Você não tem permissão para ver os arquivos de referência. Peça acesso a um Admin.'],
+    [500, 'internal_error', 'Não foi possível ler os arquivos de referência. Recarregue a tela.'],
+  ])('com %i na lista dos arquivos, o Simular fica desabilitado dizendo o motivo certo', async (status, code, reason) => {
+    const { api } = setupSimulate([...APPROVER, 'executions.view']);
+    api.respond(FILES_ROUTE, problem(status, code));
+    await title();
+
+    const button = await screen.findByRole('button', { name: 'Simular' });
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription(reason));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('abre o menu com os arquivos, do mais novo ao mais antigo, e simula a versão com {version: 2}', async () => {
     const { api, user, onOpenExecution } = setupSimulate([...APPROVER, 'executions.view']);
     api.respond(`POST ${BASE}/reference-files/${NEWER.id}/simulations`, json({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c99' }, 202));

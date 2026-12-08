@@ -170,9 +170,13 @@ function VersionList({ workflowId, onOpenVersion, onOpenEditor }: { workflowId: 
         {query.isError ? (
           <Notice
             type="error"
-            title="Não foi possível carregar mais versões"
+            title={query.isFetchNextPageError ? 'Não foi possível carregar mais versões' : 'Não foi possível atualizar as versões'}
             actions={
-              <Button size="small" loading={query.isFetching} onClick={() => void query.fetchNextPage()}>
+              <Button
+                size="small"
+                loading={query.isFetching}
+                onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+              >
                 Tentar de novo
               </Button>
             }

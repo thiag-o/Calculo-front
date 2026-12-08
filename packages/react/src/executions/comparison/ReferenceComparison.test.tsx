@@ -15,6 +15,7 @@ import {
   type SimulatedApi,
 } from '../api/executions.test-support';
 import { ExecutionPanel } from '../detail';
+import { ReferenceComparison } from '.';
 
 const ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d';
 const GET = `GET /v1/executions/${ID}`;
@@ -360,6 +361,35 @@ describe('Comparação com o arquivo de referência', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(key).toHaveFocus();
+  });
+
+  it('a gaveta do trace recebe a ação do registro pela mesma render prop do painel', async () => {
+    api.respond(COMPARISON, diffPage([compared()]));
+    const record: Schemas['ExecutionRecord'] = {
+      execution_id: ID,
+      trace_level: 'minimal',
+      record_key: { nf_id: '10', item_seq: '1' },
+      status: 'ok',
+      input_hash: 'a'.repeat(64),
+      output_hash: 'b'.repeat(64),
+      outputs: null,
+      trace: null,
+    };
+    api.respond(`GET /v1/executions/${ID}/records/${encodeURIComponent('nf_id=10|item_seq=1')}`, json(record));
+    const comparing = simulation({ comparison: ONE_DIFFERENT });
+    const { user } = renderScreen(
+      <ReferenceComparison
+        execution={comparing}
+        renderRecordAction={({ workflowId, executionId, record: opened }) => (
+          <button type="button">{`Ação do registro ${opened.status} · ${executionId === ID} · ${workflowId === comparing.workflow_id}`}</button>
+        )}
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Abrir o trace de nf_id 10 · item_seq 1' }));
+
+    const drawer = await screen.findByRole('dialog', { name: 'Trace do registro' });
+    expect(await within(drawer).findByRole('button', { name: 'Ação do registro ok · true · true' })).toBeInTheDocument();
   });
 
   it('o lote não tem a seção de comparação', async () => {

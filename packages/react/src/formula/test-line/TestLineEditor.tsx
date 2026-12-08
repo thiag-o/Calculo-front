@@ -165,7 +165,7 @@ export function TestLineEditor({
       {field}
       {/* Always mounted, so screen readers announce the problems that appear while typing (a live region added together
           with its content is not read). */}
-      <div role="status" aria-label="Problemas da linha do teste">
+      <div role="status" aria-label="Problemas da linha do teste" className="fc-test-line-status">
         {problems.length > 0 ? (
           <div id={noteId} className="fc-formula-note">
             <AlertIcon />

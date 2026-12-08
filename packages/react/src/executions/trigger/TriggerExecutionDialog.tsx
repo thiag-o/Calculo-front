@@ -66,7 +66,8 @@ export function TriggerExecutionDialog({
   const version = published?.number;
   const definitionQuery = usePublishedDefinition(workflowId, version);
   const definition = definitionQuery.data;
-  const reading = (workflow === undefined && workflowQuery.isPending) || (version !== undefined && definitionQuery.isPending);
+  const readingWorkflow = workflow === undefined && (workflowQuery.isPending || workflowQuery.isFetching);
+  const reading = readingWorkflow || (version !== undefined && definitionQuery.isPending);
   const noVersion = workflow !== undefined && published === null;
   const ready = workflow !== undefined && definition !== undefined && version !== undefined;
   const form = useParameterForm(definition?.definition.parameters ?? NO_PARAMETERS, { workflowId });
@@ -147,7 +148,7 @@ export function TriggerExecutionDialog({
             size="small"
             loading={workflowQuery.isFetching || definitionQuery.isFetching}
             onClick={() => {
-              if (workflowQuery.isError) void reread();
+              if (workflow === undefined && workflowQuery.isError) void reread();
               if (definitionQuery.isError) void definitionQuery.refetch();
             }}
           >
@@ -155,7 +156,7 @@ export function TriggerExecutionDialog({
           </Button>
         }
       >
-        {readErrorMessage(workflowQuery.error ?? definitionQuery.error)}
+        {readErrorMessage(workflow === undefined ? (workflowQuery.error ?? definitionQuery.error) : definitionQuery.error)}
       </Notice>
     );
   } else {

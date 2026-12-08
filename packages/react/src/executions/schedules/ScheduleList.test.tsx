@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const rowOf = (text: string) => screen.getAllByText(text)[0]!.closest('tr')!;
+const rowOf = (text: string) => screen.getAllByRole('row').find((row) => within(row).queryByText(text) !== null)!;
 const listQueries = (api: ReturnType<typeof simulateApi>) => api.callsTo(LIST).map((request) => new URL(request.url).searchParams);
 
 /** The (decorative) dot color of a status word. */
@@ -261,7 +261,7 @@ describe('Agendamentos: lista', () => {
       renderScreen(<ScheduleList />);
 
       const row = await screen.findByText('Não disparou');
-      expect(within(row.closest('tr')!).getByText(message)).toBeInTheDocument();
+      expect(within(rowOf('Não disparou')).getByText(message)).toBeInTheDocument();
       expect(dotOf(row)).toBe('fc-status-red');
     });
   });
@@ -291,6 +291,38 @@ describe('Agendamentos: lista', () => {
       await user.click(screen.getByRole('switch', { name: 'Fechamento mensal ativo' }));
       await waitFor(() => expect(screen.getByRole('switch', { name: 'Fechamento mensal ativo' })).toBeChecked());
       expect(await bodyOf(api.callsTo(update(item.id))[1]!)).toMatchObject({ enabled: true });
+    });
+
+    it('no_published_version ao ligar: lê o workflow de novo e o switch passa a dizer o motivo', async () => {
+      const api = simulateApi(SCHEDULER_PERMISSIONS);
+      const off = schedule({ enabled: false, next_run_at: null });
+      api.respond(LIST, schedulePage([off]));
+      api.respond(WORKFLOW, workflowPublishedAt(2), workflowWithoutPublished());
+      api.respond(update(off.id), problem(409, 'no_published_version'));
+      const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
+
+      await screen.findByText('Roda a versão publicada (hoje v2)');
+      const toggle = screen.getByRole('switch', { name: 'Fechamento mensal ativo' });
+      expect(toggle).not.toHaveAttribute('aria-disabled');
+      await user.click(toggle);
+
+      expect(await screen.findByText('Roda a versão publicada (nenhuma hoje)')).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Fechamento mensal ativo' })).toHaveAccessibleDescription(
+        'Publique uma versão para executar o lote.',
+      );
+    });
+
+    it('o motivo do switch bloqueado também aparece num tooltip, ao focar', async () => {
+      const api = simulateApi(SCHEDULER_PERMISSIONS);
+      api.respond(LIST, schedulePage([schedule({ enabled: false, next_run_at: null })]));
+      api.respond(WORKFLOW, workflowWithoutPublished());
+      const { user } = renderScreen(<ScheduleList workflowId={WORKFLOW_ID} />);
+
+      await screen.findByText('Roda a versão publicada (nenhuma hoje)');
+      await user.tab();
+      const toggle = screen.getByRole('switch', { name: 'Fechamento mensal ativo' });
+      toggle.focus();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Publique uma versão para executar o lote.');
     });
 
     it('um erro ao mudar fica numa nota acima da lista, e o switch continua como estava', async () => {

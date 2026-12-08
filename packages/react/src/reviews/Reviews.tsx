@@ -216,7 +216,7 @@ function Row({ version, now, onOpen }: { version: TenantVersion; now: Date; onOp
             : `enviada por ${version.submitted_by.name} ${relativeTime(version.submitted_at, now)}`}
         </Text>
       </span>
-      {decision ? <VersionStatusBadge status={version.status} /> : <span />}
+      <VersionStatusBadge status={version.status} />
       <Text variant="label-13" emphasis="secondary" className="fc-reviews-row-tests">
         {testsText(version)}
       </Text>

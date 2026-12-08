@@ -1,5 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api';
 import { Button, Dialog, DialogClose, Notice, type DialogProps } from '../../design-system';
+import { isSameSessionData } from '../../session';
 import { useWorkflow } from '../queries';
 import { decisionErrorMessage, PUBLISHING_REASON, versionLabel } from './messages';
 import { usePublishVersion, type WorkflowVersion } from './queries';
@@ -24,14 +26,17 @@ export function publishText(number: number, current: number | null): string {
 
 /**
  * The confirmation of **Publicar versão** (E10-30): what stops running and what starts (the version published now, read from
- * the workflow; while it loads, the base of the version). While the publication is on its way the dialog is locked (ADR 0064).
+ * the workflow; while it loads or fails, only what starts). While the publication is on its way the dialog is locked (ADR 0064).
  * A `409 version_not_approved` shows the API text, and the screen behind is read again. Mount it only while open.
  */
 export function PublishVersionDialog({ version, onClose, onPublished, focusOnClose }: PublishVersionDialogProps) {
   const workflow = useWorkflow(version.workflow_id);
+  const queryClient = useQueryClient();
   const mutation = usePublishVersion(version.workflow_id, version.number);
   const pending = mutation.isPending;
-  const current = workflow.data ? (workflow.data.published_version?.number ?? null) : version.base_version;
+  // The version that stops running comes from the workflow as it is now: while it is read again, or when it could not be read, the
+  // text does not name one (the one cached, or the base of this version, may no longer be the published one).
+  const current = workflow.data && !workflow.isFetching && !workflow.isError ? (workflow.data.published_version?.number ?? null) : null;
   const notApproved = mutation.error instanceof ApiError && mutation.error.code === 'version_not_approved';
 
   return (
@@ -55,7 +60,13 @@ export function PublishVersionDialog({ version, onClose, onPublished, focusOnClo
             disabledReason={notApproved ? NOT_APPROVED_REASON : undefined}
             showReason="beside"
             onClick={() => {
-              if (!pending) mutation.mutate(undefined, { onSuccess: onPublished });
+              if (pending) return;
+              mutation.mutate(undefined, {
+                // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
+                onSuccess: (published, _none, mark) => {
+                  if (isSameSessionData(queryClient, mark)) onPublished(published);
+                },
+              });
             }}
           >
             Publicar versão

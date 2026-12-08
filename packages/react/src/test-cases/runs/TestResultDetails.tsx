@@ -54,7 +54,7 @@ export function TestResultDetails({ result, renderTrace }: TestResultDetailsProp
   return (
     <div className="fc-test-run-details">
       {result.outcome === 'invalid' ? (
-        <Notice type="error" title="A linha deste teste tem problemas">
+        <Notice type="error" className="fc-test-run-note" title="A linha deste teste tem problemas">
           <ul className="fc-test-run-list">
             {result.problems.map((problem, index) => (
               <li key={`${problem.code}-${problem.start}-${index}`}>{problem.message}</li>
@@ -106,13 +106,13 @@ export function TestResultDetails({ result, renderTrace }: TestResultDetailsProp
       ) : null}
 
       {result.error ? (
-        <Notice type="error" title="Erro no registro">
+        <Notice type="error" className="fc-test-run-note" title="Erro no registro">
           <Where nodeId={result.error.node_id} />: {result.error.message}
         </Notice>
       ) : null}
 
       {result.warnings.length > 0 ? (
-        <Notice type="warning" title={result.warnings.length === 1 ? 'Aviso do registro' : 'Avisos do registro'}>
+        <Notice type="warning" className="fc-test-run-note" title={result.warnings.length === 1 ? 'Aviso do registro' : 'Avisos do registro'}>
           <ul className="fc-test-run-list">
             {result.warnings.map((warning, index) => (
               <li key={`${warning.node_id ?? 'source'}-${warning.code}-${index}`}>

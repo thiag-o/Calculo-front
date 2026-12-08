@@ -29,3 +29,9 @@
   vertical-align: middle;
   background-color: var(--fc-cat-output);
 }
+
+/* The live region is always mounted (it has to be, to announce). Empty, it still takes the `gap` of `.fc-formula` (6px) below the
+   field: the negative margin gives it back. No `display: none`: that would take it out of the accessibility tree. */
+.fc-test-line-status:empty {
+  margin-block-start: -6px;
+}

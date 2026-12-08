@@ -106,4 +106,13 @@ describe('aba Prévia: bloco de Estado', () => {
     expect(alert).toHaveTextContent('O valor inicial do estado não está disponível');
     expect(alert).toHaveTextContent('Texto do servidor para state_initial_value.');
   });
+
+  it('o 422 function_unavailable (o banco do cliente sem a função da leitura por registro) mostra a mensagem do detail', async () => {
+    api.respond(PREVIEW_ROUTE, problem(422, 'function_unavailable'));
+    const { user } = renderTab();
+    await user.click(screen.getByRole('button', { name: 'Rodar prévia' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível rodar a prévia');
+    expect(alert).toHaveTextContent('Texto do servidor para function_unavailable.');
+  });
 });

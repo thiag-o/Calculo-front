@@ -11,6 +11,8 @@ export type { StateFormulaField } from './completions';
 // parameter offers (a period by `.inicio` and `.fim`), the reading of a written one, and the autocomplete list of a text field.
 export { PERIOD_PARTS, findParameter, parameterReferences, parameterTypeLabel, readParameterReference } from './parameters';
 export type { ParameterReading, ParameterReference, PeriodPart } from './parameters';
+// The Monaco theme of the formula fields, made from the tokens around a host element: one for the whole vertical.
+export { applyTheme } from './MonacoField';
 export { SuggestionList, suggestionId, useSuggestionKeys } from './SuggestionList';
 // The test line editor (E10-25): the formula editor in the "test line" mode, analyzed by `POST …/test-cases/line-analysis`.
 export { TestLineEditor } from './test-line/TestLineEditor';

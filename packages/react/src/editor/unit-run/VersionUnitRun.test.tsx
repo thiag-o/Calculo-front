@@ -5,13 +5,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '../../api';
 import { FluxoRoot } from '../../design-system';
 import { VersionUnitRun } from './VersionUnitRun';
-import { API, DRAFT, DRAFT_WITH_SOURCES, RUN_OK, WORKFLOW_ID, json, problem, session, simulateApi, testQueryClient } from './unit-run.test-support';
+import {
+  API,
+  DRAFT,
+  DRAFT_WITH_PARAMETERS,
+  DRAFT_WITH_SOURCES,
+  RUN_OK,
+  WORKFLOW_ID,
+  json,
+  problem,
+  renderTab,
+  session,
+  simulateApi,
+  testQueryClient,
+} from './unit-run.test-support';
 
 const DEFINITION_ROUTE = `GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`;
 const RUN_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/versions/2/unit-runs`;
 
-function renderVersionRun() {
-  const queryClient = testQueryClient();
+function renderVersionRun(queryClient = testQueryClient()) {
   queryClient.setQueryData(['session'], session());
   const user = userEvent.setup({ delay: null });
   render(
@@ -23,8 +35,14 @@ function renderVersionRun() {
       </ApiProvider>
     </FluxoRoot>,
   );
-  return { user };
+  return { user, queryClient };
 }
+
+/** A version without inputs, with the declared parameters: "Calcular" is only the parameters and the formulas. */
+const WITH_PARAMETERS = {
+  ...DRAFT_WITH_PARAMETERS,
+  definition: { ...DRAFT_WITH_PARAMETERS.definition, root: { ...DRAFT_WITH_PARAMETERS.definition.root, inputs: [] } },
+};
 
 const frozen = (draft: typeof DRAFT) => json({ draft_revision: draft.revision, definition: draft.definition });
 
@@ -88,5 +106,76 @@ describe('Calcular na versão', () => {
     expect(await screen.findByText('Não foi possível carregar a versão para calcular')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByRole('textbox', { name: 'valor_item' })).toBeInTheDocument();
+  });
+
+  it('o erro 422 de parâmetro cai no campo do parâmetro, não na área do resultado', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, frozen(WITH_PARAMETERS));
+    api.respond(RUN_ROUTE, problem(422, 'missing_parameter', { fields: { meta: 'Informe o valor de meta.' } }));
+    const { user } = renderVersionRun();
+
+    await user.click(await screen.findByRole('button', { name: 'Calcular' }));
+
+    expect(await screen.findByText('Informe o valor de meta.')).toBeInTheDocument();
+    expect(screen.getByLabelText('meta')).toBeInvalid();
+    expect(screen.queryByText('Não foi possível calcular')).not.toBeInTheDocument();
+    expect(screen.getByText('Nenhum cálculo ainda')).toBeInTheDocument();
+  });
+
+  it('a entrada múltipla é uma tabela de itens e vai como lista no corpo', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, frozen(DRAFT));
+    api.respond(RUN_ROUTE, json(RUN_OK));
+    const { user } = renderVersionRun();
+
+    await user.click(await screen.findByRole('button', { name: 'Incluir item em pontuacoes' }));
+    await user.paste('100,5');
+    await user.click(screen.getByRole('button', { name: 'Incluir item em pontuacoes' }));
+    await user.click(screen.getByRole('textbox', { name: 'taxa do item 2' }));
+    await user.paste('0,15');
+    expect(screen.getByText('Lista com 2 itens')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+
+    expect(await screen.findByText('Resultado do cálculo: ok')).toBeInTheDocument();
+    const [body] = api.bodiesTo(RUN_ROUTE) as { inputs: Record<string, unknown> }[];
+    expect(body?.inputs.pontuacoes).toEqual([
+      { valor_compra: '100.5', taxa: null },
+      { valor_compra: null, taxa: '0.15' },
+    ]);
+  });
+
+  it('os parâmetros do rascunho não passam para o Calcular da versão, e os da versão ficam lembrados só nela', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, frozen(WITH_PARAMETERS));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/3/definition`, frozen(WITH_PARAMETERS));
+    const queryClient = testQueryClient();
+    const draftTab = renderTab({ draft: WITH_PARAMETERS, queryClient });
+    await draftTab.user.click(screen.getByLabelText('regiao'));
+    await draftTab.user.paste('Sul');
+    draftTab.unmount();
+
+    const first = renderVersionRun(queryClient);
+    const region = await screen.findByLabelText('regiao');
+    expect(region).toHaveValue('');
+    await first.user.click(region);
+    await first.user.paste('Norte');
+    cleanup();
+
+    renderVersionRun(queryClient);
+    expect(await screen.findByLabelText('regiao')).toHaveValue('Norte');
+    cleanup();
+
+    // Another version of the same workflow has its own memory too.
+    const other = render(
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>
+            <VersionUnitRun workflowId={WORKFLOW_ID} version={3} />
+          </QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>,
+    );
+    expect(await screen.findByLabelText('regiao')).toHaveValue('');
+    other.unmount();
   });
 });

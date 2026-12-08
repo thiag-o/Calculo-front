@@ -61,10 +61,12 @@ describe('Revisões', () => {
     expect(within(inReview).getByText('Ajusta multiplicador de PE para 1,25')).toBeInTheDocument();
     expect(within(inReview).getByText('enviada por Carla Dias há 30 min')).toBeInTheDocument();
     expect(within(inReview).getByText('4 de 5 testes passando')).toBeInTheDocument();
+    expect(within(inReview).getByText('Em revisão', { selector: 'span' })).toBeInTheDocument();
 
     const approved = await section('Aprovadas sem publicar');
     expect(await within(approved).findByText('Campanha de verão')).toBeInTheDocument();
     expect(within(approved).getByText('3 de 3 testes passando')).toBeInTheDocument();
+    expect(within(approved).getByText('Aprovada')).toBeInTheDocument();
 
     const decided = await section('Decididas recentemente');
     expect(await within(decided).findByText('Atualiza o objetivo')).toBeInTheDocument();

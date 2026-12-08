@@ -19,6 +19,8 @@ const LIGHT: FormulaColors = {
 const DARK: FormulaColors = {
   ...LIGHT,
   background: '#000000',
+  surface: '#0a0a0a',
+  hover: '#1a1a1a',
   text: '#ededed',
   lineNumber: '#878787',
   catSource: '#52a8ff',
@@ -26,7 +28,29 @@ const DARK: FormulaColors = {
   catDecision: '#a68cf2',
 };
 
+/** WCAG contrast ratio of two `#rrggbb` colours. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, b2] = [1, 3, 5].map((index) => {
+      const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b2!;
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
 describe('tema do editor pelos tokens', () => {
+  it.each([
+    ['claro', LIGHT],
+    ['escuro', DARK],
+  ])('o prefixo digitado da sugestão, na linha comum e na focada, passa de 4,5:1 no tema %s', (_name, colors) => {
+    const theme = themeData(colors).colors;
+    expect(contrast(theme['editorSuggestWidget.highlightForeground']!, theme['editorSuggestWidget.background']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme['editorSuggestWidget.focusHighlightForeground']!, theme['editorSuggestWidget.selectedBackground']!)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('funções em cat-source, números em cat-calc e palavras-chave em cat-decision', () => {
     expect(themeData(LIGHT).rules).toEqual(
       expect.arrayContaining([

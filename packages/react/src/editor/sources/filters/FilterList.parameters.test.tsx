@@ -12,6 +12,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The first sight of the field waits for the catalog (two requests) and renders the whole filter list: with the machine busy (the
+// whole suite, the e2e) the 1 s default of `findBy*` ran out (F169, F174, F175, F178, F180). No global change (D12).
+const SLOW = { timeout: 4000 };
+
 function parameter(name: string, type: Schemas['ParameterType'], changes: Partial<Schemas['WorkflowParameter']> = {}): Schemas['WorkflowParameter'] {
   return { name, type, required: false, list: false, scale: null, default: null, allowed_values: null, description: null, ...changes };
 }
@@ -45,7 +49,7 @@ describe('parâmetros nos valores dos filtros', () => {
   it('@ abre a lista só com os parâmetros que servem ao tipo e ao operador, e Enter escolhe', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('preco', '>', [''])]) });
-    const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
+    const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' }, SLOW);
     expect(value).toHaveAttribute('aria-autocomplete', 'list');
 
     await user.type(value, '@');
@@ -64,7 +68,7 @@ describe('parâmetros nos valores dos filtros', () => {
   it('aceita @lojas no EM, escolhido da lista pelo clique', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('estoque', 'in', [''])]) });
-    const value = await screen.findByRole('textbox', { name: 'Valor 1 (filtro 1)' });
+    const value = await screen.findByRole('textbox', { name: 'Valor 1 (filtro 1)' }, SLOW);
 
     await user.type(value, '@');
     // In EM, a list of the type serves, and a number of another place too (integer and decimal compare by value).
@@ -80,7 +84,7 @@ describe('parâmetros nos valores dos filtros', () => {
   it('Esc fecha a lista e o texto digitado continua', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('estoque', 'in', [''])]) });
-    const value = await screen.findByRole('textbox', { name: 'Valor 1 (filtro 1)' });
+    const value = await screen.findByRole('textbox', { name: 'Valor 1 (filtro 1)' }, SLOW);
     await user.type(value, '@lo');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
@@ -90,7 +94,7 @@ describe('parâmetros nos valores dos filtros', () => {
   it('explica abaixo do campo, sem bloquear, quando o @ digitado não serve', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('categoria', '=', [''])]) });
-    const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
+    const value = await screen.findByRole('textbox', { name: 'Valor (filtro 1)' }, SLOW);
 
     await user.type(value, '@lojas');
     expect(value).toHaveAccessibleDescription('@lojas é uma lista: só serve no operador EM (lista).');
@@ -108,7 +112,7 @@ describe('parâmetros nos valores dos filtros', () => {
     ];
     for (const [typed, hint] of hints) {
       await user.clear(value);
-      await user.type(value, typed);
+      await user.paste(typed);
       expect(value).toHaveAccessibleDescription(hint);
       expect(values()).toEqual([typed]);
     }
@@ -117,10 +121,10 @@ describe('parâmetros nos valores dos filtros', () => {
   it('na data, "Usar parâmetro" lista os que servem; no ENTRE, o início de um período em De preenche Até com o fim', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('vigencia_inicio', 'between', ['', ''])]) });
-    expect(await screen.findByLabelText('De (filtro 1)')).toHaveAttribute('type', 'date');
+    expect(await screen.findByLabelText('De (filtro 1)', undefined, SLOW)).toHaveAttribute('type', 'date');
 
     await user.click(screen.getByRole('button', { name: 'Usar parâmetro (De, filtro 1)' }));
-    const items = await screen.findAllByRole('menuitem');
+    const items = await screen.findAllByRole('menuitem', undefined, SLOW);
     expect(items.map((item) => item.textContent)).toEqual(['@periodo.inicio', '@periodo.fim', '@data_corte']);
     await user.click(screen.getByRole('menuitem', { name: '@periodo.inicio' }));
 
@@ -142,8 +146,8 @@ describe('parâmetros nos valores dos filtros', () => {
   it('em Até, ou fora do ENTRE, o parâmetro escolhido entra só no campo dele', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('vigencia_inicio', 'between', ['DATA(2026, 1, 1)', ''])]) });
-    await user.click(await screen.findByRole('button', { name: 'Usar parâmetro (Até, filtro 1)' }));
-    await user.click(await screen.findByRole('menuitem', { name: '@data_corte' }));
+    await user.click(await screen.findByRole('button', { name: 'Usar parâmetro (Até, filtro 1)' }, SLOW));
+    await user.click(await screen.findByRole('menuitem', { name: '@data_corte' }, SLOW));
     expect(values()).toEqual(['DATA(2026, 1, 1)', '@data_corte']);
     expect(screen.getByLabelText('De (filtro 1)')).toHaveValue('2026-01-01');
   });
@@ -151,10 +155,10 @@ describe('parâmetros nos valores dos filtros', () => {
   it('no booleano, "Usar parâmetro" troca Verdadeiro/Falso pelo parâmetro, e esvaziar volta à lista', async () => {
     simulateApi();
     const { user } = renderSource({ draft: withFilters([filter('ativo', '=', ['verdadeiro'])]) });
-    await screen.findByRole('combobox', { name: 'Valor (filtro 1)' });
+    await screen.findByRole('combobox', { name: 'Valor (filtro 1)' }, SLOW);
 
     await user.click(screen.getByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' }));
-    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['@somente_ativos']);
+    expect((await screen.findAllByRole('menuitem', undefined, SLOW)).map((item) => item.textContent)).toEqual(['@somente_ativos']);
     await user.click(screen.getByRole('menuitem', { name: '@somente_ativos' }));
     expect(values()).toEqual(['@somente_ativos']);
 
@@ -168,28 +172,28 @@ describe('parâmetros nos valores dos filtros', () => {
   it('"Usar parâmetro" desabilitado diz o motivo: sem parâmetros, nenhum que sirva ou só leitura', async () => {
     simulateApi();
     renderSource({ draft: withFilters([filter('ativo', '=', [''])], []) });
-    expect(await screen.findByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' })).toHaveAccessibleDescription(
+    expect(await screen.findByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' }, SLOW)).toHaveAccessibleDescription(
       'O workflow não tem parâmetros. Declare-os nas propriedades do workflow.',
     );
     cleanup();
 
     simulateApi();
     renderSource({ draft: withFilters([filter('ativo', '=', [''])], [parameter('data_corte', 'date')]) });
-    const button = await screen.findByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' });
+    const button = await screen.findByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' }, SLOW);
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAccessibleDescription('Nenhum parâmetro do workflow serve a este campo.');
     cleanup();
 
     simulateApi();
     renderSource({ readOnly: true, draft: withFilters([filter('vigencia_inicio', '>=', [''])]) });
-    expect(await screen.findByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' })).toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByRole('button', { name: 'Usar parâmetro (Valor, filtro 1)' }, SLOW)).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByLabelText('Valor (filtro 1)')).not.toHaveAttribute('aria-autocomplete');
   });
 
   it('nos outros tipos não há "Usar parâmetro": o @ se digita', async () => {
     simulateApi();
     renderSource({ draft: withFilters([filter('preco', '>', [''])]) });
-    await screen.findByRole('textbox', { name: 'Valor (filtro 1)' });
+    await screen.findByRole('textbox', { name: 'Valor (filtro 1)' }, SLOW);
     expect(screen.queryByRole('button', { name: /Usar parâmetro/ })).not.toBeInTheDocument();
   });
 
@@ -206,7 +210,7 @@ describe('parâmetros nos valores dos filtros', () => {
         ],
       ),
     });
-    const from = await screen.findByRole('textbox', { name: 'De (filtro 1)' });
+    const from = await screen.findByRole('textbox', { name: 'De (filtro 1)' }, SLOW);
     expect(from).toHaveAttribute('aria-invalid', 'true');
     // The error of the analysis takes the place of the front's hint: the message is said once.
     expect(from).toHaveAccessibleDescription('@periodo é um período: use @periodo.inicio ou @periodo.fim.');

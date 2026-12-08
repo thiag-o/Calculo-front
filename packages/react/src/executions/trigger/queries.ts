@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { useSessionGeneration } from '../../session';
 import { EXECUTIONS_KEY } from '../api';
 
 /** The workflow, read for its published version (generated from the contract). */
@@ -11,8 +12,11 @@ export type PublishedDefinition = Schemas['WorkflowVersionDefinition'];
 
 /** Under `['executions', 'published-version', workflowId]`, apart from `['workflows', id]` (ADR 0062): read again at every opening. */
 export function publishedVersionKey(workflowId: string) {
-  return [...EXECUTIONS_KEY, 'published-version', workflowId] as const;
+  return [...PUBLISHED_VERSIONS_KEY, workflowId] as const;
 }
+
+/** The prefix of every `publishedVersionKey`: what a failure that says "the workflow has no published version" reads again. */
+export const PUBLISHED_VERSIONS_KEY = [...EXECUTIONS_KEY, 'published-version'] as const;
 
 /**
  * The workflow (`GET /v1/workflows/{id}`): its `published_version` is the version the batch runs (E10-12). The button reads
@@ -34,14 +38,23 @@ export function useWorkflowForTrigger(workflowId: string, options: { enabled?: b
  * shared with the button and the schedule list, which read again on window focus; if the dialog followed it, a version
  * published meanwhile would swap the parameters under the person and lose what was typed. The new version enters only by
  * `reread` (what the `409` of the server calls for) or "Tentar de novo". `query` is the live query, for its state and error.
+ *
+ * Only a fresh answer is pinned: a cached copy that is being read again (`isFetching`) or whose reading failed is not, so
+ * the dialog never shows "hoje vN" with the parameters of an older version. The pin remembers the workflow and the session
+ * it was read in: it is ignored when either changes with the dialog mounted (the dialog is exported, and a tenant switch
+ * clears the data of the previous one, ADR 0015).
  */
 export function usePinnedWorkflow(workflowId: string) {
   const query = useWorkflowForTrigger(workflowId);
-  const [pinned, setPinned] = useState<TriggerWorkflow | undefined>(undefined);
-  if (pinned === undefined && query.data !== undefined) setPinned(query.data);
+  const generation = useSessionGeneration();
+  const [pin, setPin] = useState<{ workflowId: string; generation: number; workflow: TriggerWorkflow } | undefined>(undefined);
+  const pinned = pin?.workflowId === workflowId && pin.generation === generation ? pin.workflow : undefined;
+  if (pinned === undefined && query.isSuccess && !query.isFetching) {
+    setPin({ workflowId, generation, workflow: query.data });
+  }
   async function reread() {
     const result = await query.refetch();
-    if (result.data !== undefined) setPinned(result.data);
+    if (result.isSuccess) setPin({ workflowId, generation, workflow: result.data });
   }
   return { query, workflow: pinned, reread };
 }

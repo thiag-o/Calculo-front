@@ -124,7 +124,10 @@ export function themeData(colors: FormulaColors): FormulaThemeData {
       'editorSuggestWidget.foreground': colors.text,
       'editorSuggestWidget.selectedBackground': colors.hover,
       'editorSuggestWidget.selectedForeground': colors.text,
+      // The typed prefix of a suggestion: the text colour, also on the focused row (Monaco's light default there is #bbe7ff, 1.17:1
+      // on `hover`), so it passes 4.5:1 in both themes.
       'editorSuggestWidget.highlightForeground': colors.text,
+      'editorSuggestWidget.focusHighlightForeground': colors.text,
       'editorHoverWidget.background': colors.surface,
       'editorHoverWidget.border': colors.border,
       'editorHoverWidget.foreground': colors.text,

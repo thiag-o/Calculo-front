@@ -8,4 +8,6 @@ export type { ReferenceFile } from './queries';
 export { SimulateDialog } from './SimulateDialog';
 export type { SimulateDialogProps } from './SimulateDialog';
 export { useReferenceFiles } from './queries';
+// The message of a version the workflow does not have: one text for the version screens of both verticals.
+export { VERSION_NOT_FOUND_MESSAGE } from './messages';
 export type { Simulation } from './queries';

@@ -107,7 +107,6 @@ export function EditorBar({
       {onOpenExecution ? (
         <TriggerExecution
           workflowId={workflowId}
-          onOpenProblems={onOpenProblems}
           // The executions of the overlap note open their panel, which takes `executions.view`.
           onOpenExecution={canViewExecutions ? onOpenExecution : undefined}
           onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated(true))}

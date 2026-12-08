@@ -107,7 +107,8 @@ export function RecordTraceDrawer({ executionId, workflowId, resultKey, onClose,
             </div>
             <div className="fc-record-drawer-body">
               <DrawerContent
-                executionId={executionId} workflowId={workflowId}
+                executionId={executionId}
+                workflowId={workflowId}
                 resultKey={resultKey}
                 renderRecordTrace={renderRecordTrace}
                 renderRecordAction={renderRecordAction}

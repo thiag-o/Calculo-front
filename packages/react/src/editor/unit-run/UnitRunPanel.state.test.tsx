@@ -24,4 +24,13 @@ describe('aba Calcular: valor inicial do estado', () => {
     expect(alert).toHaveTextContent('Texto do servidor para state_initial_value.');
     expect(screen.queryByRole('heading', { name: 'Resultado' })).not.toBeInTheDocument();
   });
+
+  it('o 422 function_unavailable mostra a mensagem do detail, como os outros erros da conexão', async () => {
+    api.respond(RUN_ROUTE, problem(422, 'function_unavailable'));
+    const { user } = renderTab();
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível calcular');
+    expect(alert).toHaveTextContent('Texto do servidor para function_unavailable.');
+  });
 });

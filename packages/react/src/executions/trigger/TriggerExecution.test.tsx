@@ -1,4 +1,4 @@
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, type QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,7 +14,8 @@ import {
   simulateApi,
   type SimulatedApi,
 } from '../api/executions.test-support';
-import { clearSessionData } from '../../session';
+import { clearSessionData, currentSession } from '../../session';
+import { publishedVersionKey } from './queries';
 import { TriggerExecution } from '.';
 import type { OverlappingExecution } from './messages';
 
@@ -28,6 +29,12 @@ const GOAL = parameter('meta_minima', 'decimal', { scale: 2 });
 /** The frozen definition of the published version (v1), with the declared parameters (contract `WorkflowVersionDefinition`). */
 function versionDefinition(parameters: Parameters<typeof savedDraft>[1] = []) {
   return json({ draft_revision: 5, definition: savedDraft(5, parameters).definition });
+}
+
+/** The number of the published version the shared workflow query holds now (the live one, not the one the dialog pinned). */
+function publishedNumberInCache(queryClient: QueryClient): number | undefined {
+  return queryClient.getQueryData<{ published_version: { number: number } | null }>(publishedVersionKey(WORKFLOW_ID))?.published_version
+    ?.number;
 }
 
 let api: SimulatedApi;
@@ -57,13 +64,12 @@ function overlapping(day: number): OverlappingExecution {
   };
 }
 
-function renderTrigger(props: { onTriggered?: () => void; onOpenProblems?: () => void; onOpenExecution?: (id: string) => void } = {}) {
+function renderTrigger(props: { onTriggered?: () => void; onOpenExecution?: (id: string) => void } = {}) {
   const onTriggered = props.onTriggered ?? vi.fn();
   const screenResult = renderScreen(
     <TriggerExecution
       workflowId={WORKFLOW_ID}
       onTriggered={onTriggered}
-      onOpenProblems={props.onOpenProblems}
       onOpenExecution={props.onOpenExecution}
     />,
   );
@@ -83,8 +89,17 @@ describe('Executar lote: botão', () => {
     const { queryClient } = renderTrigger();
 
     // The session arrived (with its permissions) and the button still is not there.
-    await waitFor(() => expect(queryClient.getQueryState(['session'])?.status).toBe('success'));
+    await waitFor(() => expect(currentSession(queryClient)).toBeDefined());
     expect(screen.queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
+  });
+
+  it('sem workflows.view, o botão não aparece e o workflow não é lido', async () => {
+    api = simulateApi(['executions.view', 'executions.trigger']);
+    const { queryClient } = renderTrigger();
+
+    await waitFor(() => expect(currentSession(queryClient)).toBeDefined());
+    expect(screen.queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
+    expect(api.callsTo(WORKFLOW)).toHaveLength(0);
   });
 
   it('sem versão publicada, o botão fica desabilitado com "Publique uma versão para executar o lote." e não abre o diálogo', async () => {
@@ -226,7 +241,7 @@ describe('Executar lote: diálogo', () => {
     api.respond(WORKFLOW, json({ ...publishedWorkflow(), draft: { ...publishedWorkflow().draft, problem_count: 3 } }));
     api.respond(DEFINITION, versionDefinition());
     api.respond(TRIGGER, json(execution(), 202));
-    const { user, onTriggered } = renderTrigger({ onOpenProblems: vi.fn() });
+    const { user, onTriggered } = renderTrigger();
     const dialog = await openDialog(user);
     await within(dialog).findByText('Versão 1');
 
@@ -315,22 +330,66 @@ describe('Executar lote: a versão publicada com o diálogo aberto', () => {
     const v3 = { number: 3, message: 'Corrige a meta mínima', published_at: '2026-11-21T15:00:00Z', published_by: person };
     api.respond(WORKFLOW, json(publishedWorkflow()), json(publishedWorkflow()), json({ ...publishedWorkflow(), published_version: v3 }));
     api.respond(DEFINITION, versionDefinition([GOAL]));
-    const { user } = renderTrigger();
+    const { user, queryClient } = renderTrigger();
     const dialog = await openDialog(user);
     await within(dialog).findByText('Versão 1');
     await user.type(within(dialog).getByLabelText('meta_minima'), '12');
-    const readsBefore = api.callsTo(WORKFLOW).length;
 
-    await act(async () => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
-    await waitFor(() => expect(api.callsTo(WORKFLOW).length).toBeGreaterThan(readsBefore));
+    try {
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      // The v3 is in the cache (the live query has it), and the dialog still shows what it opened with.
+      await waitFor(() => expect(publishedNumberInCache(queryClient)).toBe(3));
+    } finally {
+      focusManager.setFocused(undefined);
+    }
 
     expect(within(dialog).getByText('Versão 1')).toBeInTheDocument();
     expect(within(dialog).queryByText('Versão 3')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('meta_minima')).toHaveValue('12');
-    focusManager.setFocused(undefined);
+  });
+});
+
+describe('Executar lote: a versão que o diálogo fixa', () => {
+  it('abre com a v1 em cache, mas fixa a v2 lida ao abrir: nunca mostra "Versão 1"', async () => {
+    const person = { id: 'b1b2c3d4-0000-4000-8000-000000000002', name: 'Maria Souza' };
+    const v2 = { number: 2, message: 'Segunda versão', published_at: '2026-11-21T15:00:00Z', published_by: person };
+    // The button read the v1; the version published meanwhile comes with the read of the opening.
+    api.respond(WORKFLOW, json(publishedWorkflow()), json({ ...publishedWorkflow(), published_version: v2 }));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`, versionDefinition());
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`, versionDefinition([GOAL]));
+    const { user } = renderTrigger();
+    const dialog = await openDialog(user);
+
+    expect(await within(dialog).findByText('Versão 2')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Versão 1')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('meta_minima')).toBeInTheDocument();
+    expect(api.callsTo(`GET /v1/workflows/${WORKFLOW_ID}/versions/1/definition`)).toHaveLength(0);
+  });
+
+  it('o erro da definição é o que aparece, não o da leitura de fundo do workflow', async () => {
+    api.respond(WORKFLOW, json(publishedWorkflow()), json(publishedWorkflow()), problem(500, 'internal_error', { detail: 'Falha do workflow' }));
+    api.respond(DEFINITION, problem(404, 'not_found'));
+    const { user } = renderTrigger();
+    const dialog = await openDialog(user);
+    await within(dialog).findByRole('alert');
+    const readsBefore = api.callsTo(WORKFLOW).length;
+
+    try {
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(api.callsTo(WORKFLOW).length).toBeGreaterThan(readsBefore));
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Este workflow não existe mais. Ele pode ter sido removido por outra pessoa.');
+    expect(alert).not.toHaveTextContent('Falha do workflow');
   });
 });
 

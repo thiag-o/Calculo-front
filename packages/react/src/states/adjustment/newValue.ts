@@ -15,7 +15,9 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Whether year, month and day make a day of the calendar (`2026-13-45` and `2026-02-30` do not). */
 function isCalendarDate(year: number, month: number, day: number): boolean {
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // `Date.UTC` takes the years 0 to 99 as 1900 to 1999; `setUTCFullYear` does not.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 

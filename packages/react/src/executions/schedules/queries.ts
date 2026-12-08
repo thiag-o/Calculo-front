@@ -2,8 +2,8 @@ import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type 
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { EXECUTIONS_KEY } from '../api';
-import { useWorkflowOptions } from '../list/queries';
-import { useWorkflowForTrigger } from '../trigger/queries';
+import { WORKFLOW_OPTIONS_KEY, useWorkflowOptions } from '../list/queries';
+import { PUBLISHED_VERSIONS_KEY, useWorkflowForTrigger } from '../trigger/queries';
 
 /** A schedule (generated from the contract). */
 export type Schedule = Schemas['Schedule'];
@@ -125,6 +125,11 @@ export function useUpdateSchedule() {
       // The schedule on screen is older than the one in the API (removed, re-frozen or renamed by someone else): the lists are
       // read again, and what shows the schedule takes it from them, so sending it again does not repeat the conflict.
       if (error instanceof ApiError && REFRESH_LISTS_CODES.has(error.code)) void queryClient.invalidateQueries({ queryKey: SCHEDULE_LISTS_KEY });
+      // The workflow lost its published version since the screen read it: what says "hoje vN" and enables the switch is read again.
+      if (error instanceof ApiError && error.code === 'no_published_version') {
+        void queryClient.invalidateQueries({ queryKey: PUBLISHED_VERSIONS_KEY });
+        void queryClient.invalidateQueries({ queryKey: WORKFLOW_OPTIONS_KEY });
+      }
     },
   });
 }

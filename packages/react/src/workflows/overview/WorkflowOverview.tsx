@@ -20,6 +20,7 @@ import {
   draftIssues,
   testCountText,
 } from './messages';
+import { useNow } from './useNow';
 import './overview.css';
 
 export interface WorkflowOverviewProps {
@@ -226,10 +227,9 @@ function LoadedOverview({
             Abrir editor
           </Button>
           {onOpenExecution ? (
-            // "Ver problemas" of the dialog goes to the editor, where the Problemas tab is.
             <TriggerExecution
               workflowId={workflow.id}
-              onOpenProblems={() => onOpenEditor(workflow.id)}
+              publishedVersion={workflow.published_version?.number ?? null}
               onOpenExecution={canViewExecutions ? onOpenExecution : undefined}
               onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated(true))}
             />
@@ -326,6 +326,7 @@ function ProductionVersion({
   onOpenEditor: () => void;
 }) {
   const published = workflow.published_version;
+  const now = useNow();
   if (!published) {
     return (
       <Card>
@@ -351,7 +352,7 @@ function ProductionVersion({
             <Text variant="mono-13" medium>
               {versionLabel(published.number)}
             </Text>
-            {` · publicada por ${published.published_by.name} ${relativeTime(published.published_at, new Date())}`}
+            {` · publicada por ${published.published_by.name} ${relativeTime(published.published_at, now)}`}
           </dd>
         </div>
         <div className="fc-workflow-overview-pair">
@@ -376,6 +377,7 @@ function ProductionVersion({
  */
 function DraftRow({ workflow, canSubmit, onOpenVersion }: { workflow: Workflow; canSubmit: boolean; onOpenVersion?: (number: number) => void }) {
   const { draft, open_version: openVersion } = workflow;
+  const now = useNow();
   // Nothing is run here: the summary shows only if the tests of this revision already ran (the editor runs them) in this session.
   const { run } = useTestRun(workflow.id, { kind: 'draft', revision: draft.revision });
   const failing = run ? run.summary.failed + run.summary.invalid : 0;
@@ -391,7 +393,7 @@ function DraftRow({ workflow, canSubmit, onOpenVersion }: { workflow: Workflow; 
           <Text variant="label-14">{blocks(draft.node_count)}</Text>
         </div>
         <Text variant="label-13" emphasis="secondary">
-          {`editado por ${draft.updated_by.name} ${relativeTime(draft.updated_at, new Date())}`}
+          {`editado por ${draft.updated_by.name} ${relativeTime(draft.updated_at, now)}`}
         </Text>
         {reason ? (
           <Text variant="label-13" emphasis="secondary">

@@ -56,11 +56,11 @@ const STATUS_LABELS: Record<string, string> = {
 
 /** The label of a key; a key the front does not know yet shows as the API wrote it. */
 export function keyLabel(key: string): string {
-  return KEY_LABELS[key] ?? key;
+  return Object.hasOwn(KEY_LABELS, key) ? KEY_LABELS[key]! : key;
 }
 
 export function isKnownKey(key: string): boolean {
-  return key in KEY_LABELS;
+  return Object.hasOwn(KEY_LABELS, key);
 }
 
 /** The text of a scalar value; `undefined` for what must be drawn as nested JSON. */
@@ -68,7 +68,7 @@ export function scalarText(key: string, value: unknown): string | undefined {
   if (value === undefined || value === null) return '—';
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   if (typeof value === 'number') return value.toLocaleString('pt-BR');
-  if (typeof value === 'string') return (key === 'status' ? STATUS_LABELS[value] : undefined) ?? value;
+  if (typeof value === 'string') return key === 'status' && Object.hasOwn(STATUS_LABELS, value) ? STATUS_LABELS[value] : value;
   return undefined;
 }
 
@@ -76,8 +76,17 @@ export function nestedJson(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
+/** Equal by content: the order of the keys of an object does not matter (the API may write them in another order). */
 function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => same(item, b[index]));
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && same(left[key], right[key]));
 }
 
 function textOf(value: unknown): string | null {
@@ -102,14 +111,14 @@ export function detailPairs(event: ConfigurationEvent): DetailPair[] {
   const keys = [...new Set([...Object.keys(after ?? {}), ...Object.keys(before ?? {})])].filter((key) => !hidden.has(key));
   const compare = before !== null && after !== null;
   return keys.map((key) => {
-    const hasBefore = before !== null && key in before;
-    const hasAfter = after !== null && key in after;
+    const hasBefore = before !== null && Object.hasOwn(before, key);
+    const hasAfter = after !== null && Object.hasOwn(after, key);
     let change: Change = null;
     if (compare) {
       if (hasBefore && !hasAfter) change = 'removed';
       else if (!hasBefore && hasAfter) change = 'added';
       else if (!same(before[key], after[key])) change = 'changed';
     }
-    return { key, label: keyLabel(key), before: before?.[key], after: after?.[key], change };
+    return { key, label: keyLabel(key), before: hasBefore ? before[key] : undefined, after: hasAfter ? after[key] : undefined, change };
   });
 }

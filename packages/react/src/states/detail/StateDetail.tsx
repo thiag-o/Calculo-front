@@ -103,18 +103,20 @@ export function StateDetail({
   const [ownCascadeId, setOwnCascadeId] = useState<string | undefined>(undefined);
   const openCascadeId = cascadeId ?? ownCascadeId;
   const openCascade = (id: string) => (onOpenCascade ? onOpenCascade(id) : setOwnCascadeId(id));
-  // Leaving the simulation unmounts its screen, with the focus on it: the title of the state takes the focus back.
-  const [focusTitle, setFocusTitle] = useState(false);
+  // Leaving the simulation, by "Voltar para o estado" or by the host (the route changed), unmounts its screen with the focus on
+  // it: the title of the state takes the focus back. Watching the simulation go from open to closed leaves no flag to get stuck.
   const section = useRef<HTMLElement>(null);
-  const closeCascade = () => {
-    setFocusTitle(true);
-    return onCloseCascade ? onCloseCascade() : setOwnCascadeId(undefined);
-  };
+  const closeCascade = () => (onCloseCascade ? onCloseCascade() : setOwnCascadeId(undefined));
+  const cascadeWasOpen = useRef(false);
   useEffect(() => {
-    if (!focusTitle || openCascadeId || !state) return;
+    if (openCascadeId) {
+      cascadeWasOpen.current = true;
+      return;
+    }
+    if (!cascadeWasOpen.current || !state) return;
+    cascadeWasOpen.current = false;
     section.current?.querySelector<HTMLElement>('h1')?.focus();
-    setFocusTitle(false);
-  }, [focusTitle, openCascadeId, state]);
+  }, [openCascadeId, state]);
   const now = new Date();
 
   if (detail.isPending) {

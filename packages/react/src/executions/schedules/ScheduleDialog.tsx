@@ -57,7 +57,8 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
   const create = useCreateSchedule(workflowId);
   const update = useUpdateSchedule();
   const sending = create.isPending || update.isPending;
-  const reading = (workflow === undefined && workflowQuery.isPending) || (version !== undefined && definitionQuery.isPending);
+  const readingWorkflow = workflow === undefined && (workflowQuery.isPending || workflowQuery.isFetching);
+  const reading = readingWorkflow || (version !== undefined && definitionQuery.isPending);
   const noVersion = workflow !== undefined && published === null;
 
   return (
@@ -116,7 +117,7 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
               size="small"
               loading={workflowQuery.isFetching || definitionQuery.isFetching}
               onClick={() => {
-                if (workflowQuery.isError) void reread();
+                if (workflow === undefined && workflowQuery.isError) void reread();
                 if (definitionQuery.isError) void definitionQuery.refetch();
               }}
             >
@@ -124,7 +125,7 @@ export function ScheduleDialog({ workflowId, schedule, timeZone, onClose, onSave
             </Button>
           }
         >
-          {readErrorMessage(workflowQuery.error ?? definitionQuery.error)}
+          {readErrorMessage(workflow === undefined ? (workflowQuery.error ?? definitionQuery.error) : definitionQuery.error)}
         </Notice>
       ) : (
         <ScheduleForm

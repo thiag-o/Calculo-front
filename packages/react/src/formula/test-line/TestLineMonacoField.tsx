@@ -2,7 +2,7 @@ import { useEffect, useRef, type MutableRefObject } from 'react';
 import type * as MonacoApi from 'monaco-editor/editor/editor.api';
 import type { Monaco } from '../loadMonaco';
 import type { FormulaLanguage } from '../queries';
-import { readColors, themeData, themeName } from '../theme';
+import { applyTheme } from '../MonacoField';
 import { installTestLineLanguage, lineProblemMarkers, setLineModelState, TEST_LINE_LANGUAGE_ID, TEST_LINE_MARKER_OWNER } from './language';
 import type { TestLineNames, TestLineProblem } from './queries';
 
@@ -34,18 +34,6 @@ const LINE_HEIGHT = 20;
 const MIN_HEIGHT = 2 * LINE_HEIGHT;
 const MAX_HEIGHT = 8 * LINE_HEIGHT;
 const FALLBACK_MONO = "'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace";
-
-/**
- * Applies the formula theme made from the tokens of the root around `host` (theme.ts: one theme per set of colours, shared with
- * the formula fields, whose token classes the line uses). Monaco has one theme per page, so it is applied again on focus.
- */
-function applyTheme(monaco: Monaco, host: HTMLElement): string {
-  const colors = readColors(host);
-  const name = themeName(colors);
-  monaco.editor.defineTheme(name, themeData(colors));
-  monaco.editor.setTheme(name);
-  return name;
-}
 
 /** The Monaco editor of a test line, already loaded. Controlled by `value` and `onChange`. */
 export function TestLineMonacoField({

@@ -3,6 +3,7 @@
 // itself (`useStateValueTypes`, its own read of `GET /v1/states/{id}`) or from the frozen definition; only when neither is
 // known (no `states.view`, or the state is gone) is it read from the shape of the value, as a last resort.
 import { useQueries } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 import { dataOrError, useApiClient, type Schemas } from '../../api';
 import { formatApiNumber, formatDate, formatDateTime } from '../../design-system';
 
@@ -36,7 +37,19 @@ const STATE_TYPE_STALE_MS = 5 * 60 * 1000;
  */
 export function useStateValueTypes(stateIds: readonly string[]): ReadonlyMap<string, StateValueType> {
   const client = useApiClient();
-  const unique = [...new Set(stateIds)];
+  // The ids as text: a new array with the same ids (a caller that maps on every render) is the same list here, so `combine` keeps
+  // its identity and the map is the same object while nothing changed, which the `useMemo` of the callers depend on.
+  const idsKey = [...new Set(stateIds)].join(',');
+  const unique = useMemo(() => (idsKey === '' ? [] : idsKey.split(',')), [idsKey]);
+  const combine = useCallback(
+    (results: { data?: { value_type: DataType; scale: number | null } }[]) =>
+      new Map(
+        results.flatMap((result, index): [string, StateValueType][] =>
+          result.data ? [[unique[index]!, { type: result.data.value_type, scale: result.data.scale }]] : [],
+        ),
+      ),
+    [unique],
+  );
   return useQueries({
     queries: unique.map((id) => ({
       queryKey: ['executions', 'state-value-type', id] as const,
@@ -44,8 +57,7 @@ export function useStateValueTypes(stateIds: readonly string[]): ReadonlyMap<str
       staleTime: STATE_TYPE_STALE_MS,
       retry: false,
     })),
-    combine: (results) =>
-      new Map(results.flatMap((result, index): [string, StateValueType][] => (result.data ? [[unique[index]!, { type: result.data.value_type, scale: result.data.scale }]] : []))),
+    combine,
   });
 }
 

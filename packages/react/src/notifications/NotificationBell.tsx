@@ -59,9 +59,10 @@ export function NotificationBell({ onOpenExecution, onOpenSchedules, onOpenVersi
   function openAlert(notification: Notification) {
     if (!notification.read) markOne.mutate(notification.id);
     changeOpen(false);
+    const { execution, version_number: versionNumber } = notification;
     const destination = alertDestination(notification);
-    if (destination === 'execution') onOpenExecution(notification.execution!.id);
-    else if (destination === 'version') onOpenVersion?.(notification.workflow.id, notification.version_number!);
+    if (destination === 'execution' && execution) onOpenExecution(execution.id);
+    else if (destination === 'version' && versionNumber !== null) onOpenVersion?.(notification.workflow.id, versionNumber);
     else onOpenSchedules(notification.workflow.id);
   }
 

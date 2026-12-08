@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { textClasses } from '../../design-system';
+import { Tooltip, textClasses } from '../../design-system';
 
 export interface SwitchProps {
   checked: boolean;
@@ -12,7 +12,7 @@ export interface SwitchProps {
   disabled?: boolean;
   /**
    * The switch cannot be turned on now, and says why (estilos.md §14): it stays focusable (`aria-disabled`), with the reason as
-   * its description and `title`, and ignores clicks.
+   * its description and in a tooltip (focus and hover, Esc closes), and ignores clicks.
    */
   disabledReason?: string;
 }
@@ -35,7 +35,6 @@ export function Switch({ checked, onCheckedChange, label, showLabel = false, bus
       aria-busy={busy || undefined}
       aria-disabled={disabledReason ? true : undefined}
       aria-describedby={disabledReason ? reasonId : undefined}
-      title={disabledReason}
       disabled={disabled}
       onClick={() => {
         if (!busy && !disabledReason) onCheckedChange(!checked);
@@ -44,6 +43,7 @@ export function Switch({ checked, onCheckedChange, label, showLabel = false, bus
       <span className="fc-schedules-switch-knob" aria-hidden="true" />
     </button>
   );
+  const control = disabledReason ? <Tooltip content={disabledReason}>{button}</Tooltip> : button;
   const reason = disabledReason ? (
     <span id={reasonId} hidden>
       {disabledReason}
@@ -52,14 +52,14 @@ export function Switch({ checked, onCheckedChange, label, showLabel = false, bus
   if (!showLabel) {
     return (
       <>
-        {button}
+        {control}
         {reason}
       </>
     );
   }
   return (
     <div className="fc-schedules-switch-field">
-      {button}
+      {control}
       <label htmlFor={id} className={textClasses({ variant: 'copy-14' })}>
         {label}
       </label>

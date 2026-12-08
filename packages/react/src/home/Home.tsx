@@ -61,7 +61,9 @@ export function Home({ onOpenWorkflow, onOpenWorkflows, onOpenVersion }: HomeScr
       onOpenVersion={onOpenVersion}
     />
   );
-  if (!session.hasPermission(VIEW_PERMISSION)) return <HomeFrame subtitle={null} action={null} workflows={null} needs={needs} />;
+  if (!session.hasPermission(VIEW_PERMISSION)) {
+    return <HomeFrame subtitle={null} action={null} workflows={null} needs={needs} />;
+  }
   return <HomeWithWorkflows onOpenWorkflow={onOpenWorkflow} onOpenWorkflows={onOpenWorkflows} needs={needs} />;
 }
 
@@ -156,7 +158,12 @@ function HomeWithWorkflows({ onOpenWorkflow, onOpenWorkflows, needs }: HomeScree
 
   return (
     <>
-      <HomeFrame subtitle={subtitle} action={recent?.length === 0 ? null : newWorkflow('top')} workflows={body} needs={needs} />
+      <HomeFrame
+        subtitle={subtitle}
+        action={recent?.length === 0 ? null : newWorkflow('top')}
+        workflows={body}
+        needs={needs}
+      />
       {creating ? (
         <NewWorkflowDialog
           onClose={() => setCreating(false)}

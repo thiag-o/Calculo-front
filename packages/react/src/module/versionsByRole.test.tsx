@@ -213,11 +213,16 @@ describe('Calcular na versão', () => {
   });
 
   it('sem simulations.run nem workflows.edit, a seção Calcular não aparece', async () => {
-    simulateApiWith(APPROVER);
+    // The definition is simulated: without the rule, the form would be drawn from it.
+    const api = simulateApiWith(APPROVER, [IN_REVIEW], {
+      [`GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`]: json({ draft_revision: 31, definition: DEFINITION }),
+    });
     window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}/versions/2`);
     renderScreen();
     await screen.findByRole('heading', { level: 1, name: /Versão 2/ }, SLOW);
     expect(screen.queryByRole('textbox', { name: 'valor_item' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Calcular' })).not.toBeInTheDocument();
+    expect(api.calls()).not.toContain(`GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`);
   });
 });
 
@@ -268,6 +273,14 @@ describe('o menu e as rotas do workflow', () => {
 });
 
 describe('a tela da versão a partir do Início, do sino e da Auditoria', () => {
+  it('sem workflows.view, o Início não oferece Revisar versão nem lê as versões', async () => {
+    const api = simulateApiWith(['versions.approve', 'executions.view']);
+    renderScreen();
+    await screen.findByRole('navigation', { name: 'Navegação principal' }, SLOW);
+    expect(screen.queryByRole('button', { name: /^Revisar versão/ })).not.toBeInTheDocument();
+    expect(api.calls()).not.toContain('GET /v1/versions');
+  });
+
   it('"Revisar versão" do Início leva à tela da versão; quem não vê workflows não vê o item', async () => {
     simulateApiWith(APPROVER);
     const { user } = renderScreen();
@@ -319,6 +332,24 @@ describe('a tela da versão a partir do Início, do sino e da Auditoria', () => 
     await user.click(screen.getByRole('tab', { name: 'Acessos' }));
     await waitFor(() => expect(window.location.pathname).toBe('/audit'), SLOW);
     expect(screen.getByRole('tab', { name: 'Acessos' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('um entity_id que não é um id no endereço não filtra a auditoria', async () => {
+    window.history.replaceState(null, '', '/audit/configuration?entity=workflow&entity_id=abc');
+    const api = simulateApiWith(AUDITOR, [IN_REVIEW], { 'GET /v1/audit/configuration-events': json({ items: [], next_cursor: null }) });
+    renderScreen();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Auditoria' }, SLOW)).toBeInTheDocument();
+    await waitFor(() => expect(api.calls()).toContain('GET /v1/audit/configuration-events'), SLOW);
+    const asked = api.simulatedFetch.mock.calls.map(([request]) => new URL(request.url)).find((url) => url.pathname === '/v1/audit/configuration-events');
+    expect(asked?.searchParams.has('entity_id')).toBe(false);
+  });
+
+  it('sem audit.view, a lista de versões não oferece "Ver histórico na auditoria"', async () => {
+    window.history.replaceState(null, '', `/workflows/${WORKFLOW_ID}/versions`);
+    simulateApiWith(VIEWER, [PUBLISHED]);
+    renderScreen();
+    await screen.findByRole('heading', { level: 1, name: 'Versões' }, SLOW);
+    expect(screen.queryByRole('button', { name: /Ver histórico na auditoria/ })).not.toBeInTheDocument();
   });
 
   it('"Ver histórico na auditoria" da lista de versões abre a configuração do workflow, só com audit.view', async () => {

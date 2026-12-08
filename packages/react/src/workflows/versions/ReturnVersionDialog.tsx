@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ApiError } from '../../api';
 import { Button, Dialog, DialogClose, FieldMessage, Label, Notice, type DialogProps } from '../../design-system';
+import { isSameSessionData } from '../../session';
 import { decisionErrorMessage, REASON_MAX_LENGTH, REASON_REQUIRED, RETURNING_REASON, versionLabel } from './messages';
 import { useReturnVersion, type WorkflowVersion } from './queries';
 
@@ -27,6 +29,7 @@ export function ReturnVersionDialog({ version, onClose, onReturned, focusOnClose
   const fieldId = useId();
   const countId = useId();
   const [reason, setReason] = useState('');
+  const queryClient = useQueryClient();
   const mutation = useReturnVersion(version.workflow_id, version.number);
   const pending = mutation.isPending;
   const trimmed = reason.trim();
@@ -67,7 +70,12 @@ export function ReturnVersionDialog({ version, onClose, onReturned, focusOnClose
         onSubmit={(event) => {
           event.preventDefault();
           if (trimmed === '' || pending || decided) return;
-          mutation.mutate(trimmed, { onSuccess: onReturned });
+          mutation.mutate(trimmed, {
+            // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
+            onSuccess: (returned, _reason, mark) => {
+              if (isSameSessionData(queryClient, mark)) onReturned(returned);
+            },
+          });
         }}
       >
         <div className="fc-field">

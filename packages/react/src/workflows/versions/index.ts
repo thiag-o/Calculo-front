@@ -19,6 +19,8 @@ export {
   usePublishVersion,
   useReturnVersion,
   useSubmitVersion,
+  useDefinitionSymbols,
+  useVersionDefinition,
   useWorkflowVersion,
   useWorkflowVersions,
 } from './queries';

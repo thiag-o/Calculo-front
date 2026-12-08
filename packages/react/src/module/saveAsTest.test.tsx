@@ -86,7 +86,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function simulate(permissions: string[]) {
+function simulate(permissions: string[], record: Record<string, unknown> = {}) {
   return simulateApi({
     'GET /v1/session': json(sessionWith(permissions)),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(EXECUTION),
@@ -104,6 +104,7 @@ function simulate(permissions: string[]) {
       output_hash: TRACE.output_hash,
       outputs: TRACE.outputs,
       trace: TRACE,
+      ...record,
     }),
     [`POST /v1/workflows/${WORKFLOW_ID}/test-cases/proposals`]: json({ name: 'Registro nota_id 1, item_seq 1', line: LINE, warnings: [] }),
   });
@@ -148,5 +149,31 @@ describe('Gaveta do trace no módulo: Salvar como teste', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Campanha de referência — histórico' }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Abrir o trace de/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Salvar como teste' })).not.toBeInTheDocument();
+  });
+
+  it('um registro com erro deixa a ação desabilitada, com o motivo, e não pede a proposta', async () => {
+    const api = simulate(CAN_SAVE, { status: 'error' });
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    const drawer = await openDrawer(user);
+    const action = await within(drawer).findByRole('button', { name: 'Salvar como teste' }, { timeout: 4000 });
+
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    expect(action).toHaveAccessibleDescription('Só um registro calculado sem erro vira teste.');
+    await user.click(action);
+    expect(api.simulatedFetch.mock.calls.some(([req]) => req.url.endsWith('/test-cases/proposals'))).toBe(false);
+  });
+
+  it('um trace só com hashes (minimal) deixa a ação desabilitada, com o motivo', async () => {
+    simulate(CAN_SAVE, { trace_level: 'minimal', trace: null });
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    const drawer = await openDrawer(user);
+    const action = await within(drawer).findByRole('button', { name: 'Salvar como teste' }, { timeout: 4000 });
+
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    expect(action).toHaveAccessibleDescription('O trace deste registro guardou só os hashes: sem os valores, não dá para montar o teste.');
   });
 });

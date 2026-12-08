@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { Button, Menu } from '../../design-system';
+import { isNoPermission } from './messages';
 import { SimulateDialog, useReferenceFiles, type ReferenceFile, type Simulation } from '../../test-cases';
 
 /** Why **Simular** is disabled (D62 and estilos.md §14). */
 export const NO_FILES_REASON = 'Envie um arquivo de referência na tela Testes.';
 const LOADING_FILES_REASON = 'Aguarde a lista de arquivos de referência';
 const FILES_ERROR_REASON = 'Não foi possível ler os arquivos de referência. Recarregue a tela.';
+const FILES_NO_PERMISSION_REASON = 'Você não tem permissão para ver os arquivos de referência. Peça acesso a um Admin.';
 
 export interface SimulateVersionProps {
   workflowId: string;
@@ -35,7 +37,13 @@ export function SimulateVersion({ workflowId, version, onSimulated }: SimulateVe
       />
     );
   } else {
-    const reason = files.isPending ? LOADING_FILES_REASON : files.isError ? FILES_ERROR_REASON : NO_FILES_REASON;
+    const reason = files.isPending
+      ? LOADING_FILES_REASON
+      : files.isError
+        ? isNoPermission(files.error)
+          ? FILES_NO_PERMISSION_REASON
+          : FILES_ERROR_REASON
+        : NO_FILES_REASON;
     button = (
       <Button disabledReason={reason} showReason="beside">
         Simular

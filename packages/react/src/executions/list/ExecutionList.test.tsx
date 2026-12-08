@@ -18,6 +18,7 @@ import {
   simulateApi,
   type SimulatedApi,
 } from '../api/executions.test-support';
+import { currentSession } from '../../session';
 import { ExecutionList, NO_EXECUTION_LIST_CHOICES, type ExecutionListChoices } from '.';
 
 const LIST = 'GET /v1/executions';
@@ -156,22 +157,25 @@ describe('Execuções: lista', () => {
     expect(rows()).toHaveLength(2);
   });
 
-  it('a coluna Versão mostra "v2" no lote e "rascunho" na simulação do rascunho; na simulação de uma versão, o número', async () => {
+  it('a coluna Versão mostra "v2" no lote, "rascunho" na simulação do rascunho, o número na simulação de uma versão e "sem versão" no lote antigo', async () => {
     api.respond(
       LIST,
       page([
         completed({ workflow_name: 'Lote da versão', workflow_version: 2 }),
         completed({ workflow_name: 'Simulação do rascunho', mode: 'simulation', workflow_version: null }),
         completed({ workflow_name: 'Simulação da versão', mode: 'simulation', workflow_version: 1 }),
+        completed({ workflow_name: 'Lote antigo', workflow_version: null }),
       ]),
     );
     renderScreen(<ExecutionList />);
 
-    await screen.findByText('3 execuções');
+    await screen.findByText('4 execuções');
     expect(screen.getByRole('columnheader', { name: 'Versão' })).toBeInTheDocument();
     expect(within(rowOf('Lote da versão')).getByText('v2')).toBeInTheDocument();
     expect(within(rowOf('Simulação do rascunho')).getByText('rascunho')).toBeInTheDocument();
     expect(within(rowOf('Simulação da versão')).getByText('v1')).toBeInTheDocument();
+    // A batch from before the versions does not leave the cell empty.
+    expect(within(rowOf('Lote antigo')).getByText('sem versão')).toBeInTheDocument();
   });
 
   it('abre o painel da execução pelo nome do workflow', async () => {
@@ -482,7 +486,7 @@ describe('Execuções do workflow: Executar lote', () => {
     const { queryClient } = renderScreen(<ExecutionList workflowId={WORKFLOW_ID} />);
 
     expect(await screen.findByText('Quem executa lotes no tenant ainda não executou este workflow.')).toBeInTheDocument();
-    await waitFor(() => expect(queryClient.getQueryState(['session'])?.status).toBe('success'));
+    await waitFor(() => expect(currentSession(queryClient)).toBeDefined());
     expect(screen.queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
   });
 

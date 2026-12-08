@@ -121,7 +121,7 @@ describe('lista de estados', () => {
     renderScreen(<StateList />);
 
     expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando estados do tenant');
+    expect(statusTexts()).toContain('Carregando estados do tenant');
   });
 
   it('erro: a nota diz o que houve, com "Tentar de novo", que pergunta de novo', async () => {
@@ -159,6 +159,22 @@ describe('lista de estados', () => {
     expect(screen.getByRole('searchbox', { name: 'Filtrar por nome' })).toHaveFocus();
     expect(rows()).toHaveLength(2);
     expect(statusTexts()).toContain('2 estados');
+  });
+
+  it('a região de status existe desde a carga, e a contagem com filtro diz que há páginas por carregar', async () => {
+    api.respond(LIST, page([budget(), cap()], 'eyJuIjoiT3LDp2FtZW50byJ9'));
+    const { user } = renderScreen(<StateList onOpenState={() => {}} />);
+
+    // Before the load the line is already a status region, with the description.
+    expect(statusTexts()).toContain('Os valores guardados entre execuções, por nome');
+    await screen.findByRole('button', { name: 'Orçamento da campanha' });
+    expect(statusTexts()).toContain('Mais de 2 estados');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Filtrar por nome' }), 'orcamento');
+    expect(statusTexts()).toContain('1 estado entre os já carregados');
+    await user.clear(screen.getByRole('searchbox', { name: 'Filtrar por nome' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Filtrar por nome' }), 'bônus');
+    expect(statusTexts()).toContain('Nenhum estado entre os já carregados');
   });
 
   it('"Carregar mais" pede a página seguinte pelo cursor', async () => {
