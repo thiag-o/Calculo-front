@@ -2591,9 +2591,16 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
   - (revisão React da F177, tentativa 2, baixos) o `readErrorMessage(workflowQuery.error ?? definitionQuery.error)` de `ScheduleDialog.tsx:~122` e `TriggerExecutionDialog.tsx:~158` mostra o erro certo, não o do refetch de fundo; o pin em `useState` é limpo na troca de sessão (ADR 0015); o `focusManager.setFocused(undefined)` de `ScheduleDialog.test.tsx:412` e do equivalente em `TriggerExecution.test.tsx` vai para `afterEach` ou `try/finally`.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
+**F202 · Correção: estabilidade do e2e "declarar parâmetro" do épico 6**
+- dep: —
+- modelo: sonnet
+- arquivos: `e2e/epic-6/declare-parameter.spec.ts` e, só se a causa estiver lá, `e2e/epic-6/support/` (posse estendida pela global). Se a causa estiver no código do produto, pare e avise a global antes de editar.
+- Fazer (instabilidade decidida pela global em 2026-12-08, 3ª ocorrência: F177, checagem combinada da F179 e tentativa 2 da F182): `e2e/epic-6/declare-parameter.spec.ts` falha quando roda junto com o `pnpm e2e:visual` (ou sob carga) e passa sozinho. Ache a causa: espera por tempo fixo, dado compartilhado entre workers, ordem de requisições, foco ou animação. Estabilize com esperas determinísticas (por estado da tela ou resposta da rede) e dados próprios do teste, sem aumentar o timeout global, sem `retries` e sem tirar o teste da suíte.
+- Aceite: a spec passa 5 vezes seguidas rodando junto com o `pnpm e2e:visual`, e 3 vezes seguidas no `pnpm e2e` completo; nenhum outro teste muda de comportamento.
+
 **F184 · Portão do épico 10**
 - tipo: portao
-- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183
+- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202
 - modelo: sonnet
 - Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
 
