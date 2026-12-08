@@ -2598,9 +2598,16 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 - Fazer (instabilidade decidida pela global em 2026-12-08, 3ª ocorrência: F177, checagem combinada da F179 e tentativa 2 da F182): `e2e/epic-6/declare-parameter.spec.ts` falha quando roda junto com o `pnpm e2e:visual` (ou sob carga) e passa sozinho. Ache a causa: espera por tempo fixo, dado compartilhado entre workers, ordem de requisições, foco ou animação. Estabilize com esperas determinísticas (por estado da tela ou resposta da rede) e dados próprios do teste, sem aumentar o timeout global, sem `retries` e sem tirar o teste da suíte.
 - Aceite: a spec passa 5 vezes seguidas rodando junto com o `pnpm e2e:visual`, e 3 vezes seguidas no `pnpm e2e` completo; nenhum outro teste muda de comportamento.
 
+**F203 · Correção: espera do campo de fórmula nos e2e (mesmo padrão da F202)**
+- dep: F202
+- modelo: sonnet
+- arquivos: `e2e/epic-4/support/screens.ts` (só o `formulaOf` e o `writeFormula`) e, nas specs que usam o campo de fórmula (`e2e/epic-4/`, `e2e/epic-5/`, `e2e/epic-8/`, `e2e/epic-9/`, `e2e/epic-10/`, `e2e/support/*-module.spec.ts` e `e2e/visual/epic-8-screens.spec.ts` e `epic-10-screens.spec.ts`), só a linha que espera o campo de fórmula aparecer
+- Fazer (decidido pela global em 2026-12-08, a partir da F202): o campo de fórmula é o Monaco, carregado sob demanda; sob carga, o primeiro carregamento passa dos 5 s do `toBeVisible()`. A F202 corrigiu só a spec do épico 6. Leve a mesma correção para o ponto único (`formulaOf`/`writeFormula`): esperar o campo com `waitFor({ state: 'visible' })`, com teto no timeout do teste, sem aumentar timeout global e sem `retries`. Nas specs que esperam o campo direto com `toBeVisible()`, troque pela mesma espera. Confira também se a instabilidade do `e2e/epic-4/draft-autosave.spec.ts` (2 ocorrências até aqui) tinha essa causa.
+- Aceite: o `pnpm e2e` completo passa 3 vezes seguidas e o `pnpm e2e:visual` 2 vezes seguidas; `e2e/epic-4/` com `--repeat-each=8 --workers=8` passa 8 de 8; nenhuma asserção muda.
+
 **F184 · Portão do épico 10**
 - tipo: portao
-- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202
+- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203
 - modelo: sonnet
 - Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
 
