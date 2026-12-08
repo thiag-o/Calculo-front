@@ -1,24 +1,46 @@
-// Epic 10 simulated API (pnpm e2e): the catalog and the "Campanha de referência — versões" (versions-campaign.ts), with its v1
-// published and its five tests, the versions (send for review, approve, return, publish), the tests of the workflow (list, create,
-// update with the justification, delete, history), the runs of the tests on the draft and on a version, the proposal of a test, the
-// description and the text diff (with the Markdown), the batch on the published version, the configuration audit, the
-// versions of the tenant (Revisões and "Precisa de você") and the bell, in memory, one per test. The answers are the contract's
-// examples (contract.ts); what the examples cannot tell (the outcome of T1 for the multiplier the editor wrote) is derived in
-// versions-campaign.ts. It answers the routes below and keeps the session out of it: sign-in, session and preflight go on to
-// the epic 2 simulation (`route.fallback()`).
+// Epic 10 simulated API (pnpm e2e): the catalog of the campaign and the "Campanha de referência — versões"
+// (versions-campaign.ts), with its v1 published and its five tests, plus the workflows a test creates (a new one, or a copy
+// made through the API with the tests imported and its v1 published). For each workflow: the draft, the versions (send for
+// review, approve, return, publish), the tests (list, create, update with the justification, delete, history, import of the
+// file of the client), the runs of the tests on the draft and on a version, the proposal of a test, the description and the
+// text diff (with the Markdown), the reference files and the simulation on the draft or on a version, the batch on the
+// published version with its CSV and its records; and, for the tenant, the configuration audit, the versions (Revisões and
+// "Precisa de você") and the bell. In memory, one per test. The preview, "Calcular", the batch and the comparison are the
+// epic 7 engine's over the campaign (e2e/epic-7/support/engine.ts); what the engine cannot tell (the outcome of a test, the
+// description) comes from the contract's examples (versions-campaign.ts). It answers the routes below and keeps the session
+// out of it: sign-in, session and preflight go on to the epic 2 simulation (`route.fallback()`).
 //
 // Answers like the contract (../backend/contracts/openapi.yaml): optimistic revision of the draft (`409 draft_conflict`), the
 // tests that must pass to send (`409 test_cases_failing`) and to approve (`409 test_cases_failing`), one open version at a time
 // (`409 version_open`), the order of the decisions (`409 version_not_in_review`, `409 version_not_approved`), the justification
-// when the expected output changes (`422 justification_required`), the batch only on the published version (`409
-// no_published_version`, `409 published_version_changed`) and the permission of each route.
-import { randomUUID } from 'node:crypto';
+// when the expected output changes (`422 justification_required`), the import all or nothing (`422 invalid_test_file`), the
+// batch only on the published version (`409 no_published_version`, `409 published_version_changed`) and the permission of each
+// route. What the simulation decides where the contract does not say (only the simulated mode depends on it): an execution
+// ends at once (the panel sees it final at its first read), and the problems of a line of the import file are this
+// simulation's (a value of the wrong type for an input of the campaign, a name repeated).
+import { createHash, randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Response, Route } from '@playwright/test';
-import { EXAMPLES, type Schemas, type Session } from './contract';
-import { datasetBody } from './history-campaign';
-import { API_ROUTES, isApiCall } from './simulated-api';
-import { STATES_CATALOG, analyzeWithStates, previewWithStates, statesVariablesOf, unitRunWithStates } from './states-campaign';
+import type { CatalogDataset } from '../epic-5/support/campaign';
+import { epic7VariablesOf } from '../epic-7/support/campaign';
 import {
+  EPIC7_CATALOG,
+  analysisOf,
+  compare,
+  previewOf,
+  readReferenceFile,
+  resolveRun,
+  runBatch,
+  sourceCounts,
+  unitRunOf,
+  type BatchRecord,
+  type Comparison,
+  type ParameterValues,
+  type ReadReferenceFile,
+} from '../epic-7/support/engine';
+import { EXAMPLES, type Schemas, type Session } from './contract';
+import { API_ROUTES, isApiCall } from './simulated-api';
+import {
+  PREPARE_LOCAL_MESSAGE,
   VERSIONS_WORKFLOW,
   VERSIONS_WORKFLOW_ID,
   describe,
@@ -43,8 +65,30 @@ type TestChange = Schemas['TestCaseChange'];
 
 const CSRF_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Who created the workflow in the backend: `prepare-local`, with the demonstration Admin. */
+const RESULT_KEY = /^[0-9a-f]{64}$/;
+const NAME_MAX = 200;
+const RECORDS_PAGE = 50;
+const OUTPUT_DAYS = 7;
+/** Who created the seeded workflow in the backend: `prepare-local`, with the demonstration Admin. */
 const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', name: 'Administradora Demonstração' };
+/** The input types of the campaign a test line may give (for the problems of a line of the import file). */
+const INPUT_TYPES: Readonly<Record<string, 'number' | 'text'>> = {
+  valor_item: 'number',
+  quantidade: 'number',
+  fator: 'number',
+  teto_pontos_item: 'number',
+  uf: 'text',
+  categoria: 'text',
+  cod_produto: 'text',
+};
+
+const EMPTY_DEFINITION: Definition = {
+  schema_version: 6,
+  kind: 'batch',
+  settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
+  parameters: [],
+  root: { batch_source: null, inputs: [], nodes: [], output: { fields: [] } },
+};
 
 interface StoredVersion {
   body: Version;
@@ -55,14 +99,45 @@ interface StoredVersion {
   run: TestRun;
 }
 
+interface StoredReferenceFile {
+  body: Omit<Schemas['ReferenceFile'], 'last_comparison'>;
+  read: ReadReferenceFile;
+}
+
+interface StoredWorkflow {
+  id: string;
+  name: string;
+  objective: string | null;
+  createdAt: number;
+  createdBy: UserRef;
+  updatedAt: number;
+  updatedBy: UserRef;
+  draft: { revision: number; definition: Definition; analysis: Analysis; updatedAt: number; updatedBy: UserRef };
+  versions: StoredVersion[];
+  tests: TestCase[];
+  changes: TestChange[];
+  /** The origin of the test of each change (the snapshot of a change has only the name and the line). */
+  origins: Map<string, TestCase['origin']>;
+  files: StoredReferenceFile[];
+}
+
+interface StoredExecution {
+  body: Execution;
+  definition: Definition;
+  records: BatchRecord[];
+  comparison: Comparison | null;
+  csv: string | null;
+}
+
 interface Caller {
   permissions: ReadonlySet<string>;
   user: UserRef;
+  tenantId: string;
 }
 
 interface RouteResponse {
   status: number;
-  contentType: 'application/json' | 'application/problem+json' | 'text/markdown';
+  contentType: 'application/json' | 'application/problem+json' | 'text/markdown' | 'text/csv';
   body: unknown;
   headers?: Record<string, string>;
 }
@@ -80,63 +155,88 @@ export class VersionsSimulation {
   readonly unexpected: string[] = [];
   readonly calls: ReceivedCall[] = [];
 
-  private draft: { revision: number; definition: Definition; analysis: Analysis; updatedAt: number };
-  private readonly versions: StoredVersion[] = [];
-  private tests: TestCase[] = seedTestCases();
-  private readonly changes: TestChange[] = [];
-  /** The origin of the test of each change (the snapshot of a change has only the name and the line). */
-  private readonly origins = new Map<string, TestCase['origin']>();
+  private readonly workflows: StoredWorkflow[] = [];
   private readonly events: ConfigurationEvent[] = [];
   private readonly alerts: Notification[] = [];
-  private readonly executions: Execution[] = [];
+  private readonly executions: StoredExecution[] = [];
   private readonly sessions = new Map<BrowserContext, Promise<Caller | null>>();
-  private readonly createdAt: number;
+  /** `workflow_id:result_key` → the last revision delivered in a CSV. */
+  private readonly deliveries = new Map<string, number>();
 
   constructor(
     private readonly shellOrigin: string,
     private readonly now: () => number = Date.now,
   ) {
-    this.createdAt = this.now() - 2 * 60 * 60 * 1000;
+    const createdAt = this.now() - 2 * 60 * 60 * 1000;
     const definition = versionsDefinition();
-    this.draft = { revision: EXAMPLES.WorkflowVersionsCampaign.draft.revision, definition, analysis: analyzeWithStates(definition, []), updatedAt: this.createdAt };
-    // The v1, published by Bruno when the workflow was created: what the lots run until the v2 is published.
+    const seeded: StoredWorkflow = {
+      id: VERSIONS_WORKFLOW_ID,
+      name: VERSIONS_WORKFLOW,
+      objective: EXAMPLES.WorkflowVersionsCampaign.objective,
+      createdAt,
+      createdBy: PREPARE_LOCAL,
+      updatedAt: createdAt,
+      updatedBy: PREPARE_LOCAL,
+      draft: { revision: EXAMPLES.WorkflowVersionsCampaign.draft.revision, definition, analysis: analysisOf(definition), updatedAt: createdAt, updatedBy: PREPARE_LOCAL },
+      versions: [],
+      // Written when `prepare-local` made the workflow, before any run (the examples' dates are later than the clock of the test).
+      tests: seedTestCases().map((test) => ({ ...test, created_at: iso(createdAt), updated_at: iso(createdAt) })),
+      changes: [],
+      origins: new Map(),
+      files: [],
+    };
+    // The v1, published by `prepare-local` when the workflow was created: what the lots run until the v2 is published.
     const v1: Version = {
       ...(structuredClone(EXAMPLES.WorkflowVersionPublished) as unknown as Version),
+      workflow_id: seeded.id,
+      workflow: { id: seeded.id, name: seeded.name },
       number: 1,
-      message: 'Primeira versão',
-      draft_revision: 12,
+      message: PREPARE_LOCAL_MESSAGE,
+      draft_revision: seeded.draft.revision,
       base_version: null,
-      submitted_at: iso(this.createdAt),
-      published_at: iso(this.createdAt),
+      submitted_at: iso(createdAt),
+      published_at: iso(createdAt),
       published_by: PREPARE_LOCAL,
       submitted_by: PREPARE_LOCAL,
-      decision: { kind: 'approved', by: PREPARE_LOCAL, at: iso(this.createdAt), reason: null },
+      decision: { kind: 'approved', by: PREPARE_LOCAL, at: iso(createdAt), reason: null },
+      superseded_by: null,
+      superseded_at: null,
       test_changes: { total: 0, client_expected_changed: 0 },
     };
-    const run = runTests(this.tests, definition, { kind: 'version', revision: 12, version: 1 }, iso(this.createdAt), true);
+    const run = runTests(seeded.tests, definition, { kind: 'version', revision: seeded.draft.revision, version: 1 }, iso(createdAt), true);
     v1.test_run = { ran_at: run.ran_at, ...run.summary };
-    this.versions.push({ body: v1, definition: structuredClone(definition), tests: structuredClone(this.tests), run });
+    seeded.versions.push({ body: v1, definition: structuredClone(definition), tests: structuredClone(seeded.tests), run });
+    this.workflows.push(seeded);
   }
 
-  /** The definition saved in the draft (a copy), for the tests to check what the editor wrote. */
+  /** The definition saved in the draft of the seeded workflow (a copy), for the tests to check what the editor wrote. */
   savedDefinition(): Definition {
-    return structuredClone(this.draft.definition);
+    return structuredClone(this.seeded().draft.definition);
   }
 
-  /** The versions as the API has them now (copies), newest first. */
-  versionList(): Version[] {
-    return structuredClone(this.versions.map((stored) => stored.body)).sort((a, b) => b.number - a.number);
+  /** The versions of a workflow (the seeded one by default) as the API has them now (copies), newest first. */
+  versionList(workflowId: string = VERSIONS_WORKFLOW_ID): Version[] {
+    const workflow = this.workflows.find((each) => each.id === workflowId);
+    return workflow ? this.versionsOf(workflow) : [];
   }
 
-  /** The tests as the API has them now (a copy). */
-  testList(): TestCase[] {
-    return structuredClone(this.tests);
+  /** The tests of a workflow (the seeded one by default) as the API has them now (a copy). */
+  testList(workflowId: string = VERSIONS_WORKFLOW_ID): TestCase[] {
+    return structuredClone(this.workflows.find((each) => each.id === workflowId)?.tests ?? []);
   }
 
   async install(page: Page): Promise<void> {
     const context = page.context();
     page.on('response', (response) => this.watchSession(response, context));
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route, context) : route.fallback()));
+  }
+
+  private seeded(): StoredWorkflow {
+    return this.workflows.find((each) => each.id === VERSIONS_WORKFLOW_ID)!;
+  }
+
+  private versionsOf(workflow: StoredWorkflow): Version[] {
+    return structuredClone(workflow.versions.map((stored) => stored.body)).sort((a, b) => b.number - a.number);
   }
 
   private watchSession(response: Response, context: BrowserContext): void {
@@ -152,7 +252,11 @@ export class VersionsSimulation {
       context,
       response
         .json()
-        .then((session: Session) => ({ permissions: new Set(session.permissions), user: { id: session.user.id, name: session.user.name } }))
+        .then((session: Session) => ({
+          permissions: new Set(session.permissions),
+          user: { id: session.user.id, name: session.user.name },
+          tenantId: session.current_tenant?.id ?? '',
+        }))
         .catch(() => null),
     );
   }
@@ -166,23 +270,27 @@ export class VersionsSimulation {
       await route.fallback();
       return;
     }
-    // The ids in the path, in order: `{id}` (or `{test_id}`), then the number of the version.
+    // The ids in the path, in order: `{id}`, then `{test_id}`, `{file_id}`, `{result_key}` or the number of the version.
     const ids: string[] = [];
     const key = parts.map((part, index) => {
       if (index < 3) return part;
+      const before = parts[index - 1];
+      if (before === 'records' && RESULT_KEY.test(part)) {
+        ids.push(part);
+        return '{result_key}';
+      }
       if (UUID.test(part)) {
         ids.push(part);
-        return parts[index - 1] === 'test-cases' ? '{test_id}' : '{id}';
+        return before === 'test-cases' ? '{test_id}' : before === 'reference-files' ? '{file_id}' : '{id}';
       }
-      if (/^\d+$/.test(part) && parts[index - 1] === 'versions') {
+      if (/^\d+$/.test(part) && before === 'versions') {
         ids.push(part);
         return '{number}';
       }
       return part;
     });
-    // `GET /v1/executions/{id}`, `GET /v1/datasets/{id}`… with an id that is not a UUID is a `422`; the ones the simulation keeps do not.
     const routeKey = `${method} ${key.join('/')}`;
-    this.calls.push({ method, path: url.pathname, body: readJson(request) ?? null });
+    this.calls.push({ method, path: url.pathname, body: isMultipart(request) ? null : (readJson(request) ?? null) });
     const response = await this.authenticated(method, request, context, (caller) => this.handle(routeKey, ids, url, request, caller));
     await route.fulfill({
       status: response.status,
@@ -217,70 +325,93 @@ export class VersionsSimulation {
     const can = (...permissions: string[]) => permissions.some((permission) => caller.permissions.has(permission));
     const denied = (...permissions: string[]) => (can(...permissions) ? null : problem(EXAMPLES.NoPermission));
     const [id = '', second = ''] = ids;
-    const number = Number(second);
-    const workflowId = (then: () => RouteResponse) => (id === VERSIONS_WORKFLOW_ID ? then() : problem(EXAMPLES.NotFound));
-    const version = (then: (stored: StoredVersion) => RouteResponse) =>
-      workflowId(() => {
-        const stored = this.versions.find((each) => each.body.number === number);
-        return stored ? then(stored) : problem(EXAMPLES.VersionNotFound);
+    const workflow = (then: (stored: StoredWorkflow) => RouteResponse) => {
+      const found = this.workflows.find((each) => each.id === id);
+      return found ? then(found) : problem(EXAMPLES.NotFound);
+    };
+    const version = (then: (stored: StoredVersion, owner: StoredWorkflow) => RouteResponse) =>
+      workflow((owner) => {
+        const stored = owner.versions.find((each) => each.body.number === Number(second));
+        return stored ? then(stored, owner) : problem(EXAMPLES.VersionNotFound);
       });
+    const execution = (then: (stored: StoredExecution) => RouteResponse) => {
+      const found = this.executions.find((each) => each.body.id === id);
+      return found ? then(found) : problem(EXAMPLES.NotFound);
+    };
     switch (route) {
       case 'GET /v1/formula-language':
         return denied('workflows.view') ?? json(200, EXAMPLES.FormulaLanguage);
       case 'GET /v1/datasets':
-        return denied('connections.view') ?? json(200, { items: STATES_CATALOG.map(datasetBody) } satisfies Schemas['DatasetList']);
+        return denied('connections.view') ?? json(200, { items: EPIC7_CATALOG.map(datasetBody) } satisfies Schemas['DatasetList']);
       case 'GET /v1/datasets/{id}': {
-        const found = STATES_CATALOG.find((each) => each.id === id);
+        const found = EPIC7_CATALOG.find((each) => each.id === id);
         return denied('connections.view') ?? (found ? json(200, datasetBody(found)) : problem(EXAMPLES.NotFound));
       }
       case 'GET /v1/datasets/{id}/variables': {
-        const found = STATES_CATALOG.find((each) => each.id === id);
-        return denied('connections.view') ?? (found ? json(200, { items: statesVariablesOf(found) } satisfies Schemas['VariableList']) : problem(EXAMPLES.NotFound));
+        const found = EPIC7_CATALOG.find((each) => each.id === id);
+        return denied('connections.view') ?? (found ? json(200, { items: epic7VariablesOf(found) } satisfies Schemas['VariableList']) : problem(EXAMPLES.NotFound));
       }
       case 'GET /v1/schedules':
-        return json(200, { items: [], next_cursor: null });
+        return denied('executions.view') ?? json(200, { items: [], next_cursor: null } satisfies Schemas['ScheduleList']);
       case 'GET /v1/notifications':
         return json(200, this.notifications());
+      case 'POST /v1/notifications/read':
+        return { status: 204, contentType: 'application/json', body: undefined };
       case 'GET /v1/workflows':
         return denied('workflows.view') ?? this.list(url);
+      case 'POST /v1/workflows':
+        return denied('workflows.edit') ?? this.create(request, caller);
       case 'GET /v1/workflows/{id}':
-        return denied('workflows.view') ?? workflowId(() => json(200, this.workflowBody()));
+        return denied('workflows.view') ?? workflow((stored) => json(200, this.workflowBody(stored)));
+      case 'PUT /v1/workflows/{id}':
+        return denied('workflows.edit') ?? workflow((stored) => this.rename(stored, request, caller));
+      case 'DELETE /v1/workflows/{id}':
+        return denied('workflows.edit') ?? workflow((stored) => this.remove(stored));
       case 'GET /v1/workflows/{id}/draft':
-        return denied('workflows.view') ?? workflowId(() => json(200, this.draftBody()));
+        return denied('workflows.view') ?? workflow((stored) => json(200, this.draftBody(stored)));
       case 'PUT /v1/workflows/{id}/draft':
-        return denied('workflows.edit') ?? workflowId(() => this.saveDraft(request));
+        return denied('workflows.edit') ?? workflow((stored) => this.saveDraft(stored, request, caller));
       case 'POST /v1/workflows/{id}/draft/analysis':
-        return denied('workflows.edit') ?? workflowId(() => this.analysis(request));
+        return denied('workflows.edit') ?? workflow(() => this.analysis(request));
       case 'POST /v1/workflows/{id}/draft/previews':
-        return denied('workflows.edit', 'simulations.run') ?? workflowId(() => this.preview(request));
+        return denied('workflows.edit', 'simulations.run') ?? workflow((stored) => this.preview(stored, request));
       case 'POST /v1/workflows/{id}/draft/unit-runs':
-        return denied('workflows.edit', 'simulations.run') ?? workflowId(() => this.unitRun(this.draft.definition, request, this.draft.revision));
+        return denied('workflows.edit', 'simulations.run') ?? workflow((stored) => this.draftUnitRun(stored, request));
       case 'GET /v1/workflows/{id}/states':
-        return denied('workflows.view') ?? workflowId(() => json(200, { items: [] } satisfies Schemas['StateDefinitionList']));
+        return denied('workflows.view') ?? workflow(() => json(200, { items: [] } satisfies Schemas['StateDefinitionList']));
       // --- Tests of the workflow ---
       case 'GET /v1/workflows/{id}/test-cases':
-        return denied('workflows.view') ?? workflowId(() => json(200, { items: this.tests, next_cursor: null }));
+        return denied('workflows.view') ?? workflow((stored) => json(200, { items: stored.tests, next_cursor: null }));
       case 'POST /v1/workflows/{id}/test-cases':
-        return denied('test_cases.edit') ?? workflowId(() => this.createTest(request, caller));
+        return denied('test_cases.edit') ?? workflow((stored) => this.createTest(stored, request, caller));
       case 'PUT /v1/workflows/{id}/test-cases/{test_id}':
-        return workflowId(() => this.updateTest(ids[1] ?? '', request, caller));
+        return workflow((stored) => this.updateTest(stored, second, request, caller));
       case 'DELETE /v1/workflows/{id}/test-cases/{test_id}':
-        return workflowId(() => this.deleteTest(ids[1] ?? '', request, caller));
-      case 'GET /v1/workflows/{id}/reference-files':
-        return denied('workflows.view') ?? workflowId(() => json(200, { items: [] }));
+        return workflow((stored) => this.deleteTest(stored, second, request, caller));
       case 'GET /v1/workflows/{id}/test-cases/{test_id}/changes':
-        return denied('workflows.view') ?? workflowId(() => json(200, { items: this.changes.filter((change) => change.test_case_id === ids[1]).reverse(), next_cursor: null }));
+        return denied('workflows.view') ?? workflow((stored) => json(200, { items: stored.changes.filter((change) => change.test_case_id === second).reverse(), next_cursor: null }));
+      case 'POST /v1/workflows/{id}/test-cases/imports':
+        return denied('test_cases.edit') ?? workflow((stored) => this.importTests(stored, request, caller));
       case 'POST /v1/workflows/{id}/test-cases/line-analysis':
-        return denied('test_cases.edit', 'client_test_cases.edit') ?? workflowId(() => json(200, { ...structuredClone(EXAMPLES.TestLineAnalysis), problems: [] }));
+        return denied('test_cases.edit', 'client_test_cases.edit') ?? workflow(() => json(200, { ...structuredClone(EXAMPLES.TestLineAnalysis), problems: [] }));
       case 'POST /v1/workflows/{id}/test-cases/proposals':
-        return denied('test_cases.edit') ?? workflowId(() => json(200, EXAMPLES.TestCaseProposalRecord));
+        return denied('test_cases.edit') ?? workflow((stored) => this.propose(stored, request, can));
       case 'POST /v1/workflows/{id}/draft/test-runs':
-        return denied('workflows.view') ?? workflowId(() => this.draftTestRun(request));
+        return denied('workflows.view') ?? workflow((stored) => this.draftTestRun(stored, request));
+      // --- Reference files and the simulation ---
+      case 'GET /v1/workflows/{id}/reference-files':
+        return denied('workflows.view') ?? workflow((stored) => json(200, { items: this.filesOf(stored) } satisfies Schemas['ReferenceFileList']));
+      case 'POST /v1/workflows/{id}/reference-files':
+        return denied('test_cases.edit') ?? workflow((stored) => this.upload(stored, request, caller));
+      case 'DELETE /v1/workflows/{id}/reference-files/{file_id}':
+        return denied('test_cases.edit') ?? workflow((stored) => this.deleteFile(stored, second));
+      case 'POST /v1/workflows/{id}/reference-files/{file_id}/simulations':
+        return denied('simulations.run') ?? workflow((stored) => this.simulate(stored, second, request, caller));
       // --- Versions ---
       case 'GET /v1/workflows/{id}/versions':
-        return denied('workflows.view') ?? workflowId(() => json(200, { items: this.versionList(), next_cursor: null } satisfies Schemas['WorkflowVersionList']));
+        return denied('workflows.view') ?? workflow((stored) => json(200, { items: this.versionsOf(stored), next_cursor: null } satisfies Schemas['WorkflowVersionList']));
       case 'POST /v1/workflows/{id}/versions':
-        return denied('versions.submit') ?? workflowId(() => this.submit(request, caller));
+        return denied('versions.submit') ?? workflow((stored) => this.submit(stored, request, caller));
       case 'GET /v1/workflows/{id}/versions/{number}':
         return denied('workflows.view') ?? version((stored) => json(200, stored.body));
       case 'GET /v1/workflows/{id}/versions/{number}/definition':
@@ -290,36 +421,47 @@ export class VersionsSimulation {
       case 'POST /v1/workflows/{id}/versions/{number}/test-runs':
         return denied('workflows.view') ?? version((stored) => json(200, this.versionRun(stored, true)));
       case 'POST /v1/workflows/{id}/versions/{number}/approval':
-        return denied('versions.approve') ?? version((stored) => this.approve(stored, caller));
+        return denied('versions.approve') ?? version((stored, owner) => this.approve(owner, stored, caller));
       case 'POST /v1/workflows/{id}/versions/{number}/return':
-        return denied('versions.approve') ?? version((stored) => this.giveBack(stored, request, caller));
+        return denied('versions.approve') ?? version((stored, owner) => this.giveBack(owner, stored, request, caller));
       case 'POST /v1/workflows/{id}/versions/{number}/publication':
-        return denied('versions.publish') ?? version((stored) => this.publish(stored, caller));
+        return denied('versions.publish') ?? version((stored, owner) => this.publish(owner, stored, caller));
       case 'POST /v1/workflows/{id}/versions/{number}/unit-runs':
-        return denied('workflows.edit', 'simulations.run') ?? version((stored) => this.unitRun(stored.definition, request, null));
+        return denied('workflows.edit', 'simulations.run') ?? version((stored) => this.unitRun(stored.definition, request));
       case 'GET /v1/workflows/{id}/versions/{number}/description':
-        return denied('workflows.view') ?? version((stored) => json(200, describe(stored.definition, versionTarget(stored.body), stored.tests)));
+        return denied('workflows.view') ?? version((stored, owner) => json(200, describe(stored.definition, versionTarget(stored.body), stored.tests, owner)));
       case 'GET /v1/workflows/{id}/versions/{number}/description/markdown':
-        return denied('workflows.view') ?? version((stored) => markdown(describeMarkdown(stored.definition, versionTarget(stored.body))));
+        return denied('workflows.view') ?? version((stored, owner) => markdown(describeMarkdown(stored.definition, versionTarget(stored.body), owner)));
       case 'GET /v1/workflows/{id}/versions/{number}/diff':
-        return denied('workflows.view') ?? version((stored) => json(200, this.versionDiff(stored)));
+        return denied('workflows.view') ?? version((stored, owner) => json(200, this.versionDiff(owner, stored)));
       case 'GET /v1/workflows/{id}/draft/description':
-        return denied('workflows.view') ?? workflowId(() => json(200, describe(this.draft.definition, this.draftTarget(), this.tests)));
+        return denied('workflows.view') ?? workflow((stored) => json(200, describe(stored.draft.definition, draftTarget(stored), stored.tests, stored)));
       case 'GET /v1/workflows/{id}/draft/description/markdown':
-        return denied('workflows.view') ?? workflowId(() => markdown(describeMarkdown(this.draft.definition, this.draftTarget())));
+        return denied('workflows.view') ?? workflow((stored) => markdown(describeMarkdown(stored.draft.definition, draftTarget(stored), stored)));
       case 'GET /v1/workflows/{id}/draft/diff':
-        return denied('workflows.view') ?? workflowId(() => json(200, this.draftDiff()));
+        return denied('workflows.view') ?? workflow((stored) => json(200, this.draftDiff(stored)));
       case 'GET /v1/versions':
         return denied('workflows.view') ?? this.tenantVersions(url);
-      // --- Executions (the batch on the published version) ---
+      // --- Executions (the batch on the published version, the simulation) ---
       case 'POST /v1/workflows/{id}/executions':
-        return denied('executions.trigger') ?? workflowId(() => this.trigger(request, caller));
+        return denied('executions.trigger') ?? workflow((stored) => this.trigger(stored, request, caller));
       case 'GET /v1/executions':
-        return denied('executions.view') ?? json(200, { items: [...this.executions].reverse(), next_cursor: null } satisfies Schemas['ExecutionList']);
-      case 'GET /v1/executions/{id}': {
-        const found = this.executions.find((each) => each.id === id);
-        return denied('executions.view') ?? (found ? json(200, found) : problem(EXAMPLES.NotFound));
-      }
+        return denied('executions.view') ?? this.executionList(url);
+      case 'GET /v1/executions/{id}':
+        return denied('executions.view') ?? execution((stored) => json(200, stored.body));
+      case 'GET /v1/executions/{id}/definition':
+        return execution((stored) =>
+          this.traceDenied(stored, can) ??
+          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
+        );
+      case 'GET /v1/executions/{id}/output':
+        return denied('executions.view') ?? execution((stored) => this.output(stored));
+      case 'GET /v1/executions/{id}/records':
+        return execution((stored) => this.traceDenied(stored, can) ?? this.records(stored, url));
+      case 'GET /v1/executions/{id}/records/{result_key}':
+        return execution((stored) => this.traceDenied(stored, can) ?? this.record(stored, second));
+      case 'GET /v1/executions/{id}/comparison/records':
+        return denied('simulations.run', 'traces.view') ?? execution((stored) => this.comparisonRecords(stored, url));
       case 'GET /v1/audit/configuration-events':
         return denied('audit.view') ?? this.auditEvents(url);
       default:
@@ -330,37 +472,86 @@ export class VersionsSimulation {
 
   // --- Workflow and draft ----------------------------------------------------------------------------------------------------
 
-  private published(): StoredVersion | undefined {
-    return this.versions.find((stored) => stored.body.status === 'published');
+  private published(workflow: StoredWorkflow): StoredVersion | undefined {
+    return workflow.versions.find((stored) => stored.body.status === 'published');
   }
 
-  private open(): StoredVersion | undefined {
-    return this.versions.find((stored) => stored.body.status === 'in_review' || stored.body.status === 'approved');
+  private open(workflow: StoredWorkflow): StoredVersion | undefined {
+    return workflow.versions.find((stored) => stored.body.status === 'in_review' || stored.body.status === 'approved');
   }
 
   private list(url: URL): RouteResponse {
     const name = url.searchParams.get('name')?.trim().toLocaleLowerCase('pt-BR') ?? '';
-    const items = VERSIONS_WORKFLOW.toLocaleLowerCase('pt-BR').includes(name) ? [this.summary()] : [];
+    const items = this.workflows
+      .filter((each) => each.name.toLocaleLowerCase('pt-BR').includes(name))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((each) => this.summary(each));
     return json(200, { items, next_cursor: null } satisfies Schemas['WorkflowList']);
   }
 
-  private summary(): Schemas['WorkflowSummary'] {
+  private create(request: Request, caller: Caller): RouteResponse {
+    const sent = readJson(request)?.name;
+    const name = typeof sent === 'string' ? sent.trim() : '';
+    if (name === '' || name.length > NAME_MAX) return problem({ ...EXAMPLES.InvalidData, fields: { name: 'Informe um nome de 1 a 200 caracteres.' } });
+    if (this.workflows.some((each) => each.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) return problem(EXAMPLES.WorkflowExists);
+    const at = this.now();
+    const definition = structuredClone(EMPTY_DEFINITION);
+    const created: StoredWorkflow = {
+      id: randomUUID(),
+      name,
+      objective: null,
+      createdAt: at,
+      createdBy: caller.user,
+      updatedAt: at,
+      updatedBy: caller.user,
+      draft: { revision: 1, definition, analysis: analysisOf(definition), updatedAt: at, updatedBy: caller.user },
+      versions: [],
+      tests: [],
+      changes: [],
+      origins: new Map(),
+      files: [],
+    };
+    this.workflows.push(created);
+    return json(201, this.workflowBody(created));
+  }
+
+  private rename(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
+    const body = readJson(request);
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const objective = body?.objective;
+    if (name === '' || name.length > NAME_MAX || (objective !== null && typeof objective !== 'string')) return problem(EXAMPLES.InvalidData);
+    if (this.workflows.some((each) => each !== workflow && each.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) return problem(EXAMPLES.WorkflowExists);
+    workflow.name = name;
+    workflow.objective = typeof objective === 'string' && objective.trim() !== '' ? objective.trim() : null;
+    workflow.updatedAt = this.now();
+    workflow.updatedBy = caller.user;
+    return json(200, this.workflowBody(workflow));
+  }
+
+  private remove(workflow: StoredWorkflow): RouteResponse {
+    if (this.executions.some((each) => each.body.workflow_id === workflow.id)) return problem(EXAMPLES.WorkflowHasExecutions);
+    if (workflow.versions.length > 0) return problem(EXAMPLES.WorkflowHasVersions);
+    this.workflows.splice(this.workflows.indexOf(workflow), 1);
+    return { status: 204, contentType: 'application/json', body: undefined };
+  }
+
+  private summary(workflow: StoredWorkflow): Schemas['WorkflowSummary'] {
     const count = (nodes: Definition['root']['nodes']): number => nodes.reduce((total, node) => total + 1 + (node.type === 'group' ? count(node.nodes) : 0), 0);
-    const published = this.published()?.body;
-    const open = this.open()?.body;
+    const published = this.published(workflow)?.body;
+    const open = this.open(workflow)?.body;
     return {
-      id: VERSIONS_WORKFLOW_ID,
-      name: VERSIONS_WORKFLOW,
-      objective: EXAMPLES.WorkflowVersionsCampaign.objective,
+      id: workflow.id,
+      name: workflow.name,
+      objective: workflow.objective,
       kind: 'batch',
-      updated_at: iso(this.draft.updatedAt),
-      updated_by: PREPARE_LOCAL,
+      updated_at: iso(workflow.updatedAt),
+      updated_by: workflow.updatedBy,
       draft: {
-        revision: this.draft.revision,
-        updated_at: iso(this.draft.updatedAt),
-        updated_by: PREPARE_LOCAL,
-        node_count: count(this.draft.definition.root.nodes),
-        problem_count: this.draft.analysis.problems.length,
+        revision: workflow.draft.revision,
+        updated_at: iso(workflow.draft.updatedAt),
+        updated_by: workflow.draft.updatedBy,
+        node_count: count(workflow.draft.definition.root.nodes),
+        problem_count: workflow.draft.analysis.problems.length,
       },
       published_version:
         published?.published_at && published.published_by
@@ -370,69 +561,77 @@ export class VersionsSimulation {
     };
   }
 
-  private workflowBody(): Schemas['Workflow'] {
-    return { ...this.summary(), created_at: iso(this.createdAt), created_by: PREPARE_LOCAL, test_case_count: this.tests.length };
+  private workflowBody(workflow: StoredWorkflow): Schemas['Workflow'] {
+    return { ...this.summary(workflow), created_at: iso(workflow.createdAt), created_by: workflow.createdBy, test_case_count: workflow.tests.length };
   }
 
-  private draftBody(): Schemas['Draft'] {
-    return {
-      workflow_id: VERSIONS_WORKFLOW_ID,
-      revision: this.draft.revision,
-      definition: this.draft.definition,
-      ...this.draft.analysis,
-      updated_at: iso(this.draft.updatedAt),
-      updated_by: PREPARE_LOCAL,
-    };
+  private draftBody(workflow: StoredWorkflow): Schemas['Draft'] {
+    const { draft } = workflow;
+    return { workflow_id: workflow.id, revision: draft.revision, definition: draft.definition, ...draft.analysis, updated_at: iso(draft.updatedAt), updated_by: draft.updatedBy };
   }
 
-  private draftTarget(): Schemas['DefinitionTarget'] {
-    return { kind: 'draft', revision: this.draft.revision, version: null };
-  }
-
-  private saveDraft(request: Request): RouteResponse {
+  private saveDraft(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
     const definition = body?.definition;
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(EXAMPLES.InvalidData);
-    if (body.revision !== this.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: this.draft.revision });
-    this.draft = { revision: this.draft.revision + 1, definition, analysis: analyzeWithStates(definition, []), updatedAt: this.now() };
-    return json(200, this.draftBody());
+    if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+    const at = this.now();
+    workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analysisOf(definition), updatedAt: at, updatedBy: caller.user };
+    workflow.updatedAt = at;
+    workflow.updatedBy = caller.user;
+    return json(200, this.draftBody(workflow));
   }
 
   private analysis(request: Request): RouteResponse {
     const definition = readJson(request)?.definition;
-    return isDefinition(definition) ? json(200, analyzeWithStates(definition, [])) : problem(EXAMPLES.InvalidData);
+    return isDefinition(definition) ? json(200, analysisOf(definition)) : problem(EXAMPLES.InvalidData);
   }
 
-  private runnable(revision: unknown): RouteResponse | null {
+  /** The checks shared by the preview and "Calcular" on the draft: the revision saved now, without problems. */
+  private runnable(workflow: StoredWorkflow, revision: unknown): RouteResponse | null {
     if (typeof revision !== 'number') return problem(EXAMPLES.InvalidData);
-    if (revision !== this.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: this.draft.revision });
+    if (revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+    const { problems } = workflow.draft.analysis;
+    if (problems.length > 0) return problem({ ...EXAMPLES.PreviewDraftHasProblems, problems });
     return null;
   }
 
-  private preview(request: Request): RouteResponse {
+  private preview(workflow: StoredWorkflow, request: Request): RouteResponse {
     const body = readJson(request);
-    const refused = this.runnable(body?.revision);
-    return refused ?? json(200, previewWithStates(this.draft.definition, []));
+    const size = body?.sample_size ?? 20;
+    if (typeof size !== 'number' || !Number.isInteger(size) || size < 1 || size > 100) return problem(EXAMPLES.InvalidDataPreview);
+    const refused = this.runnable(workflow, body?.revision);
+    if (refused) return refused;
+    const { definition } = workflow.draft;
+    if (!definition.root.batch_source) return problem(EXAMPLES.NoBatchSource);
+    const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
+    if (!resolved.ok) return problem(resolved.problem);
+    return json(200, previewOf(definition, resolved.values, size));
   }
 
-  /** "Calcular" on the draft (`revision` checked) or on a version (`revision` null: the version is frozen). */
-  private unitRun(definition: Definition, request: Request, revision: number | null): RouteResponse {
+  private draftUnitRun(workflow: StoredWorkflow, request: Request): RouteResponse {
+    const refused = this.runnable(workflow, readJson(request)?.revision);
+    return refused ?? this.unitRun(workflow.draft.definition, request);
+  }
+
+  /** "Calcular" by the key of a record, on the draft (`revision` checked first) or on a version (frozen, no `revision`). */
+  private unitRun(definition: Definition, request: Request): RouteResponse {
     const body = readJson(request);
     const key = body?.record_key;
-    if (key === null || typeof key !== 'object' || Array.isArray(key)) return problem(EXAMPLES.InvalidData);
-    const refused = revision === null ? null : this.runnable(body?.revision);
-    if (refused) return refused;
-    const run = unitRunWithStates(definition, [], key as Record<string, unknown>);
-    return run ? json(200, run) : problem(EXAMPLES.RecordNotFound);
+    if (!isObject(key) || !definition.root.batch_source) return problem(EXAMPLES.InvalidData);
+    const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
+    if (!resolved.ok) return problem(resolved.problem);
+    const trace = unitRunOf(definition, resolved.values, key);
+    return trace ? json(200, trace) : problem(EXAMPLES.RecordNotFound);
   }
 
   // --- Tests ---------------------------------------------------------------------------------------------------------------
 
-  private draftTestRun(request: Request): RouteResponse {
+  private draftTestRun(workflow: StoredWorkflow, request: Request): RouteResponse {
     const revision = readJson(request)?.revision;
     if (typeof revision !== 'number') return problem(EXAMPLES.InvalidData);
-    if (revision !== this.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: this.draft.revision });
-    return json(200, runTests(this.tests, this.draft.definition, this.draftTarget(), iso(this.now()), true));
+    if (revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+    return json(200, runTests(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true));
   }
 
   private versionRun(stored: StoredVersion, withTrace: boolean): TestRun {
@@ -445,33 +644,41 @@ export class VersionsSimulation {
     return problem(test.origin === 'client' ? EXAMPLES.NoPermissionClientTestCase : EXAMPLES.NoPermission);
   }
 
-  private createTest(request: Request, caller: Caller): RouteResponse {
-    const body = readJson(request);
-    if (typeof body?.name !== 'string' || body.name.trim() === '' || typeof body.line !== 'string' || !body.line.includes('=>')) return problem(EXAMPLES.InvalidData);
-    const name = body.name.trim();
-    if (this.tests.some((test) => test.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) return problem(EXAMPLES.TestCaseNameTaken);
+  private newTest(workflow: StoredWorkflow, name: string, line: string, origin: TestCase['origin'], sourceFile: TestCase['source_file'], caller: Caller): TestCase {
     const at = iso(this.now());
-    const created: TestCase = {
+    return {
       id: randomUUID(),
-      workflow_id: VERSIONS_WORKFLOW_ID,
+      workflow_id: workflow.id,
       name,
-      origin: 'configurator',
-      line: body.line,
-      source_file: null,
+      origin,
+      line,
+      source_file: sourceFile,
       revision: 1,
       created_by: caller.user,
       created_at: at,
       updated_by: caller.user,
       updated_at: at,
     };
-    this.tests.push(created);
-    this.tests.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    this.record(created, 'created', null, caller, false, null, 'workflow_test_case_created');
+  }
+
+  private nameTaken(workflow: StoredWorkflow, name: string): boolean {
+    return workflow.tests.some((test) => test.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+  }
+
+  private createTest(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
+    const body = readJson(request);
+    if (typeof body?.name !== 'string' || body.name.trim() === '' || typeof body.line !== 'string' || !body.line.includes('=>')) return problem(EXAMPLES.InvalidData);
+    const name = body.name.trim();
+    if (this.nameTaken(workflow, name)) return problem(EXAMPLES.TestCaseNameTaken);
+    const created = this.newTest(workflow, name, body.line, 'configurator', null, caller);
+    workflow.tests.push(created);
+    workflow.tests.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    this.track(workflow, created, 'created', null, caller, false, null, 'workflow_test_case_created');
     return json(201, created);
   }
 
-  private updateTest(testId: string, request: Request, caller: Caller): RouteResponse {
-    const test = this.tests.find((each) => each.id === testId);
+  private updateTest(workflow: StoredWorkflow, testId: string, request: Request, caller: Caller): RouteResponse {
+    const test = workflow.tests.find((each) => each.id === testId);
     if (!test) return problem(EXAMPLES.TestCaseNotFound);
     const refused = this.mayEdit(test, caller);
     if (refused) return refused;
@@ -487,24 +694,114 @@ export class VersionsSimulation {
     test.revision += 1;
     test.updated_by = caller.user;
     test.updated_at = iso(this.now());
-    this.record(test, 'updated', before, caller, changed, changed ? justification : null, 'workflow_test_case_updated');
+    this.track(workflow, test, 'updated', before, caller, changed, changed ? justification : null, 'workflow_test_case_updated');
     return json(200, test);
   }
 
-  private deleteTest(testId: string, request: Request, caller: Caller): RouteResponse {
-    const test = this.tests.find((each) => each.id === testId);
+  private deleteTest(workflow: StoredWorkflow, testId: string, request: Request, caller: Caller): RouteResponse {
+    const test = workflow.tests.find((each) => each.id === testId);
     if (!test) return problem(EXAMPLES.TestCaseNotFound);
     const refused = this.mayEdit(test, caller);
     if (refused) return refused;
     const justification = readJson(request)?.justification;
     if (typeof justification !== 'string' || justification.trim() === '') return problem(EXAMPLES.JustificationRequired);
-    this.tests = this.tests.filter((each) => each.id !== testId);
-    this.record(test, 'deleted', test, caller, false, justification.trim(), 'workflow_test_case_deleted');
+    workflow.tests = workflow.tests.filter((each) => each.id !== testId);
+    this.track(workflow, test, 'deleted', test, caller, false, justification.trim(), 'workflow_test_case_deleted');
     return { status: 204, contentType: 'application/json', body: undefined };
   }
 
-  /** Writes the change to the history of the test and the event to the configuration audit. */
-  private record(test: TestCase, kind: TestChange['kind'], before: TestCase | null, caller: Caller, expectedChanged: boolean, justification: string | null, type: ConfigurationEvent['type']): void {
+  /**
+   * `POST …/test-cases/imports` (E10-9): one test per line (`teste "nome" <entradas> => <saídas>`, the empty lines and the ones
+   * starting with `#` ignored), all or nothing. Every line with a problem is listed (`422 invalid_test_file`) and nothing is
+   * saved; otherwise every test is born `client`, with the name and the SHA-256 of the file.
+   */
+  private importTests(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
+    const part = readMultipartFile(request);
+    if (!part || part.name === '') return problem({ ...EXAMPLES.InvalidData, fields: { file: 'Envie o arquivo no campo file.' } });
+    const text = part.content.toString('utf8').replace(/^﻿/, '');
+    const errors: Schemas['TestFileError'][] = [];
+    const parsed: { name: string; line: string }[] = [];
+    text.split(/\r?\n/).forEach((raw, index) => {
+      const number = index + 1;
+      const content = raw.trim();
+      if (content === '' || content.startsWith('#')) return;
+      const match = /^teste\s+"([^"]+)"\s+(.+)$/.exec(content);
+      if (!match || !match[2]!.includes('=>')) {
+        errors.push({ line: number, problems: null, message: 'A linha não está no formato teste "nome" entradas => saídas.' });
+        return;
+      }
+      const name = match[1]!.trim();
+      const line = match[2]!.trim();
+      const repeated = parsed.find((each) => each.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+      if (repeated) {
+        errors.push({ line: number, problems: null, message: `O nome ${name} já aparece em outra linha do arquivo.` });
+        return;
+      }
+      if (this.nameTaken(workflow, name)) {
+        errors.push({ line: number, problems: null, message: `Já existe um teste com o nome ${name}.` });
+        return;
+      }
+      const problems = lineProblems(line);
+      if (problems.length > 0) {
+        errors.push({ line: number, problems, message: null });
+        return;
+      }
+      parsed.push({ name, line });
+    });
+    if (errors.length > 0) return problem({ ...EXAMPLES.InvalidTestFile, errors: errors.slice(0, 100) });
+    const sourceFile = { name: part.name, sha256: createHash('sha256').update(part.content).digest('hex') };
+    const items = parsed.map(({ name, line }) => this.newTest(workflow, name, line, 'client', sourceFile, caller));
+    for (const test of items) {
+      workflow.tests.push(test);
+      this.track(workflow, test, 'imported', null, caller, false, null, null);
+    }
+    workflow.tests.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    this.event(workflow, 'workflow_test_cases_imported', caller, null, { count: items.length, file_name: sourceFile.name, sha256: sourceFile.sha256 });
+    return json(201, { items, source_file: sourceFile } satisfies Schemas['TestCaseImport']);
+  }
+
+  /**
+   * `POST …/test-cases/proposals` (E10-11): the line of a test from a real record, nothing saved. From the "Calcular" of the
+   * draft (`draft_record`) or from the stored trace of an execution (`execution_record`): the inputs the record read and,
+   * after the `=>`, every output as it came out.
+   */
+  private propose(workflow: StoredWorkflow, request: Request, can: (...permissions: string[]) => boolean): RouteResponse {
+    const source = readJson(request)?.source;
+    if (!isObject(source)) return problem(EXAMPLES.InvalidData);
+    let trace: Schemas['UnitRunTrace'] | null = null;
+    if (source.kind === 'draft_record') {
+      if (!can('workflows.edit', 'simulations.run')) return problem(EXAMPLES.NoPermission);
+      if (source.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+      if (!isObject(source.record_key)) return problem(EXAMPLES.InvalidData);
+      const { definition } = workflow.draft;
+      const resolved = resolveRun(definition.parameters ?? [], source.parameters, new Date(this.now()));
+      if (!resolved.ok) return problem(resolved.problem);
+      trace = unitRunOf(definition, resolved.values, source.record_key);
+      if (!trace) return problem(EXAMPLES.RecordNotFound);
+    } else if (source.kind === 'execution_record') {
+      if (!can('traces.view')) return problem(EXAMPLES.NoPermission);
+      const execution = this.executions.find((each) => each.body.id === source.execution_id && each.body.workflow_id === workflow.id);
+      if (!execution) return problem(EXAMPLES.NotFound);
+      trace = execution.records.find((record) => record.resultKey === source.result_key)?.trace ?? null;
+      if (!trace) return problem(EXAMPLES.ExecutionRecordNotFound);
+    } else {
+      return problem(EXAMPLES.InvalidData);
+    }
+    if (trace.status !== 'ok' && trace.status !== 'ok_with_warnings') return problem(EXAMPLES.RecordNotOk);
+    return json(200, proposalOf(trace));
+  }
+
+  /** Writes the change to the history of the test and, unless it is part of an import, the event to the configuration audit. */
+  private track(
+    workflow: StoredWorkflow,
+    test: TestCase,
+    kind: TestChange['kind'],
+    before: TestCase | null,
+    caller: Caller,
+    expectedChanged: boolean,
+    justification: string | null,
+    type: ConfigurationEvent['type'] | null,
+  ): void {
     const at = iso(this.now());
     const snapshot = (value: TestCase) => ({ test_case_id: value.id, name: value.name, origin: value.origin, line: value.line });
     const change: TestChange = {
@@ -518,14 +815,15 @@ export class VersionsSimulation {
       by: caller.user,
       at,
     };
-    this.changes.push(change);
-    this.origins.set(change.id, test.origin);
+    workflow.changes.push(change);
+    workflow.origins.set(change.id, test.origin);
+    if (type === null) return;
     this.events.unshift({
       id: randomUUID(),
       occurred_at: at,
       type,
       entity: 'workflow',
-      entity_id: VERSIONS_WORKFLOW_ID,
+      entity_id: workflow.id,
       entity_label: test.name,
       user: caller.user,
       detail: { before: change.before, after: change.after ? { ...change.after, expected_changed: expectedChanged, justification } : null },
@@ -534,109 +832,130 @@ export class VersionsSimulation {
 
   // --- Versions --------------------------------------------------------------------------------------------------------------
 
-  private submit(request: Request, caller: Caller): RouteResponse {
+  private submit(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
     if (typeof body?.revision !== 'number' || typeof body.message !== 'string' || body.message.trim() === '' || body.message.length > 200) return problem(EXAMPLES.InvalidData);
-    if (body.revision !== this.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: this.draft.revision });
-    const open = this.open();
-    if (open) return problem({ ...EXAMPLES.VersionOpen, detail: `A versão ${String(open.body.number)} ainda está em revisão (ou aprovada sem publicar). Decida-a antes de enviar outra.`, open_version: { number: open.body.number, status: open.body.status === 'approved' ? 'approved' : 'in_review' } });
-    if (this.draft.analysis.problems.length > 0) return problem(EXAMPLES.VersionDraftHasProblems);
-    const run = runTests(this.tests, this.draft.definition, this.draftTarget(), iso(this.now()), true);
+    if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+    const open = this.open(workflow);
+    if (open) {
+      return problem({
+        ...EXAMPLES.VersionOpen,
+        detail: `A versão ${String(open.body.number)} ainda está em revisão (ou aprovada sem publicar). Decida-a antes de enviar outra.`,
+        open_version: { number: open.body.number, status: open.body.status === 'approved' ? 'approved' : 'in_review' },
+      });
+    }
+    if (workflow.draft.analysis.problems.length > 0) return problem(EXAMPLES.VersionDraftHasProblems);
+    const run = runTests(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true);
     if (run.summary.failed + run.summary.invalid > 0) {
       return problem({
         ...EXAMPLES.TestCasesFailing,
         test_run: { ...run.summary, failing_test_case_ids: run.results.filter((result) => result.outcome !== 'passed').map((result) => result.test_case_id) },
       });
     }
-    const base = this.published()?.body ?? null;
+    const base = this.published(workflow)?.body ?? null;
     const at = iso(this.now());
-    const number = Math.max(...this.versions.map((stored) => stored.body.number)) + 1;
+    const number = Math.max(0, ...workflow.versions.map((stored) => stored.body.number)) + 1;
     const created: Version = {
       ...(structuredClone(EXAMPLES.WorkflowVersionInReview) as unknown as Version),
+      workflow_id: workflow.id,
+      workflow: { id: workflow.id, name: workflow.name },
       number,
       status: 'in_review',
       message: body.message.trim(),
-      draft_revision: this.draft.revision,
+      draft_revision: workflow.draft.revision,
       base_version: base?.number ?? null,
       submitted_by: caller.user,
       submitted_at: at,
       decision: null,
+      published_by: null,
+      published_at: null,
+      superseded_by: null,
+      superseded_at: null,
       test_run: { ran_at: at, ...run.summary },
-      test_changes: this.testChangesSince(base),
+      test_changes: this.testChangesSince(workflow, base),
     };
-    this.versions.push({ body: created, definition: structuredClone(this.draft.definition), tests: structuredClone(this.tests), run: { ...run, target: { kind: 'version', revision: this.draft.revision, version: number } } });
-    this.alert('version_submitted', 'Versão enviada para revisão', `${caller.user.name} enviou a versão ${String(number)} de ${VERSIONS_WORKFLOW}.`, number);
-    this.event('workflow_version_submitted', caller, { number, status: 'in_review' }, null);
+    workflow.versions.push({
+      body: created,
+      definition: structuredClone(workflow.draft.definition),
+      tests: structuredClone(workflow.tests),
+      run: { ...run, target: { kind: 'version', revision: workflow.draft.revision, version: number } },
+    });
+    this.alert(workflow, 'version_submitted', 'Versão para revisão', `Versão ${String(number)} de ${workflow.name} enviada para revisão por ${caller.user.name}.`, number);
+    this.event(workflow, 'workflow_version_submitted', caller, null, { number, status: 'in_review' });
     return json(201, created);
   }
 
   /** The changes to the tests since the version the new one is based on was published: what the reviewer must look at. */
-  private testChangesSince(base: Version | null): NonNullable<Version['test_changes']> {
+  private testChangesSince(workflow: StoredWorkflow, base: Version | null): NonNullable<Version['test_changes']> {
     const since = base?.published_at ?? '';
-    const made = this.changes.filter((change) => change.at > since);
-    const client = made.filter((change) => change.expected_changed && this.originOf(change) === 'client').length;
+    const made = workflow.changes.filter((change) => change.at > since && change.kind !== 'imported');
+    const client = made.filter((change) => change.expected_changed && this.originOf(workflow, change) === 'client').length;
     return { total: made.length, client_expected_changed: client };
   }
 
-  private originOf(change: TestChange): TestCase['origin'] {
-    return this.origins.get(change.id) ?? 'configurator';
+  private originOf(workflow: StoredWorkflow, change: TestChange): TestCase['origin'] {
+    return workflow.origins.get(change.id) ?? 'configurator';
   }
 
-  private approve(stored: StoredVersion, caller: Caller): RouteResponse {
+  private approve(workflow: StoredWorkflow, stored: StoredVersion, caller: Caller): RouteResponse {
     if (stored.body.status !== 'in_review') return problem(EXAMPLES.VersionNotInReview);
     const run = this.versionRun(stored, true);
     if (run.summary.failed + run.summary.invalid > 0) return problem(EXAMPLES.TestCasesFailingApproval);
     const at = iso(this.now());
     stored.run = run;
     stored.body = { ...stored.body, status: 'approved', decision: { kind: 'approved', by: caller.user, at, reason: null }, test_run: { ran_at: at, ...run.summary } };
-    this.event('workflow_version_approved', caller, { number: stored.body.number, status: 'in_review' }, { number: stored.body.number, status: 'approved', tests: { total: run.summary.total, passed: run.summary.passed } });
+    this.event(workflow, 'workflow_version_approved', caller, { number: stored.body.number, status: 'in_review' }, {
+      number: stored.body.number,
+      status: 'approved',
+      tests: { total: run.summary.total, passed: run.summary.passed },
+    });
     return json(200, stored.body);
   }
 
-  private giveBack(stored: StoredVersion, request: Request, caller: Caller): RouteResponse {
+  private giveBack(workflow: StoredWorkflow, stored: StoredVersion, request: Request, caller: Caller): RouteResponse {
     const reason = readJson(request)?.reason;
     if (typeof reason !== 'string' || reason.trim() === '' || reason.length > 500) return problem(EXAMPLES.InvalidData);
     if (stored.body.status !== 'in_review') return problem(EXAMPLES.VersionNotInReview);
     stored.body = { ...stored.body, status: 'returned', decision: { kind: 'returned', by: caller.user, at: iso(this.now()), reason: reason.trim() } };
-    this.alert('version_returned', 'Versão devolvida', `A versão ${String(stored.body.number)} de ${VERSIONS_WORKFLOW} foi devolvida: ${reason.trim()}`, stored.body.number);
-    this.event('workflow_version_returned', caller, { number: stored.body.number, status: 'in_review' }, { number: stored.body.number, status: 'returned', reason: reason.trim() });
+    this.alert(workflow, 'version_returned', 'Versão devolvida', `A versão ${String(stored.body.number)} de ${workflow.name} foi devolvida: ${reason.trim()}`, stored.body.number);
+    this.event(workflow, 'workflow_version_returned', caller, { number: stored.body.number, status: 'in_review' }, { number: stored.body.number, status: 'returned', reason: reason.trim() });
     return json(200, stored.body);
   }
 
-  private publish(stored: StoredVersion, caller: Caller): RouteResponse {
+  private publish(workflow: StoredWorkflow, stored: StoredVersion, caller: Caller): RouteResponse {
     if (stored.body.status !== 'approved') return problem(EXAMPLES.VersionNotApproved);
     const at = iso(this.now());
-    const previous = this.published();
+    const previous = this.published(workflow);
     if (previous) previous.body = { ...previous.body, status: 'superseded', superseded_by: stored.body.number, superseded_at: at };
     stored.body = { ...stored.body, status: 'published', published_by: caller.user, published_at: at };
-    this.event('workflow_version_published', caller, { published: previous?.body.number ?? null }, { published: stored.body.number });
+    this.event(workflow, 'workflow_version_published', caller, { published: previous?.body.number ?? null }, { published: stored.body.number });
     return json(200, stored.body);
   }
 
-  private versionDiff(stored: StoredVersion): Schemas['DescriptionDiff'] {
-    const base = stored.body.base_version === null ? undefined : this.versions.find((each) => each.body.number === stored.body.base_version);
+  private versionDiff(workflow: StoredWorkflow, stored: StoredVersion): Schemas['DescriptionDiff'] {
+    const base = stored.body.base_version === null ? undefined : workflow.versions.find((each) => each.body.number === stored.body.base_version);
     return diffOf(
       base ? { definition: base.definition, target: versionTarget(base.body) } : null,
       { definition: stored.definition, target: versionTarget(stored.body) },
-      this.testDiff(base?.body.published_at ?? '', stored.body.submitted_at),
+      this.testDiff(workflow, base?.body.published_at ?? '', stored.body.submitted_at),
     );
   }
 
-  private draftDiff(): Schemas['DescriptionDiff'] {
-    const base = this.published();
+  private draftDiff(workflow: StoredWorkflow): Schemas['DescriptionDiff'] {
+    const base = this.published(workflow);
     return diffOf(
       base ? { definition: base.definition, target: versionTarget(base.body) } : null,
-      { definition: this.draft.definition, target: this.draftTarget() },
-      this.testDiff(base?.body.published_at ?? '', iso(this.now())),
+      { definition: workflow.draft.definition, target: draftTarget(workflow) },
+      this.testDiff(workflow, base?.body.published_at ?? '', iso(this.now())),
     );
   }
 
   /** The tests that changed after `since` (the publication of the base) up to `until`, the client ones with a new expected output highlighted. */
-  private testDiff(since: string, until: string): Schemas['DescriptionDiff']['tests'] {
-    return this.changes
-      .filter((change) => change.at > since && change.at <= until)
+  private testDiff(workflow: StoredWorkflow, since: string, until: string): Schemas['DescriptionDiff']['tests'] {
+    return workflow.changes
+      .filter((change) => change.at > since && change.at <= until && change.kind !== 'imported')
       .map((change) => {
-        const origin = this.originOf(change);
+        const origin = this.originOf(workflow, change);
         const test = change.after ?? change.before;
         const kind: Schemas['DiffTestChange']['change'] =
           change.kind === 'deleted' ? 'removed' : change.kind === 'updated' ? (change.expected_changed ? 'expected_changed' : change.before?.name !== change.after?.name ? 'renamed' : 'inputs_changed') : 'added';
@@ -655,7 +974,10 @@ export class VersionsSimulation {
 
   private tenantVersions(url: URL): RouteResponse {
     const wanted = url.searchParams.getAll('status');
-    const items = this.versionList().filter((each) => wanted.length === 0 || wanted.includes(each.status));
+    const items = this.workflows
+      .flatMap((workflow) => this.versionsOf(workflow))
+      .filter((each) => wanted.length === 0 || wanted.includes(each.status))
+      .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
     return json(200, { items, next_cursor: null } satisfies Schemas['WorkflowVersionList']);
   }
 
@@ -666,30 +988,34 @@ export class VersionsSimulation {
     return { ...examples, items, unread_count: items.filter((item) => !item.read).length };
   }
 
-  // --- Alerts, audit, batch ----------------------------------------------------------------------------------------------------
+  // --- Alerts and audit ------------------------------------------------------------------------------------------------------
 
-  private alert(kind: Notification['kind'], title: string, detail: string, versionNumber: number): void {
+  private alert(workflow: StoredWorkflow, kind: Notification['kind'], title: string, detail: string, versionNumber: number): void {
+    // A new alert is always newer than the last one, even within the same millisecond.
+    const last = this.alerts[0]?.created_at;
     this.alerts.unshift({
       id: randomUUID(),
       kind,
       title,
       detail,
-      created_at: iso(this.now()),
+      created_at: iso(Math.max(this.now(), last ? Date.parse(last) + 1 : 0)),
       read: false,
-      workflow: { id: VERSIONS_WORKFLOW_ID, name: VERSIONS_WORKFLOW },
+      workflow: { id: workflow.id, name: workflow.name },
       execution: null,
       schedule: null,
       version_number: versionNumber,
     });
   }
 
-  private event(type: ConfigurationEvent['type'], caller: Caller, before: Record<string, unknown> | null, after: Record<string, unknown> | null): void {
+  private event(workflow: StoredWorkflow, type: ConfigurationEvent['type'], caller: Caller, before: Record<string, unknown> | null, after: Record<string, unknown> | null): void {
+    // Newest first, even within the same millisecond: the list of the audit is ordered by the instant.
+    const last = this.events[0]?.occurred_at;
     this.events.unshift({
       id: randomUUID(),
-      occurred_at: iso(this.now()),
+      occurred_at: iso(Math.max(this.now(), last ? Date.parse(last) + 1 : 0)),
       type,
       entity: 'workflow',
-      entity_id: VERSIONS_WORKFLOW_ID,
+      entity_id: workflow.id,
       entity_label: null,
       user: caller.user,
       detail: { before, after },
@@ -706,36 +1032,274 @@ export class VersionsSimulation {
     return json(200, { items, next_cursor: null } satisfies Schemas['ConfigurationEventList']);
   }
 
-  private trigger(request: Request, caller: Caller): RouteResponse {
-    const published = this.published();
-    if (!published) return problem(EXAMPLES.NoPublishedVersion);
-    const body = readJson(request);
-    if (typeof body?.version !== 'number') return problem(EXAMPLES.InvalidData);
-    if (body.version !== published.body.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.body.number });
-    const at = iso(this.now());
-    const execution: Execution = {
-      ...(structuredClone(EXAMPLES.ExecutionAbortedCatalogChanged) as unknown as Execution),
-      id: randomUUID(),
-      workflow_version: published.body.number,
-      draft_revision: published.body.draft_revision,
-      status: 'completed',
-      abort_reason: null,
-      triggered_by: caller.user,
-      parameters: typeof body.parameters === 'object' && body.parameters !== null ? (body.parameters as Execution['parameters']) : {},
-      created_at: at,
-      started_at: at,
-      data_read_at: at,
-      finished_at: at,
-      error_groups: [],
-      source_counts: [],
+  // --- Reference files and executions -------------------------------------------------------------------------------------
+
+  private filesOf(workflow: StoredWorkflow): Schemas['ReferenceFile'][] {
+    return [...workflow.files]
+      .sort((a, b) => b.body.uploaded_at.localeCompare(a.body.uploaded_at))
+      .map((file) => {
+        const last = this.executions
+          .filter((each) => each.body.reference_file?.id === file.body.id)
+          .sort((a, b) => b.body.created_at.localeCompare(a.body.created_at))[0];
+        return {
+          ...file.body,
+          last_comparison: last
+            ? { execution_id: last.body.id, status: last.body.status, equal_percent: last.body.comparison?.equal_percent ?? null, finished_at: last.body.finished_at }
+            : null,
+        };
+      });
+  }
+
+  private upload(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
+    const part = readMultipartFile(request);
+    if (!part || part.name === '' || part.name.length > 255) return problem({ ...EXAMPLES.InvalidData, fields: { file: 'Envie o arquivo no campo file, com um nome de até 255 caracteres.' } });
+    const { definition, analysis } = workflow.draft;
+    if (!definition.root.batch_source) return problem(EXAMPLES.ReferenceFileNoBatchSource);
+    const read = readReferenceFile(part.content.toString('utf8'), definition, analysis);
+    if ('errors' in read) return problem({ ...EXAMPLES.InvalidReferenceFile, fields: read.errors });
+    const file: StoredReferenceFile = {
+      read,
+      body: {
+        id: randomUUID(),
+        workflow_id: workflow.id,
+        name: part.name,
+        size_bytes: part.content.length,
+        sha256: createHash('sha256').update(part.content).digest('hex'),
+        records: read.lines.length,
+        key_columns: read.keyColumns,
+        field_columns: read.fieldColumns,
+        has_status: read.hasStatus,
+        uploaded_by: caller.user,
+        uploaded_at: iso(this.now()),
+      },
     };
+    workflow.files.push(file);
+    return json(201, this.filesOf(workflow).find((each) => each.id === file.body.id));
+  }
+
+  private deleteFile(workflow: StoredWorkflow, fileId: string): RouteResponse {
+    const file = workflow.files.find((each) => each.body.id === fileId);
+    if (!file) return problem(EXAMPLES.NotFound);
+    workflow.files.splice(workflow.files.indexOf(file), 1);
+    return { status: 204, contentType: 'application/json', body: undefined };
+  }
+
+  /** "Simular" with a reference file (E7-11), on the saved draft (`revision`) or on a version (`version`, E10-30). */
+  private simulate(workflow: StoredWorkflow, fileId: string, request: Request, caller: Caller): RouteResponse {
+    const file = workflow.files.find((each) => each.body.id === fileId);
+    if (!file) return problem(EXAMPLES.NotFound);
+    const body = readJson(request);
+    let definition: Definition;
+    let revision: number;
+    let versionNumber: number | null = null;
+    if (typeof body?.version === 'number') {
+      const stored = workflow.versions.find((each) => each.body.number === body.version);
+      if (!stored) return problem(EXAMPLES.VersionNotFound);
+      definition = stored.definition;
+      revision = stored.body.draft_revision;
+      versionNumber = stored.body.number;
+    } else {
+      if (typeof body?.revision !== 'number') return problem(EXAMPLES.InvalidData);
+      if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+      if (workflow.draft.analysis.problems.length > 0) return problem({ ...EXAMPLES.ExecutionDraftHasProblems, problems: workflow.draft.analysis.problems });
+      definition = workflow.draft.definition;
+      revision = workflow.draft.revision;
+    }
+    if (!definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
+    const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
+    if (!resolved.ok) return problem(resolved.problem);
+    const execution = this.run(workflow, definition, resolved.values, caller, { mode: 'simulation', revision, version: versionNumber, file });
+    return json(202, execution.body);
+  }
+
+  /** "Executar lote" (E10-16): the published version, by its number; the body carries no `revision`. */
+  private trigger(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
+    const body = readJson(request);
+    if (body && 'revision' in body) return problem({ ...EXAMPLES.InvalidData, fields: { revision: 'Este campo não é aceito.' } });
+    const published = this.published(workflow);
+    if (!published) return problem(EXAMPLES.NoPublishedVersion);
+    if (typeof body?.version !== 'number') return problem({ ...EXAMPLES.InvalidData, fields: { version: 'Informe o número da versão publicada.' } });
+    if (body.version !== published.body.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.body.number });
+    if (!published.definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
+    const resolved = resolveRun(published.definition.parameters ?? [], body.parameters, new Date(this.now()));
+    if (!resolved.ok) return problem(resolved.problem);
+    const execution = this.run(workflow, published.definition, resolved.values, caller, {
+      mode: 'batch',
+      revision: published.body.draft_revision,
+      version: published.body.number,
+      file: null,
+    });
+    return json(202, execution.body);
+  }
+
+  /** A batch or a simulation, run to its end at once: the records, the totals and the CSV (a batch) or the comparison (a simulation). */
+  private run(
+    workflow: StoredWorkflow,
+    source: Definition,
+    values: ParameterValues,
+    caller: Caller,
+    origin: { mode: Schemas['ExecutionMode']; revision: number; version: number | null; file: StoredReferenceFile | null },
+  ): StoredExecution {
+    const definition = structuredClone(source);
+    const { records } = runBatch(definition, values, caller.tenantId, workflow.id);
+    const at = iso(this.now());
+    const count = (status: Schemas['UnitRunStatus']) => records.filter((record) => record.status === status).length;
+    const totals = { read: records.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered') };
+    const execution: StoredExecution = {
+      definition,
+      records,
+      comparison: origin.file ? compare(records, origin.file.read, caller.tenantId, workflow.id) : null,
+      csv: null,
+      body: {
+        id: randomUUID(),
+        workflow_id: workflow.id,
+        workflow_name: workflow.name,
+        draft_revision: origin.revision,
+        workflow_version: origin.version,
+        mode: origin.mode,
+        status: totals.error > 0 ? 'completed_with_errors' : 'completed',
+        abort_reason: null,
+        cancel_requested_at: null,
+        parameters: values,
+        now: at,
+        trace_level: definition.settings.trace_level ?? 'standard',
+        error_limit_percent: definition.settings.error_limit_percent ?? '5',
+        triggered_by: caller.user,
+        schedule: null,
+        created_at: at,
+        started_at: at,
+        data_read_at: at,
+        finished_at: at,
+        next_retry_at: null,
+        total_records: records.length,
+        progress: { chunks_done: 1, records_done: records.length },
+        totals,
+        error_groups: errorGroups(records, definition),
+        output: { available: false, expires_at: null, rows: null },
+        pre_validation: null,
+        source_counts: sourceCounts(definition, records),
+        overlap_of: null,
+        reference_file: origin.file ? { id: origin.file.body.id, name: origin.file.body.name } : null,
+        comparison: null,
+        state_application: null,
+      },
+    };
+    if (execution.comparison) execution.body.comparison = execution.comparison.summary;
+    if (origin.mode === 'batch') {
+      const delivered = records.filter((record) => record.status === 'ok' || record.status === 'ok_with_warnings');
+      execution.csv = this.csv(execution, delivered);
+      execution.body.output = { available: true, expires_at: iso(this.now() + OUTPUT_DAYS * 24 * 60 * 60 * 1000), rows: delivered.length };
+    }
     this.executions.push(execution);
-    return json(201, execution);
+    return execution;
+  }
+
+  /** The CSV of the contract (`GET …/output`): RFC 4180, `\r\n`, with the `workflow_version` the batch ran (E10-16). */
+  private csv(execution: StoredExecution, delivered: readonly BatchRecord[]): string {
+    const { body, definition } = execution;
+    const keys = definition.root.batch_source?.key ?? [];
+    const fields = definition.root.output.fields.map((field) => field.name);
+    const lines = [['result_key', 'revision', 'run_id', 'workflow_version', 'status', ...keys, ...fields, '_warnings']];
+    for (const record of delivered) {
+      const id = `${body.workflow_id}:${record.resultKey ?? ''}`;
+      const revision = (this.deliveries.get(id) ?? 0) + 1;
+      this.deliveries.set(id, revision);
+      const warnings = [...new Set(record.trace?.warnings.map((warning) => warning.code) ?? [])].join('|');
+      lines.push([
+        record.resultKey ?? '',
+        String(revision),
+        body.id,
+        String(body.workflow_version ?? ''),
+        record.status,
+        ...keys.map((name) => record.recordKey[name] ?? ''),
+        ...fields.map((name) => csvValue(record.trace?.outputs[name] ?? null)),
+        warnings,
+      ]);
+    }
+    return lines.map((line) => line.map(csvField).join(',')).join('\r\n') + '\r\n';
+  }
+
+  /** The records, the trace and the frozen definition: `traces.view`; in a simulation, also `simulations.run`. */
+  private traceDenied(execution: StoredExecution, can: (...permissions: string[]) => boolean): RouteResponse | null {
+    const allowed = execution.body.mode === 'simulation' ? can('traces.view', 'simulations.run') : can('traces.view');
+    return allowed ? null : problem(EXAMPLES.NoPermission);
+  }
+
+  private executionList(url: URL): RouteResponse {
+    const workflowId = url.searchParams.get('workflow_id');
+    const mode = url.searchParams.get('mode');
+    const statuses = url.searchParams.getAll('status');
+    const items = this.executions
+      .filter((each) => workflowId === null || each.body.workflow_id === workflowId)
+      .filter((each) => mode === null || each.body.mode === mode)
+      .filter((each) => statuses.length === 0 || statuses.includes(each.body.status))
+      .map((each) => each.body)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    return json(200, { items, next_cursor: null } satisfies Schemas['ExecutionList']);
+  }
+
+  private output(execution: StoredExecution): RouteResponse {
+    if (!execution.body.output.available) return problem(EXAMPLES.OutputNotAvailable);
+    return { status: 200, contentType: 'text/csv', body: execution.csv ?? '', headers: { 'content-disposition': `attachment; filename="execution-${execution.body.id}.csv"` } };
+  }
+
+  private records(execution: StoredExecution, url: URL): RouteResponse {
+    const statuses = url.searchParams.getAll('status');
+    const nodeId = url.searchParams.get('node_id');
+    const withoutNode = url.searchParams.get('without_node') === 'true';
+    const code = url.searchParams.get('code');
+    const offset = readCursor(url.searchParams.get('cursor'));
+    if (offset === null) return problem(EXAMPLES.InvalidCursor);
+    const matching = execution.records
+      .filter((record) => statuses.length === 0 || statuses.includes(record.status))
+      .filter((record) => nodeId === null || record.errorNodeId === nodeId)
+      .filter((record) => !withoutNode || (record.errorCode !== null && record.errorNodeId === null))
+      .filter((record) => code === null || record.errorCode === code);
+    const items = matching.slice(offset, offset + RECORDS_PAGE).map((record) => ({
+      result_key: record.resultKey,
+      record_key: record.recordKey,
+      status: record.status,
+      error_node_id: record.errorNodeId,
+      error_code: record.errorCode,
+    }));
+    const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
+    return json(200, { items, next_cursor: next } satisfies Schemas['ExecutionRecordList']);
+  }
+
+  private record(execution: StoredExecution, resultKey: string): RouteResponse {
+    const record = execution.records.find((each) => each.resultKey === resultKey);
+    if (!record?.trace) return problem(EXAMPLES.ExecutionRecordNotFound);
+    const { trace } = record;
+    const minimal = execution.body.trace_level === 'minimal';
+    return json(200, {
+      execution_id: execution.body.id,
+      trace_level: execution.body.trace_level,
+      record_key: trace.record_key ?? {},
+      status: trace.status,
+      input_hash: trace.input_hash,
+      output_hash: trace.output_hash,
+      outputs: minimal ? null : trace.outputs,
+      trace: minimal ? null : trace,
+    } satisfies Schemas['ExecutionRecord']);
+  }
+
+  private comparisonRecords(execution: StoredExecution, url: URL): RouteResponse {
+    if (!execution.comparison || execution.body.comparison === null) return problem(EXAMPLES.ComparisonNotAvailable);
+    const outcomes = url.searchParams.getAll('outcome');
+    const offset = readCursor(url.searchParams.get('cursor'));
+    if (offset === null) return problem(EXAMPLES.InvalidCursor);
+    const matching = execution.comparison.records.filter((record) => outcomes.length === 0 || outcomes.includes(record.outcome));
+    const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
+    return json(200, { items: matching.slice(offset, offset + RECORDS_PAGE), next_cursor: next } satisfies Schemas['ComparisonRecordList']);
   }
 }
 
 function versionTarget(version: Version): Schemas['DefinitionTarget'] {
   return { kind: 'version', revision: version.draft_revision, version: version.number };
+}
+
+function draftTarget(workflow: StoredWorkflow): Schemas['DefinitionTarget'] {
+  return { kind: 'draft', revision: workflow.draft.revision, version: null };
 }
 
 /** Whether two lines expect the same: the outputs after the `=>`, in any order. */
@@ -745,9 +1309,84 @@ function sameOutputs(before: string, after: string): boolean {
   return a.size === b.size && [...a].every(([name, value]) => b.get(name) === value);
 }
 
+/** The problems of the inputs of a line of the import file: a value of the wrong type for an input of the campaign. */
+function lineProblems(line: string): Schemas['TestLineProblem'][] {
+  const inputs = line.split('=>')[0] ?? '';
+  const problems: Schemas['TestLineProblem'][] = [];
+  let offset = 0;
+  for (const part of inputs.split(';')) {
+    const [rawName = '', ...rest] = part.split('=');
+    const name = rawName.trim();
+    const value = rest.join('=').trim();
+    const start = offset + part.indexOf(value);
+    offset += part.length + 1;
+    const type = INPUT_TYPES[name];
+    if (!type || value === '' || value === 'nulo') continue;
+    const isText = value.startsWith('"');
+    if (type === 'text' && !isText) {
+      problems.push({ code: 'test_value_type_mismatch', message: `${name} é texto; o valor é um número.`, start, end: start + value.length, suggestion: null });
+    } else if (type === 'number' && isText) {
+      problems.push({ code: 'test_value_type_mismatch', message: `${name} é decimal; o valor é um texto.`, start, end: start + value.length, suggestion: null });
+    }
+  }
+  return problems;
+}
+
+/** The line of a test from the trace of a record (E10-11): the inputs it read, then every output, as the language writes them. */
+function proposalOf(trace: Schemas['UnitRunTrace']): Schemas['TestCaseProposal'] {
+  const literal = (value: Schemas['Value']): string => {
+    if (value === null) return 'nulo';
+    if (typeof value === 'boolean') return value ? 'verdadeiro' : 'falso';
+    if (typeof value === 'string') return /^-?\d+(\.\d+)?$/.test(value) ? value : `"${value}"`;
+    return JSON.stringify(value);
+  };
+  const key = trace.record_key ?? {};
+  const inputs = trace.inputs.map((input) => `${input.variable} = ${literal(input.value as Schemas['Value'])}`);
+  const outputs = Object.entries(trace.outputs).map(([name, value]) => `${name} = ${literal(value)}`);
+  const name = `Registro ${Object.entries(key).map(([part, value]) => `${part} ${String(value)}`).join(', ')}`;
+  return { name, line: `${inputs.join('; ')} => ${outputs.join('; ')}`, warnings: [] };
+}
+
+/** The errors summed by node and code, from the largest; the node name from the frozen definition. */
+function errorGroups(records: readonly BatchRecord[], definition: Definition): Schemas['ErrorGroup'][] {
+  const groups = new Map<string, Schemas['ErrorGroup']>();
+  const names = new Map<string, string>();
+  const walk = (nodes: Definition['root']['nodes']) => {
+    for (const node of nodes) {
+      names.set(node.id, node.name);
+      if (node.type === 'group') walk(node.nodes);
+    }
+  };
+  walk(definition.root.nodes);
+  for (const record of records) {
+    if (record.status !== 'error' || record.errorCode === null) continue;
+    const key = `${record.errorNodeId ?? ''}:${record.errorCode}`;
+    const group = groups.get(key) ?? { node_id: record.errorNodeId, node_name: record.errorNodeId ? (names.get(record.errorNodeId) ?? null) : null, code: record.errorCode, count: 0 };
+    group.count += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+function datasetBody(dataset: CatalogDataset): Schemas['Dataset'] {
+  return {
+    id: dataset.id,
+    name: dataset.name,
+    type: dataset.type,
+    connection_id: dataset.connection ? '7c5c0000-0000-4000-8000-00000000c0' + (dataset.connection.startsWith('SQL') ? '02' : '01') : null,
+    schema_name: dataset.schema,
+    object_name: dataset.object,
+    sql: null,
+    excel_file_id: dataset.type === 'excel' ? '7c5e0000-0000-4000-8000-0000000000e1' : null,
+    sheet: dataset.sheet,
+    columns: dataset.columns.map((column) => ({ name: column.name, source_type: column.sourceType, type: column.type, scale: column.scale, nullable: false })),
+    columns_refreshed_at: '2026-11-20T12:00:00Z',
+  };
+}
+
 /** The shape the simulation needs (the backend checks the whole schema). */
 function isDefinition(value: unknown): value is Definition {
-  if (value === null || typeof value !== 'object') return false;
+  if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
     definition.schema_version === 6 &&
@@ -756,6 +1395,28 @@ function isDefinition(value: unknown): value is Definition {
     Array.isArray(definition.root?.nodes) &&
     Array.isArray(definition.root?.output?.fields)
   );
+}
+
+function csvValue(value: Schemas['Value']): string {
+  if (value === null) return '';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function csvField(text: string): string {
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** The cursor of a page: the position of its first item, as an opaque text. */
+function writeCursor(offset: number): string {
+  return Buffer.from(`p:${offset}`, 'utf8').toString('base64url');
+}
+
+/** The position of a cursor (0 without one); `null` for a cursor this simulation did not make. */
+function readCursor(cursor: string | null): number | null {
+  if (cursor === null) return 0;
+  const match = /^p:(\d+)$/.exec(Buffer.from(cursor, 'base64url').toString('utf8'));
+  return match ? Number(match[1]) : null;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -777,11 +1438,35 @@ function problem(example: ProblemExample): RouteResponse {
   return { status: example.status, contentType: 'application/problem+json', body: example };
 }
 
+function isMultipart(request: Request): boolean {
+  return (request.headers()['content-type'] ?? '').startsWith('multipart/form-data');
+}
+
 function readJson(request: Request): Record<string, unknown> | undefined {
+  if (isMultipart(request)) return undefined;
   try {
     const body: unknown = request.postDataJSON();
     return isObject(body) ? body : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** The `file` part of a `multipart/form-data` body: its file name and its bytes. */
+function readMultipartFile(request: Request): { name: string; content: Buffer } | null {
+  const boundary = /boundary=(?:"([^"]+)"|([^;\s]+))/.exec(request.headers()['content-type'] ?? '');
+  const body = request.postDataBuffer();
+  const mark = boundary?.[1] ?? boundary?.[2];
+  if (!mark || !body) return null;
+  const text = body.toString('latin1');
+  for (const part of text.split(`--${mark}`)) {
+    const split = part.indexOf('\r\n\r\n');
+    if (split < 0) continue;
+    const headers = part.slice(0, split);
+    if (!/name="file"/.test(headers)) continue;
+    const name = /filename="([^"]*)"/.exec(headers)?.[1] ?? '';
+    const content = part.slice(split + 4).replace(/\r\n$/, '');
+    return { name: Buffer.from(name, 'latin1').toString('utf8'), content: Buffer.from(content, 'latin1') };
+  }
+  return null;
 }

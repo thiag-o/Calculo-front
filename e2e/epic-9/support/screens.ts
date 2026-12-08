@@ -10,6 +10,7 @@ import { escape } from '../../epic-5/support/screens';
 import { csvRows, downloadCsv, workflowId } from '../../epic-6/support/screens';
 import { executionPanel, openTriggerFor, openWorkflow, REAL_RUN_TIMEOUT, triggerConfirmingOverlap } from '../../epic-7/support/screens';
 import type { Schemas } from '../../support/contract';
+import { publishFirstVersion } from '../../support/published-version';
 import { pointingTo } from './campaign';
 import { expect, type Epic9 } from './fixtures';
 
@@ -69,6 +70,8 @@ export async function copyWithNewState(page: Page, epic9: Epic9, from: string, n
   const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflow.id}/draft`, { revision: workflow.draft.revision, definition } satisfies Schemas['DraftUpdate']);
   expect(saved.status, `gravar o rascunho pela API (${String(saved.code)})`).toBe(200);
   expect((saved.body as Schemas['Draft']).problems, 'a cópia não tem problemas').toEqual([]);
+  // Epic 10: the batch runs only the published version, so the copy has its v1 before any batch.
+  await publishFirstVersion(page, apiOrigin, workflow.id);
   return { apiOrigin, workflowId: workflow.id, state: newState };
 }
 

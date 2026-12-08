@@ -8,6 +8,7 @@ import { mainNavigation } from '../../epic-2/support/screens';
 import { trackCreatedWorkflow } from '../../epic-5/support/created-workflows';
 import { escape } from '../../epic-5/support/screens';
 import type { Schemas } from '../../support/contract';
+import { publishFirstVersion } from '../../support/published-version';
 import { type Epic6, expect } from './fixtures';
 import { DATA_MONTH, type Period } from './campaign';
 
@@ -193,9 +194,10 @@ export async function workflowId(page: Page, apiOrigin: string, name: string): P
 
 /**
  * A copy of a workflow of `prepare-local` (its saved draft, read through the API) in a new workflow `name`, changed by
- * `change`: the flows that edit work on it, so the shared workflow stays as it is. In real mode the fixture deletes the
- * copy when the test ends; a copy that was executed cannot be deleted (`409 workflow_has_executions`) and stays, so its
- * `name` must carry " e2e " to be recognized.
+ * `change`: the flows that edit work on it, so the shared workflow stays as it is. The copy gets its v1 published (epic 10:
+ * the batch runs only the published version). A published copy cannot be deleted (`409 workflow_has_versions`) and stays
+ * in real mode, so its `name` must carry " e2e " to be recognized; only a copy that failed before the publication is
+ * deleted by the fixture when the test ends.
  */
 export async function copyWorkflow(
   page: Page,
@@ -211,11 +213,18 @@ export async function copyWorkflow(
   const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
   const workflow = created.body as Schemas['Workflow'];
-  trackCreatedWorkflow(page, apiOrigin, workflow.id);
-  const body: Schemas['DraftUpdate'] = { revision: workflow.draft.revision, definition: change((draft.body as Schemas['Draft']).definition) };
-  const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflow.id}/draft`, body);
-  expect(saved.status, `gravar o rascunho pela API (${String(saved.code)})`).toBe(200);
-  expect((saved.body as Schemas['Draft']).problems, 'a cópia não tem problemas').toEqual([]);
+  try {
+    const body: Schemas['DraftUpdate'] = { revision: workflow.draft.revision, definition: change((draft.body as Schemas['Draft']).definition) };
+    const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflow.id}/draft`, body);
+    expect(saved.status, `gravar o rascunho pela API (${String(saved.code)})`).toBe(200);
+    expect((saved.body as Schemas['Draft']).problems, 'a cópia não tem problemas').toEqual([]);
+    // Epic 10: the batch runs only the published version, so the copy has its v1 before any batch. A published copy is
+    // never deleted (`409 workflow_has_versions`), so it is not tracked for the cleanup: it stays, with " e2e " in its name.
+    await publishFirstVersion(page, apiOrigin, workflow.id);
+  } catch (error) {
+    trackCreatedWorkflow(page, apiOrigin, workflow.id);
+    throw error;
+  }
   return workflow.id;
 }
 

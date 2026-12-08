@@ -254,7 +254,8 @@ test('o Admin monta a campanha de referência com fonte do lote, fontes lineares
     const form = unitRunForm(page);
     await sampleRecord(form, FIRST_RECORD.key).click();
     expect((await calculate(page, form)).status(), 'calcular').toBe(200);
-    await expect(form.getByRole('status')).toHaveText('Resultado do cálculo: ok');
+    // The status of the result, not the "Calculando" one of the run that may still be on screen (two `status` in the form).
+    await expect(form.getByRole('status').filter({ hasText: 'Resultado do cálculo' })).toHaveText('Resultado do cálculo: ok');
     await expect(shownValue(form.getByRole('region', { name: 'Saídas', exact: true }), 'pontos')).toHaveText(FIRST_RECORD.outputs!.pontos);
   });
 });
