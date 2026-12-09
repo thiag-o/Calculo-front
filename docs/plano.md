@@ -2681,6 +2681,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts` e o spec dele; e, pela D47, só para o ajuste mínimo de tipo do contrato novo, os componentes e testes que o `pnpm typecheck` apontar (os mapas exaustivos de `mode`, de status, de status de registro e de `notifications/` com rótulo provisório)
 - Fazer: gerar os tipos do contrato da B265 (`pnpm generate:api`); acrescentar os exemplos do épico 11 ao contrato simulado do e2e. Nada de mascarar no componente com `?? []`.
   - (D47) o ajuste fora das pastas de tipos é só de tipo: nenhum comportamento novo.
+  - (B260 do back, decidido pela global em 2026-12-09) o contrato ganha o código de falha `unexpected_failure` ("Falha inesperada ao rodar esta linha. O detalhe está no log."): os mapas de rótulo dos códigos de falha (`executions/records/labels.ts`, `editor/preview/messages.ts`) recebem esse rótulo, não um provisório.
 - Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 10 verde no simulado.
 
 **F189 · Execuções: o diff contra as entregas e a confirmação**
