@@ -2786,12 +2786,13 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F200 · Manutenção: acabamentos agrupados do épico 11 (achados médios e baixos)**
 - dep: F198
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), (itens da revisão da F183) `packages/react/src/workflows/versions/queries.ts` (só o `useDefinitionSymbols`), `packages/react/src/module/events.ts`, `packages/react/src/editor/unit-run/VersionUnitRun.tsx`, `packages/react/src/module/TestTraceView.tsx`, `packages/react/src/editor/canvas/run-values/RunValues.tsx`, `packages/react/src/executions/detail/ExecutionPanel.tsx` (só o tooltip da versão) e os testes deles
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando), (itens da revisão da F183) `packages/react/src/workflows/versions/queries.ts` (só o `useDefinitionSymbols`), `packages/react/src/module/events.ts`, `packages/react/src/editor/unit-run/VersionUnitRun.tsx`, `packages/react/src/module/TestTraceView.tsx`, `packages/react/src/editor/canvas/run-values/RunValues.tsx`, `packages/react/src/executions/detail/ExecutionPanel.tsx` (só o tooltip da versão), (achado da B260) `packages/react/src/workflows/versions/messages.ts` e os testes deles
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F188 a F199, um item por achado, com a tarefa de origem entre parênteses.
   - (revisão React da F183, épico 10) `workflows/versions/queries.ts`: o `useDefinitionSymbols` passa a ter a definição (ou a revisão) na chave e deixa o `staleTime: Infinity`, para o trace do rascunho não ser formatado com tipos velhos.
   - (revisão React da F183) `module/events.ts`: o `reportError` só é chamado se existir (com recurso a `console.error`), para o tratador de erro não lançar dentro do listener do cache.
   - (revisão React da F183) `editor/unit-run/VersionUnitRun.tsx`: o "Recarregar" mostra o erro quando a recarga falha (o `reloadError` deixa de ser `false` fixo).
   - (revisão React da F183, baixos) `module/TestTraceView.tsx`: a query do rascunho não fica `pending` sem uso; `editor/canvas/run-values/RunValues.tsx`: o texto oculto ganha separador entre as partes; `executions/detail/ExecutionPanel.tsx`: volta o tooltip "Versão N".
+  - (achado da B260 do back, contrato na B265) `workflows/versions/messages.ts`: o `409 workflow_busy` na publicação e no envio para revisão mostra a mensagem de workflow ocupado (no mesmo tom da do agendamento), e não a genérica.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F201 · Portão do épico 11**
