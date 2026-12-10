@@ -2843,3 +2843,335 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208
 - modelo: sonnet
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
+
+### Épico 12 — Componentes (workflow função)
+
+As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`, épico 12, e Contratos, "Componentes: workflow função (épico 12)"). Elas cobrem o workflow função, o esquema 7, a instância com versão fixada, a interface tipada, a execução por expansão, o trace aninhado, a componentização, o aviso de versão nova, os nomes qualificados nos testes e as referências entre workflows. O contrato é o da B292. As decisões do front foram propostas pela sessão global em 2026-12-10. As marcadas "Qn" seguem as decisões Q1 a Q4 do épico 12, tomadas pela global (D127-global no plano global).
+
+- **E12-22, onde fica cada coisa:**
+  - `editor/components/` (novo), com cinco subpastas:
+    - `node/`: o nó do componente no canvas, recolhido e expandido;
+    - `properties/`: as propriedades da instância;
+    - `insert/`: o diálogo **Inserir componente**;
+    - `componentize/`: o diálogo **Componentizar**;
+    - `version-notice/`: o aviso de versão nova, com **Simular com a v2** e **Atualizar para a v2**.
+  - `editor/canvas/`: o nó novo no grafo e na ordem (`graph.ts`, `nodes.tsx`, `WorkflowCanvas.tsx`), **Abrir componente** no `NodeMenu.tsx` e **Inserir componente** no `CanvasToolbar.tsx`.
+  - `editor/canvas/run-values/`: os valores dentro do componente expandido.
+  - `editor/groups/`: **Componentizar** no `GroupProperties.tsx` e no `actions.ts`.
+  - `editor/layers/`: o item do componente.
+  - `editor/properties/PropertiesPanel.tsx`: o roteamento para as propriedades da instância.
+  - `editor/layout/`, `editor/preview/` e `editor/parameters/`: o editor da função.
+  - `editor/unit-run/`: o trace aninhado do Calcular.
+  - `workflows/list/`: o tipo no **Novo workflow**, o badge "Função" e o filtro.
+  - `workflows/overview/`: a interface e o "Usado em" da função, e as ações de lote escondidas.
+  - `workflows/components/` (novo): a lista de componentes e a interface de uma versão. É usado pelo `editor` pelo `module/` (render prop, como a ADR 0062), ou pela API direto (`api/`), sem o `editor` importar `workflows`.
+  - `workflows/versions/`: as ações de lote escondidas na tela da versão de uma função.
+  - `executions/simulation/`: o `component_versions` do diálogo **Simular** do rascunho.
+  - `executions/records/` e `executions/detail/`: o nó do componente e o `path` na gaveta e nos grupos de erro.
+  - `executions/debug/`: o componente expansível na depuração.
+  - `test-cases/cases/`: os nomes qualificados na linha e a contagem dos testes ajustados.
+  - `workflows/description/`: o passo do componente e a seção das entradas.
+  - Dependências entre verticais sem ciclo: `executions` não importa `editor` nem `workflows`; o `editor` não importa `workflows` (a lista de componentes e a interface vêm de consultas na `api/` ou por render prop do `module/`).
+  - Motivo: ADR 0003 (a vertical nasce da tela) e a divisão da E11-15.
+- **E12-23, o tipo do workflow** (design §9, "Dois tipos de workflow"; estilos §7):
+  - o diálogo **Novo workflow** ganha o campo "Tipo", um controle segmentado com duas opções:
+    - "Lote", o padrão: "Roda sozinho sobre uma fonte de registros.";
+    - "Função": "Recebe entradas e devolve saídas. É usado como componente dentro de outros workflows.";
+  - o tipo não muda depois de criado. A Visão geral mostra o tipo como texto, sem ação;
+  - na lista e no card, o badge "Função" (neutro, com o ícone do componente) e, ao lado do filtro de busca, o filtro "Todos · Lote · Função" (o `?kind`).
+- **E12-24, o editor da função** (design §9; §10, "Workflows função não têm parâmetros próprios"; E12-1, E12-12):
+  - a barra do editor:
+    - sem **Executar lote** e sem **Simular**;
+    - **Calcular** e **Rodar testes** continuam;
+    - no lugar do **Executar lote**, o texto secundário "Função · roda como componente";
+  - o painel de parâmetros some;
+  - a Prévia fica desabilitada com o motivo "Um workflow função não tem fonte de registros. Use Calcular com as entradas.";
+  - o modo Filtro e o bloco de Estado não aparecem na criação de bloco;
+  - o Input do grupo raiz vira "Entradas do componente", com o mesmo editor de entradas tipadas de hoje (`InputsProperties`, E4-12);
+  - o Output vira "Saídas do componente", com a nota "Só saída linear.";
+  - os problemas novos do back (`function_without_output` etc.) aparecem no painel de problemas com o texto da API.
+  - Na Visão geral e na tela da versão de uma função: sem **Executar lote**, **Simular** nem **Agendamentos**. Um `409 function_not_runnable` que chegar mostra o texto da API.
+- **E12-25, o nó do componente no canvas** (design §6 "Componentizar um grupo"; §9; estilos §8, `--fc-cat-group`):
+  - **recolhido**:
+    - um bloco com a cor `--fc-cat-group` e borda contínua, que o separa do grupo, cuja borda é tracejada;
+    - o ícone do componente, o nome e, em mono, a referência `pontuacao@v1`, ou "sem versão" em âmbar;
+    - as portas da interface, à esquerda as entradas e à direita as saídas, uma por ligação, com os nomes;
+  - **Expandir** mostra dentro da caixa os nós da versão fixada (`GET …/versions/{n}/definition`) **só para leitura**, com o cadeado e a nota "Para mudar, abra o componente.". Com vários níveis, cada componente se expande à parte. Sem versão, não expande;
+  - **Abrir componente** fica no menu do nó e na barra das propriedades. Ele leva à tela da versão fixada da função; sem versão, leva ao editor da função;
+  - o problema de uma instância (`component_input_type_mismatch` etc.) marca o nó como os outros problemas (E4).
+- **E12-26, as propriedades da instância e Inserir componente** (design §9, "o editor valida tipos e cardinalidade de entradas e saídas"):
+  - **Inserir componente** fica na barra do canvas e no menu "Adicionar" das Camadas. Ele abre o diálogo com a lista `GET /v1/components`: busca por nome, e em cada item o objetivo, a versão publicada e "5 entradas · 2 saídas". Escolher cria a instância na última versão publicada, com as entradas ligadas pelo mesmo nome quando existe uma variável visível de tipo compatível, e todas as saídas com o mesmo nome;
+  - o painel da instância tem três seções:
+    - **Componente**: o workflow, um link que abre o componente; a versão, num seletor com as versões `published` e `superseded` (`?status`), mais a "v2 · publicada em 09/12"; o nome e a descrição do bloco;
+    - **Entradas**: uma linha por entrada da interface, com o nome, o tipo ("decimal(2)", "lista") e a variável do workflow, num combobox com as variáveis visíveis e os `@parametros` escalares. Quando a variável é calculada e a entrada tem `feeds_source`, aparece a nota "Esta entrada busca dados numa fonte: use uma variável lida.". O erro de tipo aparece na linha com o texto da API;
+    - **Saídas**: uma caixa de seleção por saída, com o tipo e o nome no workflow (editável, com o padrão igual). Pelo menos uma fica marcada; a última vem desabilitada com o motivo "O componente precisa entregar ao menos uma saída.".
+- **E12-27, Componentizar** (design §6, "Componentizar um grupo"; Q1, Q2, Q3):
+  - **Componentizar** (secundário) fica nas propriedades do grupo e no menu do nó do grupo, com `workflows.edit`. Ele vem desabilitado com o motivo:
+    - "Salve o rascunho para componentizar." durante o salvamento;
+    - "Resolva 1 problema para componentizar." com problema no rascunho;
+  - o diálogo traz:
+    - o título "Componentizar o grupo Pontuação";
+    - o nome do workflow função, com o padrão igual ao nome do grupo, e o objetivo;
+    - a prévia da interface, tirada do Input derivado que a análise já devolve: "Entradas: categoria (texto), quantidade (inteiro)…" e "Saídas: elegivel, pontos";
+    - a nota "O grupo vira um workflow função novo. No lugar dele fica o componente, sem versão até você publicar a função.";
+    - **Componentizar** (principal);
+  - depois:
+    - o grupo vira o nó do componente "sem versão", e o aviso no painel diz "Publique Pontuação da campanha e escolha a versão aqui.", com **Abrir componente**;
+    - com `test_cases_renamed > 0`, aparece o toast "2 testes passaram a usar nomes como grp_pontuacao.fator.";
+    - os `409` (`draft_conflict`, `draft_has_problems`, `group_uses_parameters`) mostram o texto da API. No `group_uses_parameters` aparecem os nomes dos parâmetros.
+- **E12-28, o aviso de versão nova** (design §9, "Aviso de versão nova… com o impacto (simulação)"; E12-11):
+  - quando `newer_available` é verdadeiro, o nó mostra o badge "v2 disponível" em azul (ícone + texto). As propriedades mostram a faixa "Há uma versão nova de Pontuação da campanha: v2, publicada em 09/12 por Ana. Mensagem: …", com dois botões:
+    - **Simular com a v2** (secundário, com `simulations.run`): abre o diálogo **Simular** do rascunho (E11-16) com a troca já preenchida e a linha "Pontuação: v1 → v2 só nesta simulação". O painel da simulação mostra o diff contra as entregas (E11-17). O botão vem desabilitado com o motivo quando o rascunho tem problema;
+    - **Atualizar para a v2** (principal): troca o `ref.version` no rascunho e salva como qualquer edição (o desfazer do editor volta a troca);
+  - o aviso não bloqueia nada e não entra no painel de problemas. Ele aparece também na lista de Camadas, num ponto azul no item.
+- **E12-29, a Visão geral da função** (design §9; E12-16):
+  - a seção **Interface**, com a tabela das entradas (nome, tipo, lista, "busca em fonte") e das saídas, tirada da versão publicada. Sem versão publicada, a seção diz "Publique a primeira versão para usar este componente.";
+  - a seção **Usado em** (`GET …/usages`): cada workflow que usa a função, com um link, o nome do bloco e a versão fixada no rascunho e na versão publicada. A versão abaixo da última ganha o badge "v1 · há uma mais nova" (âmbar). Quando a lista está vazia: "Nenhum workflow usa este componente ainda.".
+- **E12-30, o trace aninhado** (design §12, "trace do grupo/componente, aninhado"; "grupos e componentes expansíveis"):
+  - no resultado do **Calcular**, na gaveta do trace guardado e no **Salvar como teste**, o nó `component` aparece como o grupo de hoje: uma seção recolhível com o nome, "Pontuação da campanha · v1", as entradas, as saídas e os nós de dentro. As leituras de dentro aparecem nas entradas do registro com o nome qualificado (`grp_pontuacao.fator`) em mono;
+  - um erro com `path` mostra o caminho ("Pontuação › calc_pontos"), e o grupo de erro do painel usa esse rótulo;
+  - na **Depurar** (E11-22) e nos valores do canvas, o componente que falhou abre expandido com o nó que falhou selecionado. Os outros ficam recolhidos com o status (✓, contorno vermelho, 45% de opacidade).
+- **E12-31, testes, descrição e diff** (E12-14, E12-15):
+  - o autocomplete da linha do teste usa os `names.inputs` da análise da linha, com os nomes qualificados, e mostra o caminho do componente como detalhe. A sugestão do `test_unknown_input` vem como ação ("Usar grp_pontuacao.fator");
+  - na descrição, o passo do componente e a seção "Entradas do componente" vêm da API, com o nome do componente como link (como os outros nomes da descrição). O diff só mostra as frases da API.
+- **E12-32, módulo e interface pública:**
+  - a render prop da lista de componentes e da interface, do `workflows` para o `editor`;
+  - **Abrir componente** usa a navegação do `module/`, como as outras rotas, sem rota nova;
+  - o evento `onEvent` `group_componentized` (`{workflow_id, function_workflow_id}`, design §3, "eventos").
+- **E12-33, rótulos novos** (estilos §13; a global acrescenta ao `docs/estilos.md`): **Componentizar**, **Inserir componente**, **Abrir componente**, **Simular com a v2** e **Atualizar para a v2** (com o número da versão no rótulo), **Expandir** e **Recolher** (do componente; se o grupo já usa, reaproveitar). Os que já existem: **Simular**, **Calcular**, **Rodar testes**, **Novo workflow**.
+
+**F210 · Tipos da API do épico 12**
+- tipo: contrato
+- dep: B292, F201
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts` e o spec dele. Pela D47, só para o ajuste mínimo de tipo do contrato novo, também os componentes e testes que o `pnpm typecheck` apontar: os mapas exaustivos dos tipos de nó do editor e do trace, dos códigos de problema e de `kind`, com rótulo provisório.
+- Fazer:
+  - gerar os tipos do contrato da B292 (`pnpm generate:api`);
+  - acrescentar os exemplos do épico 12 ao contrato simulado do e2e;
+  - não mascarar nada no componente com `?? []`.
+  - (D47) Fora das pastas de tipos, o ajuste é só de tipo, sem comportamento novo. O nó `component` e o `TraceComponentNode` caem no ramo "desconhecido" de hoje até as tarefas deles.
+- Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 11 verde no simulado.
+
+**F211 · Workflows: o tipo na criação, o badge "Função" e as ações de lote escondidas**
+- dep: F210
+- modelo: sonnet
+- arquivos: `packages/react/src/workflows/list/`, `packages/react/src/workflows/overview/` (só o tipo e as ações de lote escondidas na função), `packages/react/src/workflows/versions/` (só as ações de lote escondidas na tela da versão de uma função), `packages/react/src/workflows/queries.ts` (só o `kind` na criação e o `?kind` da lista)
+- Fazer (E12-23 e a parte da E12-24 que fica fora do editor):
+  - o campo "Tipo" no **Novo workflow**;
+  - o badge e o filtro na lista;
+  - o tipo na Visão geral;
+  - na função, nem a Visão geral nem a tela da versão mostram **Executar lote**, **Simular** e **Agendamentos**;
+  - o `function_not_runnable` mostra o texto da API.
+- Aceite: testes:
+  - da criação de função (o envio com `kind: "function"` e a navegação ao editor) e de lote (o padrão);
+  - do badge no card e na linha;
+  - do filtro (o `?kind`, e a volta a "Todos");
+  - da Visão geral e da tela da versão de uma função sem as ações de lote;
+  - do `409 function_not_runnable`;
+  - da navegação por teclado no controle segmentado;
+  - e os testes da lista, da Visão geral e da versão (épicos 2, 7 e 10) seguem verdes.
+
+**F212 · Editor da função: entradas, saídas, Prévia e barra**
+- dep: F210
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/layout/` (só a barra da função), `packages/react/src/editor/preview/` (só o desabilitado com o motivo), `packages/react/src/editor/parameters/` (só esconder na função), `packages/react/src/editor/sources/` (só sem o modo Filtro na função), `packages/react/src/editor/states/` (só sem o bloco de Estado na função), `packages/react/src/editor/properties/InputsProperties.tsx` e `OutputProperties.tsx` (só os títulos e as notas da função), `packages/react/src/editor/problems/` (só os rótulos dos códigos novos do workflow função e da instância)
+- Fazer (E12-24): o editor lê o `kind` do rascunho e, na função:
+  - a barra sem as ações de lote e com o texto "Função · roda como componente";
+  - sem o painel de parâmetros;
+  - a Prévia desabilitada com o motivo;
+  - a criação de bloco sem o modo Filtro e sem o Estado;
+  - "Entradas do componente" e "Saídas do componente";
+  - os rótulos dos códigos novos.
+- Aceite:
+  - testes do editor de uma função: a barra, o painel de parâmetros ausente, a Prévia com o motivo, a criação de bloco sem Filtro e sem Estado, os títulos;
+  - do **Calcular** com as entradas digitadas: o envio `{revision, inputs}` e o trace;
+  - de cada código novo no painel de problemas;
+  - do editor de um lote, que fica igual ao de hoje;
+  - e os testes do editor dos épicos 4 a 11 seguem verdes.
+
+**F213 · O nó do componente no canvas: recolhido, expandido e Abrir componente**
+- dep: F210
+- modelo: opus
+- arquivos: `packages/react/src/editor/components/node/` (novo), `packages/react/src/editor/components/index.ts` (novo), `packages/react/src/editor/canvas/` (menos `run-values/` e `CanvasToolbar.tsx`; em `NodeMenu.tsx` só o **Abrir componente**), `packages/react/src/editor/definition/` (só ler e gravar o nó `component` e a ordem dele no grafo), `packages/react/src/editor/index.ts` (só exportar o que o `module/` precisa)
+- Fazer (E12-25):
+  - o nó no grafo e no layout, como um nó do tamanho de um bloco quando recolhido;
+  - as portas da interface e as arestas para as variáveis ligadas e para quem usa as saídas;
+  - a referência `nome@vN` e o "sem versão";
+  - **Expandir**, com a consulta `['workflows', id, 'versions', n, 'definition']` e os nós só para leitura, sem seleção para editar nem arrastar para dentro;
+  - **Abrir componente** no menu do nó, pela navegação do `module/`;
+  - o nó marcado com problema.
+- Aceite: testes:
+  - do nó recolhido com o exemplo do contrato (o nome, `pontuacao@v1`, as 5 portas de entrada e as 2 de saída, a cor da categoria e a borda contínua);
+  - do "sem versão";
+  - de **Expandir** e **Recolher** (os 4 nós de dentro, o cadeado e a nota; nenhum deles editável; o arrastar para dentro recusado);
+  - de dois níveis;
+  - do **Abrir componente** (com versão, a tela da versão; sem versão, o editor da função);
+  - do nó com problema;
+  - dos quatro estados da expansão;
+  - da navegação por teclado (Tab até o nó, Enter seleciona, a tecla do menu abre o menu);
+  - e os testes do canvas e dos grupos (épicos 4, 5 e 9) seguem verdes.
+
+**F214 · Propriedades da instância e Inserir componente**
+- dep: F213
+- modelo: opus
+- arquivos: `packages/react/src/editor/components/properties/` (novo), `packages/react/src/editor/components/insert/` (novo), `packages/react/src/editor/components/index.ts` (só exportar), `packages/react/src/editor/properties/PropertiesPanel.tsx` (só o roteamento para a instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só o **Inserir componente**), `packages/react/src/editor/layers/` (só o item do componente e o **Inserir componente** do menu "Adicionar")
+- Fazer (E12-26):
+  - o diálogo **Inserir componente**, com a busca, os itens e a criação da instância (a ligação pelo mesmo nome quando o tipo é compatível, por uma função pura testada à parte);
+  - o painel com as três seções;
+  - o seletor de versão com `?status=published&status=superseded`;
+  - o combobox das variáveis visíveis (a partir dos `symbols` da análise) e dos `@parametros` escalares;
+  - a nota do `feeds_source`;
+  - as saídas com o nome editável e a última desabilitada com o motivo;
+  - o item nas Camadas.
+- Aceite: testes:
+  - do diálogo (a busca "pontuacao" com o envio do `?name`, a escolha criando a instância na v1 com as 5 ligações automáticas e as 2 saídas);
+  - da ligação automática que não liga quando o tipo não bate;
+  - da troca de versão;
+  - da ligação de uma entrada a um `@periodo.inicio`;
+  - do erro `component_input_type_mismatch` na linha com o texto da API;
+  - da nota do `feeds_source`;
+  - de renomear uma saída;
+  - da última saída desabilitada com o motivo;
+  - do item nas Camadas;
+  - dos quatro estados da lista de componentes;
+  - da navegação por teclado no diálogo e no combobox;
+  - e os testes do painel de propriedades e das Camadas (épicos 4, 5, 8 e 9) seguem verdes.
+
+**F215 · Componentizar um grupo**
+- dep: F213
+- modelo: opus
+- arquivos: `packages/react/src/editor/components/componentize/` (novo), `packages/react/src/editor/groups/GroupProperties.tsx` e `packages/react/src/editor/groups/actions.ts` (só o **Componentizar**), `packages/react/src/editor/groups/messages.ts` (só os textos novos), `packages/react/src/editor/canvas/NodeMenu.tsx` (só o **Componentizar** no menu do grupo), `packages/react/src/editor/draft/` (só recarregar o rascunho depois da componentização com a revisão nova)
+- Fazer (E12-27):
+  - o botão nas propriedades e no menu, desabilitado com os motivos;
+  - o diálogo, com a prévia da interface tirada do Input derivado que o editor já tem;
+  - o POST com a revisão;
+  - a troca do rascunho pela revisão nova, sem perder a seleção (o nó de mesmo id);
+  - o aviso "sem versão" com **Abrir componente**;
+  - o toast dos testes ajustados;
+  - os `409` com o texto da API.
+- Aceite: testes:
+  - do diálogo com o grupo do exemplo (a prévia com as 5 entradas e as 2 saídas, o envio `{revision, group_id, name, objective}`);
+  - do rascunho depois, com o nó do componente "sem versão" selecionado;
+  - do toast com `test_cases_renamed` 2 e da ausência dele com 0;
+  - do `draft_conflict` (recarregar);
+  - do `group_uses_parameters` (os nomes dos parâmetros);
+  - do botão desabilitado durante o salvamento e com problema;
+  - do botão sem `workflows.edit` (não aparece);
+  - da navegação por teclado;
+  - e os testes dos grupos (épico 5) seguem verdes.
+
+**F216 · O aviso de versão nova: Simular com a v2 e Atualizar para a v2**
+- dep: F214
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/components/version-notice/` (novo), `packages/react/src/editor/components/properties/` (só a faixa), `packages/react/src/editor/components/node/` (só o badge), `packages/react/src/editor/layers/` (só o ponto azul), `packages/react/src/executions/simulation/` (só o `component_versions` e a linha da troca), `packages/react/src/executions/index.ts` (só exportar, se mudar)
+- Fazer (E12-28):
+  - o badge, a faixa (a versão nova com a data, o autor e a mensagem, pela lista de versões) e o ponto nas Camadas;
+  - **Simular com a v2**, que abre o diálogo do E11-16 com o `component_versions` (o tipo da prop no `executions`, a abertura pelo `module/`);
+  - **Atualizar para a v2**, que é uma edição normal do rascunho, com o desfazer.
+- Aceite: testes:
+  - da faixa e do badge com `newer_available` verdadeiro, e da ausência deles com falso;
+  - de **Simular com a v2** (o envio `{revision, parameters, component_versions: [{node_id, version: 2}]}`, a linha da troca e a navegação ao painel);
+  - do botão desabilitado com problema e sem `simulations.run` (não aparece);
+  - de **Atualizar para a v2** (o salvamento com o `ref.version` 2 e o desfazer);
+  - da navegação por teclado;
+  - e os testes do diálogo **Simular** (épico 11) seguem verdes.
+
+**F217 · Visão geral da função: Interface e Usado em**
+- dep: F211
+- modelo: sonnet
+- arquivos: `packages/react/src/workflows/components/` (novo: a interface, os usos e a lista de componentes usada pela render prop), `packages/react/src/workflows/overview/` (só as seções **Interface** e **Usado em** da função), `packages/react/src/workflows/index.ts` (só exportar)
+- Fazer (E12-29 e a lista da E12-26 pelo lado de `workflows`):
+  - as consultas `['components', filtros]`, `['workflows', id, 'versions', n, 'interface']` e `['workflows', id, 'usages']`;
+  - as seções da Visão geral;
+  - os componentes exportados para o `module/` passar ao editor.
+- Aceite: testes:
+  - da **Interface** com o exemplo (5 entradas com os tipos e "busca em fonte" na `categoria`, e 2 saídas) e sem versão publicada;
+  - do **Usado em** com a cópia na v1 e o badge da versão antiga quando a última é a 2, e do vazio;
+  - dos quatro estados;
+  - dos links;
+  - e os testes da Visão geral (épicos 2, 7, 10 e 11) seguem verdes.
+
+**F218 · Trace aninhado: Calcular, gaveta, grupos de erro e Depurar**
+- dep: F213
+- modelo: opus
+- arquivos: `packages/react/src/editor/unit-run/` (só o nó `component` no resultado e os nomes qualificados), `packages/react/src/editor/canvas/run-values/` (só os valores dentro do componente expandido e o expandir automático do que falhou), `packages/react/src/executions/records/` (só o nó `component`, o `path` e os nomes qualificados na gaveta), `packages/react/src/executions/detail/` (só o rótulo do grupo de erro com o `path`), `packages/react/src/executions/debug/` (só o componente expansível e o nó que falhou dentro dele), `packages/react/src/test-cases/save-as-test/` (só os nomes qualificados, se a linha for montada no front)
+- Fazer (E12-30):
+  - a seção recolhível do componente no resultado e na gaveta;
+  - os nomes qualificados nas entradas do registro;
+  - o caminho do erro;
+  - no canvas da Depurar e no `RunValues`, os valores dentro do componente (pela definição congelada da execução, `components`), com o que falhou expandido e selecionado.
+- Aceite: testes:
+  - do Calcular do (10, 2) com o trace do exemplo (a seção "Pontuação da campanha · v1", as entradas, as saídas, o `fator` e a regra 4 dentro, e o `grp_pontuacao.fator` nas entradas do registro);
+  - da gaveta com o mesmo registro guardado;
+  - de um erro com `path` (o rótulo "Pontuação › calc_pontos" no grupo de erro e na gaveta);
+  - da Depurar com o componente que falhou expandido e o nó selecionado, e com dois níveis;
+  - do **Salvar como teste** com o nome qualificado;
+  - e os testes do Calcular, da gaveta e da Depurar (épicos 5, 6, 9 e 11) seguem verdes.
+
+**F219 · Testes e descrição com componentes**
+- dep: F210
+- modelo: sonnet
+- arquivos: `packages/react/src/test-cases/cases/` (só o autocomplete com os nomes qualificados e a sugestão como ação), `packages/react/src/workflows/description/` (só o passo do componente com o link e a seção das entradas da função)
+- Fazer (E12-31): o autocomplete pelos `names.inputs` com o caminho do componente como detalhe; a ação da sugestão; o passo e a seção na descrição.
+- Aceite: testes:
+  - do autocomplete ("grp_" sugere `grp_pontuacao.fator`, com "Pontuação" como detalhe);
+  - da sugestão do `test_unknown_input` aplicada pela ação;
+  - da descrição da "— componente" com o passo e o link, e da função com "Entradas do componente";
+  - do diff com a frase da versão;
+  - e os testes dos testes em linha e da descrição (épico 10) seguem verdes.
+
+**F220 · Integração do épico 12: módulo, interface pública, simulado e glossário**
+- dep: F211, F212, F213, F214, F215, F216, F217, F218, F219
+- modelo: sonnet
+- arquivos:
+  - `packages/react/src/module/`;
+  - `packages/react/src/index.ts` (só o tipo do evento novo, se precisar);
+  - `e2e/support/`: a API simulada responde a criação com `kind`, o `?kind`, a componentização, os componentes, a interface, os usos, a análise com `components`, a simulação com `component_versions`, o `function_not_runnable` e o trace com o componente, com os exemplos do contrato;
+  - `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`;
+  - `e2e/visual/__screenshots__/`, só para as telas que mudam pelo épico (o relatório lista as telas).
+- Fazer (E12-32):
+  - as render props (a lista de componentes e a interface para o editor; o diálogo **Simular** com a troca);
+  - a navegação do **Abrir componente**;
+  - o evento `group_componentized`;
+  - a API simulada;
+  - os nomes novos no glossário (workflow função, componente, componentizar, instância, versão fixada, interface, versão nova do componente, nome qualificado, usado em);
+  - um changeset `minor`.
+- Aceite:
+  - um teste de ponta a ponta no módulo simulado: componentizar o grupo da campanha, publicar a função, escolher a v1 na instância, **Calcular** um registro com o trace aninhado, ver o aviso da v2, **Simular com a v2** e **Atualizar para a v2**;
+  - `pnpm build` verde;
+  - o Auditor vê o componente, a interface e o "Usado em" só para leitura.
+
+**F221 · Testes ponta a ponta do épico 12**
+- dep: F220
+- modelo: opus
+- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
+  - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
+  - **Componentizar** o grupo "Pontuação" da "— para componentizar": a função nova, o nó "sem versão" e o problema;
+  - publicar a função (testes, envio, aprovação e publicação pelo fluxo do épico 10) e escolher a v1 na instância;
+  - **Calcular** o (10, 2) com o trace aninhado, e **Expandir** e **Recolher** o componente;
+  - **Inserir componente** num workflow novo, ligar as entradas (com o erro de tipo) e escolher as saídas;
+  - publicar a v2 da função; o aviso na "— componente"; **Simular com a v2** com o diff da regra 4; **Atualizar para a v2** e enviar, com o diff "Pontuação: o componente passou da v1 para a v2.";
+  - a Visão geral da função com a **Interface** e o **Usado em** (o badge da versão antiga);
+  - o erro dentro do componente: a gaveta com o caminho e a **Depurar** com o componente expandido;
+  - o teste em linha com o nome qualificado pelo autocomplete;
+  - papéis: o Configurador componentiza, insere e atualiza; o Aprovador e o Operador leem; o Auditor só lê;
+  - as telas do épico 12 no `pnpm e2e:visual`, nos dois temas e nas faixas de largura do estilos §15: o **Novo workflow** com o tipo; o editor da função; o nó recolhido, expandido e "sem versão"; o diálogo **Componentizar**; as propriedades da instância com a faixa da versão nova; o **Inserir componente**; a Visão geral com **Interface** e **Usado em**; o trace aninhado.
+  - **No modo real:**
+    - a componentização acontece numa cópia da "— para componentizar" criada pelo teste, para não mudar a do `prepare-local`;
+    - a v2 da função é publicada numa cópia da "Pontuação da campanha", também criada pelo teste e com uma cópia da "— componente" apontando para ela, ou pelo helper de publicação do épico 10;
+    - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
+- Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
+
+**F222 · Manutenção: acabamentos agrupados do épico 12 (achados médios e baixos)**
+- dep: F220
+- modelo: sonnet
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+
+**F223 · Portão do épico 12**
+- tipo: portao
+- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222
+- modelo: sonnet
+- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`.
