@@ -2623,9 +2623,18 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
   - Se o `unexpected_failure` entrar nos tipos gerados, o rótulo é "Falha inesperada ao rodar esta linha. O detalhe está no log." (o mesmo que a F188 previa; a F188 só confere que já está lá).
 - Aceite: o `contract-examples` verde; `pnpm typecheck`, `pnpm lint` e `pnpm test` verdes (fora as 3 da Home, do relógio, que a F206 corrige); o `pnpm e2e` sem a falha do contrato.
 
+**F209 · Correção da integração do épico 10 (2ª): o diálogo do lote aceita a versão publicada pelo spec do nível do trace**
+- dep: F207
+- modelo: sonnet
+- arquivos: `e2e/epic-6/support/screens.ts` (só o `openTrigger`) e `e2e/epic-8/trace-levels.spec.ts`
+- Fazer (integração do épico 10 reprovada de novo, relatório `../.orquestracao/relatorios/integracao-E10.md`): com a F205, o spec publica o rascunho e o diálogo "Executar lote" mostra "Versão 2"; o `openTrigger` (`e2e/epic-6/support/screens.ts:54`) exige o texto exato "Versão 1" e estoura o tempo.
+  - O `openTrigger` ganha um parâmetro opcional com a versão esperada, padrão 1; as outras 6 chamadas não mudam.
+  - No modo real, o `trace-levels` passa o número que o auxiliar de publicação devolve.
+- Aceite: o `trace-levels.spec.ts` passa nos dois modos. A prova no modo real é obrigatória desta vez: o verificador sobe a API, o worker e o agendador do back na main num banco e num bucket próprios (como o verificador de integração faz, banco criado por Python do host, nunca `docker exec`), roda o spec e encerra tudo, apagando o banco e o bucket que criou; o back está parado no CK10, sem conflito. As outras specs que usam o `openTrigger` continuam verdes no simulado; `pnpm typecheck` e `pnpm lint` verdes.
+
 **F184 · Portão do épico 10**
 - tipo: portao
-- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203, F205, F207
+- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203, F205, F207, F209
 - modelo: sonnet
 - Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
 
