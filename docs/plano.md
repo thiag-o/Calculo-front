@@ -2821,8 +2821,16 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Fazer (achado do portão F184): 3 testes de `Home.test.tsx` falham entre 00:00 e 02:00 no horário local. O fixture usa `submitted_at = Date.now() - 2 h`, e antes das 02:00 o formatador escreve "ontem 22:23", não "há 2 h". O código está certo; o teste depende da hora. A hora passa a ser fixa (`vi.useFakeTimers` com `vi.setSystemTime` num meio-dia), sem mudar o que cada teste prova.
 - Aceite: os 3 testes passam com o relógio fixo em qualquer hora; para provar, o verificador roda o arquivo com `TZ` em dois fusos que deixam a hora local antes e depois das 02:00; `pnpm typecheck` e `pnpm lint` verdes.
 
+**F208 · Correção: capturas do e2e:visual sem depender da hora do dia**
+- dep: F184, F204
+- modelo: sonnet
+- arquivos: `e2e/visual/` (a configuração e os auxiliares das capturas, e as specs só no ponto do relógio) e os PNGs de `e2e/visual/__screenshots__/` que a mudança do relógio alterar, regravados só se o diff de cada um for apenas o texto de data e hora
+- Fazer (achado do portão F184): entre 00:00 e 02:00, no horário local, 36 capturas falharam (124 a 2475 px), e às 02:00 as 42 passaram sem regravar nada. Os textos relativos ("Salvo às HH:MM", "há 2 h", "ontem") dependem da hora real. As capturas passam a rodar com o relógio do navegador fixo (`page.clock`, num meio-dia de data fixa) e o fuso fixo na configuração do Playwright.
+  - Se algum PNG mudar, o relatório mostra o diff de cada um e confirma que só o texto de data e hora mudou.
+- Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado duas vezes, com o relógio da máquina em horas diferentes (para provar, `TZ` em dois fusos que deixam a hora local antes e depois das 02:00); `pnpm typecheck` e `pnpm lint` verdes.
+
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208
 - modelo: sonnet
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
