@@ -2806,8 +2806,15 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (portão B261 do back, médio) `editor/layout/useDraftTests.ts`: o editor não deixa rodadas de testes do rascunho sobrepostas. Enquanto uma está no ar, um novo salvamento cancela a anterior (o `AbortSignal` da chamada) ou espera ela acabar para disparar só a última; nunca mais de uma ao mesmo tempo por editor, e o resultado mostrado é sempre o da revisão mais nova. Teste com uma rodada lenta e três salvamentos seguidos.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
+**F206 · Correção: testes da Home que dependem da hora do dia**
+- dep: F184
+- modelo: sonnet
+- arquivos: `packages/react/src/home/Home.test.tsx`
+- Fazer (achado do portão F184): 3 testes de `Home.test.tsx` falham entre 00:00 e 02:00 no horário local. O fixture usa `submitted_at = Date.now() - 2 h`, e antes das 02:00 o formatador escreve "ontem 22:23", não "há 2 h". O código está certo; o teste depende da hora. A hora passa a ser fixa (`vi.useFakeTimers` com `vi.setSystemTime` num meio-dia), sem mudar o que cada teste prova.
+- Aceite: os 3 testes passam com o relógio fixo em qualquer hora; para provar, o verificador roda o arquivo com `TZ` em dois fusos que deixam a hora local antes e depois das 02:00; `pnpm typecheck` e `pnpm lint` verdes.
+
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206
 - modelo: sonnet
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
