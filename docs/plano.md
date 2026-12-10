@@ -2605,9 +2605,19 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
 - Fazer (decidido pela global em 2026-12-08, a partir da F202): o campo de fórmula é o Monaco, carregado sob demanda; sob carga, o primeiro carregamento passa dos 5 s do `toBeVisible()`. A F202 corrigiu só a spec do épico 6. Leve a mesma correção para o ponto único (`formulaOf`/`writeFormula`): esperar o campo com `waitFor({ state: 'visible' })`, com teto no timeout do teste, sem aumentar timeout global e sem `retries`. Nas specs que esperam o campo direto com `toBeVisible()`, troque pela mesma espera. Confira também se a instabilidade do `e2e/epic-4/draft-autosave.spec.ts` (2 ocorrências até aqui) tinha essa causa.
 - Aceite: o `pnpm e2e` completo passa 3 vezes seguidas e o `pnpm e2e:visual` 2 vezes seguidas; `e2e/epic-4/` com `--repeat-each=8 --workers=8` passa 8 de 8; nenhuma asserção muda.
 
+**F205 · Correção da integração do épico 10: o nível do trace no e2e do épico 8 publica uma versão nova**
+- dep: F203
+- modelo: sonnet
+- arquivos: `e2e/epic-8/trace-levels.spec.ts`, `e2e/support/published-version.ts` (só um auxiliar novo, sem mudar o `publishFirstVersion`) e o spec do auxiliar, se houver
+- Fazer (integração do épico 10 reprovada, relatório `../.orquestracao/relatorios/integracao-E10.md`): o `e2e/epic-8/trace-levels.spec.ts:47` falha na API real (asserção da linha 32, `execution.trace_level` esperado `full`). Desde o épico 10 o lote roda só a versão publicada (E10-16), e a v1 da cópia está em `standard`; o spec muda o "Nível do trace" só no rascunho.
+  - Um auxiliar novo em `e2e/support/published-version.ts` publica o rascunho salvo como versão nova (enviar, aprovar e publicar com a sessão do Admin, como o `publishFirstVersion`), mesmo que já exista versão publicada; devolve o número.
+  - No spec, depois de cada `setTraceLevel`, publica o rascunho antes de disparar, só no modo real; no simulado, que já trata o primeiro rascunho limpo como publicado, nada muda.
+  - O que o spec prova não muda: com Completo a gaveta mostra os itens; com Padrão, só a contagem e a nota.
+- Aceite: o spec falha antes na API real e passa depois, nos dois modos; `pnpm typecheck` e `pnpm lint` verdes; os outros specs que usam o `published-version.ts` continuam verdes.
+
 **F184 · Portão do épico 10**
 - tipo: portao
-- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203
+- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203, F205
 - modelo: sonnet
 - Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
 
