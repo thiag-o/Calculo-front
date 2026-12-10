@@ -10,6 +10,12 @@ import { expect, test as base, type E2EApi } from '../support/fixtures';
 /** Minimum text contrast (estilos.md §14): WCAG 2.2 AA, 4.5:1 for text. */
 export const MIN_TEXT_CONTRAST = 4.5;
 
+/** Time zone of the captures (fixed in the fixture, not taken from the machine). */
+export const FIXED_TIME_ZONE = 'America/Sao_Paulo';
+
+/** The browser clock of the captures: noon, local time of {@link FIXED_TIME_ZONE}, on a fixed date. */
+export const FIXED_NOW = new Date('2026-12-10T12:00:00-03:00');
+
 /** The sidebar turns into icons only below this module width (estilos.md §15). */
 export const FULL_MENU_WIDTH = 1180;
 
@@ -208,7 +214,18 @@ function accounts(api: E2EApi): InitialAccount[] {
  * The demonstration Admin (every permission) on the three simulations the screens need: session and Admin (epic 2),
  * catalog (epic 3) and workflows with the "Pontuação de exemplo" (epic 4). Always simulated: the captures need stable data.
  */
-export const test = base.extend<{ simulations: void }>({
+export const test = base.extend<{ simulations: void; fixedClock: void }>({
+  // Fixed time zone: the texts with the time of day ("Salvo às HH:MM", "ontem") do not depend on the machine's zone.
+  timezoneId: FIXED_TIME_ZONE,
+  // The browser clock stops at a noon of a fixed date (F208): the relative texts ("Salvo às", "há 2 h", "ontem") no longer
+  // depend on the real time of day (between 00:00 and 02:00, 36 captures changed). Timers keep running.
+  fixedClock: [
+    async ({ page }, use) => {
+      await page.clock.setFixedTime(FIXED_NOW);
+      await use();
+    },
+    { auto: true },
+  ],
   // Without the entrance animations (the design system turns them off with prefers-reduced-motion): stable captures.
   reducedMotion: 'reduce',
   simulations: [
@@ -217,7 +234,7 @@ export const test = base.extend<{ simulations: void }>({
       const shellOrigin = new URL(baseURL ?? 'http://localhost:5173').origin;
       const session = new Epic2Simulation(accounts(api), shellOrigin);
       const catalog = new CatalogSimulation(SIMULATED_SAMPLE, shellOrigin);
-      const workflows = new WorkflowSimulation(shellOrigin);
+      const workflows = new WorkflowSimulation(shellOrigin, () => FIXED_NOW.getTime());
       // The last one installed answers first; each one hands the routes it does not know to the previous one.
       await session.install(page);
       await catalog.install(page);
