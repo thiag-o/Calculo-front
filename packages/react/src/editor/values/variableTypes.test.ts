@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Schemas } from '../../api';
+import { formatValue } from './format';
 import { allNodes, variableTypes } from './variableTypes';
 
 type Definition = Schemas['Draft']['definition'];
+type DataTypeOf = Schemas['DataType'];
+type Symbol = Schemas['Draft']['symbols'][number];
 type Node = Definition['root']['nodes'][number];
 
 const calculation: Node = {
@@ -79,5 +82,39 @@ describe('tipos das variáveis', () => {
     expect(types.get('nota')).toBe('integer');
     expect(types.get('pontos')).toBe('decimal');
     expect(types.has('itens')).toBe(false);
+  });
+});
+
+describe('variableTypes com os tipos vindos de fora (gaveta do trace, E11-23)', () => {
+  const external = (name: string, type: DataTypeOf, scale: number | null = null): Symbol => ({
+    name,
+    type,
+    scale,
+    cardinality: 'linear',
+    list: null,
+    origin: 'source',
+    node_id: null,
+    group_id: null,
+    scope: null,
+  });
+
+  it('formata cada valor pelo tipo congelado: 300,00, 2, 10/02/2026 e verdadeiro', () => {
+    const types = variableTypes(definition, [
+      external('valor_item', 'decimal', 2),
+      external('quantidade', 'integer'),
+      external('data_emissao', 'date'),
+      external('aprovado', 'boolean'),
+    ]);
+
+    expect(formatValue('300.00', types.get('valor_item'))).toBe('300,00');
+    expect(formatValue('2', types.get('quantidade'))).toBe('2');
+    expect(formatValue('2026-02-10', types.get('data_emissao'))).toBe('10/02/2026');
+    expect(formatValue(true, types.get('aprovado'))).toBe('verdadeiro');
+  });
+
+  it('sem os tipos (execução antiga), o texto sai como veio', () => {
+    const types = variableTypes(definition, []);
+
+    expect(formatValue('2026-02-10', types.get('data_emissao'))).toBe('2026-02-10');
   });
 });

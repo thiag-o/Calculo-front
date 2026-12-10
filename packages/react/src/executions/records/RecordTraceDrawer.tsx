@@ -6,6 +6,7 @@ import { useExecutionDefinition, useExecutionRecord, useStateValueTypes, type Ex
 import { CloseIcon } from './icons';
 import { MultipleItems, blockNames } from './MultipleItems';
 import { StateTrace, stateNodes, stateSymbols } from './StateTrace';
+import { frozenTypeSymbols } from './frozenTypes';
 import { RECORD_STATUS, recordKeyText } from './labels';
 import { traceErrorMessage } from './messages';
 
@@ -222,7 +223,11 @@ function FrozenTrace({
   const query = useExecutionDefinition(executionId);
   const stateTypes = useStateValueTypes(stateNodes(trace.nodes).map((node) => node.state!.state_id));
   const definition = query.data?.definition;
-  const symbols = useMemo(() => (definition ? stateSymbols(trace, definition, stateTypes) : []), [trace, definition, stateTypes]);
+  const variableTypes = query.data?.variable_types ?? null;
+  const symbols = useMemo(
+    () => (definition ? [...frozenTypeSymbols(variableTypes, definition), ...stateSymbols(trace, definition, stateTypes)] : []),
+    [trace, definition, variableTypes, stateTypes],
+  );
   if (query.isPending) {
     return (
       <Loading label="Carregando a definição da execução">
