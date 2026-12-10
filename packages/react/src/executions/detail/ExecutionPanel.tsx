@@ -14,6 +14,7 @@ import {
 } from '../records';
 import { TRIGGER_PERMISSION } from '../trigger';
 import { ReferenceComparison } from '../comparison';
+import { AwaitingConfirmation, DeliveryDiff, EXPIRED_TEXT, hasDeliveryDiff } from '../diff';
 import { CancelDialog, CancelExecution } from './CancelExecution';
 import { DownloadOutput } from './DownloadOutput';
 import {
@@ -148,6 +149,8 @@ export function ExecutionPanel({
   const version = executionVersionText(execution);
   const canDecide = session.hasPermission(MODE_PERMISSIONS[execution.mode]);
   const awaitingDecision = execution.status === 'awaiting_decision';
+  // The reprocessing waiting for the confirmation (E11-19): the band at the top has its own "Cancelar".
+  const awaitingConfirmation = execution.status === 'awaiting_confirmation';
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
 
   function chooseGroup(group: ErrorGroupFilter) {
@@ -186,8 +189,8 @@ export function ExecutionPanel({
           {execution.overlap_of ? <Overlap overlap={execution.overlap_of} onOpenExecution={onOpenExecution} /> : null}
         </div>
         <div className="fc-execution-actions">
-          {/* While the alert waits, "Cancelar" is in the alert itself: one button per action. */}
-          {canDecide && !awaitingDecision ? (
+          {/* While the alert or the confirmation waits, "Cancelar" is in it: one button per action. */}
+          {canDecide && !awaitingDecision && !awaitingConfirmation ? (
             <CancelExecution execution={execution} onRequest={(origin) => setCancelling({ origin })} />
           ) : null}
           <DownloadOutput execution={execution} />
@@ -218,6 +221,24 @@ export function ExecutionPanel({
             if (!proceed.isPending) proceed.mutate();
           }}
           onCancel={(origin) => setCancelling({ origin })}
+        />
+      ) : null}
+      {/* Mounted in every reprocessing: its dialog outlives the band when the execution leaves `awaiting_confirmation`. */}
+      {execution.mode === 'reprocessing' ? (
+        <AwaitingConfirmation
+          execution={execution}
+          canConfirm={canDecide}
+          cancelAction={(beforeRequest) => (
+            <CancelExecution
+              execution={execution}
+              label="Cancelar"
+              onRequest={(origin) => {
+                beforeRequest();
+                setCancelling({ origin });
+              }}
+            />
+          )}
+          fallbackFocus={() => title.current}
         />
       ) : null}
       {canDecide ? (
@@ -251,6 +272,9 @@ export function ExecutionPanel({
         </Text>
         <Summary execution={execution} />
       </section>
+
+      {/* A simulation without a file or a reprocessing: the diff against the deliveries, after the summary (E11-17). */}
+      {hasDeliveryDiff(execution) ? <DeliveryDiff execution={execution} /> : null}
 
       {execution.pre_validation ? <PreValidationSummary check={execution.pre_validation} /> : null}
 
@@ -318,6 +342,9 @@ function StatusNotes({
         ) : null}
       </Notice>
     );
+  }
+  if (execution.status === 'cancelled' && execution.cancellation_reason === 'confirmation_expired') {
+    return <Notice type="warning">{EXPIRED_TEXT}</Notice>;
   }
   if (execution.status === 'awaiting_source') {
     return (

@@ -1,0 +1,260 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { Schemas } from '../../api';
+import { Button, Dialog, DialogClose, Notice } from '../../design-system';
+import { isSameSessionData, sessionDataMark } from '../../session';
+import { useCancelExecution, type Execution } from '../api';
+import { shortDateTime } from '../list/format';
+import { confirmDescription, confirmTitle } from './labels';
+import { CANCELLING_PENDING_REASON, CONFIRMING_REASON, confirmErrorMessage, isOutdated, reprocessCancelErrorMessage } from './messages';
+import { useConfirmDelivery, type DiffCounts } from './queries';
+import './diff.css';
+
+/**
+ * What **Reprocessar** hands over once the outdated reprocessing is cancelled (D63): the execution it came from and the
+ * version it ran, so that whoever mounts the band opens the reprocessing dialog filled in (nothing is triggered by itself).
+ */
+export interface ReprocessAgain {
+  /** The execution the cancelled reprocessing came from: a new reprocessing starts from it, never from a cancelled one. */
+  origin: Schemas['ExecutionOrigin'];
+  /** The version the cancelled reprocessing ran (the published one when it was triggered). */
+  version: number | null;
+}
+
+const CONFIRM_FAILED_TITLE = 'Não foi possível confirmar a entrega';
+const CANCEL_FAILED_TITLE = 'Não foi possível cancelar';
+
+const NO_COUNTS: DiffCounts = { changed: 0, equal: 0, new: 0, not_in_result: 0, failed: 0 };
+
+export interface AwaitingConfirmationProps {
+  /**
+   * A reprocessing. The band shows only in `awaiting_confirmation`; the dialog stays open after the execution leaves it
+   * (another person confirmed or cancelled, the deadline passed), with the error that says so.
+   */
+  execution: Execution;
+  /** With `executions.reprocess`: **Confirmar entrega** and the cancel. Without it, the band says who may confirm. */
+  canConfirm: boolean;
+  /**
+   * The cancel of the execution ("Cancelar", secondary): the panel's own button, which opens its cancel dialog (the one of
+   * E6-21). Shown beside **Confirmar entrega** and, after a `409 reprocessing_outdated`, in the note of the error. The
+   * button calls `beforeRequest` when pressed: the error of a failed **Reprocessar** goes away, since the person now cancels
+   * through the dialog, which shows its own errors.
+   */
+  cancelAction?: (beforeRequest: () => void) => ReactNode;
+  /**
+   * **Reprocessar** again, after a `409 reprocessing_outdated` (E11-19, D63): the button cancels this reprocessing (one
+   * pending per period) and, once the cancel succeeds, calls this with the origin and the version. The reprocessing dialog
+   * is not part of the diff (E11-18), so whoever mounts the band opens it; without this, the note offers only the cancel.
+   * A failed cancel does not call it: the error shows, even when the execution left `awaiting_confirmation` meanwhile.
+   */
+  onReprocessAgain?: (request: ReprocessAgain) => void;
+  /** Who gets the focus when the dialog closes and neither the note of the error nor the button is on screen (the panel title). */
+  fallbackFocus?: () => HTMLElement | null;
+}
+
+/**
+ * The band at the top of the panel of a reprocessing in `awaiting_confirmation` (E11-19): "Aguardando confirmação ·
+ * confirme até 17/12 às 14:00", with **Confirmar entrega** (primary) and "Cancelar" (secondary). **Confirmar entrega**
+ * opens the dialog "Entregar 312 registros com a revisão nova? Os 9.688 iguais não mudam."; once confirmed, the execution
+ * that the API returns (`delivering`) goes to the cache and the panel follows it as a batch. A `409 reprocessing_outdated`
+ * closes the dialog and shows the message of the API with "Cancelar" and **Reprocessar**.
+ */
+export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onReprocessAgain, fallbackFocus }: AwaitingConfirmationProps) {
+  const queryClient = useQueryClient();
+  const confirm = useConfirmDelivery(execution.id);
+  const cancel = useCancelExecution(execution.id);
+  const [open, setOpen] = useState(false);
+  const [outdated, setOutdated] = useState<string | null>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  const outdatedNote = useRef<HTMLDivElement>(null);
+  const cancelFailedNote = useRef<HTMLDivElement>(null);
+  const sending = confirm.isPending;
+  const counts = execution.diff_summary ?? NO_COUNTS;
+  const deadline = execution.confirmation ? shortDateTime(execution.confirmation.expires_at) : '';
+  const title = deadline ? `Aguardando confirmação · confirme até ${deadline}` : 'Aguardando confirmação';
+  const awaiting = execution.status === 'awaiting_confirmation';
+  const cancelError = cancel.isError ? reprocessCancelErrorMessage(cancel.error) : null;
+
+  // A failed cancel of **Reprocessar** usually means the execution left the wait (`409 execution_finished`, which fetches it
+  // again): the band goes, the error stays on its own and the focus, which was on **Reprocessar**, goes to it, not to the body.
+  const cancelFailedAlone = !awaiting && cancelError !== null;
+  useEffect(() => {
+    const note = cancelFailedNote.current;
+    if (!cancelFailedAlone || !note) return;
+    const active = note.ownerDocument.activeElement;
+    if (active === null || active === note.ownerDocument.body) note.focus();
+  }, [cancelFailedAlone]);
+
+  function close() {
+    if (sending) return;
+    setOpen(false);
+    confirm.reset();
+  }
+
+  function send() {
+    if (sending) return;
+    const mark = sessionDataMark(queryClient);
+    confirm.mutate(undefined, {
+      onSuccess: () => {
+        if (isSameSessionData(queryClient, mark)) setOpen(false);
+      },
+      onError: (error) => {
+        if (!isSameSessionData(queryClient, mark) || !isOutdated(error)) return;
+        // Confirming again would fail the same way: the dialog closes and the band offers what is left to do.
+        setOutdated(error.message);
+        setOpen(false);
+        confirm.reset();
+      },
+    });
+  }
+
+  function reprocessAgain() {
+    const origin = execution.origin_execution;
+    if (cancel.isPending || !onReprocessAgain || !origin) return;
+    const mark = sessionDataMark(queryClient);
+    const version = execution.workflow_version;
+    // Cancels by itself (one pending per period); the new reprocessing only goes after the person checks the dialog.
+    cancel.mutate(undefined, {
+      onSuccess: () => {
+        if (isSameSessionData(queryClient, mark)) onReprocessAgain({ origin, version });
+      },
+    });
+  }
+
+  const reprocessButton =
+    onReprocessAgain && execution.origin_execution ? (
+      <Button variant="primary" loading={cancel.isPending} onClick={reprocessAgain}>
+        Reprocessar
+      </Button>
+    ) : null;
+
+  if (!awaiting && !open && cancelError === null) return null;
+  const panelCancel = cancelAction?.(() => cancel.reset());
+  return (
+    <>
+      {awaiting ? (
+        <Band
+          title={title}
+          canConfirm={canConfirm}
+          outdated={outdated}
+          confirmButton={confirmButton}
+          outdatedNote={outdatedNote}
+          onConfirm={() => setOpen(true)}
+          cancelAction={panelCancel}
+          reprocessAction={reprocessButton}
+          cancelling={cancel.isPending}
+          cancelError={cancelError}
+        />
+      ) : cancelError !== null ? (
+        <div ref={cancelFailedNote} tabIndex={-1} role="group" aria-label={CANCEL_FAILED_TITLE} className="fc-diff-outdated">
+          <Notice type="error" title={CANCEL_FAILED_TITLE}>
+            {cancelError}
+          </Notice>
+        </div>
+      ) : null}
+
+      {open ? (
+        <Dialog
+          open
+          focusOnClose={() => [outdatedNote.current, confirmButton.current].find((element) => element?.isConnected) ?? fallbackFocus?.() ?? null}
+          onOpenChange={(next) => (next ? undefined : close())}
+          title={confirmTitle(counts)}
+          description={confirmDescription(counts)}
+          actions={
+            <>
+              <DialogClose>
+                <Button disabledReason={sending ? CONFIRMING_REASON : undefined}>Voltar</Button>
+              </DialogClose>
+              <Button variant="primary" loading={sending} onClick={send}>
+                Confirmar entrega
+              </Button>
+            </>
+          }
+        >
+          {confirm.isError && !isOutdated(confirm.error) ? (
+            <Notice type="error" title={CONFIRM_FAILED_TITLE}>
+              {confirmErrorMessage(confirm.error)}
+            </Notice>
+          ) : null}
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+interface BandProps {
+  title: string;
+  canConfirm: boolean;
+  /** The message of the `409 reprocessing_outdated`, once it came. */
+  outdated: string | null;
+  confirmButton: RefObject<HTMLButtonElement | null>;
+  outdatedNote: RefObject<HTMLDivElement | null>;
+  onConfirm: () => void;
+  cancelAction?: ReactNode;
+  reprocessAction?: ReactNode;
+  /** **Reprocessar** is cancelling: the other cancel waits. */
+  cancelling: boolean;
+  /** Why the cancel of **Reprocessar** failed, if it did. */
+  cancelError: string | null;
+}
+
+function Band({
+  title,
+  canConfirm,
+  outdated,
+  confirmButton,
+  outdatedNote,
+  onConfirm,
+  cancelAction,
+  reprocessAction,
+  cancelling,
+  cancelError,
+}: BandProps) {
+  return (
+    <div className="fc-diff-band">
+      <Notice
+        type="warning"
+        title={title}
+        actions={
+          canConfirm && outdated === null ? (
+            <>
+              <Button ref={confirmButton} variant="primary" onClick={onConfirm}>
+                Confirmar entrega
+              </Button>
+              {cancelAction}
+            </>
+          ) : undefined
+        }
+      >
+        {canConfirm
+          ? 'Nada foi entregue ainda. Confira as diferenças abaixo e confirme a entrega do que mudou.'
+          : 'Nada foi entregue ainda. Só quem reprocessa execuções pode confirmar a entrega.'}
+      </Notice>
+
+      {outdated !== null ? (
+        // Takes the focus when the dialog closes: a group named after the error, so the screen reader says where it landed.
+        <div ref={outdatedNote} tabIndex={-1} role="group" aria-label={CONFIRM_FAILED_TITLE} className="fc-diff-outdated">
+          <Notice
+            type="error"
+            title={CONFIRM_FAILED_TITLE}
+            actions={
+              canConfirm ? (
+                <>
+                  {reprocessAction}
+                  {cancelling ? <Button disabledReason={CANCELLING_PENDING_REASON}>Cancelar</Button> : cancelAction}
+                </>
+              ) : undefined
+            }
+          >
+            {outdated}
+          </Notice>
+          {cancelError !== null ? (
+            <Notice type="error" title={CANCEL_FAILED_TITLE}>
+              {cancelError}
+            </Notice>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

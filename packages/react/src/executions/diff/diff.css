@@ -1,0 +1,151 @@
+/*
+ * Execução › Diferenças and the confirmation of the reprocessing (estilos.md §3, §4, §7.4, §7.6, §7.7, §11 and §14). Only
+ * fc- classes and --fc-* variables; no global reset and nothing measured on the whole window (ADR 0002).
+ */
+
+.fc-diff {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-diff p,
+.fc-diff h2 {
+  margin: 0;
+}
+
+/* Gets the focus when "Carregar mais" goes away with it: the ring only shows from the keyboard. */
+.fc-diff-title:focus {
+  outline: none;
+}
+
+.fc-diff-title:focus-visible {
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* The summary is a box (estilos.md §7.6); the list below is a card of its own, never inside it. */
+.fc-diff-summary {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  padding: var(--fc-space-16);
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background-color: var(--fc-background-100);
+  min-width: 0;
+}
+
+.fc-diff-line {
+  color: var(--fc-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* A zero and the separators are secondary: what counts stands out (E11-17). */
+.fc-diff-zero {
+  color: var(--fc-text-secondary);
+  font-weight: 400;
+}
+
+.fc-diff-comparing,
+.fc-diff-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-diff-panel {
+  padding-top: var(--fc-space-12);
+}
+
+.fc-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-diff-mono {
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-diff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fc-space-4);
+  white-space: nowrap;
+}
+
+.fc-diff-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-diff-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-diff-arrow {
+  color: var(--fc-text-secondary);
+}
+
+.fc-diff-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-diff-nowrap {
+  white-space: nowrap;
+}
+
+.fc-diff-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-diff-more {
+  display: flex;
+  justify-content: center;
+}
+
+.fc-diff-band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+/* The note of the outdated reprocessing takes the focus when the dialog closes; the ring shows where it went. */
+.fc-diff-outdated {
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-diff-outdated:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
