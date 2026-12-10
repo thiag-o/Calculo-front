@@ -37,6 +37,8 @@ export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresent
   awaiting_state: { label: 'Aguardando estado', tone: 'amber', pulsing: false },
   applying_state: { label: 'Calculando', tone: 'amber', pulsing: true },
   awaiting_decision: { label: 'Aguardando decisão', tone: 'amber', pulsing: false },
+  // Epic 11 (E11-19): the reprocessing waits for the confirmation of the diff; a wait, amber without pulse.
+  awaiting_confirmation: { label: 'Aguardando confirmação', tone: 'amber', pulsing: false },
   awaiting_source: { label: 'Aguardando fonte', tone: 'amber', pulsing: false },
   completed: { label: 'Entregue', tone: 'green', pulsing: false },
   completed_with_errors: { label: 'Com erros', tone: 'red', pulsing: false },

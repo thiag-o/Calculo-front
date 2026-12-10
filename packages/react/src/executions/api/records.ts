@@ -9,7 +9,7 @@ export type ExecutionRecord = Schemas['ExecutionRecord'];
 /** The trace of one record: the format of the unit run (generated from the contract). */
 export type ExecutionRecordTrace = Schemas['UnitRunTrace'];
 /** The status of a record (generated from the contract). */
-export type RecordStatus = Schemas['UnitRunStatus'];
+export type RecordStatus = Schemas['ExecutionRecordStatus'];
 /** The error code of a record (generated from the contract). */
 export type RecordFailureCode = Schemas['RecordFailureCode'];
 

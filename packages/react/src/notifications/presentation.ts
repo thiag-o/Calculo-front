@@ -21,6 +21,9 @@ export const KIND_TONE: Readonly<Record<NotificationKind, StatusTone>> = {
   version_submitted: 'amber',
   version_returned: 'amber',
   execution_delivery_stalled: 'amber',
+  // Epic 11: a reprocessing waiting for the confirmation asks for attention; one that expired delivered nothing.
+  reprocessing_awaiting_confirmation: 'amber',
+  reprocessing_expired: 'gray',
 };
 
 /** The icon family of each alert kind: what the alert is about (the execution, the schedule or the version). */
@@ -37,6 +40,8 @@ export const KIND_ICON: Readonly<Record<NotificationKind, KindIcon>> = {
   version_returned: 'version',
   // D147: a stalled delivery is about the execution, so it has the execution icon and opens the execution panel.
   execution_delivery_stalled: 'execution',
+  reprocessing_awaiting_confirmation: 'execution',
+  reprocessing_expired: 'execution',
 };
 
 /** Where the link of an alert goes: its execution, its version (E10-33) or the schedules of its workflow. */

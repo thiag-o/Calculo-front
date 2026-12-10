@@ -132,7 +132,7 @@ describe('Execuções: lista', () => {
       workflow_version: 2,
       started_at: localIso(21, 15, 0, 5),
       finished_at: localIso(21, 15, 4, 17),
-      totals: { read: 1192, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 0, filtered: 0 },
+      totals: { read: 1192, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 0, filtered: 0, dismissed: 0 },
       parameters: { periodo: { start: '2026-10-01', end: '2026-10-31' }, categorias: ['A', 'B', 'C', 'D'], meta_minima: '1500.00', ativo: true },
     });
     const queued = execution({ workflow_name: 'Bônus de metas', parameters: {}, workflow_version: 2 });

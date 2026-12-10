@@ -452,7 +452,7 @@ export class VersionsSimulation {
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??
-          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
+          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: null, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
         );
       case 'GET /v1/executions/{id}/output':
         return denied('executions.view') ?? execution((stored) => this.output(stored));
@@ -1144,7 +1144,7 @@ export class VersionsSimulation {
     const { records } = runBatch(definition, values, caller.tenantId, workflow.id);
     const at = iso(this.now());
     const count = (status: Schemas['UnitRunStatus']) => records.filter((record) => record.status === status).length;
-    const totals = { read: records.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered') };
+    const totals = { read: records.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0 };
     const execution: StoredExecution = {
       definition,
       records,
@@ -1182,6 +1182,12 @@ export class VersionsSimulation {
         reference_file: origin.file ? { id: origin.file.body.id, name: origin.file.body.name } : null,
         comparison: null,
         state_application: null,
+        origin_execution: null,
+        confirmation: null,
+        diff_summary: null,
+        files_read: [],
+        cancellation_reason: null,
+        state_reprocessing: null,
       },
     };
     if (execution.comparison) execution.body.comparison = execution.comparison.summary;

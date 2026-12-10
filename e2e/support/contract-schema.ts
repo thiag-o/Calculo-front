@@ -62,6 +62,15 @@ const VALIDATED_ROUTES: ReadonlyArray<{ method: string; path: string }> = [
   { method: 'GET', path: '/v1/workflows/{id}/draft/description' },
   { method: 'GET', path: '/v1/workflows/{id}/draft/diff' },
   { method: 'GET', path: '/v1/audit/configuration-events' },
+  // Epic 11 (F188): the simulation without a file, the reprocessing and its confirmation, the failure retry, the dismissals and the diff.
+  { method: 'POST', path: '/v1/workflows/{id}/simulations' },
+  { method: 'POST', path: '/v1/executions/{id}/reprocessings' },
+  { method: 'POST', path: '/v1/executions/{id}/confirmation' },
+  { method: 'POST', path: '/v1/executions/{id}/failure-retries' },
+  { method: 'GET', path: '/v1/executions/{id}/dismissals' },
+  { method: 'POST', path: '/v1/executions/{id}/dismissals' },
+  { method: 'GET', path: '/v1/executions/{id}/diff' },
+  { method: 'GET', path: '/v1/executions/{id}/diff/records' },
 ];
 
 /**

@@ -78,6 +78,7 @@ const TRACE: Schemas['UnitRunTrace'] = {
 const FROZEN: Schemas['ExecutionDefinition'] = {
   draft_revision: 5,
   workflow_version: null,
+  variable_types: null,
   definition: {
     schema_version: 3,
     kind: 'batch',
@@ -275,7 +276,7 @@ describe('Painel da execução: progresso, resumo e totais', () => {
   });
 
   it('totais: lidos, ok, com avisos, com erro, ignorados e filtrados', async () => {
-    api.respond(GET, json(finished({ totals: { read: 1300, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 100, filtered: 8 } })));
+    api.respond(GET, json(finished({ totals: { read: 1300, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 100, filtered: 8, dismissed: 0 } })));
     renderPanel();
     const totals = await screen.findByRole('region', { name: 'Totais' });
     expect(totals).toHaveTextContent('Lidos1.300');

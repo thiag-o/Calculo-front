@@ -16,6 +16,8 @@ type PreValidation = Schemas['PreValidation'];
 const NO_PERMISSION_TEXT: Readonly<Record<Execution['mode'], string>> = {
   batch: 'Só quem executa lotes pode decidir.',
   simulation: 'Só quem executa simulações pode decidir.',
+  reprocessing: 'Só quem reprocessa execuções pode decidir.',
+  failure_retry: 'Só quem reprocessa execuções pode decidir.',
 };
 
 /** The result of the pre-validation as dot + word. */

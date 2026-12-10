@@ -37,11 +37,16 @@ import './execution-panel.css';
 export const TRACES_PERMISSION = 'traces.view';
 /** The permission of the simulations: it also decides on, and cancels, a simulation (E7-21). */
 export const SIMULATIONS_PERMISSION = 'simulations.run';
+/** The permission of the reprocessing and of the failure retry (epic 11). */
+export const REPROCESS_PERMISSION = 'executions.reprocess';
 
 /** The permission that cancels an execution and decides on its pre-validation alert, by the mode (contract, ADR 0046). */
 export const MODE_PERMISSIONS: Readonly<Record<ExecutionMode, string>> = {
   batch: TRIGGER_PERMISSION,
   simulation: SIMULATIONS_PERMISSION,
+  // Epic 11 (ADR 0046): `executions.reprocess` in the reprocessing and in the failure retry.
+  reprocessing: REPROCESS_PERMISSION,
+  failure_retry: REPROCESS_PERMISSION,
 };
 
 export interface ExecutionPanelProps {

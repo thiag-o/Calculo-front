@@ -767,6 +767,7 @@ export class StateStore implements StateApplier {
       proposed_adjustment: same ? null : { value, delta: numeric && typeof value === 'string' && typeof base.value === 'string' ? difference(value, base.value) : null },
       stale: false,
       failure: null,
+      origin: { kind: 'manual', execution_id: null },
     };
     this.cascades.set(done.id, { done, reads: 0, records });
     return json(202, pendingOf(done));

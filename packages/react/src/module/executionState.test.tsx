@@ -66,7 +66,7 @@ const EXECUTION: Schemas['Execution'] = {
   finished_at: '2026-03-02T12:00:09Z',
   total_records: 1,
   progress: { chunks_done: 1, records_done: 1 },
-  totals: { read: 1, ok: 1, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+  totals: { read: 1, ok: 1, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
   error_groups: [],
   output: { available: true, expires_at: '2026-03-09T12:00:09Z', rows: 1 },
   pre_validation: null,
@@ -75,6 +75,12 @@ const EXECUTION: Schemas['Execution'] = {
   reference_file: null,
   comparison: null,
   state_application: null,
+  origin_execution: null,
+  confirmation: null,
+  diff_summary: null,
+  files_read: [],
+  cancellation_reason: null,
+  state_reprocessing: null,
 };
 
 function trace(before: string, after: string): Schemas['UnitRunTrace'] {
@@ -105,7 +111,7 @@ function simulate(type: Schemas['DataType'], scale: number | null, stored: Schem
   simulateApi({
     'GET /v1/session': json(sessionWith(AUDITOR)),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(EXECUTION),
-    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 1, workflow_version: null, definition: definition(type, scale) } satisfies Schemas['ExecutionDefinition']),
+    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 1, workflow_version: null, variable_types: null, definition: definition(type, scale) } satisfies Schemas['ExecutionDefinition']),
     [`GET /v1/executions/${EXECUTION_ID}/records`]: json({
       items: [{ result_key: RESULT_KEY, record_key: stored.record_key, status: 'ok', error_node_id: null, error_code: null }],
       next_cursor: null,

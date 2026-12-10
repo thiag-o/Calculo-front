@@ -331,7 +331,7 @@ export class Epic6Simulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, caller, (e) => json(200, e.body));
       case 'GET /v1/executions/{id}/definition':
-        return denied('traces.view') ?? this.withExecution(id, caller, (e) => json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
+        return denied('traces.view') ?? this.withExecution(id, caller, (e) => json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, variable_types: null, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
       case 'POST /v1/executions/{id}/cancel':
         return denied('executions.trigger') ?? this.withExecution(id, caller, (e) => this.cancel(e));
       case 'GET /v1/executions/{id}/output':
@@ -545,7 +545,7 @@ export class Epic6Simulation {
         next_retry_at: null,
         total_records: null,
         progress: { chunks_done: 0, records_done: 0 },
-        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
         error_groups: [],
         output: { available: false, expires_at: null, rows: null },
         mode: 'batch',
@@ -556,6 +556,12 @@ export class Epic6Simulation {
         reference_file: null,
         comparison: null,
         state_application: null,
+        origin_execution: null,
+        confirmation: null,
+        diff_summary: null,
+        files_read: [],
+        cancellation_reason: null,
+        state_reprocessing: null,
       },
     };
     this.executions.push(execution);
@@ -722,6 +728,7 @@ export class Epic6Simulation {
       error: count('error'),
       ignored: count('ignored'),
       filtered: count('filtered'),
+      dismissed: 0,
     };
     body.error_groups = errorGroups(calculated, execution.definition);
     // The early check (E6-9): the errors already passed the limit over the whole batch.

@@ -30,7 +30,7 @@ const CREATED: Schemas['Execution'] = {
   finished_at: null,
   total_records: null,
   progress: { chunks_done: 0, records_done: 0 },
-  totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+  totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
   error_groups: [],
   output: { available: false, expires_at: null, rows: null },
   mode: 'batch',
@@ -41,6 +41,12 @@ const CREATED: Schemas['Execution'] = {
   reference_file: null,
   comparison: null,
   state_application: null,
+  origin_execution: null,
+  confirmation: null,
+  diff_summary: null,
+  files_read: [],
+  cancellation_reason: null,
+  state_reprocessing: null,
 };
 
 let api: SimulatedApi;

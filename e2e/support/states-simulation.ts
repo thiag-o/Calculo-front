@@ -295,7 +295,7 @@ export class StatesSimulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, (e) => json(200, e));
       case 'GET /v1/executions/{id}/definition':
-        return denied('traces.view') ?? this.withExecution(id, (e) => json(200, { draft_revision: e.draft_revision, workflow_version: e.workflow_version, definition: this.definitionOf(e) } satisfies Schemas['ExecutionDefinition']));
+        return denied('traces.view') ?? this.withExecution(id, (e) => json(200, { draft_revision: e.draft_revision, workflow_version: e.workflow_version, variable_types: null, definition: this.definitionOf(e) } satisfies Schemas['ExecutionDefinition']));
       case 'GET /v1/executions/{id}/records':
         return denied('traces.view') ?? this.withExecution(id, () => json(200, recordList()));
       case 'GET /v1/executions/{id}/records/{result_key}':

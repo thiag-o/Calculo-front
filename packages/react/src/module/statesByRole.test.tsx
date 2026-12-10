@@ -62,6 +62,7 @@ const CASCADE: Schemas['CascadeSimulation'] = {
   proposed_adjustment: { value: '585.60', delta: '585.60' },
   stale: false,
   failure: null,
+  origin: { kind: 'manual', execution_id: null },
 };
 
 const VIEWER = ['workflows.view', 'executions.view', 'states.view', 'traces.view'];
@@ -121,7 +122,7 @@ const EXECUTION: Schemas['Execution'] = {
   finished_at: '2026-11-27T14:05:12Z',
   total_records: 48,
   progress: { chunks_done: 1, records_done: 48 },
-  totals: { read: 48, ok: 48, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+  totals: { read: 48, ok: 48, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
   error_groups: [],
   output: { available: true, expires_at: '2026-12-04T14:05:12Z', rows: 48 },
   pre_validation: null,
@@ -149,6 +150,12 @@ const EXECUTION: Schemas['Execution'] = {
       },
     ],
   },
+  origin_execution: null,
+  confirmation: null,
+  diff_summary: null,
+  files_read: [],
+  cancellation_reason: null,
+  state_reprocessing: null,
 };
 
 beforeEach(() => {

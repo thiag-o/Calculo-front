@@ -613,6 +613,7 @@ describe('Painel da execução (épico 7): Fontes', () => {
     const definition: Schemas['ExecutionDefinition'] = {
       draft_revision: 5,
       workflow_version: null,
+      variable_types: null,
       definition: {
         schema_version: 4,
         kind: 'batch',

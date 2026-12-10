@@ -1405,7 +1405,8 @@ export interface paths {
          *     - `workflow_id` filtra pelas execuções de um workflow;
          *     - `status` aceita vários valores (`?status=completed&status=aborted`),
          *       também os do épico 9 (`awaiting_state` e `applying_state`);
-         *     - `mode` (épico 7) separa o lote da simulação;
+         *     - `mode` (épico 7) separa o lote da simulação; no épico 11, aceita
+         *       também `reprocessing` e `failure_retry`;
          *     - `schedule_id` (épico 7) traz só as execuções de um agendamento.
          */
         get: operations["list_executions"];
@@ -1429,6 +1430,10 @@ export interface paths {
          * @description A execução, com o estado, as contagens, os erros agrupados e o arquivo
          *     entregue. O painel a consulta enquanto ela roda: `progress`, `totals` e
          *     `error_groups` são atualizados no fim de cada chunk.
+         *
+         *     Épico 11: só o detalhe traz `derived_executions` (os reprocessamentos
+         *     e os reprocessar falhas que saíram desta execução, do mais novo para o
+         *     mais velho, até 20); a lista não traz o campo.
          */
         get: operations["get_execution"];
         put?: never;
@@ -1456,6 +1461,10 @@ export interface paths {
          *     Na simulação (`mode` `simulation`), aceita também `simulations.run`
          *     (requisitos alternativos, ADR 0046): quem simula já vê o trace no
          *     Calcular (E7-14).
+         *
+         *     Épico 11 (E11-1): traz também os `variable_types` congelados na
+         *     criação, para a tela de debug mostrar os valores no tipo do catálogo;
+         *     nulos nas execuções anteriores ao épico 11.
          */
         get: operations["get_execution_definition"];
         put?: never;
@@ -1504,6 +1513,12 @@ export interface paths {
          *       apaga o extrato pendente e solta a trava; o estado não muda.
          *     - Depois da transação final (em `delivering`, com
          *       `state_application.applied` verdadeiro): `409 state_already_applied`.
+         *
+         *     Épico 11:
+         *     - Em `awaiting_confirmation`, cancela na hora (`cancelled`), sem
+         *       entregar nada; o diff fica guardado.
+         *     - A permissão segue o modo (ADR 0046): `executions.reprocess` no
+         *       `reprocessing` e no `failure_retry`.
          */
         post: operations["cancel_execution"];
         delete?: never;
@@ -1551,6 +1566,13 @@ export interface paths {
          *     a 90), até o `output.expires_at` da execução. Depois disso:
          *     `410 output_expired`. Execução sem arquivo (abortada, cancelada ou
          *     ainda rodando): `404 output_not_available`.
+         *
+         *     Épico 11: no reprocessamento confirmado, o arquivo é regerado inteiro
+         *     para o escopo: uma linha por chave `changed`, `new` e `equal` do diff,
+         *     cada uma com a revisão vigente (`changed` e `new` com a nova; `equal`
+         *     com a que já tinha) e o `workflow_version` da execução; `failed` e
+         *     `not_in_result` ficam fora. No reprocessar falhas, só as chaves que
+         *     agora dão certo.
          */
         get: operations["download_execution_output"];
         put?: never;
@@ -1578,6 +1600,10 @@ export interface paths {
          *       traz só os registros com erro sem nó (veja o parâmetro; não vale
          *       junto com `node_id`);
          *     - `code` filtra pelo código do erro (`error_code`).
+         *
+         *     Épico 11: o registro `error` ignorado com justificativa vem com o
+         *     status `dismissed` (`?status=dismissed` filtra); o trace dele
+         *     (`GET …/records/{result_key}`) continua com o status do cálculo.
          *
          *     Os registros com erro de chave (`null_record_key` e
          *     `duplicate_record_key`) aparecem na lista com `result_key` nulo: eles
@@ -1980,6 +2006,15 @@ export interface paths {
          *     lidos dela no tenant, em todas as páginas). O front consulta a cada
          *     30 s. Alertas com mais de 90 dias são apagados pelo agendador.
          *     - `unread_only=true` traz só os não lidos.
+         *     - `needs_action=true` (épico 11, o "Precisa de você" do Início) traz só
+         *       os alertas cuja ação ainda está pendente, calculado na leitura:
+         *       `awaiting_decision`, enquanto a execução estiver `awaiting_decision`;
+         *       `pre_validation_alert`, enquanto não lido; `version_submitted`,
+         *       enquanto a versão estiver `in_review` (só para quem tem
+         *       `versions.approve`); `reprocessing_awaiting_confirmation`, enquanto
+         *       a execução estiver `awaiting_confirmation`; e
+         *       `execution_delivery_stalled`, enquanto a entrega não terminar. Os
+         *       outros tipos nunca entram. O cursor e o limite são os da lista.
          */
         get: operations["list_notifications"];
         put?: never;
@@ -2342,6 +2377,10 @@ export interface paths {
          *     - `message`: de 1 a 200 caracteres, sem texto em branco (ADR 0121).
          *     - Corpo acima de 1 MB: `413 definition_too_large`; outro
          *       `Content-Type`: `415`.
+         *
+         *     O envio segura a linha do workflow (`lock_for_submission`): outra
+         *     operação que a segura por mais de 5 s (o `lock_timeout`) dá
+         *     `409 workflow_busy`, sem criar a versão; basta tentar de novo.
          */
         post: operations["submit_workflow_version"];
         delete?: never;
@@ -2480,6 +2519,10 @@ export interface paths {
          *     `superseded_by`). Fora de `approved`: `409 version_not_approved`.
          *     Auditado como `workflow_version_published`. A partir daqui o lote e o
          *     agendamento rodam esta versão.
+         *
+         *     A publicação segura a linha do workflow (como o disparo e o apagar):
+         *     outra operação que a segura por mais de 5 s (o `lock_timeout`) dá
+         *     `409 workflow_busy`, sem publicar nada; basta tentar de novo.
          */
         post: operations["publish_workflow_version"];
         delete?: never;
@@ -2929,7 +2972,8 @@ export interface paths {
          *     - `type`: um ou mais tipos (`ConfigurationEventType`, parâmetro
          *       repetido). Tipo desconhecido: `422 invalid_event_type` com
          *       `fields.type`;
-         *     - `entity`: uma ou mais entidades (`ConfigurationEntity`);
+         *     - `entity`: uma ou mais entidades (`ConfigurationEntity`); no épico 11,
+         *       também `execution` (as dispensas e as confirmações de reprocessamento);
          *     - `entity_id`: só os eventos de uma entidade (o histórico de um
          *       workflow é `?entity=workflow&entity_id=<id>`);
          *     - `since` (inclusivo) e `until` (exclusivo), em ISO 8601. `since`
@@ -2940,6 +2984,272 @@ export interface paths {
          *     não está mais disponível (a tela diz "Pessoa removida").
          */
         get: operations["list_configuration_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simula o lote inteiro sem arquivo, contra o que está entregue
+         * @description Dispara uma simulação sem arquivo de referência (E11-3; design §10,
+         *     "Simulação: lote inteiro, sem entregar"), do rascunho salvo na
+         *     `revision` **ou** de uma `version` (em qualquer estado menos
+         *     `returned`), com os `parameters`, como o disparo do lote. Responde
+         *     `202` com a `Execution` (`mode` `simulation`, `reference_file` nulo).
+         *     - A simulação calcula como o lote e, no `comparing`, compara cada
+         *       chave com o que está **entregue no mesmo escopo** (o diff contra as
+         *       entregas, `GET /v1/executions/{id}/diff`); termina `completed`, com
+         *       o `diff_summary`. O limite de erro não a aborta.
+         *     - Nunca entrega, nunca grava o estado (a aplicação do Estado é só
+         *       simulada) e nunca conta para a sobreposição (sem `confirm_overlap`).
+         *     - `revision` e `version` juntos, ou nenhum: `422 invalid_data`.
+         *     - Com `revision`: `409 draft_conflict` e `409 draft_has_problems`, como
+         *       no Calcular. Com `version`: número que não existe,
+         *       `404 version_not_found`; versão devolvida, `409 version_returned`.
+         *     - Os erros do disparo do lote, menos a sobreposição: `409
+         *       no_batch_source`, `409 workflow_busy`, `422 missing_parameter` e
+         *       `422 invalid_parameter`.
+         */
+        post: operations["simulate_workflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/reprocessings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprocessa uma execução terminada, com confirmação
+         * @description Reprocessa a execução do caminho (E11-4; design §10, "Corrigir e
+         *     prosseguir", e §11, "Reprocessamento"). Responde `202` com a
+         *     `Execution` nova (`mode` `reprocessing`, `origin_execution` = a
+         *     execução do caminho).
+         *     - `version`: opcional; o padrão é a versão publicada. Só a publicada
+         *       entrega: outra, `409 version_not_published` (com
+         *       `published_version`); workflow sem publicada,
+         *       `409 no_published_version`.
+         *     - `result_keys`: opcional, de 1 a 10.000, todos da execução de origem
+         *       (senão, `422 unknown_records`, com até 100 `result_keys`); o padrão
+         *       é o escopo inteiro. A leitura com `result_keys` é por registro, sobre
+         *       as chaves de registro gravadas no trace da origem.
+         *     - Os parâmetros são os valores **resolvidos** congelados da origem; o
+         *       corpo não aceita `parameters` (`422 invalid_data`).
+         *     - A origem precisa ser `batch`, `reprocessing` ou `failure_retry`, já
+         *       terminada (`completed`, `completed_with_errors` ou `aborted`).
+         *       Simulação: `409 execution_not_reprocessable`; em andamento:
+         *       `409 execution_not_finished`.
+         *     - Um pendente por escopo: com outro `reprocessing` ainda calculando ou
+         *       em `awaiting_confirmation` no mesmo escopo,
+         *       `409 reprocessing_pending`, com `pending_execution`.
+         *     - Um apagar ou atualizar o workflow que o segura por mais de 5 s:
+         *       `409 workflow_busy`, sem criar nada.
+         *
+         *     O reprocessamento roda como uma simulação, com o diff contra as
+         *     entregas, e para em `awaiting_confirmation`, com
+         *     `confirmation.expires_at` = agora + `FLUXO_REPROCESSING_CONFIRMATION_DAYS`
+         *     (padrão 7); o alerta `reprocessing_awaiting_confirmation` vai para
+         *     quem disparou. Acima do limite de erro, termina `aborted` no fim do
+         *     cálculo, sem diff e sem entrega. Quando a origem aplicou Estado, a
+         *     aplicação é só simulada, a partir do valor de antes da aplicação
+         *     original (E11-8), e o diff traz o `state_notice`.
+         */
+        post: operations["reprocess_execution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma o reprocessamento e entrega o que mudou
+         * @description Confirma o reprocessamento em `awaiting_confirmation` (E11-4), sem
+         *     corpo. Responde `200` com a `Execution` em `delivering`.
+         *     - Fora de `awaiting_confirmation`: `409 not_awaiting_confirmation`.
+         *     - Numa transação com a trava do escopo (a mesma da sobreposição), o
+         *       back confere, para cada chave `changed`, `equal` e `not_in_result`,
+         *       que a revisão entregue hoje é a que o diff viu. Uma diferente:
+         *       `409 reprocessing_outdated`, e a execução continua em
+         *       `awaiting_confirmation`.
+         *     - Entrega só `changed` e `new`, cada uma com a revisão seguinte
+         *       (`changed` sobe 1; `new` nasce com a que couber); `equal`,
+         *       `not_in_result` e `failed` não tocam o registro de entregas. O CSV é
+         *       regerado inteiro para o escopo (`GET /v1/executions/{id}/output`).
+         *     - Grava `confirmation.confirmed_by` e `confirmed_at` e o evento
+         *       `execution_reprocessing_confirmed`.
+         *     - Quando a origem aplicou um estado global, abre na mesma transação a
+         *       simulação de cascata com `origin` `reprocessing` (o id em
+         *       `state_reprocessing`); no estado por chave, lista as chaves cujo
+         *       depois mudou. O estado, o extrato e os lotes seguintes não mudam.
+         */
+        post: operations["confirm_reprocessing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/failure-retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprocessa as falhas de uma execução, com o Excel corrigido
+         * @description Relê só as chaves `error` da execução do caminho (E11-6; design §10,
+         *     "Dado errado na origem"), na mesma definição congelada, na mesma
+         *     versão (ou `draft_revision`) e com os mesmos parâmetros resolvidos.
+         *     Responde `202` com a `Execution` nova (`mode` `failure_retry`).
+         *     - Corpo vazio (`application/json` `{}`, ou sem corpo) ou
+         *       `multipart/form-data` com um arquivo Excel corrigido por dataset, no
+         *       campo `files[<dataset_id>]`. A validação é a do envio de Excel do
+         *       catálogo: só `.xlsx`, até `FLUXO_EXCEL_MAX_SIZE_MB` (padrão 20 MB;
+         *       acima, `413 file_too_large`); arquivo que não pode ser lido,
+         *       `422 excel_file_unreadable`. Dataset que não é de Excel ou que a
+         *       definição da origem não lê: `422 dataset_not_excel`.
+         *     - O arquivo corrigido vira uma linha **nova** em `excel_files`, com o
+         *       SHA-256, usada só por esta execução; o dataset continua no arquivo de
+         *       antes.
+         *     - Lê só as chaves `error` da origem que não foram dispensadas e que
+         *       não foram entregues no escopo depois da origem. Nenhuma:
+         *       `409 no_failed_records`.
+         *     - A origem precisa estar terminada e não ser simulação (os mesmos
+         *       `409` do reprocessamento); um apagar ou atualizar o workflow que o
+         *       segura por mais de 5 s: `409 workflow_busy`.
+         *     - Segue o caminho do lote, sem o limite de erro, e entrega sem
+         *       confirmação as chaves que agora dão certo, com a revisão seguinte; as
+         *       que falham de novo ficam `error` na execução nova. A origem não muda.
+         *       Os arquivos lidos ficam em `files_read` (`corrected: true` no
+         *       enviado).
+         */
+        post: operations["retry_execution_failures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as dispensas de uma execução
+         * @description Os registros ignorados com justificativa (E11-7), 50 por página, do
+         *     mais novo para o mais velho, com quem, quando e por quê.
+         */
+        get: operations["list_execution_dismissals"];
+        put?: never;
+        /**
+         * Ignora registros com erro, com justificativa
+         * @description Marca registros `error` da execução como ignorados com justificativa
+         *     (E11-7; design §10, "Falha aceitável"), por `result_keys` (de 1 a
+         *     1.000) **ou** por `error_group` (todas as chaves `error` daquele nó e
+         *     código, sem limite), com a `justification` (de 10 a 500 caracteres,
+         *     sem texto em branco). Os dois, ou nenhum: `422 invalid_data`.
+         *     - Tudo ou nada: alguma chave que não é `error` (ou já foi ignorada):
+         *       `409 record_not_failed`, com até 100 `result_keys`, e nada é
+         *       gravado; chave que não é da execução: `422 unknown_records`.
+         *     - A execução precisa estar terminada (`409 execution_not_finished`);
+         *       simulação: `409 execution_not_reprocessable`.
+         *     - Grava quem, quando e por quê em `record_dismissals` (só de inclusão;
+         *       não se desfaz no MVP) e o evento `execution_records_dismissed` (a
+         *       contagem e a justificativa, sem as chaves).
+         *     - Na lista de registros, o status passa a `dismissed`;
+         *       `totals.dismissed` conta e `totals.error` deixa de contar; os
+         *       `error_groups` contam só os não dispensados; o reprocessar falhas não
+         *       os lê.
+         */
+        post: operations["dismiss_execution_records"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve o resumo do diff contra as entregas
+         * @description O resumo do diff da simulação sem arquivo ou do reprocessamento contra
+         *     o que está entregue no mesmo escopo (E11-3; design §11,
+         *     "Reprocessamento", passo 3), com as contagens por classe.
+         *     - Antes de o `comparing` terminar: `409 diff_not_ready`.
+         *     - Execução que não tem diff (lote, reprocessar falhas, simulação com
+         *       arquivo): `404 diff_not_found`.
+         */
+        get: operations["get_execution_diff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/diff/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os registros do diff contra as entregas
+         * @description Um registro por chave do diff, 50 por página, na ordem do lote, com o
+         *     valor antigo (do trace de quem entregou aquela revisão) e o novo.
+         *     - `class` aceita vários valores (`?class=changed&class=new`);
+         *     - `old` vem nulo no `new`; `new` traz só `status` e `error` no
+         *       `failed` e vem nulo no `not_in_result`;
+         *     - quando o trace de quem entregou é `minimal` ou já saiu da retenção,
+         *       `old.outputs` vem nulo, com `old_unavailable`, e a classe sai só pelo
+         *       hash da saída.
+         *
+         *     Aceita `simulations.run` **ou** `traces.view`, como os registros da
+         *     comparação (requisitos alternativos, ADR 0046; E7-14). Os mesmos
+         *     `409 diff_not_ready` e `404 diff_not_found` do resumo.
+         */
+        get: operations["list_execution_diff_records"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5349,7 +5659,9 @@ export interface components {
          *     - `calculating`: processa os chunks;
          *     - `delivering`: gera o CSV e registra as entregas (só no lote);
          *     - `comparing` (épico 7): compara o resultado da simulação com o
-         *       arquivo de referência (só na simulação);
+         *       arquivo de referência (só na simulação); no épico 11, também o
+         *       diff contra as entregas, na simulação sem arquivo e no
+         *       reprocessamento;
          *     - `awaiting_source`: no lugar de `loading`, de `pre_validating` ou de
          *       `calculating`, enquanto uma fonte está fora do ar; a execução tenta
          *       de novo depois de 30 s, 2 min e 10 min e, na quarta falha, termina
@@ -5368,10 +5680,22 @@ export interface components {
          *       aplique, a execução vai de `calculating` direto para `delivering`,
          *       sem pedir a trava.
          *
+         *     Épico 11 (E11-5): o reprocessamento vai de `comparing` para
+         *     `awaiting_confirmation` ("Aguardando confirmação"): fora do worker,
+         *     com o diff pronto, até alguém confirmar (`delivering` → `completed`
+         *     ou `completed_with_errors`) ou cancelar (`cancelled`). Sem
+         *     confirmação até `confirmation.expires_at` (padrão 7 dias,
+         *     `FLUXO_REPROCESSING_CONFIRMATION_DAYS`), a varredura do agendador a
+         *     cancela com `cancellation_reason` `confirmation_expired`. Acima do
+         *     limite de erro, o reprocessamento termina `aborted` no fim do
+         *     cálculo, sem diff. A simulação sem arquivo vai de `comparing` para
+         *     `completed`; o reprocessar falhas segue o caminho do lote, sem o
+         *     limite de erro.
+         *
          *     Um estado final não muda mais.
          * @enum {string}
          */
-        ExecutionStatus: "pending" | "loading" | "pre_validating" | "awaiting_decision" | "awaiting_source" | "calculating" | "awaiting_state" | "applying_state" | "delivering" | "comparing" | "completed" | "completed_with_errors" | "aborted" | "cancelled";
+        ExecutionStatus: "pending" | "loading" | "pre_validating" | "awaiting_decision" | "awaiting_source" | "calculating" | "awaiting_state" | "applying_state" | "delivering" | "comparing" | "awaiting_confirmation" | "completed" | "completed_with_errors" | "aborted" | "cancelled";
         /**
          * @description Por que a execução abortou, com a mensagem fixa em pt-BR de cada um (a
          *     `message` do `ExecutionAbort`):
@@ -5445,7 +5769,8 @@ export interface components {
         };
         /**
          * @description As contagens dos registros lidos até agora, por status. `read` é a soma
-         *     dos outros cinco.
+         *     dos outros seis. `dismissed` (épico 11) conta os registros `error`
+         *     ignorados com justificativa, que saem de `error`.
          */
         ExecutionTotals: {
             read: number;
@@ -5454,10 +5779,12 @@ export interface components {
             error: number;
             ignored: number;
             filtered: number;
+            dismissed: number;
         };
         /**
          * @description Os erros dos registros somados por nó e código, no fim de cada chunk,
-         *     para o painel não consultar o trace a cada atualização.
+         *     para o painel não consultar o trace a cada atualização. Desde o épico
+         *     11, só os não dispensados.
          */
         ErrorGroup: {
             /** @description O nó; nulo na fonte do lote e nos erros de chave. */
@@ -5496,6 +5823,11 @@ export interface components {
          *     Épico 9: a aplicação do Estado, com a trava, o progresso e o antes e o
          *     depois de cada estado, fica em `state_application` (nulo num workflow
          *     sem bloco de Estado).
+         *
+         *     Épico 11: os modos `reprocessing` e `failure_retry` saem de uma
+         *     execução terminada (`origin_execution`); o reprocessamento traz a
+         *     `confirmation`; o diff contra as entregas, o `diff_summary`; e toda
+         *     execução, os arquivos Excel lidos (`files_read`).
          */
         Execution: {
             /**
@@ -5591,9 +5923,47 @@ export interface components {
             comparison: components["schemas"]["ComparisonSummary"] | null;
             /**
              * @description A aplicação do Estado (épico 9); nulo num workflow sem bloco de
-             *     Estado.
+             *     Estado. No reprocessamento, a aplicação é só simulada, a partir do
+             *     valor de antes da aplicação original (`applied` sempre falso).
              */
             state_application: components["schemas"]["StateApplicationSummary"] | null;
+            /**
+             * @description A execução de onde esta saiu (épico 11), no `reprocessing` e no
+             *     `failure_retry`; nula nos outros modos.
+             */
+            origin_execution: components["schemas"]["ExecutionOrigin"] | null;
+            /**
+             * @description As execuções que saíram desta (reprocessamentos e reprocessar
+             *     falhas), da mais nova para a mais velha, até 20. Só no detalhe
+             *     (`GET /v1/executions/{id}`); a lista não traz o campo.
+             */
+            derived_executions?: components["schemas"]["DerivedExecution"][];
+            /**
+             * @description A confirmação do reprocessamento; nula nos outros modos e antes de
+             *     o reprocessamento chegar a `awaiting_confirmation`.
+             */
+            confirmation: components["schemas"]["ExecutionConfirmation"] | null;
+            /**
+             * @description O resumo do diff contra as entregas, quando ele termina (simulação
+             *     sem arquivo e reprocessamento); nulo nos outros casos e antes.
+             */
+            diff_summary: components["schemas"]["DiffCounts"] | null;
+            /**
+             * @description Os arquivos Excel que a execução leu, um por dataset de Excel
+             *     (design §5, "o hash registrado em cada execução"); vazio quando não
+             *     leu nenhum e nas execuções anteriores ao épico 11.
+             */
+            files_read: components["schemas"]["FileRead"][];
+            /**
+             * @description Por que a execução foi cancelada sem pedido de alguém; nulo nos
+             *     outros casos.
+             */
+            cancellation_reason: components["schemas"]["CancellationReason"] | null;
+            /**
+             * @description No reprocessamento confirmado de uma execução que aplicou Estado
+             *     (E11-8), o que mudou em cada estado; nulo nos outros casos.
+             */
+            state_reprocessing: components["schemas"]["StateReprocessing"] | null;
         };
         /**
          * @description A aplicação do Estado numa execução (E9-7 a E9-9). `applied` só vira
@@ -5665,7 +6035,8 @@ export interface components {
         /**
          * @description A definição congelada de uma execução (E6-1): a cópia do rascunho que
          *     ela rodou, na versão em que foi guardada, e a revisão dele. No épico
-         *     10, o lote copia a definição da versão publicada.
+         *     10, o lote copia a definição da versão publicada. No épico 11, os
+         *     `variable_types` congelados na criação.
          */
         ExecutionDefinition: {
             /** @description A revisão do rascunho de onde a definição foi copiada. */
@@ -5676,6 +6047,11 @@ export interface components {
              *     (pelo roteador legado do épico 6).
              */
             workflow_version: number | null;
+            /**
+             * @description O tipo e as casas de cada variável lida, congelados na criação
+             *     (E11-1); nulos nas execuções anteriores ao épico 11.
+             */
+            variable_types: components["schemas"]["VariableTypes"] | null;
             definition: components["schemas"]["WorkflowDefinition"];
         };
         ExecutionList: {
@@ -5699,7 +6075,7 @@ export interface components {
              */
             result_key: string | null;
             record_key: components["schemas"]["ExecutionRecordKey"];
-            status: components["schemas"]["UnitRunStatus"];
+            status: components["schemas"]["ExecutionRecordStatus"];
             /** @description O nó do erro; nulo sem erro, na fonte do lote e nos erros de chave. */
             error_node_id: string | null;
             /**
@@ -5797,9 +6173,20 @@ export interface components {
          * @description `batch`: a execução em lote, que entrega o CSV. `simulation` (épico 7):
          *     o lote sem entrega, disparado pelo arquivo de referência e comparado
          *     com ele; não conta para a sobreposição e o limite de erro não a aborta.
+         *     No épico 11, a simulação também roda sem arquivo, comparada com o que
+         *     está entregue no escopo.
+         *
+         *     Épico 11 (E11-2):
+         *     - `reprocessing`: o reprocessamento de uma execução terminada, na
+         *       versão publicada, com os parâmetros congelados da origem; para em
+         *       `awaiting_confirmation` com o diff e só entrega depois de
+         *       confirmado. O limite de erro vale como no lote;
+         *     - `failure_retry`: o reprocessar falhas, que relê só as chaves com
+         *       erro da origem e entrega as que agora dão certo, sem confirmação e
+         *       sem o limite de erro.
          * @enum {string}
          */
-        ExecutionMode: "batch" | "simulation";
+        ExecutionMode: "batch" | "simulation" | "reprocessing" | "failure_retry";
         /**
          * @description Corpo da simulação pelo arquivo de referência: `revision` (o rascunho
          *     salvo) **ou** `version` (uma versão em qualquer estado menos
@@ -6282,15 +6669,26 @@ export interface components {
          *       quando a entrega de uma execução que já aplicou o Estado passa do
          *       limite de tomadas.
          *     Um alerta por versão e por tipo, nunca em dobro (D116).
+         *
+         *     Épico 11 (E11-10), os dois só para quem disparou o reprocessamento,
+         *     com a execução e o workflow:
+         *     - `reprocessing_awaiting_confirmation`: "Reprocessamento aguardando
+         *       confirmação", com o detalhe "O reprocessamento de {workflow} está
+         *       pronto: {changed} mudam, {equal} iguais. Confirme até {dd/mm às HH:mm}."
+         *       (a hora no fuso `FLUXO_BUSINESS_TIMEZONE`);
+         *     - `reprocessing_expired`: "Reprocessamento expirado", com o detalhe "O
+         *       reprocessamento de {workflow} expirou sem confirmação. Nada foi
+         *       entregue.".
          * @enum {string}
          */
-        NotificationKind: "awaiting_decision" | "pre_validation_alert" | "execution_aborted" | "execution_completed_with_errors" | "schedule_failed" | "schedule_skipped" | "version_submitted" | "version_returned" | "execution_delivery_stalled";
+        NotificationKind: "awaiting_decision" | "pre_validation_alert" | "execution_aborted" | "execution_completed_with_errors" | "schedule_failed" | "schedule_skipped" | "version_submitted" | "version_returned" | "execution_delivery_stalled" | "reprocessing_awaiting_confirmation" | "reprocessing_expired";
         /**
          * @description Um alerta do sino. É do tenant e vale para todas as pessoas com
          *     `executions.view`; o `read` é de cada pessoa. Épico 10: um alerta pode
          *     valer só para quem tem uma permissão (`version_submitted`, para
          *     `versions.approve`) ou só para uma pessoa (`version_returned`, para
-         *     quem enviou); a lista mostra só os da pessoa da sessão.
+         *     quem enviou); a lista mostra só os da pessoa da sessão. Épico 11: os
+         *     alertas do reprocessamento valem só para quem o disparou.
          */
         Notification: {
             /** Format: uuid */
@@ -6795,6 +7193,13 @@ export interface components {
          *       `409 state_version_conflict` se o estado mudou.
          *     - `stale`: calculado na leitura; verdadeiro quando a versão atual não
          *       é mais a do `base`.
+         *     - `origin` (épico 11): `manual` (pedida na tela) ou `reprocessing`
+         *       (aberta sozinha pela confirmação do reprocessamento de uma execução
+         *       que aplicou um estado global). Na do reprocessamento, o primeiro
+         *       passo é o próprio reprocessamento e o `before_value` é o valor de
+         *       antes da aplicação original, lido do extrato; um
+         *       `cascade_needs_trace` ou `cascade_too_long` faz a cascata nascer
+         *       `failed` com o código, e a execução continua `completed`.
          */
         CascadeSimulation: {
             /** Format: uuid */
@@ -6817,6 +7222,7 @@ export interface components {
             proposed_adjustment: components["schemas"]["ProposedAdjustment"] | null;
             stale: boolean;
             failure: components["schemas"]["CascadeFailure"] | null;
+            origin: components["schemas"]["CascadeOrigin"];
         };
         CascadeSimulationList: {
             items: components["schemas"]["CascadeSimulation"][];
@@ -7570,14 +7976,18 @@ export interface components {
          * @description A entidade de um evento de configuração.
          * @enum {string}
          */
-        ConfigurationEntity: "connection" | "excel_file" | "dataset" | "variable" | "workflow" | "schedule" | "reference_file" | "state";
+        ConfigurationEntity: "connection" | "excel_file" | "dataset" | "variable" | "workflow" | "schedule" | "reference_file" | "state" | "execution";
         /**
          * @description Os tipos de evento de configuração (E3-12, E4-18, E5-14, E7-15, E9-16
          *     e E10-19). Os do épico 10 são todos da entidade `workflow`, com o id
-         *     do workflow.
+         *     do workflow. Os do épico 11 (E11-4, E11-7) são da entidade
+         *     `execution`, com o id da execução: `execution_records_dismissed`
+         *     (`after`: `count`, `justification` e `error_group`, sem as chaves) e
+         *     `execution_reprocessing_confirmed` (`after`: `origin_execution_id`,
+         *     `workflow_version` e `counts`).
          * @enum {string}
          */
-        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported";
+        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported" | "execution_records_dismissed" | "execution_reprocessing_confirmed";
         /**
          * @description O detalhe do evento, como foi gravado: o antes e o depois, cada um um
          *     objeto ou nulo (sem credencial).
@@ -7608,6 +8018,361 @@ export interface components {
         ConfigurationEventList: {
             items: components["schemas"]["ConfigurationEvent"][];
             next_cursor: string | null;
+        };
+        /**
+         * @description Por que a execução foi cancelada sem pedido de alguém (épico 11):
+         *     `confirmation_expired`, o reprocessamento ficou em
+         *     `awaiting_confirmation` além de `confirmation.expires_at` e a
+         *     varredura do agendador o cancelou. Nada foi entregue.
+         * @enum {string}
+         */
+        CancellationReason: "confirmation_expired";
+        /**
+         * @description O status de um registro na lista da execução: os do cálculo
+         *     (`UnitRunStatus`) mais `dismissed` (épico 11, E11-7), o registro
+         *     `error` ignorado com justificativa ("Ignorado com justificativa"). O
+         *     `ignored` continua com o sentido de hoje (`no_match: discard`,
+         *     `no_items`, `empty_row`).
+         * @enum {string}
+         */
+        ExecutionRecordStatus: "ok" | "ok_with_warnings" | "error" | "ignored" | "filtered" | "dismissed";
+        /** @description A execução de onde esta saiu (o `run_pai_id` do design §12). */
+        ExecutionOrigin: {
+            /** Format: uuid */
+            id: string;
+            mode: components["schemas"]["ExecutionMode"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description Uma execução que saiu desta (reprocessamento ou reprocessar falhas). */
+        DerivedExecution: {
+            /** Format: uuid */
+            id: string;
+            mode: components["schemas"]["ExecutionMode"];
+            status: components["schemas"]["ExecutionStatus"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description A confirmação do reprocessamento: o prazo (agora +
+         *     `FLUXO_REPROCESSING_CONFIRMATION_DAYS`, padrão 7, ao chegar a
+         *     `awaiting_confirmation`) e quem confirmou e quando (nulos até a
+         *     confirmação).
+         */
+        ExecutionConfirmation: {
+            /** Format: date-time */
+            expires_at: string;
+            confirmed_by: components["schemas"]["UserRef"] | null;
+            confirmed_at: string | null;
+        };
+        /**
+         * @description Um arquivo Excel que a execução leu (E11-6): o dataset, o arquivo e o
+         *     SHA-256 dele. `corrected` é verdadeiro no arquivo corrigido enviado
+         *     no reprocessar falhas, guardado como arquivo novo só daquela execução.
+         */
+        FileRead: {
+            /** Format: uuid */
+            dataset_id: string;
+            /** @description O nome do dataset quando a execução o leu. */
+            dataset_name: string;
+            /** Format: uuid */
+            excel_file_id: string;
+            file_name: string;
+            sha256: string;
+            corrected: boolean;
+        };
+        /**
+         * @description O que o reprocessamento confirmado mudou em cada estado que a origem
+         *     aplicou (E11-8). O estado, o extrato e os lotes seguintes não mudam
+         *     ("corrige para a frente").
+         */
+        StateReprocessing: {
+            states: components["schemas"]["StateReprocessingItem"][];
+        };
+        /**
+         * @description Um estado no reprocessamento. No estado global, a cascata aberta
+         *     sozinha pela confirmação (`cascade_simulation_id`), `keys_changed`
+         *     nulo e `keys_changed_count` 0. No estado por chave, nenhuma cascata
+         *     (`cascade_simulation_id` nulo): as chaves cujo depois mudou, até 100,
+         *     e a contagem de todas; a tela oferece **Simular cascata** por chave.
+         */
+        StateReprocessingItem: {
+            /** Format: uuid */
+            state_id: string;
+            state_name: string;
+            keyed: boolean;
+            cascade_simulation_id: string | null;
+            keys_changed: components["schemas"]["StateReprocessingKey"][] | null;
+            keys_changed_count: number;
+        };
+        /** @description Uma chave do estado por chave cujo depois mudou. */
+        StateReprocessingKey: {
+            key: components["schemas"]["StateKey"];
+        };
+        /** @description As chaves do diff contra as entregas, por classe (`DiffClass`). */
+        DiffCounts: {
+            changed: number;
+            equal: number;
+            new: number;
+            not_in_result: number;
+            failed: number;
+        };
+        /**
+         * @description A classe de uma chave no diff contra as entregas (E11-3), contra a
+         *     última revisão entregue no mesmo escopo:
+         *     - `changed`: entregue antes e agora `ok`/`ok_with_warnings`, com outro
+         *       hash da saída;
+         *     - `equal`: entregue antes e agora com o mesmo hash da saída;
+         *     - `new`: agora `ok`/`ok_with_warnings`, sem entrega antes no escopo;
+         *     - `not_in_result`: entregue antes e ausente agora (sumiu da fonte,
+         *       ficou `filtered` ou `ignored`, ou ficou fora dos `result_keys`
+         *       pedidos). Continua entregue: nunca há "desentrega";
+         *     - `failed`: agora `error` (com o nó e o código); a entrega de antes, se
+         *       houver, continua.
+         * @enum {string}
+         */
+        DiffClass: "changed" | "equal" | "new" | "not_in_result" | "failed";
+        /**
+         * @description Se os valores antigos estão no diff: `available` (todos),
+         *     `partial` (alguns) ou `unavailable` (nenhum), conforme o trace de
+         *     quem entregou cada revisão.
+         * @enum {string}
+         */
+        DiffOldValues: "available" | "partial" | "unavailable";
+        /**
+         * @description Por que o valor antigo não veio: `trace_minimal` (o trace de quem
+         *     entregou guardou só os hashes) ou `trace_expired` (o arquivo saiu da
+         *     retenção).
+         * @enum {string}
+         */
+        OldUnavailableReason: "trace_minimal" | "trace_expired";
+        /**
+         * @description Contra o que o diff comparou: o escopo (o `scope_hash` da sobreposição,
+         *     E7-6: o workflow mais os valores resolvidos) e quantas chaves estavam
+         *     entregues nele.
+         */
+        DiffAgainst: {
+            scope_hash: string;
+            delivered_keys: number;
+        };
+        /**
+         * @description O resumo do diff contra as entregas de uma simulação sem arquivo ou de
+         *     um reprocessamento (E11-3). Guardado com a retenção do trace; cada
+         *     chave guarda também a revisão entregue que o diff viu (para o
+         *     `reprocessing_outdated`). Um escopo sem nada entregue vem todo `new`
+         *     (ou `failed`).
+         *     - `state_notice`: no reprocessamento de uma execução que aplicou
+         *       Estado, "O estado não muda. Depois de confirmar, o Fluxo propõe um
+         *       ajuste."; nulo nos outros casos.
+         *     - Antes de o `comparing` terminar, `409 diff_not_ready`; execução sem
+         *       diff (lote, reprocessar falhas, simulação com arquivo),
+         *       `404 diff_not_found`.
+         */
+        ExecutionDiff: {
+            /** Format: uuid */
+            execution_id: string;
+            mode: components["schemas"]["ExecutionMode"];
+            status: components["schemas"]["ExecutionStatus"];
+            against: components["schemas"]["DiffAgainst"];
+            counts: components["schemas"]["DiffCounts"];
+            old_values: components["schemas"]["DiffOldValues"];
+            state_notice: string | null;
+        };
+        /**
+         * @description O lado entregue de uma chave: as saídas, do trace da execução que
+         *     entregou a revisão (nulas com `old_unavailable`), e o status de lá.
+         */
+        DiffRecordOld: {
+            outputs: {
+                [key: string]: components["schemas"]["Value"];
+            } | null;
+            status: components["schemas"]["UnitRunStatus"];
+        };
+        /**
+         * @description O lado novo de uma chave. Na classe `failed`, só `status` e `error`;
+         *     nas outras, também `outputs` e `warnings`.
+         */
+        DiffRecordNew: {
+            outputs?: {
+                [key: string]: components["schemas"]["Value"];
+            };
+            status: components["schemas"]["UnitRunStatus"];
+            warnings?: components["schemas"]["TraceMessage"][];
+            error: components["schemas"]["TraceMessage"] | null;
+        };
+        /**
+         * @description Uma chave no diff contra as entregas. `old` vem nulo no `new`; `new`
+         *     vem nulo no `not_in_result`. `delivered_revision` é a revisão entregue
+         *     que o diff viu (nula no `new`); `changed_fields`, os campos da saída
+         *     que mudaram (vazio fora do `changed`).
+         */
+        DiffRecord: {
+            result_key: string;
+            record_key: components["schemas"]["RecordKey"];
+            class: components["schemas"]["DiffClass"];
+            delivered_revision: number | null;
+            old: components["schemas"]["DiffRecordOld"] | null;
+            new: components["schemas"]["DiffRecordNew"] | null;
+            changed_fields: string[];
+            old_unavailable: components["schemas"]["OldUnavailableReason"] | null;
+        };
+        DiffRecordList: {
+            items: components["schemas"]["DiffRecord"][];
+            next_cursor: string | null;
+        };
+        /** @description Um registro ignorado com justificativa, com quem e quando (E11-7). */
+        Dismissal: {
+            result_key: string;
+            record_key: components["schemas"]["RecordKey"];
+            justification: string;
+            dismissed_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            dismissed_at: string;
+        };
+        DismissalList: {
+            items: components["schemas"]["Dismissal"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description Um grupo de erro da execução (`error_groups`): o nó (nulo nos erros da
+         *     fonte do lote e de chave) e o código.
+         */
+        DismissalErrorGroup: {
+            node_id: string | null;
+            code: components["schemas"]["RecordFailureCode"];
+        };
+        /**
+         * @description Corpo da dispensa: `result_keys` (de 1 a 1.000) **ou** `error_group`,
+         *     com a `justification`. Os dois, ou nenhum: `422 invalid_data`.
+         */
+        DismissalRequest: {
+            result_keys?: string[];
+            error_group?: components["schemas"]["DismissalErrorGroup"];
+            /** @description O porquê, de 10 a 500 caracteres, sem texto em branco. */
+            justification: string;
+        };
+        /** @description Quantos registros foram ignorados e os totais da execução depois. */
+        DismissalResult: {
+            dismissed: number;
+            totals: components["schemas"]["ExecutionTotals"];
+        };
+        /**
+         * @description Corpo da simulação sem arquivo: `revision` (o rascunho salvo) **ou**
+         *     `version` (uma versão em qualquer estado menos `returned`). Os dois
+         *     juntos, ou nenhum: `422 invalid_data`. Sem `confirm_overlap`: a
+         *     simulação não conta para a sobreposição.
+         */
+        SimulationRequest: {
+            /** @description A revisão do rascunho salvo que deve rodar. */
+            revision?: number;
+            /** @description O número da versão que deve rodar. */
+            version?: number;
+            /**
+             * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
+             * @default {}
+             */
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /**
+         * @description Corpo do reprocessamento. Os dois campos são opcionais (`{}` reprocessa
+         *     o escopo inteiro na versão publicada). Os parâmetros não vêm no corpo:
+         *     são os resolvidos e congelados da origem.
+         */
+        ReprocessingRequest: {
+            /** @description A versão; só a publicada é aceita. O padrão é a publicada. */
+            version?: number;
+            /** @description Só estas chaves da origem; o padrão é o escopo inteiro. */
+            result_keys?: string[];
+        };
+        /**
+         * @description O corpo JSON do reprocessar falhas: sempre vazio (`{}`). O arquivo
+         *     corrigido vem no `multipart/form-data` (`FailureRetryUpload`).
+         */
+        FailureRetryRequest: Record<string, never>;
+        /**
+         * @description Corpo `multipart/form-data` do reprocessar falhas: um arquivo `.xlsx`
+         *     corrigido por dataset, no campo `files[<dataset_id>]` (o id do dataset
+         *     de Excel que a definição da origem lê).
+         */
+        FailureRetryUpload: {
+            [key: string]: string;
+        };
+        /** @description O tipo de uma variável lida e as casas (só no `decimal`; nulas nos outros). */
+        VariableType: {
+            type: components["schemas"]["DataType"];
+            scale: number | null;
+        };
+        /**
+         * @description Os tipos congelados na criação da execução (E11-1), por nome no
+         *     workflow: cada variável lida (as saídas da fonte do lote e dos blocos
+         *     Fonte Linear) e cada campo de um Múltiplo (`"<lista>.<campo>"`). Vêm do
+         *     retrato do catálogo da versão (E10-5) ou, na simulação do rascunho, da
+         *     análise do rascunho naquela revisão.
+         */
+        VariableTypes: {
+            [key: string]: components["schemas"]["VariableType"];
+        };
+        /**
+         * @description `manual`: a cascata pedida na tela (E9-12). `reprocessing`: aberta
+         *     sozinha pela confirmação de um reprocessamento (E11-8).
+         * @enum {string}
+         */
+        CascadeOriginKind: "manual" | "reprocessing";
+        /** @description De onde a cascata veio; `execution_id` é o reprocessamento, nulo no `manual`. */
+        CascadeOrigin: {
+            kind: components["schemas"]["CascadeOriginKind"];
+            execution_id: string | null;
+        };
+        /** @description O reprocessamento que já espera confirmação no mesmo escopo. */
+        PendingExecution: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description O `Problem` do `409` do reprocessamento. `published_version` só vem no
+         *     `version_not_published` (o número da publicada); `pending_execution`,
+         *     só no `reprocessing_pending`.
+         */
+        ReprocessingConflictProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description O número da versão publicada. */
+            published_version?: number;
+            pending_execution?: components["schemas"]["PendingExecution"];
+        };
+        /**
+         * @description O `Problem` que aponta chaves de registro: `result_keys` (até 100) só
+         *     vem no `record_not_failed` e no `unknown_records`.
+         */
+        ResultKeysProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description As chaves recusadas, até 100. */
+            result_keys?: string[];
         };
     };
     responses: {
@@ -8292,6 +9057,42 @@ export interface components {
          *     - `invalid_csrf`: com o cookie, falta o `X-CSRF-Token` ou ele não bate com o `fc_csrf`.
          */
         ForbiddenTestCase: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description - `invalid_data`: o `{id}` do caminho não é UUID ou o corpo não segue o
+         *       esquema (`fields`);
+         *     - `unknown_records`: alguma chave não é da execução (até 100 em
+         *       `result_keys`).
+         */
+        UnknownRecordsOrInvalidData: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ResultKeysProblem"];
+            };
+        };
+        /**
+         * @description - `not_found`: a execução não existe (ou não é do tenant atual);
+         *     - `diff_not_found`: a execução não tem diff contra as entregas (lote,
+         *       reprocessar falhas, simulação com arquivo).
+         */
+        DiffNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `diff_not_ready`: o `comparing` ainda não terminou. */
+        DiffNotReady: {
             headers: {
                 [name: string]: unknown;
             };
@@ -10541,7 +11342,10 @@ export interface operations {
             query?: {
                 /** @description Só as execuções deste workflow. */
                 workflow_id?: string | null;
-                /** @description Só as execuções deste modo (`batch` ou `simulation`). */
+                /**
+                 * @description Só as execuções deste modo (`batch`, `simulation`, `reprocessing` ou
+                 *     `failure_retry`).
+                 */
                 mode?: components["schemas"]["ExecutionMode"] | null;
                 /** @description Só as execuções disparadas por este agendamento. */
                 schedule_id?: string | null;
@@ -10734,7 +11538,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Só os registros nestes status (repita o parâmetro para mais de um). */
-                status?: components["schemas"]["UnitRunStatus"][] | null;
+                status?: components["schemas"]["ExecutionRecordStatus"][] | null;
                 /**
                  * @description Só os registros com erro neste nó. Não vale junto com
                  *     `without_node=true`.
@@ -11400,6 +12204,8 @@ export interface operations {
             query?: {
                 /** @description Com `true`, só os alertas que a pessoa ainda não leu. */
                 unread_only?: boolean | null;
+                /** @description Com `true`, só os alertas cuja ação ainda está pendente. */
+                needs_action?: boolean | null;
                 /** @description O `next_cursor` da página anterior; ausente na primeira página. */
                 cursor?: components["parameters"]["Cursor"];
             };
@@ -11421,7 +12227,8 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenRead"];
             /**
-             * @description - `invalid_data`: `unread_only` que não é booleano (`fields.unread_only`);
+             * @description - `invalid_data`: `unread_only` ou `needs_action` que não é booleano
+             *       (`fields.<parameter>`);
              *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
              */
             422: {
@@ -12104,7 +12911,8 @@ export interface operations {
              *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
              *     - `version_open`: há uma versão em revisão ou aprovada sem publicar
              *       (`open_version`);
-             *     - `test_cases_failing`: algum teste não passa no rascunho (`test_run`).
+             *     - `test_cases_failing`: algum teste não passa no rascunho (`test_run`);
+             *     - `workflow_busy`: outra operação segura o workflow por mais de 5 s.
              */
             409: {
                 headers: {
@@ -12336,7 +13144,10 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["VersionNotFound"];
-            /** @description `version_not_approved`: a versão não está aprovada. */
+            /**
+             * @description - `version_not_approved`: a versão não está aprovada;
+             *     - `workflow_busy`: outra operação segura o workflow por mais de 5 s.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13160,6 +13971,383 @@ export interface operations {
              *       `until` (`fields.<parameter>`);
              *     - `invalid_cursor`: o cursor não foi gerado por esta lista;
              *     - `invalid_event_type`: tipo de evento desconhecido (`fields.type`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    simulate_workflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description A simulação criada, na fila (`pending`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execution"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            /**
+             * @description - `not_found`: o workflow não existe (ou não é do tenant atual);
+             *     - `version_not_found`: o workflow não tem a `version` enviada.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
+             *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
+             *     - `version_returned`: a `version` foi devolvida;
+             *     - `no_batch_source`: o workflow não tem fonte do lote;
+             *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["RunParametersRejected"];
+        };
+    };
+    reprocess_execution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReprocessingRequest"];
+            };
+        };
+        responses: {
+            /** @description O reprocessamento criado, na fila (`pending`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execution"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `version_not_published`: a `version` não é a publicada
+             *       (`published_version`);
+             *     - `no_published_version`: o workflow não tem versão publicada;
+             *     - `execution_not_reprocessable`: a origem é uma simulação;
+             *     - `execution_not_finished`: a origem ainda não terminou;
+             *     - `reprocessing_pending`: outro reprocessamento do mesmo escopo
+             *       espera confirmação (`pending_execution`);
+             *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["UnknownRecordsOrInvalidData"];
+        };
+    };
+    confirm_reprocessing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O reprocessamento confirmado, entregando (`delivering`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execution"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `not_awaiting_confirmation`: a execução não está em
+             *       `awaiting_confirmation`;
+             *     - `reprocessing_outdated`: outra entrega mudou o escopo depois do
+             *       diff; cancele e reprocesse de novo.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    retry_execution_failures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FailureRetryRequest"];
+                "multipart/form-data": components["schemas"]["FailureRetryUpload"];
+            };
+        };
+        responses: {
+            /** @description O reprocessar falhas criado, na fila (`pending`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execution"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `execution_not_reprocessable`: a origem é uma simulação;
+             *     - `execution_not_finished`: a origem ainda não terminou;
+             *     - `no_failed_records`: não há chave com erro para reler;
+             *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description - `definition_too_large`: o corpo JSON passa de 1 MB;
+             *     - `file_too_large`: um arquivo passa de `FLUXO_EXCEL_MAX_SIZE_MB`
+             *       (padrão 20 MB).
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description - `invalid_data`: o `{id}` não é UUID, ou o corpo não segue o
+             *       esquema (um campo que não é `files[<dataset_id>]`, um nome de
+             *       arquivo inválido) (`fields`);
+             *     - `excel_file_unreadable`: um arquivo não é um `.xlsx` legível
+             *       (`fields.files[<dataset_id>]`);
+             *     - `dataset_not_excel`: o dataset não é de Excel ou a definição da
+             *       origem não o lê (`fields.files[<dataset_id>]`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_execution_dismissals: {
+        parameters: {
+            query?: {
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de dispensas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissalList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    dismiss_execution_records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissalRequest"];
+            };
+        };
+        responses: {
+            /** @description Quantos registros foram ignorados e os totais da execução depois. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissalResult"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `record_not_failed`: alguma chave não é `error` (`result_keys`);
+             *       nada foi gravado;
+             *     - `execution_not_reprocessable`: a execução é uma simulação;
+             *     - `execution_not_finished`: a execução ainda não terminou.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ResultKeysProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["UnknownRecordsOrInvalidData"];
+        };
+    };
+    get_execution_diff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O resumo do diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionDiff"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["DiffNotFound"];
+            409: components["responses"]["DiffNotReady"];
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    list_execution_diff_records: {
+        parameters: {
+            query?: {
+                /** @description Só os registros destas classes (repita o parâmetro para mais de uma). */
+                class?: components["schemas"]["DiffClass"][] | null;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página do diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffRecordList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["DiffNotFound"];
+            409: components["responses"]["DiffNotReady"];
+            /**
+             * @description - `invalid_data`: o `{id}` do caminho não é UUID ou `class` fora da
+             *       lista (`fields.<parameter>`);
+             *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
              */
             422: {
                 headers: {

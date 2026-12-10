@@ -77,7 +77,7 @@ function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Sch
     finished_at: null,
     total_records: 9,
     progress: { chunks_done: 1, records_done: 4 },
-    totals: { read: 9, ok: 4, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+    totals: { read: 9, ok: 4, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     mode: 'batch',
@@ -88,6 +88,12 @@ function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Sch
     reference_file: null,
     comparison: null,
     state_application: null,
+    origin_execution: null,
+    confirmation: null,
+    diff_summary: null,
+    files_read: [],
+    cancellation_reason: null,
+    state_reprocessing: null,
     ...partial,
   };
 }
@@ -127,7 +133,7 @@ const SIMULATION = execution(SIMULATION_ID, {
   status: 'completed',
   finished_at: '2026-11-21T15:04:17Z',
   progress: { chunks_done: 3, records_done: 58 },
-  totals: { read: 58, ok: 58, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+  totals: { read: 58, ok: 58, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
   reference_file: REFERENCE_FILE,
   comparison: COMPARISON,
 });

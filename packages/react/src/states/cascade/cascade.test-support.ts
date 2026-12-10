@@ -89,6 +89,7 @@ export function secondSimulation(partial: Partial<CascadeSimulation> = {}): Casc
     proposed_adjustment: { value: '585.60', delta: '585.60' },
     stale: false,
     failure: null,
+    origin: { kind: 'manual', execution_id: null },
     ...partial,
   };
 }
@@ -138,6 +139,7 @@ export function firstSimulation(partial: Partial<CascadeSimulation> = {}): Casca
     proposed_adjustment: null,
     stale: false,
     failure: null,
+    origin: { kind: 'manual', execution_id: null },
     ...partial,
   };
 }

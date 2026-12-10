@@ -509,7 +509,7 @@ export class Epic7Simulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, caller, (e) => json(200, e.body));
       case 'GET /v1/executions/{id}/definition':
-        return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
+        return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, variable_types: null, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
       case 'POST /v1/executions/{id}/cancel':
         return this.withExecution(id, caller, (e) => this.decideDenied(e, can) ?? this.cancel(e, caller));
       case 'POST /v1/executions/{id}/proceed':
@@ -831,7 +831,7 @@ export class Epic7Simulation {
         next_retry_at: null,
         total_records: null,
         progress: { chunks_done: 0, records_done: 0 },
-        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
         error_groups: [],
         output: { available: false, expires_at: null, rows: null },
         pre_validation: null,
@@ -840,6 +840,12 @@ export class Epic7Simulation {
         reference_file: origin.file ? { id: origin.file.body.id, name: origin.file.body.name } : null,
         comparison: null,
         state_application: null,
+        origin_execution: null,
+        confirmation: null,
+        diff_summary: null,
+        files_read: [],
+        cancellation_reason: null,
+        state_reprocessing: null,
       },
     };
     if (this.applier) execution.body.state_application = this.applier.start(execution);
@@ -1048,7 +1054,7 @@ export class Epic7Simulation {
     body.progress = { chunks_done: body.progress.chunks_done + 1, records_done: execution.done };
     const calculated = execution.records.slice(0, execution.done);
     const count = (status: Schemas['UnitRunStatus']) => calculated.filter((record) => record.status === status).length;
-    body.totals = { read: calculated.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered') };
+    body.totals = { read: calculated.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0 };
     body.error_groups = errorGroups(calculated, execution.definition);
     body.source_counts = this.engine.sourceCounts(execution.definition, calculated);
     // The early check (E6-9), only in a batch: the errors already passed the limit over the whole batch.
@@ -1437,6 +1443,8 @@ export class Epic7Simulation {
       version_submitted: 'Versão para revisão',
       version_returned: 'Versão devolvida',
       execution_delivery_stalled: 'Arquivo da execução atrasado',
+      reprocessing_awaiting_confirmation: 'Reprocessamento aguarda confirmação',
+      reprocessing_expired: 'Reprocessamento expirou',
     };
     // A new alert is always newer than the last one, even within the same millisecond.
     const last = this.notifications.at(-1)?.body.created_at;

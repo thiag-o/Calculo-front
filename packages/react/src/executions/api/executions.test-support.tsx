@@ -97,7 +97,7 @@ export function execution(partial: Partial<Execution> = {}): Execution {
     next_retry_at: null,
     total_records: null,
     progress: { chunks_done: 0, records_done: 0 },
-    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     mode: 'batch',
@@ -108,6 +108,12 @@ export function execution(partial: Partial<Execution> = {}): Execution {
     reference_file: null,
     comparison: null,
     state_application: null,
+    origin_execution: null,
+    confirmation: null,
+    diff_summary: null,
+    files_read: [],
+    cancellation_reason: null,
+    state_reprocessing: null,
     ...partial,
   };
 }
@@ -122,7 +128,7 @@ export function completed(partial: Partial<Execution> = {}): Execution {
     next_retry_at: null,
     total_records: 1180,
     progress: { chunks_done: 3, records_done: 1180 },
-    totals: { read: 1180, ok: 1160, ok_with_warnings: 20, error: 0, ignored: 0, filtered: 0 },
+    totals: { read: 1180, ok: 1160, ok_with_warnings: 20, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
     output: { available: true, expires_at: '2026-11-28T15:04:17Z', rows: 1180 },
     ...partial,
   });

@@ -112,6 +112,26 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     expect(contract.violations('GET', `${execution}/records`, 200, JSON_TYPE, record)).not.toEqual([]);
   });
 
+  test('os exemplos do épico 11 (reprocessamento, diff e ignorados) passam; uma execução sem o resumo do diff é recusada', () => {
+    const execution = '/v1/executions/6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01';
+    for (const example of [
+      EXAMPLES.ExecutionReprocessingPending,
+      EXAMPLES.ExecutionReprocessingAwaitingConfirmation,
+      EXAMPLES.ExecutionReprocessingCompleted,
+      EXAMPLES.ExecutionBatchWithDerived,
+      EXAMPLES.ExecutionFailureRetryCompleted,
+    ]) {
+      expect(contract.violations('GET', execution, 200, JSON_TYPE, example)).toEqual([]);
+    }
+    expect(contract.violations('GET', `${execution}/diff`, 200, JSON_TYPE, EXAMPLES.ExecutionDiff)).toEqual([]);
+    expect(contract.violations('GET', `${execution}/diff/records`, 200, JSON_TYPE, EXAMPLES.DiffRecordList)).toEqual([]);
+    expect(contract.violations('GET', `${execution}/dismissals`, 200, JSON_TYPE, EXAMPLES.DismissalList)).toEqual([]);
+
+    const withoutDiff = clone(EXAMPLES.ExecutionReprocessingAwaitingConfirmation) as Record<string, unknown>;
+    delete withoutDiff.diff_summary;
+    expect(contract.violations('GET', execution, 200, JSON_TYPE, withoutDiff)).not.toEqual([]);
+  });
+
   test('outras rotas não são conferidas', () => {
     expect(contract.covers('GET', '/v1/connections')).toBe(false);
     expect(contract.violations('GET', '/v1/connections', 200, JSON_TYPE, {})).toBeNull();

@@ -389,7 +389,7 @@ describe('Abrir catálogo no painel da execução', () => {
     finished_at: '2026-11-21T13:35:12Z',
     total_records: 1200,
     progress: { chunks_done: 0, records_done: 0 },
-    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0 },
+    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
@@ -397,6 +397,12 @@ describe('Abrir catálogo no painel da execução', () => {
     overlap_of: null,
     reference_file: null,
     state_application: null,
+    origin_execution: null,
+    confirmation: null,
+    diff_summary: null,
+    files_read: [],
+    cancellation_reason: null,
+    state_reprocessing: null,
     comparison: null,
   };
 
