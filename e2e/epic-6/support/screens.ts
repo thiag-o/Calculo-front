@@ -46,12 +46,15 @@ export async function chooseOption(page: Page, select: Locator, option: string):
 /** The "Executar lote" dialog. */
 export const triggerDialog = (page: Page) => page.getByRole('dialog', { name: 'Executar lote', exact: true });
 
-/** Clicks "Executar lote" (of the Overview, the list or the editor bar) and waits for the dialog with the saved draft. */
-export async function openTrigger(page: Page, from: Locator = page.getByRole('main')): Promise<Locator> {
+/**
+ * Clicks "Executar lote" (of the Overview, the list or the editor bar) and waits for the dialog with the version it shows
+ * (`version`, 1 by default: a spec that publishes more versions passes the number it published).
+ */
+export async function openTrigger(page: Page, from: Locator = page.getByRole('main'), version = 1): Promise<Locator> {
   await from.getByRole('button', { name: 'Executar lote', exact: true }).first().click();
   const dialog = triggerDialog(page);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('Versão 1', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(`Versão ${String(version)}`, { exact: true })).toBeVisible();
   return dialog;
 }
 

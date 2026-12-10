@@ -5,8 +5,9 @@
 import { suffix } from '../epic-2/support/screens';
 import { draftSaved } from '../epic-4/support/screens';
 import { openEditor } from '../epic-5/support/screens';
-import { chooseOption, recordsTable, workflowId, workflowPanel } from '../epic-6/support/screens';
-import { executionPanel, expectStatus, finishRun, keyText, openTriggerFor, openWorkflow, traceDrawer, triggerConfirmingOverlap } from '../epic-7/support/screens';
+import { chooseOption, fixPeriod, openTrigger, recordsTable, workflowId, workflowPanel } from '../epic-6/support/screens';
+import { DATA_MONTH } from '../epic-7/support/campaign';
+import { executionPanel, expectStatus, finishRun, keyText, openWorkflow, traceDrawer, triggerConfirmingOverlap } from '../epic-7/support/screens';
 import type { Page } from '@playwright/test';
 import { publishSavedDraft } from '../support/published-version';
 import { HISTORY_BLOCKS } from './support/campaign';
@@ -20,20 +21,20 @@ const RECORD = { nota_id: '1', item_seq: '1' };
 /**
  * Sets "Nível do trace" in the workflow panel of the editor and waits for the save. In real mode the batch runs only the
  * published version (E10-16), so the saved draft is then published as a new version; the simulated API already treats the
- * clean draft as published.
+ * clean draft as published. Returns the number of the version the "Executar lote" dialog will show (1 in the simulated API).
  */
-async function setTraceLevel(page: Page, epic8: Epic8, apiOrigin: string, name: string, label: 'Completo' | 'Padrão', level: 'full' | 'standard'): Promise<void> {
+async function setTraceLevel(page: Page, epic8: Epic8, apiOrigin: string, name: string, label: 'Completo' | 'Padrão', level: 'full' | 'standard'): Promise<number> {
   await openWorkflow(page, name);
   await openEditor(page, name);
   const saved = draftSaved(page, (definition) => definition.settings.trace_level === level);
   await chooseOption(page, workflowPanel(page).getByRole('combobox', { name: 'Nível do trace', exact: true }), label);
   await saved;
-  if (epic8.mode === 'real') await publishSavedDraft(page, apiOrigin, await workflowId(page, apiOrigin, name));
+  return epic8.mode === 'real' ? publishSavedDraft(page, apiOrigin, await workflowId(page, apiOrigin, name)) : 1;
 }
 
 /** Runs February 2026 from the editor bar until the end and opens the trace of (1, 1) in the drawer. */
-async function runAndOpenTrace(page: Page, epic8: Epic8, name: string, level: 'full' | 'standard'): Promise<void> {
-  await openTriggerFor(page);
+async function runAndOpenTrace(page: Page, epic8: Epic8, name: string, level: 'full' | 'standard', version: number): Promise<void> {
+  await fixPeriod(await openTrigger(page, undefined, version), 'periodo', DATA_MONTH);
   const execution = await triggerConfirmingOverlap(page);
   expect(execution.trace_level).toBe(level);
   finishRun(epic8);
@@ -49,8 +50,8 @@ test('com o trace Completo a gaveta mostra os itens; com o Padrão, só a contag
   const items = CLIENT_ITEMS['1'] ?? [];
 
   await test.step('nível Completo: os 2 itens de (1, 1) na gaveta', async () => {
-    await setTraceLevel(page, epic8, apiOrigin, name, 'Completo', 'full');
-    await runAndOpenTrace(page, epic8, name, 'full');
+    const version = await setTraceLevel(page, epic8, apiOrigin, name, 'Completo', 'full');
+    await runAndOpenTrace(page, epic8, name, 'full', version);
     const drawer = traceDrawer(page);
     await expect(drawer).toContainText('2 itens');
     await expect(itemRows(drawer, HISTORY_BLOCKS.scores)).toHaveCount(items.length);
@@ -60,8 +61,8 @@ test('com o trace Completo a gaveta mostra os itens; com o Padrão, só a contag
   });
 
   await test.step('nível Padrão: só a contagem, com a nota', async () => {
-    await setTraceLevel(page, epic8, apiOrigin, name, 'Padrão', 'standard');
-    await runAndOpenTrace(page, epic8, name, 'standard');
+    const version = await setTraceLevel(page, epic8, apiOrigin, name, 'Padrão', 'standard');
+    await runAndOpenTrace(page, epic8, name, 'standard', version);
     const drawer = traceDrawer(page);
     await expect(drawer).toContainText('2 itens');
     await expect(drawer).toContainText(STANDARD_NOTE);
