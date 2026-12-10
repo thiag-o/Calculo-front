@@ -2776,7 +2776,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Aceite: testes dos dois tipos novos no sino (o texto e o destino); do "Precisa de você" com um item de cada tipo e a ação certa, do limite de 10 com **Ver todos** e do vazio; do caminho numa execução (os links e o corte no meio em tela estreita); do **Ctrl K** (abre, filtra "camp", Enter abre o workflow, Esc fecha e devolve o foco) e do ⌘K; do incorporado sem a prop (o atalho não abre); e os testes do sino e do Início (épicos 7 e 10) seguem verdes.
 
 **F198 · Integração do épico 11: rotas, interface pública, simulado e glossário**
-- dep: F189, F190, F191, F192, F193, F194, F195, F196, F197
+- dep: F189, F190, F191, F192, F193, F194, F195, F196, F197, F224
 - modelo: sonnet
 - arquivos: `packages/react/src/module/` (menos `shell/` e `embedded/`, que são da F197), `packages/react/src/index.ts` (só a prop `commandPalette`, se precisar), `e2e/support/` (a API simulada responde a simulação sem arquivo, o reprocessamento, o diff, a confirmação, o reprocessar falhas com o upload, as dispensas, o reprocessamento com Estado com a cascata, a definição com os tipos e o `needs_action`, com os exemplos do contrato), `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`, e `e2e/visual/__screenshots__/` só para as telas que mudam pelo épico (o relatório lista as telas)
 - Fazer (E11-26): a rota da depuração; as render props (o canvas da depuração e o **Simular** na tela da versão); o evento `reprocessing_confirmed`; a API simulada; os nomes novos no glossário (reprocessamento, execução de origem, diff contra as entregas, aguardando confirmação, confirmar entrega, reprocessar falhas, arquivo corrigido, ignorado com justificativa, depurar, precisa de ação, busca), com um changeset `minor`.
@@ -2839,9 +2839,15 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - Se algum PNG mudar, o relatório mostra o diff de cada um e confirma que só o texto de data e hora mudou.
 - Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado duas vezes, com o relógio da máquina em horas diferentes (para provar, `TZ` em dois fusos que deixam a hora local antes e depois das 02:00); `pnpm typecheck` e `pnpm lint` verdes.
 
+**F224 · Correção: o "Precisa de você" das capturas sem depender da hora**
+- dep: F197, F208
+- modelo: sonnet
+- arquivos: `e2e/support/`, `e2e/epic-2/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só a hora dos alertas simulados), `e2e/visual/` (só a spec do `epic10-needs-you`, no ponto do relógio) e os PNGs `epic10-needs-you` de `e2e/visual/__screenshots__/`, regravados só se o diff for apenas o texto de data e hora
+- Fazer (achado da verificação da F189): depois da F197, a captura `epic10-needs-you` depende da hora. O horário relativo de cada alerta no "Precisa de você" vem do relógio real do servidor simulado, enquanto a página usa o relógio fixo da F208; a largura do texto muda com a hora e a descrição "Arquivo da execução atrasado" quebra a linha em outro ponto. Os alertas simulados passam a ter a hora derivada do mesmo relógio fixo da F208 (um deslocamento fixo dele), sem depender do relógio da máquina.
+- Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado duas vezes com o relógio da máquina em horas diferentes (como na F208); `pnpm e2e`, `pnpm typecheck` e `pnpm lint` verdes.
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224
 - modelo: sonnet
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
 
