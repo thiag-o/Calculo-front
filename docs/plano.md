@@ -2770,8 +2770,9 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F197 · Sino completo, Precisa de você, caminho e Ctrl K**
 - dep: F188
 - modelo: opus
-- arquivos: `packages/react/src/notifications/`, `packages/react/src/home/`, `packages/react/src/module/shell/` (o caminho e a busca), `packages/react/src/module/embedded/` (só o caminho e a prop `commandPalette`)
+- arquivos: `packages/react/src/notifications/`, `packages/react/src/home/`, `packages/react/src/module/shell/` (o caminho e a busca), `packages/react/src/module/embedded/` (só o caminho e a prop `commandPalette`) e, pela global, `packages/react/src/module/screens.tsx` (só o `RoutedHome`), `packages/react/src/module/epic7ByRole.test.tsx` e `packages/react/src/module/versionsByRole.test.tsx` (só o "Precisa de você"), `e2e/support/` (só o filtro do `needs_action` na API simulada), `e2e/epic-10/review-and-publish.spec.ts` (só o passo "Precisa de você") e `e2e/visual/__screenshots__/` (só as telas que mudam pela barra do conteúdo e pelo "Precisa de você"), para a `main` ficar verde no merge
 - Fazer (E11-25): os tipos novos no sino; a consulta `['notifications', 'needs-action']` e o "Precisa de você" com as ações por tipo; o caminho na barra do conteúdo (a partir da rota e dos nomes já carregados); a busca **Ctrl K** com as listas que já existem.
+- Regra da global: o "Precisa de você" aparece para quem tem a permissão de agir em algum tipo de alerta, sem depender de `executions.view`; quem aprova versões sempre vê as versões em revisão no Início, também num papel personalizado sem `executions.view`.
 - Aceite: testes dos dois tipos novos no sino (o texto e o destino); do "Precisa de você" com um item de cada tipo e a ação certa, do limite de 10 com **Ver todos** e do vazio; do caminho numa execução (os links e o corte no meio em tela estreita); do **Ctrl K** (abre, filtra "camp", Enter abre o workflow, Esc fecha e devolve o foco) e do ⌘K; do incorporado sem a prop (o atalho não abre); e os testes do sino e do Início (épicos 7 e 10) seguem verdes.
 
 **F198 · Integração do épico 11: rotas, interface pública, simulado e glossário**
