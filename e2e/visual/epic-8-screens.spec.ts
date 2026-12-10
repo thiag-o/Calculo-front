@@ -72,8 +72,13 @@ for (const theme of THEMES) {
         const suggestions = page.getByRole('listbox');
         await expect(suggestions.getByLabel(/^campanha_id /)).toBeVisible();
         await expectSuggestionsSettled(page, suggestions);
-        // The text cursor blinks (Monaco's own timer, not a CSS animation): painted over.
+        // The text cursor blinks (Monaco's own timer, not a CSS animation): painted over. The scroll bar of the list fades in and
+        // out on its own timer and was caught half drawn: hidden (test-only CSS) just for this capture.
+        const hideScrollbar = await page.addStyleTag({
+          content: '.fc-formula-monaco .suggest-widget .scrollbar, .suggest-widget .scrollbar { visibility: hidden !important; }',
+        });
         await inspect(page, 'epic8-where-autocomplete', theme, width, { mask: [page.locator('.fc-formula-monaco .cursors-layer .cursor')] });
+        await hideScrollbar.evaluate((element) => (element as Element).remove());
         await page.keyboard.press('Escape');
         await expect(suggestions).toBeHidden();
 
