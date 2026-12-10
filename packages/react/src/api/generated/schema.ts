@@ -3723,9 +3723,15 @@ export interface components {
          *     A falha da regra ou de uma saída do bloco (`division_by_zero`,
          *     `numeric_overflow`, `null_result`) também é sempre erro do registro, no
          *     nó de Estado.
+         *
+         *     Do épico 10 (Contratos, "Testes do workflow", "Rodar"), no fim da lista:
+         *     - `unexpected_failure`: só no resultado de uma linha de teste
+         *       (`TestResult.error`), quando a rodada da linha lançou uma exceção
+         *       inesperada: "Falha inesperada ao rodar esta linha. O detalhe está no
+         *       log.", sem o texto da exceção.
          * @enum {string}
          */
-        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded" | "null_state_key" | "state_no_initial_value";
+        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded" | "null_state_key" | "state_no_initial_value" | "unexpected_failure";
         /**
          * @description Status do registro. `ignored`: um bloco Fonte com `no_match: discard`
          *     não achou linha (o motivo vem nos `warnings`); `filtered`: o registro
@@ -5504,8 +5510,10 @@ export interface components {
             /** @description A revisão do rascunho que roda (copiada na criação). */
             draft_revision: number;
             /**
-             * @description A versão publicada que rodou (épico 10): sempre preenchida no lote;
-             *     na simulação, o número da versão simulada, ou nulo na do rascunho.
+             * @description A versão que rodou (épico 10). No lote, a versão publicada; nula nas
+             *     execuções antigas do lote, que rodaram o rascunho antes do épico 10
+             *     (pelo roteador legado do épico 6). Na simulação, o número da versão
+             *     simulada, ou nulo na do rascunho.
              */
             workflow_version: number | null;
             mode: components["schemas"]["ExecutionMode"];
@@ -5662,7 +5670,11 @@ export interface components {
         ExecutionDefinition: {
             /** @description A revisão do rascunho de onde a definição foi copiada. */
             draft_revision: number;
-            /** @description A versão que a execução rodou; nula na simulação do rascunho. */
+            /**
+             * @description A versão que a execução rodou; nula na simulação do rascunho e nas
+             *     execuções antigas do lote, que rodaram o rascunho antes do épico 10
+             *     (pelo roteador legado do épico 6).
+             */
             workflow_version: number | null;
             definition: components["schemas"]["WorkflowDefinition"];
         };
@@ -11000,7 +11012,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -11074,7 +11086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -12947,7 +12959,9 @@ export interface operations {
              * @description - `draft_conflict` e `draft_has_problems`: como no Calcular do rascunho;
              *     - `connection_credential_unreadable` e `state_initial_value`: como no
              *       Calcular do rascunho;
-             *     - `trace_lacks_values`: o trace guardado está no nível `minimal`;
+             *     - `trace_lacks_values`: o trace guardado está no nível `minimal`, ou
+             *       falta nele o valor de uma entrada, de uma saída ou de um campo de
+             *       item (chave ausente ou valor malformado);
              *     - `trace_lacks_items`: com um Múltiplo, o trace guardou só a contagem
              *       dos itens (`standard`);
              *     - `record_not_ok`: o registro não chegou ao fim.

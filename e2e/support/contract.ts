@@ -22162,7 +22162,7 @@ const EXAMPLES_BASE = {
     status: 'aborted',
     abort_reason: {
       code: 'catalog_changed',
-      message: 'A variável valor_item do dataset Campanha: itens mudou desde a versão 2 (decimal com 2 casas → decimal com 3 casas). Publique uma versão nova.',
+      message: 'A variável valor_item do dataset Campanha: itens mudou desde a versão 2 (decimal(2) → decimal(3)). Publique uma versão nova.',
     },
     cancel_requested_at: null,
     parameters: {
