@@ -2615,9 +2615,17 @@ As decisões E10-1 a E10-24, as versões, os testes do workflow, a descrição g
   - O que o spec prova não muda: com Completo a gaveta mostra os itens; com Padrão, só a contagem e a nota.
 - Aceite: o spec falha antes na API real e passa depois, nos dois modos; `pnpm typecheck` e `pnpm lint` verdes; os outros specs que usam o `published-version.ts` continuam verdes.
 
+**F207 · Correção: exemplos do contrato simulado alinhados à B260 do back**
+- dep: F205
+- modelo: sonnet
+- arquivos: `e2e/support/contract.ts` (só o `EXAMPLES` e o que a conferência apontar), `packages/react/src/api/generated/` (se o `pnpm generate:api` mudar algo) e, só se o `pnpm typecheck` apontar pelo `unexpected_failure`, os mapas de rótulo dos códigos de falha (`packages/react/src/executions/records/labels.ts`, `packages/react/src/editor/preview/messages.ts`) e os testes deles
+- Fazer (achado do portão F184): a B260 do back (e02353e) mudou o `contracts/openapi.yaml`, e o `contract-examples` reprova. O exemplo `ExecutionAbortedCatalogChanged` passou a dizer "(decimal(2) → decimal(3))"; entraram o código de falha `unexpected_failure` e o `Problem` no lugar do `DraftRunConflictProblem` em duas rotas de agendamento. Alinhar o contrato simulado do e2e a todo o diff da B260 no `openapi.yaml` (`git -C ../backend diff checkpoint-9..main -- contracts/openapi.yaml`, olhando o que é da B260).
+  - Se o `unexpected_failure` entrar nos tipos gerados, o rótulo é "Falha inesperada ao rodar esta linha. O detalhe está no log." (o mesmo que a F188 previa; a F188 só confere que já está lá).
+- Aceite: o `contract-examples` verde; `pnpm typecheck`, `pnpm lint` e `pnpm test` verdes (fora as 3 da Home, do relógio, que a F206 corrige); o `pnpm e2e` sem a falha do contrato.
+
 **F184 · Portão do épico 10**
 - tipo: portao
-- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203, F205
+- dep: F169, F170, F171, F172, F173, F174, F175, F176, F177, F178, F179, F180, F181, F182, F183, F202, F203, F205, F207
 - modelo: sonnet
 - Aceite: o mesmo da F168, com as telas do épico 10 provadas pelo `pnpm e2e:visual`.
 
