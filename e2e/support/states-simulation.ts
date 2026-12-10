@@ -14,6 +14,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Response, Route } from '@playwright/test';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from './contract';
+import { notificationPage } from './needs-action';
 import { datasetBody } from './history-campaign';
 import { API_ROUTES, isApiCall } from './simulated-api';
 import {
@@ -248,7 +249,7 @@ export class StatesSimulation {
         return json(200, { items: [], next_cursor: null });
       case 'GET /v1/notifications':
         // The bell and the "Próxima execução" of the overview read these two; the contract's examples serve.
-        return json(200, EXAMPLES.NotificationList);
+        return json(200, notificationPage(EXAMPLES.NotificationList as Schemas['NotificationList'], url));
       case 'GET /v1/schedules':
         return json(200, EXAMPLES.ScheduleList);
       case 'GET /v1/workflows':

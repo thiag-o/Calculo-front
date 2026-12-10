@@ -59,6 +59,23 @@ export const DESTINATION_LABEL: Readonly<Record<AlertDestination, string>> = {
   schedules: 'Abrir agendamentos',
 };
 
+/**
+ * The action of a pending alert in "Precisa de você" (E11-25, estilos.md §13): verb + object, one per kind the API sends with
+ * `needs_action=true`. Each one opens the alert's destination (the panel of the execution or the screen of the version).
+ */
+const NEEDS_ACTION_LABEL: Readonly<Partial<Record<NotificationKind, string>>> = {
+  awaiting_decision: 'Decidir',
+  pre_validation_alert: 'Ver alerta',
+  version_submitted: 'Revisar versão',
+  reprocessing_awaiting_confirmation: 'Confirmar entrega',
+  execution_delivery_stalled: 'Ver execução',
+};
+
+/** The action of a pending alert; a kind the API does not send as pending keeps the bell's link ("Abrir execução"). */
+export function needsActionLabel(notification: Pick<Schemas['Notification'], 'kind' | 'execution' | 'version_number'>): string {
+  return NEEDS_ACTION_LABEL[notification.kind] ?? DESTINATION_LABEL[alertDestination(notification)];
+}
+
 /** The bell name with the unread count (E7-27): "Alertas, 3 não lidos". Without the count yet: "Alertas". */
 export function bellLabel(unread: number | undefined): string {
   if (unread === undefined) return 'Alertas';

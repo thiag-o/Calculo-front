@@ -1,0 +1,118 @@
+/*
+ * The path of the content bar (E11-25, estilos.md §9): label-14, links in the secondary text (the open page in the main
+ * text, 500), "/" in the tertiary. Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+.fc-breadcrumb {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fc-breadcrumb-list {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-6);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.fc-breadcrumb-item {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The open page keeps more of its name than the levels above it when the bar is short. */
+.fc-breadcrumb-item:last-child {
+  flex-shrink: 0.5;
+}
+
+.fc-breadcrumb-separator {
+  flex: none;
+  color: var(--fc-text-tertiary);
+}
+
+.fc-breadcrumb-link,
+.fc-breadcrumb-current {
+  overflow: hidden;
+  max-width: 320px;
+  text-overflow: ellipsis;
+  border-radius: 4px;
+}
+
+.fc-breadcrumb-link {
+  color: var(--fc-text-secondary);
+  text-decoration: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: color 150ms ease-out;
+}
+
+.fc-breadcrumb-link:hover {
+  color: var(--fc-text);
+  text-decoration: underline;
+}
+
+.fc-breadcrumb-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-breadcrumb-current {
+  color: var(--fc-text);
+  font-weight: 500;
+}
+
+.fc-breadcrumb-cut {
+  flex: none;
+}
+
+/* The "…" of the middle levels: a small ghost button (estilos.md §7.1), 28px. */
+.fc-breadcrumb-more {
+  box-sizing: border-box;
+  min-width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0 var(--fc-space-6);
+  border: 0;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--fc-text-secondary);
+  font: inherit;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.fc-breadcrumb-more:hover,
+.fc-breadcrumb-more[data-state='open'] {
+  background-color: var(--fc-hover);
+  color: var(--fc-text);
+}
+
+.fc-breadcrumb-more:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-breadcrumb-link,
+  .fc-breadcrumb-more {
+    transition: none;
+  }
+}
+
+/* A moment ("10/12 14:00") keeps the same width for any time: the digits are tabular. */
+.fc-breadcrumb-moment {
+  font-variant-numeric: tabular-nums;
+}

@@ -8,9 +8,10 @@ type VersionStatus = 'in_review' | 'approved';
 export const HOME_KEY = ['home'] as const;
 
 /**
- * The versions that wait for the person (E10-33): the ones `in_review` for who has `versions.approve` and the `approved`
- * ones for who has `versions.publish` (`GET /v1/versions`, the first page, newest first). Without either state, no request.
- * The key carries the states, so a person with both permissions has one list.
+ * The versions that wait for the person (E10-33, `GET /v1/versions`, the first page, newest first): the `approved` ones for
+ * who has `versions.publish`, and the `in_review` ones for who approves but cannot read the alerts (no `executions.view`);
+ * with it, a version in review comes as an alert (`version_submitted`, E11-25). Without any state, no request. The key
+ * carries the states.
  */
 export function useVersionsAwaiting(statuses: readonly VersionStatus[]) {
   const client = useApiClient();

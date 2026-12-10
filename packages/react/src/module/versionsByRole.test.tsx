@@ -282,11 +282,41 @@ describe('a tela da versão a partir do Início, do sino e da Auditoria', () => 
   });
 
   it('"Revisar versão" do Início leva à tela da versão; quem não vê workflows não vê o item', async () => {
-    simulateApiWith(APPROVER);
+    // Since E11-25 the version in review reaches who approves as a pending alert (`needs_action=true`).
+    simulateApiWith(APPROVER, [IN_REVIEW], {
+      'GET /v1/notifications': json({
+        items: [
+          {
+            id: '0f1a2b3c-4d5e-4f6a-8b7c-8d9e0f1a2b10',
+            kind: 'version_submitted',
+            title: 'Versão para revisão',
+            detail: 'Versão 2 de Campanha de referência — versões enviada para revisão por Carla Dias.',
+            created_at: '2026-12-10T14:00:00Z',
+            read: false,
+            workflow: { id: WORKFLOW_ID, name: WORKFLOW_NAME },
+            execution: null,
+            schedule: null,
+            version_number: 2,
+          },
+        ],
+        next_cursor: null,
+        unread_count: 1,
+      }),
+      'POST /v1/notifications/read': new Response(null, { status: 204 }),
+    });
     const { user } = renderScreen();
     await user.click(await screen.findByRole('button', { name: /^Revisar versão/ }, SLOW));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /Versão 2/ })).toBeInTheDocument(), SLOW);
     expect(window.location.pathname).toBe(`/workflows/${WORKFLOW_ID}/versions/2`);
+  });
+
+  it('quem aprova num papel personalizado sem executions.view vê a versão em revisão no Início e a abre', async () => {
+    const api = simulateApiWith(['workflows.view', 'versions.approve']);
+    const { user } = renderScreen();
+    await user.click(await screen.findByRole('button', { name: /^Revisar versão/ }, SLOW));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /Versão 2/ })).toBeInTheDocument(), SLOW);
+    expect(window.location.pathname).toBe(`/workflows/${WORKFLOW_ID}/versions/2`);
+    expect(api.calls()).not.toContain('GET /v1/notifications');
   });
 
   it('o alerta de versão do sino abre a tela da versão', async () => {

@@ -369,9 +369,18 @@
   flex: none;
   align-items: center;
   justify-content: flex-end;
+  gap: var(--fc-space-16);
   height: 56px;
   padding: 0 24px;
   border-bottom: 1px solid var(--fc-border);
+}
+
+/* The search and the bell, on the right of the path. */
+.fc-content-bar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fc-space-8);
 }
 
 .fc-shell-narrow .fc-content-bar {

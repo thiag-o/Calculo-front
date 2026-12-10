@@ -33,11 +33,24 @@ import { signIn } from '../support/screens';
 import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
 
 /**
+ * The moment of the execution in the path of the content bar ("10/12 14:00", E11-25), from the clock of the simulated server.
+ * By the element, not by role: behind the trace drawer (modal) the bar is out of the accessibility tree.
+ */
+const pathMoment = (page: Page): Locator => page.locator('.fc-breadcrumb time');
+
+/**
  * The texts that vary at each run: the clock of the simulated server (date and time, "há N min", durations such as "12s" or
- * "4m 12s") and the short id of the execution (the first 8 characters of its uuid, with the hidden "Execução " of the panel).
+ * "4m 12s"), the short id of the execution (the first 8 characters of its uuid, with the hidden "Execução " of the panel)
+ * and the moment of the execution in the path.
  */
 function clockAreas(page: Page): Locator[] {
-  return [page.getByText(/\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}/), page.getByText(/^há /), page.getByText(/^\d+[hms]( \d+[ms])?$/), page.getByText(/^(Execução )?[0-9a-f]{8}$/)];
+  return [
+    page.getByText(/\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}/),
+    page.getByText(/^há /),
+    page.getByText(/^\d+[hms]( \d+[ms])?$/),
+    page.getByText(/^(Execução )?[0-9a-f]{8}$/),
+    pathMoment(page),
+  ];
 }
 
 for (const theme of THEMES) {
@@ -84,7 +97,7 @@ for (const theme of THEMES) {
         await errorGroups(page).getByRole('button', { name: `${BLOCKS.product}, no_match: 2 registros. Filtrar os registros`, exact: true }).click();
         await recordsTable(page).getByRole('button', { name: `Abrir o trace de ${keyText({ nota_id: '5', item_seq: '3' })}`, exact: true }).click();
         await expect(traceDrawer(page)).toContainText('no_match');
-        await inspect(page, 'epic6-trace-drawer', theme, width);
+        await inspect(page, 'epic6-trace-drawer', theme, width, { mask: [pathMoment(page)] });
         await traceDrawer(page).getByRole('button', { name: 'Fechar', exact: true }).click();
         await expect(traceDrawer(page)).toHaveCount(0);
 

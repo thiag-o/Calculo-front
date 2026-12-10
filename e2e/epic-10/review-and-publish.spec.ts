@@ -76,9 +76,11 @@ test('o Aprovador abre a v2 pelo sino, pelo Início e pelas Revisões, confere o
   await test.step('"Precisa de você", no Início, leva à v2', async () => {
     await page.goto('/home');
     const needs = page.getByRole('region', { name: 'Precisa de você', exact: true });
+    // Since E11-25 the version in review reaches who approves as the pending alert `version_submitted`.
     const item = needs.getByRole('listitem').filter({ hasText: copy.name });
-    await expect(item).toContainText('Em revisão');
-    await expect(item).toContainText(`enviada por ${epic10.accountName('configurator')}`);
+    await expect(item).toHaveCount(1);
+    await expect(item).toContainText('Versão para revisão');
+    await expect(item).toContainText(`enviada para revisão por ${epic10.accountName('configurator')}`);
     await item.getByRole('button', { name: 'Revisar versão', exact: true }).click();
     await expect(versionHeading(page, 2)).toBeVisible();
   });

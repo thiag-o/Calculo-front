@@ -38,6 +38,7 @@ import {
   type ReadReferenceFile,
 } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas, type Session } from './contract';
+import { notificationPage } from './needs-action';
 import { API_ROUTES, isApiCall } from './simulated-api';
 import {
   PREPARE_LOCAL_MESSAGE,
@@ -354,7 +355,7 @@ export class VersionsSimulation {
       case 'GET /v1/schedules':
         return denied('executions.view') ?? json(200, { items: [], next_cursor: null } satisfies Schemas['ScheduleList']);
       case 'GET /v1/notifications':
-        return json(200, this.notifications());
+        return json(200, this.notifications(url, can('versions.approve')));
       case 'POST /v1/notifications/read':
         return { status: 204, contentType: 'application/json', body: undefined };
       case 'GET /v1/workflows':
@@ -981,11 +982,21 @@ export class VersionsSimulation {
     return json(200, { items, next_cursor: null } satisfies Schemas['WorkflowVersionList']);
   }
 
-  /** The bell: the alerts the flow made, then the contract's example ones (the version returned, the delivery that stalled…). */
-  private notifications(): Schemas['NotificationList'] {
+  /**
+   * The bell: the alerts the flow made, then the contract's example ones (the version returned, the delivery that stalled…).
+   * With `needs_action=true`, only the pending ones: a `version_submitted` while its version is in review here, for who approves.
+   */
+  private notifications(url: URL, approves: boolean): Schemas['NotificationList'] {
     const examples = structuredClone(EXAMPLES.NotificationListVersions) as unknown as Schemas['NotificationList'];
     const items = [...this.alerts, ...examples.items];
-    return { ...examples, items, unread_count: items.filter((item) => !item.read).length };
+    const versionInReview = (alert: Notification) =>
+      approves &&
+      this.workflows.some(
+        (workflow) =>
+          workflow.id === alert.workflow.id &&
+          workflow.versions.some((each) => each.body.number === alert.version_number && each.body.status === 'in_review'),
+      );
+    return notificationPage({ ...examples, items, unread_count: items.filter((item) => !item.read).length }, url, { versionInReview });
   }
 
   // --- Alerts and audit ------------------------------------------------------------------------------------------------------

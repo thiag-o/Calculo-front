@@ -137,3 +137,26 @@
   font-family: var(--fc-font-mono);
   font-weight: 400;
 }
+
+/* A pending alert (E11-25): dot + title on the first line, the detail below; when and the action on the right. */
+.fc-home-needs-alert {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  min-width: 0;
+}
+
+.fc-home-needs-title {
+  font-weight: 500;
+}
+
+.fc-home-needs-when {
+  flex: none;
+}
+
+.fc-home-needs-failures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}

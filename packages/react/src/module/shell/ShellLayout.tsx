@@ -5,6 +5,8 @@ import { useSessionGeneration, type Session } from '../../session';
 import { CollapseMenuIcon, DescriptionIcon, ExecutionsIcon, ExpandMenuIcon, OverviewIcon, TestsIcon, VersionsIcon } from '../icons';
 import { NotificationBellSlot, hasNotificationBell } from '../NotificationBellSlot';
 import { groupBySection, type ScreenDefinition } from '../screens';
+import { Breadcrumb, useBreadcrumb } from './Breadcrumb';
+import { CommandPalette, SearchButton, useSearchShortcut } from './CommandPalette';
 import { signOutErrorMessage, switchErrorMessage } from './messages';
 import { UserMenu } from './UserMenu';
 import { TenantSelector } from './TenantSelector';
@@ -22,14 +24,19 @@ export interface ShellLayoutProps {
  * Shell app layout (design.md §15, estilos.md §9 and §15): single 240px sidebar, with the tenant selector at the
  * top, the items by permission and whoever is signed in at the footer. Each section (Administração) is a single item at the
  * menu footer; its areas are the screen's internal tabs, as in embedded mode (ADR 0027). The menu can be collapsed and
- * becomes icons only (64px, name in the tooltip) when the module is narrower than 1180px.
+ * becomes icons only (64px, name in the tooltip) when the module is narrower than 1180px. The content bar (56px) has the path,
+ * the search (Ctrl K, ⌘K on the Mac) and the bell (E11-25).
  */
 export function ShellLayout({ session, screens }: ShellLayoutProps) {
   const reference = useRef<HTMLDivElement>(null);
   const narrow = useNarrowWidth(reference);
   const [collapsed, setCollapsed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const navigationId = useId();
+  const crumbs = useBreadcrumb(screens);
+  // Ctrl K (⌘K) opens the search anywhere in the shell (E11-25): here the module is the whole page.
+  useSearchShortcut(reference, true, () => setSearching(true));
   // Another tenant took over: the screen starts over (the sidebar and the focus on the selector stay).
   const generation = useSessionGeneration();
   const compact = narrow || collapsed;
@@ -145,12 +152,15 @@ export function ShellLayout({ session, screens }: ShellLayoutProps) {
       </aside>
 
       <div className="fc-shell-body">
-        {/* The content bar (estilos.md §9) is born with the bell only: without `executions.view` there is nothing to put in it. */}
-        {hasNotificationBell(screens) ? (
-          <div className="fc-content-bar">
-            <NotificationBellSlot screens={screens} />
+        {/* The content bar (estilos.md §9): the path, the search (Ctrl K) and the bell (only with `executions.view`). */}
+        <div className="fc-content-bar">
+          <Breadcrumb crumbs={redirecting ? [] : crumbs} narrow={narrow} />
+          <div className="fc-content-bar-actions">
+            <SearchButton onOpen={() => setSearching(true)} compact={narrow} />
+            {hasNotificationBell(screens) ? <NotificationBellSlot screens={screens} /> : null}
           </div>
-        ) : null}
+        </div>
+        <CommandPalette open={searching} onOpenChange={setSearching} screens={screens} />
         <main className="fc-module-content">
           <div className="fc-module-page">
             {notice ? (

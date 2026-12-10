@@ -500,11 +500,12 @@ describe('Barra do conteúdo e sino', () => {
     }
   });
 
-  it('sem executions.view, o casca não tem sino nem barra, e não pede os alertas', async () => {
+  it('sem executions.view, o casca não tem sino (a barra fica com o caminho e a busca), e não pede os alertas', async () => {
     const api = simulateApiWith(['workflows.view']);
     renderScreen();
     await screen.findByRole('heading', { level: 1, name: 'Início' }, SLOW);
-    expect(document.querySelector('.fc-content-bar')).not.toBeInTheDocument();
+    // E11-25: the content bar always has the path and the search (estilos.md §9); only the bell depends on executions.view.
+    expect(document.querySelector('.fc-content-bar')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Alertas/ })).not.toBeInTheDocument();
     expect(api.calls().filter((call) => call.includes('/v1/notifications'))).toHaveLength(0);
   });

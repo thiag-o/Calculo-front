@@ -125,6 +125,25 @@ export function versionAlerts(): Notification[] {
   ];
 }
 
+/** The epic 11 alerts (E11-10), with the titles and details of the contract: a reprocessing waiting and one that expired. */
+export function reprocessingAlerts(): Notification[] {
+  return [
+    alert({
+      kind: 'reprocessing_awaiting_confirmation',
+      title: 'Reprocessamento aguardando confirmação',
+      detail:
+        'O reprocessamento de Pontuação de exemplo está pronto: 48 mudam, 552 iguais. Confirme até 18/12 às 06:02.',
+      created_at: minutesAgo(5),
+    }),
+    alert({
+      kind: 'reprocessing_expired',
+      title: 'Reprocessamento expirado',
+      detail: 'O reprocessamento de Pontuação de exemplo expirou sem confirmação. Nada foi entregue.',
+      created_at: minutesAgo(10),
+    }),
+  ];
+}
+
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }

@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearSessionData } from '../session';
 import { NotificationBell } from './NotificationBell';
+import { useOpenNotificationBell } from './openBell';
 import {
   LIST,
   READ,
@@ -13,6 +14,7 @@ import {
   problem,
   renderScreen,
   versionAlerts,
+  reprocessingAlerts,
   simulateApi,
   type SimulatedApi,
 } from './notifications.test-support';
@@ -653,5 +655,87 @@ describe('NotificationBell: alertas de versão e de entrega (E10-33, D147)', () 
     const popover = await openBell(user);
     expect(within(popover).getByText('Versão para revisão')).toBeInTheDocument();
     expect(within(popover).queryByRole('button', { name: 'Abrir versão' })).not.toBeInTheDocument();
+  });
+});
+
+describe('NotificationBell: alertas do reprocessamento (E11-25)', () => {
+  it('mostra o texto da API dos dois tipos novos, com o ícone de execução e o link para o painel', async () => {
+    api.respond(LIST, page(reprocessingAlerts()));
+    const { user } = renderBell();
+    await screen.findByRole('button', { name: 'Alertas, 2 não lidos' }, SLOW);
+
+    const popover = await openBell(user);
+    const items = within(popover).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+
+    const expected = [
+      {
+        title: 'Reprocessamento aguardando confirmação',
+        detail: 'O reprocessamento de Pontuação de exemplo está pronto: 48 mudam, 552 iguais. Confirme até 18/12 às 06:02.',
+        tone: 'fc-status-amber',
+      },
+      {
+        title: 'Reprocessamento expirado',
+        detail: 'O reprocessamento de Pontuação de exemplo expirou sem confirmação. Nada foi entregue.',
+        tone: 'fc-status-gray',
+      },
+    ];
+    expected.forEach((row, index) => {
+      const item = within(items[index]!);
+      expect(item.getByText(row.title).closest('.fc-status')).toHaveClass(row.tone);
+      expect(item.getByText(row.detail)).toBeInTheDocument();
+      expect(items[index]!.querySelector('[data-kind-icon="execution"] svg')).not.toBeNull();
+      expect(item.getByRole('button', { name: 'Abrir execução' })).toHaveAccessibleDescription(row.title);
+    });
+  });
+
+  it.each([
+    ['aguardando confirmação', 0],
+    ['expirado', 1],
+  ])('o reprocessamento %s abre o painel da execução e marca como lido', async (_kind, index) => {
+    const notification = reprocessingAlerts()[index]!;
+    api.respond(LIST, page([notification]));
+    api.respond(READ, noContent());
+    const { user } = renderBell();
+    await screen.findByRole('button', { name: 'Alertas, 1 não lido' }, SLOW);
+
+    const popover = await openBell(user);
+    await user.click(within(popover).getByRole('button', { name: 'Abrir execução' }));
+
+    expect(onOpenExecution).toHaveBeenCalledWith(notification.execution!.id);
+    expect(onOpenVersion).not.toHaveBeenCalled();
+    expect(onOpenSchedules).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.callsTo(READ)).toHaveLength(1));
+    expect(await readBody(api.callsTo(READ)[0]!)).toEqual({ ids: [notification.id] });
+  });
+});
+
+describe('NotificationBell: aberto por outra tela do módulo (Ver todos, E11-25)', () => {
+  function OpenAll() {
+    const open = useOpenNotificationBell();
+    return (
+      <button type="button" onClick={open}>
+        Ver todos
+      </button>
+    );
+  }
+
+  it('o pedido do mesmo módulo abre o popover, e o Esc devolve o foco ao sino', async () => {
+    api.respond(LIST, page(oneOfEachKind()));
+    const { user } = renderScreen(
+      <>
+        <OpenAll />
+        <NotificationBell onOpenExecution={onOpenExecution} onOpenSchedules={onOpenSchedules} />
+      </>,
+    );
+    await screen.findByRole('button', { name: /^Alertas, \d+ não lidos$/ }, SLOW);
+
+    await user.click(screen.getByRole('button', { name: 'Ver todos' }));
+    const popover = await screen.findByRole('dialog', { name: 'Alertas' });
+    expect(within(popover).getAllByRole('listitem')).toHaveLength(6);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bell()).toHaveFocus();
   });
 });

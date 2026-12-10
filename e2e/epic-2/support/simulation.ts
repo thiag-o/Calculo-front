@@ -8,6 +8,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { isApiCall, API_ROUTES } from '../../support/simulated-api';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from '../../support/contract';
+import { notificationPage } from '../../support/needs-action';
 
 type PermissionCode = Schemas['PermissionCode'];
 type SecurityField = keyof Schemas['SecuritySettingsUpdate'];
@@ -347,7 +348,7 @@ export class Epic2Simulation {
         return json(200, { items: [], next_cursor: null });
       case 'GET /v1/notifications':
         // The bell (F130, mounted by F131) and the "Próxima execução" of the overview read these two; the contract's examples serve.
-        return json(200, EXAMPLES.NotificationList);
+        return json(200, notificationPage(EXAMPLES.NotificationList as Schemas['NotificationList'], url));
       case 'GET /v1/schedules':
         return json(200, EXAMPLES.ScheduleList);
       case 'GET /v1/workflows':

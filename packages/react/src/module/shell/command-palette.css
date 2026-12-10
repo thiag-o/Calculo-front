@@ -1,0 +1,194 @@
+/*
+ * The search of Ctrl K (E11-25): the field of the bar (estilos.md §7.2, magnifier and kbd) and the dialog with the results
+ * (§4: 12px radius, modal shadow; §7.7 kbd). Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+/* The field-like button of the content bar: 32px, 6px radius, the border drawn by box-shadow (estilos.md §4). */
+.fc-command-trigger {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fc-space-8);
+  width: 240px;
+  height: 32px;
+  margin: 0;
+  padding: 0 var(--fc-space-6) 0 var(--fc-space-8);
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--fc-background-100);
+  box-shadow: 0 0 0 1px var(--fc-border);
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: box-shadow 150ms ease-out;
+}
+
+.fc-command-trigger:hover {
+  box-shadow: 0 0 0 1px var(--fc-border-hover);
+}
+
+.fc-command-trigger:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--fc-border),
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-command-trigger-compact {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+.fc-command-trigger-text {
+  flex: 1 1 auto;
+  text-align: start;
+}
+
+.fc-command-icon {
+  flex: none;
+}
+
+/* kbd (estilos.md §7.7): 12px, 4px radius, 1px outline. */
+.fc-command-kbd {
+  box-sizing: border-box;
+  flex: none;
+  padding: 0 var(--fc-space-4);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--fc-border);
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-sans);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.fc-command-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--fc-overlay);
+}
+
+/* The dialog: near the top, 560px wide at most, the modal shadow (estilos.md §4). */
+.fc-command {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100% - 32px));
+  max-height: min(480px, 76%);
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background-color: var(--fc-background-100);
+  box-shadow: var(--fc-shadow-modal);
+  color: var(--fc-text);
+  font-family: var(--fc-font-sans);
+  outline: none;
+}
+
+.fc-command-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fc-command-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fc-space-8);
+  height: 48px;
+  padding: 0 var(--fc-space-16);
+  border-bottom: 1px solid var(--fc-border);
+  color: var(--fc-text-secondary);
+}
+
+.fc-command-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fc-text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.fc-command-input::placeholder {
+  color: var(--fc-text-tertiary);
+}
+
+.fc-command-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--fc-space-4) var(--fc-space-8);
+}
+
+.fc-command-list:empty {
+  display: none;
+}
+
+.fc-command-group + .fc-command-group {
+  margin-top: var(--fc-space-4);
+}
+
+.fc-command-group-label {
+  padding: var(--fc-space-8) var(--fc-space-8) var(--fc-space-4);
+  color: var(--fc-text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* An option: 32px, 6px radius (estilos.md §4, items of menu); the active one with the hover background. */
+.fc-command-option {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--fc-space-8);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.fc-command-option[aria-selected='true'] {
+  background-color: var(--fc-active);
+}
+
+.fc-command-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-command-status {
+  flex: none;
+  padding: 0 var(--fc-space-16);
+}
+
+.fc-command-status p {
+  margin: var(--fc-space-12) 0;
+}
+
+.fc-command-status:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-command-trigger {
+    transition: none;
+  }
+}

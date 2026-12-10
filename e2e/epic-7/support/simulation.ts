@@ -24,6 +24,7 @@ import type { CatalogDataset } from '../../epic-5/support/campaign';
 import { CAMPAIGN_DEFINITION_6, DEFECTS_DEFINITION } from '../../epic-6/support/campaign';
 import { resolveParameters } from '../../epic-6/support/engine';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from '../../support/contract';
+import { isPending } from '../../support/needs-action';
 import { API_ROUTES, isApiCall } from '../../support/simulated-api';
 import { CAMPAIGN_WORKFLOW, DEFECTS_WORKFLOW, EMPTIES_DEFINITION, EMPTIES_WORKFLOW, businessTimeZone, epic7VariablesOf, zonedParts } from './campaign';
 import {
@@ -1465,7 +1466,9 @@ export class Epic7Simulation {
       .filter((each) => each.tenantId === caller.tenantId)
       .map((each) => ({ ...each.body, read: each.readBy.has(caller.user.id) }))
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
-    const items = unreadOnly === 'true' ? mine.filter((each) => !each.read) : mine;
+    const unread = unreadOnly === 'true' ? mine.filter((each) => !each.read) : mine;
+    // `needs_action=true` (E11-25): only the alerts still waiting for the person, by the contract's rule.
+    const items = url.searchParams.get('needs_action') === 'true' ? unread.filter((each) => isPending(each)) : unread;
     const next = offset + NOTIFICATIONS_PAGE < items.length ? writeCursor(offset + NOTIFICATIONS_PAGE) : null;
     return json(200, {
       items: items.slice(offset, offset + NOTIFICATIONS_PAGE),

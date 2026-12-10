@@ -110,6 +110,8 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0088](0088-test-cases-runs-sem-importar-workflows-e-chaves-da-versao.md) | `test-cases/runs` não importa `workflows` (o sentido é `workflows → test-cases`), `relativeTime` copiado como dívida e chaves da rodada da versão sob `['workflows', …]` (complementa 0078, segue a 0076) | aceita, revisar no checkpoint | 2026-12-04 |
 | [0089](0089-vertical-reviews-com-chave-reviews-e-abertura-por-callback.md) | Vertical `reviews` (tela Revisões do tenant): depende só de `workflows` pelo `index.ts`, chave `['reviews', filtro]` e abertura da versão por callback do `module/` (complementa 0062) | aceita, revisar no checkpoint | 2026-12-04 |
 | [0090](0090-eventos-do-modulo-saem-do-query-cache.md) | Eventos do módulo para o hospedeiro saem do `QueryCache` (escrita manual na chave exata); `version_published` é o primeiro (complementa 0015, 0049 e 0088) | aceita, revisar no checkpoint | 2026-12-06 |
+| [0091](0091-atalho-ctrl-k-no-documento-e-opt-in-no-incorporado.md) | Ctrl K / ⌘K escutado no `ownerDocument` do módulo: sempre no casca, só com `commandPalette` no incorporado | aceita, revisar no checkpoint | 2026-12-10 |
+| [0092](0092-precisa-de-voce-com-duas-fontes-pela-permissao.md) | "Precisa de você" do Início com duas fontes pela permissão (alertas com `executions.view`; versões em revisão com `versions.approve`); `home` importa `notifications` (complementa 0070 e 0089) | aceita, revisar no checkpoint | 2026-12-10 |
 
 ## Pendentes (sem ADR ainda)
 

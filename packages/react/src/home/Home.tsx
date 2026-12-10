@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, Loading, Notice, Skeleton, Text } from
 import { useSession } from '../session';
 import { NeedsYou } from './NeedsYou';
 import {
+  EXECUTIONS_VIEW_PERMISSION,
   NewWorkflowDialog,
   VERSIONS_APPROVE,
   VERSIONS_PUBLISH,
@@ -32,6 +33,13 @@ export interface HomeScreenProps {
    * versão** or **Publicar versão** of "Precisa de você". Without it, those items are shown without the action.
    */
   onOpenVersion?: (workflowId: string, versionNumber: number) => void;
+  /**
+   * Opens the panel of an execution (the module goes to `/executions/:id`, E11-25): **Decidir**, **Ver alerta**, **Confirmar
+   * entrega** and **Ver execução** of "Precisa de você". Without it, those items are shown without the action.
+   */
+  onOpenExecution?: (executionId: string) => void;
+  /** Opens the bell with every alert: **Ver todos** of "Precisa de você", past 10 alerts. Without it, the link is not shown. */
+  onOpenAlerts?: () => void;
 }
 
 function count(total: number): string {
@@ -47,18 +55,26 @@ function problems(total: number): string {
 }
 
 /**
- * Home screen (estilos.md §16): "Precisa de você" (the versions in review and the approved ones, by permission, E10-33), "Workflows recentes" (up to 6, with the real data, E4-25) and "Execuções
- * recentes". "Novo workflow" needs `workflows.edit`; without `workflows.view` the workflows are not shown at all. The
- * executions come in a later epic: that section shows its designed empty state (§14).
+ * Home screen (estilos.md §16): "Precisa de você" (the alerts still waiting for the person, E11-25, and the approved versions
+ * for who publishes, E10-33), "Workflows recentes" (up to 6, with the real data, E4-25) and "Execuções recentes".
+ * "Novo workflow" needs `workflows.edit`; without `workflows.view` the workflows are not shown at all. The executions come
+ * in a later epic: that section shows its designed empty state (§14).
  */
-export function Home({ onOpenWorkflow, onOpenWorkflows, onOpenVersion }: HomeScreenProps = {}) {
+export function Home({ onOpenWorkflow, onOpenWorkflows, onOpenVersion, onOpenExecution, onOpenAlerts }: HomeScreenProps = {}) {
   const session = useSession();
-  // The versions need `workflows.view` too (the API reads them with it): the approvals are shown only with both.
+  // The alerts take `executions.view` (the bell's permission); with it, a version in review comes as an alert
+  // (`version_submitted`). Who approves without it still sees the versions in review, read from the list of versions. The
+  // versions need `workflows.view` too (the API reads them with it): they are shown only with both.
+  const canSeeAlerts = session.hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  const canReadVersions = session.hasPermission(VIEW_PERMISSION);
   const needs = (
     <NeedsYou
-      canApprove={session.hasPermission(VIEW_PERMISSION) && session.hasPermission(VERSIONS_APPROVE)}
-      canPublish={session.hasPermission(VIEW_PERMISSION) && session.hasPermission(VERSIONS_PUBLISH)}
+      canSeeAlerts={canSeeAlerts}
+      canApprove={!canSeeAlerts && canReadVersions && session.hasPermission(VERSIONS_APPROVE)}
+      canPublish={canReadVersions && session.hasPermission(VERSIONS_PUBLISH)}
       onOpenVersion={onOpenVersion}
+      onOpenExecution={onOpenExecution}
+      onOpenAlerts={onOpenAlerts}
     />
   );
   if (!session.hasPermission(VIEW_PERMISSION)) {

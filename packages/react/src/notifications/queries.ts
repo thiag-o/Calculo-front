@@ -13,6 +13,12 @@ export const NOTIFICATIONS_KEY = ['notifications'] as const;
 /** The first page of the alerts (the newest 20), with the unread count of the person. */
 export const NOTIFICATION_LIST_KEY = [...NOTIFICATIONS_KEY, 'list'] as const;
 
+/**
+ * The alerts whose action is still pending (`GET /v1/notifications?needs_action=true`, first page): the "Precisa de você" of
+ * the Início (E11-25). The API decides which ones are pending, when it reads them.
+ */
+export const NEEDS_ACTION_KEY = [...NOTIFICATIONS_KEY, 'needs-action'] as const;
+
 /** The key of the two "marcar como lido" mutations: while one runs, the 30 s refresh waits. */
 const MARKING_KEY = [...NOTIFICATIONS_KEY, 'marking'] as const;
 
@@ -30,6 +36,22 @@ export function useNotifications() {
     queryKey: NOTIFICATION_LIST_KEY,
     queryFn: ({ signal }) => dataOrError(client.GET('/v1/notifications', { signal })),
     refetchInterval: (query) => (query.state.status === 'error' || marking ? false : NOTIFICATIONS_REFRESH_MS),
+  });
+}
+
+/**
+ * The alerts that still wait for the person (`GET /v1/notifications?needs_action=true`, the first page: up to 20, newest
+ * first), for the "Precisa de você" of the Início (E11-25). Fetched again every 30 s, like the bell, and stops after a
+ * failure (ADR 0067): the Início offers "Tentar de novo". `enabled` false (no `executions.view`): no request.
+ */
+export function useNeedsActionNotifications(enabled = true) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: NEEDS_ACTION_KEY,
+    enabled,
+    queryFn: ({ signal }) =>
+      dataOrError(client.GET('/v1/notifications', { params: { query: { needs_action: true } }, signal })),
+    refetchInterval: (query) => (query.state.status === 'error' ? false : NOTIFICATIONS_REFRESH_MS),
   });
 }
 
@@ -78,9 +100,17 @@ function markAllInCache(queryClient: QueryClient) {
   });
 }
 
-/** Reads the list again once a marking is settled (a failure brings the alert back as unread), unless the list is in error. */
+/**
+ * Reads the list again once a marking is settled (a failure brings the alert back as unread), unless the list is in error.
+ * The pending alerts are read again too: a `pre_validation_alert` stops waiting for the person once it is read. A pending list
+ * in error is left as it is, like the bell's: its "Tentar de novo" starts it again.
+ */
 function refetchList(queryClient: QueryClient, mark: number | undefined) {
-  if (!isSameSessionData(queryClient, mark) || listFailed(queryClient)) return;
+  if (!isSameSessionData(queryClient, mark)) return;
+  if (queryClient.getQueryState(NEEDS_ACTION_KEY)?.status !== 'error') {
+    void queryClient.invalidateQueries({ queryKey: NEEDS_ACTION_KEY, exact: true });
+  }
+  if (listFailed(queryClient)) return;
   void queryClient.invalidateQueries({ queryKey: NOTIFICATION_LIST_KEY, exact: true });
 }
 

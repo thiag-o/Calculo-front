@@ -15,6 +15,7 @@ import {
   type RenderRecordTrace,
 } from '../executions';
 import { Home } from '../home';
+import { useOpenNotificationBell } from '../notifications';
 import { Reviews, REVIEWS_PATH } from '../reviews';
 import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, statesLocation, statesPath, type StatesLocation } from '../states';
@@ -515,13 +516,21 @@ export function RoutedStates({ links = true }: { links?: boolean }) {
 /** The Home inside the module: the recent workflows open their Overview and "Ver todos" opens the list. */
 function RoutedHome() {
   const navigate = useNavigate();
-  const canOpenVersions = useSession().hasPermission(WORKFLOWS_VIEW_PERMISSION);
+  const { pathname } = useLocation();
+  const session = useSession();
+  const canOpenVersions = session.hasPermission(WORKFLOWS_VIEW_PERMISSION);
+  // The alerts of "Precisa de você" and the bell both take `executions.view` (E11-25).
+  const canOpenExecutions = session.hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  const openBell = useOpenNotificationBell();
   return (
     <Home
       onOpenWorkflow={(id) => void navigate(workflowsPath({ view: 'overview', id }))}
       onOpenWorkflows={() => void navigate(workflowsPath({ view: 'list' }))}
       // "Revisar versão" and "Publicar versão" of "Precisa de você" open the screen of the version (a Workflows route).
       onOpenVersion={canOpenVersions ? (workflowId, number) => void navigate(versionPath(workflowId, number)) : undefined}
+      // "Decidir", "Ver alerta", "Confirmar entrega" and "Ver execução" open the panel, which goes back to the Início.
+      onOpenExecution={canOpenExecutions ? (id) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined}
+      onOpenAlerts={canOpenExecutions ? openBell : undefined}
     />
   );
 }

@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from './contract';
+import { notificationPage } from './needs-action';
 
 type TenantSummary = Schemas['TenantSummary'];
 
@@ -133,7 +134,7 @@ export class SimulatedApi {
         return this.session ? json(200, { items: [], next_cursor: null }) : problem(EXAMPLES.NoSession);
       case 'GET /v1/notifications':
         // The bell (F130) and the "Próxima execução" of the overview (F131) read these two; the contract's examples serve.
-        return this.session ? json(200, EXAMPLES.NotificationList) : problem(EXAMPLES.NoSession);
+        return this.session ? json(200, notificationPage(EXAMPLES.NotificationList as Schemas['NotificationList'], new URL(request.url()))) : problem(EXAMPLES.NoSession);
       case 'GET /v1/schedules':
         return this.session ? json(200, EXAMPLES.ScheduleList) : problem(EXAMPLES.NoSession);
       default:

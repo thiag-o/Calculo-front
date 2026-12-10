@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Badge, Button, EmptyState, Loading, Notice, Skeleton, Status, Text, useFluxoPortal } from '../design-system';
 import { relativeTime } from '../workflows';
 import { BellIcon, ExecutionIcon, ScheduleIcon, VersionIcon } from './icons';
+import { useOpenRequests } from './openBell';
 import {
   DESTINATION_LABEL,
   KIND_ICON,
@@ -37,7 +38,7 @@ export interface NotificationBellProps {
  * opens a popover (Radix, portal inside the module root, ADR 0011) with the newest alerts: dot + title, detail, when and
  * the link. Opening an alert marks it read and navigates; "Marcar todos como lidos" marks every one. The list is fetched
  * again every 30 s and stops after a failure (ADR 0067). Keyboard: Enter or Space opens; Esc closes and gives the focus
- * back to the button. The module shows it only with `executions.view`.
+ * back to the button. The module shows it only with `executions.view`. The Início opens it too (`useOpenNotificationBell`).
  */
 export function NotificationBell({ onOpenExecution, onOpenSchedules, onOpenVersion }: NotificationBellProps) {
   const portal = useFluxoPortal();
@@ -55,6 +56,9 @@ export function NotificationBell({ onOpenExecution, onOpenSchedules, onOpenVersi
     // A failed "Marcar todos como lidos" is not shown again on the next opening.
     if (!next) markAll.reset();
   }
+
+  // The **Ver todos** of "Precisa de você" (E11-25) opens this bell, as if the person had pressed it.
+  useOpenRequests(() => changeOpen(true));
 
   function openAlert(notification: Notification) {
     if (!notification.read) markOne.mutate(notification.id);

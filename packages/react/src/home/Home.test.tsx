@@ -279,36 +279,9 @@ const APPROVED = version({
 const WORKFLOWS_ROUTE = { 'GET /v1/workflows': () => json({ items: [SCORING], next_cursor: null }) };
 /** The section is drawn again when the session arrives, so each query looks it up anew. */
 const needsRegion = () => screen.getByRole('region', { name: 'Precisa de você' });
+const NO_ALERTS = { 'GET /v1/notifications': () => json({ items: [], next_cursor: null, unread_count: 0 }) };
 
-describe('Início, Precisa de você: as versões (E10-33)', () => {
-  it('com versions.approve, mostra a versão em revisão com Revisar versão, e a ação abre a tela da versão', async () => {
-    const api = simulate([...VIEWER, 'versions.approve'], {
-      ...WORKFLOWS_ROUTE,
-      'GET /v1/versions': () => json({ items: [version()], next_cursor: null }),
-    });
-    const onOpenVersion = vi.fn();
-    const { user } = open({ onOpenVersion });
-
-    const row = (await screen.findByText('Campanha de referência — versões', { exact: false })).closest('li')!;
-    expect(within(row).getByText('Em revisão')).toBeInTheDocument();
-    expect(within(row).getByText('v2')).toBeInTheDocument();
-    expect(within(row).getByText('enviada por Carla Dias há 2 h')).toBeInTheDocument();
-    expect(within(needsRegion()).queryByText('Nada precisa de você agora')).not.toBeInTheDocument();
-    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['in_review']);
-
-    await user.click(within(row).getByRole('button', { name: 'Revisar versão' }));
-    expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
-  });
-
-  it('o Operador (sem versions.approve nem versions.publish) vê o vazio e a API de versões não é consultada', async () => {
-    const api = simulate(EDITOR, WORKFLOWS_ROUTE);
-    open();
-
-    await screen.findByText('Pontuação de exemplo');
-    expect(within(needsRegion()).getByText('Nada precisa de você agora')).toBeInTheDocument();
-    expect(api.calls('GET /v1/versions')).toHaveLength(0);
-  });
-
+describe('Início, Precisa de você: as versões aprovadas (E10-33)', () => {
   it('com versions.publish, mostra a aprovada com Publicar versão e quem aprovou', async () => {
     const api = simulate([...VIEWER, 'versions.publish'], {
       ...WORKFLOWS_ROUTE,
@@ -319,6 +292,7 @@ describe('Início, Precisa de você: as versões (E10-33)', () => {
 
     const row = (await screen.findByText('Campanha de referência — versões', { exact: false })).closest('li')!;
     expect(within(row).getByText('Aprovada')).toBeInTheDocument();
+    expect(within(row).getByText('v2')).toBeInTheDocument();
     expect(within(row).getByText('aprovada por Bruno Lima há 30 min')).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: 'Revisar versão' })).not.toBeInTheDocument();
     expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['approved']);
@@ -327,23 +301,59 @@ describe('Início, Precisa de você: as versões (E10-33)', () => {
     expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
   });
 
-  it('com as duas permissões, pede os dois estados numa lista só, cada item com a sua ação', async () => {
+  it('o Operador (sem versions.publish nem executions.view) vê o vazio e nenhuma lista é consultada', async () => {
+    const api = simulate(EDITOR, WORKFLOWS_ROUTE);
+    open();
+
+    await screen.findByText('Pontuação de exemplo');
+    expect(within(needsRegion()).getByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(api.calls('GET /v1/versions')).toHaveLength(0);
+    expect(api.calls('GET /v1/notifications')).toHaveLength(0);
+  });
+
+  it('quem aprova num papel sem executions.view continua vendo a versão em revisão, com Revisar versão', async () => {
+    const api = simulate([...VIEWER, 'versions.approve'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/versions': () => json({ items: [version()], next_cursor: null }),
+    });
+    const onOpenVersion = vi.fn();
+    const { user } = open({ onOpenVersion });
+
+    const row = (await screen.findByText('enviada por Carla Dias há 2 h')).closest('li')!;
+    expect(within(row).getByText('Em revisão')).toBeInTheDocument();
+    expect(within(row).getByText('v2')).toBeInTheDocument();
+    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['in_review']);
+    // Without `executions.view` the alerts cannot be read: they are never asked.
+    expect(api.calls('GET /v1/notifications')).toHaveLength(0);
+
+    await user.click(within(row).getByRole('button', { name: 'Revisar versão' }));
+    expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
+  });
+
+  it('quem aprova e publica sem executions.view vê a em revisão e a aprovada, numa consulta só', async () => {
     const api = simulate([...VIEWER, 'versions.approve', 'versions.publish'], {
       ...WORKFLOWS_ROUTE,
-      'GET /v1/versions': () =>
-        json({ items: [version({ number: 3, message: 'Outra' }), { ...APPROVED, number: 2 }], next_cursor: null }),
+      'GET /v1/versions': () => json({ items: [version({ number: 3 }), APPROVED], next_cursor: null }),
     });
     open({ onOpenVersion: vi.fn() });
 
     expect(await screen.findByRole('button', { name: 'Revisar versão' })).toBeInTheDocument();
-    expect(within(needsRegion()).getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
     expect(api.calls('GET /v1/versions')).toHaveLength(1);
-    const statuses = new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status');
-    expect(statuses).toEqual(['in_review', 'approved']);
+    expect(new URL(api.calls('GET /v1/versions')[0]!.url).searchParams.getAll('status')).toEqual(['in_review', 'approved']);
+  });
+
+  it('quem aprova com executions.view recebe a revisão como alerta, e a lista de versões em revisão não é consultada', async () => {
+    const api = simulate([...VIEWER, 'executions.view', 'versions.approve'], { ...WORKFLOWS_ROUTE, ...NO_ALERTS });
+    open();
+
+    await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(1));
+    expect(await within(needsRegion()).findByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(api.calls('GET /v1/versions')).toHaveLength(0);
   });
 
   it('sem nada esperando, o vazio de hoje continua', async () => {
-    simulate([...VIEWER, 'versions.approve'], {
+    simulate([...VIEWER, 'versions.publish'], {
       ...WORKFLOWS_ROUTE,
       'GET /v1/versions': () => json({ items: [], next_cursor: null }),
     });
@@ -355,47 +365,287 @@ describe('Início, Precisa de você: as versões (E10-33)', () => {
   it('enquanto carrega, mostra o esqueleto anunciado', async () => {
     let release: (response: Response) => void = () => {};
     const pending = new Promise<Response>((resolve) => (release = resolve));
-    simulate([...VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/versions': () => pending });
+    simulate([...VIEWER, 'versions.publish'], { ...WORKFLOWS_ROUTE, 'GET /v1/versions': () => pending });
     open({ onOpenVersion: vi.fn() });
 
     expect(await screen.findByText('Carregando o que precisa de você')).toBeInTheDocument();
-    release(json({ items: [version()], next_cursor: null }));
-    expect(await screen.findByRole('button', { name: 'Revisar versão' })).toBeInTheDocument();
-    expect(await screen.findByText('enviada por Carla Dias há 2 h')).toBeInTheDocument();
+    release(json({ items: [APPROVED], next_cursor: null }));
+    expect(await screen.findByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(await screen.findByText('aprovada por Bruno Lima há 30 min')).toBeInTheDocument();
   });
 
   it('com a lista falhando, diz o que houve e Tentar de novo carrega as versões', async () => {
     let fails = true;
-    simulate([...VIEWER, 'versions.approve'], {
+    simulate([...VIEWER, 'versions.publish'], {
       ...WORKFLOWS_ROUTE,
-      'GET /v1/versions': () => (fails ? problem(500, 'internal_error') : json({ items: [version()], next_cursor: null })),
+      'GET /v1/versions': () => (fails ? problem(500, 'internal_error') : json({ items: [APPROVED], next_cursor: null })),
     });
     const { user } = open();
 
     expect(await screen.findByText('Não foi possível carregar as versões que esperam você')).toBeInTheDocument();
     fails = false;
     await user.click(within(needsRegion()).getByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByText('enviada por Carla Dias há 2 h')).toBeInTheDocument();
+    expect(await screen.findByText('aprovada por Bruno Lima há 30 min')).toBeInTheDocument();
   });
 
-  it('sem workflows.view, mesmo com versions.approve, não consulta as versões', async () => {
-    const api = simulate(['versions.approve']);
+  it('sem workflows.view, mesmo com versions.publish, não consulta as versões', async () => {
+    const api = simulate(['versions.publish']);
     const { queryClient } = open();
 
     // Nothing visible tells the session arrived (without `workflows.view` there is no workflows section): waits for it in
     // the cache, because before that `hasPermission` is false for everything.
-    await waitFor(() => expect(currentSession(queryClient)?.permissions).toEqual(['versions.approve']));
+    await waitFor(() => expect(currentSession(queryClient)?.permissions).toEqual(['versions.publish']));
     expect(within(needsRegion()).getByText('Nada precisa de você agora')).toBeInTheDocument();
     expect(api.calls('GET /v1/versions')).toHaveLength(0);
   });
 
-  it('com workflows.view e versions.approve, a mesma tela consulta as versões', async () => {
-    const api = simulate([...VIEWER, 'versions.approve'], {
+  it('com workflows.view e versions.publish, a mesma tela consulta as versões', async () => {
+    const api = simulate([...VIEWER, 'versions.publish'], {
       ...WORKFLOWS_ROUTE,
       'GET /v1/versions': () => json({ items: [], next_cursor: null }),
     });
     open();
 
     await waitFor(() => expect(api.calls('GET /v1/versions')).toHaveLength(1));
+  });
+});
+
+const EXECUTIONS_VIEWER = [...VIEWER, 'executions.view'];
+const EXECUTION_IDS = ['6a7b8c9d-0e1f-4a2b-8c3d-000000000001', '6a7b8c9d-0e1f-4a2b-8c3d-000000000002'];
+
+let alertSequence = 0;
+/** A pending alert like the contract example; `partial` changes the kind and the texts. */
+function pendingAlert(partial: Partial<Schemas['Notification']> = {}): Schemas['Notification'] {
+  alertSequence += 1;
+  const suffix = String(alertSequence).padStart(12, '0');
+  return {
+    id: `0f1a2b3c-4d5e-4f6a-8b7c-${suffix}`,
+    kind: 'awaiting_decision',
+    title: 'Execução aguarda decisão',
+    detail: 'Campanha de referência — versões: a pré-validação encontrou campos vazios acima do limite.',
+    created_at: new Date(NOW.getTime() - 5 * 60_000).toISOString(),
+    read: false,
+    workflow: CAMPAIGN,
+    execution: { id: `6a7b8c9d-0e1f-4a2b-8c3d-${suffix}` },
+    schedule: null,
+    version_number: null,
+    ...partial,
+  };
+}
+
+/** One pending alert of each kind the API sends with `needs_action=true`, with the texts of the contract. */
+function oneOfEachPending(): Schemas['Notification'][] {
+  return [
+    pendingAlert({ kind: 'awaiting_decision', title: 'Execução aguarda decisão', execution: { id: EXECUTION_IDS[0]! } }),
+    pendingAlert({
+      kind: 'pre_validation_alert',
+      title: 'Alerta na pré-validação',
+      detail: 'Campanha de referência — versões: a execução agendada seguiu com campos vazios acima do limite (cod_prod).',
+      execution: { id: EXECUTION_IDS[1]! },
+      created_at: new Date(NOW.getTime() - 2 * 3_600_000).toISOString(),
+    }),
+    pendingAlert({
+      kind: 'version_submitted',
+      title: 'Versão para revisão',
+      detail: 'Versão 2 de Campanha de referência — versões enviada para revisão por Carla Dias.',
+      execution: null,
+      version_number: 2,
+    }),
+    pendingAlert({
+      kind: 'reprocessing_awaiting_confirmation',
+      title: 'Reprocessamento aguardando confirmação',
+      detail: 'O reprocessamento de Campanha de referência — versões está pronto: 48 mudam, 552 iguais. Confirme até 18/12 às 06:02.',
+    }),
+    pendingAlert({
+      kind: 'execution_delivery_stalled',
+      title: 'Arquivo da execução atrasado',
+      detail: 'O estado de Campanha de referência — versões foi aplicado, mas o arquivo ainda não foi gerado.',
+    }),
+  ];
+}
+
+function pendingPage(items: Schemas['Notification'][], nextCursor: string | null = null) {
+  return json({ items, next_cursor: nextCursor, unread_count: items.filter((item) => !item.read).length });
+}
+
+describe('Início, Precisa de você: os alertas pendentes (E11-25)', () => {
+  it('pede só os alertas com ação pendente, com executions.view', async () => {
+    const api = simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, ...NO_ALERTS });
+    open();
+
+    await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(1));
+    expect(new URL(api.calls('GET /v1/notifications')[0]!.url).searchParams.get('needs_action')).toBe('true');
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+  });
+
+  it('mostra um item de cada tipo, com o ponto e o título, o detalhe, quando e a ação certa', async () => {
+    const alerts = oneOfEachPending();
+    simulate([...EXECUTIONS_VIEWER, 'versions.approve'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': () => pendingPage(alerts),
+      'POST /v1/notifications/read': () => new Response(null, { status: 204 }),
+    });
+    const onOpenExecution = vi.fn();
+    const onOpenVersion = vi.fn();
+    const { user } = open({ onOpenExecution, onOpenVersion });
+
+    await screen.findByText('Execução aguarda decisão');
+    const rows = within(needsRegion()).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    const expected = [
+      { title: 'Execução aguarda decisão', action: 'Decidir', when: 'há 5 min' },
+      { title: 'Alerta na pré-validação', action: 'Ver alerta', when: 'há 2 h' },
+      { title: 'Versão para revisão', action: 'Revisar versão', when: 'há 5 min' },
+      { title: 'Reprocessamento aguardando confirmação', action: 'Confirmar entrega', when: 'há 5 min' },
+      { title: 'Arquivo da execução atrasado', action: 'Ver execução', when: 'há 5 min' },
+    ];
+    expected.forEach((item, index) => {
+      const row = within(rows[index]!);
+      expect(row.getByText(item.title).closest('.fc-status')).toHaveClass('fc-status-amber');
+      expect(row.getByText(alerts[index]!.detail)).toBeInTheDocument();
+      expect(row.getByText(item.when)).toBeInTheDocument();
+      const action = row.getByRole('button', { name: item.action });
+      expect(action).toHaveAccessibleDescription(item.title);
+    });
+
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Decidir' }));
+    expect(onOpenExecution).toHaveBeenLastCalledWith(EXECUTION_IDS[0]);
+    await user.click(within(rows[1]!).getByRole('button', { name: 'Ver alerta' }));
+    expect(onOpenExecution).toHaveBeenLastCalledWith(EXECUTION_IDS[1]);
+    await user.click(within(rows[2]!).getByRole('button', { name: 'Revisar versão' }));
+    expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
+    await user.click(within(rows[3]!).getByRole('button', { name: 'Confirmar entrega' }));
+    expect(onOpenExecution).toHaveBeenLastCalledWith(alerts[3]!.execution!.id);
+    await user.click(within(rows[4]!).getByRole('button', { name: 'Ver execução' }));
+    expect(onOpenExecution).toHaveBeenLastCalledWith(alerts[4]!.execution!.id);
+    expect(onOpenExecution).toHaveBeenCalledTimes(4);
+  });
+
+  it('abrir um alerta pela ação marca como lido, como no sino, e pede de novo os pendentes', async () => {
+    const [decision] = oneOfEachPending();
+    const api = simulate(EXECUTIONS_VIEWER, {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': () => pendingPage([decision!]),
+      'POST /v1/notifications/read': () => new Response(null, { status: 204 }),
+    });
+    const { user } = open({ onOpenExecution: vi.fn() });
+
+    await user.click(await screen.findByRole('button', { name: 'Decidir' }));
+    await waitFor(() => expect(api.calls('POST /v1/notifications/read')).toHaveLength(1));
+    expect(JSON.parse(await api.calls('POST /v1/notifications/read')[0]!.text())).toEqual({ ids: [decision!.id] });
+    await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(2));
+  });
+
+  it('mostra até 10 alertas e, com mais, Ver todos abre o sino', async () => {
+    const many = Array.from({ length: 12 }, (_, index) =>
+      pendingAlert({ title: `Execução aguarda decisão ${index + 1}` }),
+    );
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(many) });
+    const onOpenAlerts = vi.fn();
+    const { user } = open({ onOpenExecution: vi.fn(), onOpenAlerts });
+
+    await screen.findByText('Execução aguarda decisão 1');
+    expect(within(needsRegion()).getAllByRole('listitem')).toHaveLength(10);
+    expect(within(needsRegion()).queryByText('Execução aguarda decisão 11')).not.toBeInTheDocument();
+
+    await user.click(within(needsRegion()).getByRole('button', { name: 'Ver todos' }));
+    expect(onOpenAlerts).toHaveBeenCalledTimes(1);
+  });
+
+  it('com 10 ou menos e sem outra página, não oferece Ver todos; com outra página, oferece', async () => {
+    const ten = Array.from({ length: 10 }, (_, index) => pendingAlert({ title: `Pendência ${index + 1}` }));
+    let cursor: string | null = null;
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(ten, cursor) });
+    const { queryClient } = open({ onOpenExecution: vi.fn(), onOpenAlerts: vi.fn() });
+
+    await screen.findByText('Pendência 1');
+    expect(within(needsRegion()).queryByRole('button', { name: 'Ver todos' })).not.toBeInTheDocument();
+
+    cursor = 'c2';
+    await queryClient.invalidateQueries({ queryKey: ['notifications', 'needs-action'] });
+    expect(await screen.findByRole('button', { name: 'Ver todos' })).toBeInTheDocument();
+  });
+
+  it('sem quem abra o sino, os 10 primeiros aparecem sem Ver todos', async () => {
+    const many = Array.from({ length: 11 }, () => pendingAlert());
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(many) });
+    open({ onOpenExecution: vi.fn() });
+
+    await waitFor(() => expect(within(needsRegion()).getAllByRole('listitem')).toHaveLength(10));
+    expect(within(needsRegion()).queryByRole('button', { name: 'Ver todos' })).not.toBeInTheDocument();
+  });
+
+  it('sem nenhum alerta pendente, o vazio de hoje continua', async () => {
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, ...NO_ALERTS });
+    open();
+
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(within(needsRegion()).queryByRole('listitem')).not.toBeInTheDocument();
+  });
+
+  it('os alertas vêm antes das versões aprovadas, na mesma lista', async () => {
+    const [decision] = oneOfEachPending();
+    simulate([...EXECUTIONS_VIEWER, 'versions.publish'], {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': () => pendingPage([decision!]),
+      'GET /v1/versions': () => json({ items: [APPROVED], next_cursor: null }),
+    });
+    open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+
+    await screen.findByRole('button', { name: 'Publicar versão' });
+    const rows = within(needsRegion()).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByRole('button', { name: 'Decidir' })).toBeInTheDocument();
+    expect(within(rows[1]!).getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+  });
+
+  it('sem quem abra a execução, o alerta aparece sem a ação', async () => {
+    const [decision] = oneOfEachPending();
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage([decision!]) });
+    open();
+
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    expect(within(needsRegion()).queryByRole('button', { name: 'Decidir' })).not.toBeInTheDocument();
+  });
+
+  it('enquanto carrega, mostra o esqueleto anunciado', async () => {
+    let release: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => (release = resolve));
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pending });
+    open({ onOpenExecution: vi.fn() });
+
+    expect(await screen.findByText('Carregando o que precisa de você')).toBeInTheDocument();
+    release(pendingPage([pendingAlert()]));
+    expect(await screen.findByRole('button', { name: 'Decidir' })).toBeInTheDocument();
+  });
+
+  it('com a lista falhando, diz o que houve e Tentar de novo carrega os alertas', async () => {
+    let fails = true;
+    simulate(EXECUTIONS_VIEWER, {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': () => (fails ? problem(500, 'internal_error') : pendingPage([pendingAlert()])),
+    });
+    const { user } = open({ onOpenExecution: vi.fn() });
+
+    expect(await screen.findByText('Não foi possível carregar os alertas que esperam você')).toBeInTheDocument();
+    fails = false;
+    await user.click(within(needsRegion()).getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('button', { name: 'Decidir' })).toBeInTheDocument();
+  });
+
+  it('a ação se alcança pelo Tab e abre com Enter', async () => {
+    const [decision] = oneOfEachPending();
+    simulate(EXECUTIONS_VIEWER, {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': () => pendingPage([decision!]),
+      'POST /v1/notifications/read': () => new Response(null, { status: 204 }),
+    });
+    const onOpenExecution = vi.fn();
+    const { user } = open({ onOpenExecution });
+
+    const action = await screen.findByRole('button', { name: 'Decidir' });
+    action.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpenExecution).toHaveBeenCalledWith(EXECUTION_IDS[0]);
   });
 });
