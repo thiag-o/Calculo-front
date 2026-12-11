@@ -475,3 +475,23 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* The reprocessings that came from this execution (E11-18): one line each, state + what + when (link). */
+.fc-execution-derived {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-execution-derived-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-4) var(--fc-space-12);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}

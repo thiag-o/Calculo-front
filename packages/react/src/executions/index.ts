@@ -51,6 +51,11 @@ export type { RecordActionRenderProps, RecordTraceRenderProps, RenderRecordActio
 export { SimulationDialog, SIMULATION_NOTE } from './simulation';
 export type { SimulationDialogProps, SimulationTarget } from './simulation';
 
+// **Reprocessar** (E11-18): the dialog (the published version, every record of the period or the selected ones) that the
+// panel, its records and the overlap of "Executar lote" open, and its permission, for whoever shows the entry elsewhere.
+export { ReprocessDialog, REPROCESS_PERMISSION as EXECUTIONS_REPROCESS_PERMISSION } from './reprocessing';
+export type { ReprocessDialogProps } from './reprocessing';
+
 // The diff against the deliveries (E11-17) of a simulation without a file or of a reprocessing, shown in the panel, and its
 // cache keys (`['executions', id, 'diff']` and `['executions', id, 'diff', 'records', classes]`).
 export { DeliveryDiff, diffKey, diffRecordListsKey, diffRecordsKey } from './diff';

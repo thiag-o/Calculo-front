@@ -304,3 +304,23 @@
   gap: var(--fc-space-8);
   min-width: 0;
 }
+
+/* The choice of records (E11-18): "Selecionar registros", then the count and the actions, wrapping with the module width. */
+.fc-records-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-16);
+  min-height: 32px;
+  min-width: 0;
+}
+
+.fc-records-selected {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The box of a row: its label only for the screen reader, so the row keeps no gap beside the box. */
+.fc-records-check .fc-checkbox-row {
+  gap: 0;
+}

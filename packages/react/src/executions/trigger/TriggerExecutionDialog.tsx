@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { ApiError } from '../../api';
-import { isSameSessionData } from '../../session';
+import { isSameSessionData, useSession } from '../../session';
 import { useTriggerExecution, type Execution } from '../api';
 import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../parameter-form';
+import { REPROCESS_PERMISSION, ReprocessDialog } from '../reprocessing';
 import {
   NO_PUBLISHED_REASON,
   VERSION_NOTE,
@@ -34,7 +35,8 @@ export interface TriggerExecutionDialogProps {
   onTriggered: (execution: Execution) => void;
   /**
    * Opens the panel of an execution. With it, the note of a scope already delivered (E7-22) links each execution of that
-   * scope; the dialog closes before calling it. Without it, the note lists them as text.
+   * scope, and the reprocessing dialog links the reprocessing that already waits (E11-18); the dialog closes before calling
+   * it. Without it, the note lists them as text.
    */
   onOpenExecution?: (id: string) => void;
   /** Who gets focus on close (the button that opened the dialog). */
@@ -45,8 +47,10 @@ export interface TriggerExecutionDialogProps {
  * "Executar lote" (E6-19, E10-32): runs the **published version** in batch ("Versão 2" at the top; the parameters form comes
  * from the frozen definition of that version, never from the draft). The `409` of the trigger are explained in a note and the
  * `422` of a parameter goes to its field; `published_version_changed` reads the workflow again, so the dialog shows the new
- * version; `scope_already_delivered` (E7-22) asks to confirm, until a parameter changes. Locked while the trigger is in flight
- * (ADR 0064). Mount it only while open.
+ * version; `scope_already_delivered` (E7-22) asks to confirm, until a parameter changes: **Executar mesmo assim** (or
+ * "Executar lote" again) sends `confirm_overlap`, and with `executions.reprocess` **Reprocessar** opens the reprocessing dialog
+ * from the newest execution of the scope (E11-18); a reprocessing triggered there goes to `onTriggered`. Locked while the
+ * trigger is in flight (ADR 0064). Mount it only while open.
  */
 export function TriggerExecutionDialog({
   workflowId,
@@ -60,7 +64,11 @@ export function TriggerExecutionDialog({
   const { query: workflowQuery, workflow, reread } = usePinnedWorkflow(workflowId);
   const trigger = useTriggerExecution(workflowId);
   const queryClient = useQueryClient();
+  const session = useSession();
   const sending = trigger.isPending;
+  // **Reprocessar** of the overlap note (E11-18): the execution it starts from, while its dialog is open over this one.
+  const [reprocessFrom, setReprocessFrom] = useState<string | null>(null);
+  const reprocessButton = useRef<HTMLButtonElement>(null);
   // The number of the published version the person saw: the batch runs it (E10-12).
   const published = workflow?.published_version ?? null;
   const version = published?.number;
@@ -80,6 +88,9 @@ export function TriggerExecutionDialog({
   // The scope already delivered, tied to the values it was asked with: any change to a parameter drops the note (E7-22).
   const [overlap, setOverlap] = useState<OverlappingExecution[] | null>(null);
   const overlapNote = overlap;
+  // The newest execution of the scope comes first (`overlapping`, newest first).
+  const newestOverlapping = overlapNote?.[0]?.id ?? null;
+  const offersReprocess = newestOverlapping !== null && session.hasPermission(REPROCESS_PERMISSION);
   // The form says explicitly that a parameter changed: that is what takes the note away, not the identity of its values.
   const formProps = {
     ...form.formProps,
@@ -171,7 +182,16 @@ export function TriggerExecutionDialog({
           </Text>
         </div>
         <ParameterForm {...formProps} disabled={sending} />
-        {overlapNote ? <OverlapNote executions={overlapNote} onOpenExecution={onOpenExecution ? openExecution : undefined} /> : null}
+        {overlapNote ? (
+          <OverlapNote
+            executions={overlapNote}
+            onOpenExecution={onOpenExecution ? openExecution : undefined}
+            onReprocess={offersReprocess ? () => setReprocessFrom(newestOverlapping) : undefined}
+            reprocessRef={reprocessButton}
+            formId={formId}
+            sending={sending}
+          />
+        ) : null}
         {triggerError ? (
           <Notice type="error" title={triggerError.title}>
             {triggerError.message}
@@ -182,42 +202,55 @@ export function TriggerExecutionDialog({
   }
 
   return (
-    <Dialog
-      open
-      focusOnClose={focusOnClose}
-      onOpenChange={(open) => {
-        // Locked while the trigger is in flight: closing now would lose the new execution and invite a second trigger.
-        if (!open && !sending) onClose();
-      }}
-      title="Executar lote"
-      description={VERSION_NOTE}
-      actions={
-        <>
-          <DialogClose>
-            <Button disabledReason={sending ? SENDING_REASON : undefined}>Cancelar</Button>
-          </DialogClose>
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            loading={sending}
-            disabledReason={
-              reading
-                ? 'Aguarde a leitura da versão publicada'
-                : noVersion
-                  ? NO_PUBLISHED_REASON
-                  : !ready
-                    ? 'Não foi possível ler a versão publicada'
-                    : undefined
-            }
-            showReason="beside"
-          >
-            Executar lote
-          </Button>
-        </>
-      }
-    >
-      {body}
-    </Dialog>
+    <>
+      <Dialog
+        open
+        focusOnClose={focusOnClose}
+        onOpenChange={(open) => {
+          // Locked while the trigger is in flight: closing now would lose the new execution and invite a second trigger.
+          if (!open && !sending) onClose();
+        }}
+        title="Executar lote"
+        description={VERSION_NOTE}
+        actions={
+          <>
+            <DialogClose>
+              <Button disabledReason={sending ? SENDING_REASON : undefined}>Cancelar</Button>
+            </DialogClose>
+            <Button
+              type="submit"
+              form={formId}
+              // One main action per area (estilos.md §12): with the overlap note, it is its **Reprocessar**.
+              variant={overlapNote && offersReprocess ? 'secondary' : 'primary'}
+              loading={sending}
+              disabledReason={
+                reading
+                  ? 'Aguarde a leitura da versão publicada'
+                  : noVersion
+                    ? NO_PUBLISHED_REASON
+                    : !ready
+                      ? 'Não foi possível ler a versão publicada'
+                      : undefined
+              }
+              showReason="beside"
+            >
+              Executar lote
+            </Button>
+          </>
+        }
+      >
+        {body}
+      </Dialog>
+      {reprocessFrom !== null ? (
+        <ReprocessDialog
+          workflowId={workflowId}
+          originId={reprocessFrom}
+          focusOnClose={reprocessButton}
+          onClose={() => setReprocessFrom(null)}
+          onOpenExecution={onOpenExecution ? openExecution : undefined}
+          onReprocessed={onTriggered}
+        />
+      ) : null}
+    </>
   );
 }

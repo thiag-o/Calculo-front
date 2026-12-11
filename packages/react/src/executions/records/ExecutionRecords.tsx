@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { forwardRef, useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { ApiError } from '../../api';
-import { Button, EmptyState, Notice, Select, Status, Table, Text, textClasses, type SelectOption, type TableColumn } from '../../design-system';
+import { Button, Checkbox, EmptyState, Notice, Select, Status, Table, Text, textClasses, type SelectOption, type TableColumn } from '../../design-system';
 import {
   executionRecordListsKey,
   executionRecordsKey,
@@ -15,6 +15,7 @@ import {
 import { EmptyFilterIcon, ListIcon } from './icons';
 import { RECORD_STATUS, RECORD_STATUS_CHOICES, nodelessName, recordKeyText } from './labels';
 import { recordsErrorMessage, recordsSummary } from './messages';
+import { RecordSelectionBar, selectableKeys, useRecordSelection } from './RecordSelection';
 import { RecordTraceDrawer, type RenderRecordAction, type RenderRecordTrace } from './RecordTraceDrawer';
 import './records.css';
 
@@ -60,6 +61,12 @@ export interface ExecutionRecordsProps {
   renderRecordTrace?: RenderRecordTrace;
   /** An action of the open record in the drawer (**Salvar como teste**, wired by the module, ADR 0078). */
   renderRecordAction?: RenderRecordAction;
+  /**
+   * **Reprocessar selecionados** (E11-18): with it (`executions.reprocess` on a finished execution), **Selecionar registros**
+   * turns on a box per record and this gets the chosen result keys (up to 10.000) and the button, which gets the focus back
+   * when the dialog closes. Without it, the list has no choice.
+   */
+  onReprocessSelected?: (resultKeys: readonly string[], opener: HTMLElement) => void;
 }
 
 /**
@@ -68,7 +75,7 @@ export interface ExecutionRecordsProps {
  * record opens its trace in the side drawer. While the execution runs, the list is read again at each new chunk.
  */
 export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsProps>(function ExecutionRecords(
-  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction },
+  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected },
   headingRef,
 ) {
   const titleId = useId();
@@ -86,6 +93,9 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
   const apiFilter = apiRecordFilter(filter);
   const list = useExecutionRecords(execution.id, apiFilter);
   const records = list.data;
+  const selection = useRecordSelection();
+  const choosing = onReprocessSelected !== undefined && selection.active;
+  const loadedKeys = useMemo(() => selectableKeys(records), [records]);
   // A record without `result_key` (failed before it had one) is told apart by its place in the list: two of them can
   // share the record key and the error code.
   const positions = useMemo(() => new Map((records ?? []).map((record, index) => [record, index])), [records]);
@@ -135,7 +145,28 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
     statusFilter.current?.focus();
   }
 
+  const selectColumn: TableColumn<ExecutionRecordSummary> = {
+    key: 'select',
+    title: 'Seleção',
+    hiddenTitle: true,
+    width: '44px',
+    skeletonWidth: 16,
+    cell: (record) => {
+      const resultKey = record.result_key;
+      if (!resultKey) return null;
+      return (
+        <Checkbox
+          className="fc-records-check"
+          label={<span className="fc-visually-hidden">{`Selecionar ${recordKeyText(record.record_key)}`}</span>}
+          checked={selection.selected.has(resultKey)}
+          onCheckedChange={(checked) => selection.toggle(resultKey, checked === true)}
+        />
+      );
+    },
+  };
+
   const columns: readonly TableColumn<ExecutionRecordSummary>[] = [
+    ...(choosing ? [selectColumn] : []),
     {
       key: 'status',
       title: 'Status',
@@ -251,6 +282,10 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
           </div>
         ) : null}
       </div>
+
+      {onReprocessSelected ? (
+        <RecordSelectionBar selection={selection} loadedKeys={loadedKeys} onReprocessSelected={onReprocessSelected} />
+      ) : null}
 
       <Table
         caption="Registros da execução"

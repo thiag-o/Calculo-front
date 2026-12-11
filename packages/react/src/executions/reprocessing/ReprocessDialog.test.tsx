@@ -1,0 +1,175 @@
+// The **Reprocessar** dialog on its own (E11-18): the four states (loading, the read errors with "Tentar de novo", no
+// published version, ready), the locked dialog while it sends, the fixed version of D64 and the other `409` with the text
+// of the API.
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  OPERATOR_PERMISSIONS,
+  WORKFLOW_ID,
+  completed,
+  execution,
+  json,
+  problem,
+  publishedWorkflow,
+  renderScreen,
+  simulateApi,
+  type SimulatedApi,
+} from '../api/executions.test-support';
+import { ReprocessDialog, type ReprocessDialogProps } from '.';
+
+const ORIGIN_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c31';
+const GET_ORIGIN = `GET /v1/executions/${ORIGIN_ID}`;
+const REPROCESS = `POST /v1/executions/${ORIGIN_ID}/reprocessings`;
+const WORKFLOW = `GET /v1/workflows/${WORKFLOW_ID}`;
+
+let api: SimulatedApi;
+
+beforeEach(() => {
+  api = simulateApi([...OPERATOR_PERMISSIONS, 'executions.reprocess']);
+  api.respond(GET_ORIGIN, json(completed({ id: ORIGIN_ID, workflow_version: 1, parameters: {} })));
+  api.respond(WORKFLOW, json(publishedWorkflow()));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function renderDialog(props: Partial<ReprocessDialogProps> = {}) {
+  const onClose = vi.fn();
+  const onReprocessed = vi.fn();
+  const result = renderScreen(
+    <ReprocessDialog workflowId={WORKFLOW_ID} originId={ORIGIN_ID} onClose={onClose} onReprocessed={onReprocessed} {...props} />,
+  );
+  return { ...result, onClose, onReprocessed };
+}
+
+async function bodyOf(request: Request): Promise<unknown> {
+  return JSON.parse(await request.clone().text());
+}
+
+/** A response held until the test releases it. */
+function held() {
+  let release: (response: Response) => void = () => undefined;
+  const route = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  return { route, release: (response: Response) => release(response) };
+}
+
+describe('Reprocessar: o diálogo', () => {
+  it('enquanto lê a origem, mostra o carregando e Reprocessar fica desabilitado com o motivo', async () => {
+    const origin = held();
+    api.respond(GET_ORIGIN, origin.route);
+    renderDialog();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    expect(within(dialog).getByRole('button', { name: 'Reprocessar' })).toHaveAccessibleDescription('Aguarde a leitura da execução de origem');
+    origin.release(json(completed({ id: ORIGIN_ID, workflow_version: 1, parameters: {} })));
+    expect(await within(dialog).findByText('Versão 1 (publicada)')).toBeInTheDocument();
+    expect(within(dialog).getByText('Sem parâmetros')).toBeInTheDocument();
+  });
+
+  it('a origem que não pôde ser lida mostra o erro e Tentar de novo lê de novo', async () => {
+    api.respond(GET_ORIGIN, problem(404, 'not_found'), json(completed({ id: ORIGIN_ID, workflow_version: 1 })));
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível ler a execução de origem');
+    expect(alert).toHaveTextContent('Esta execução ou o workflow dela não existe mais.');
+    expect(within(dialog).getByRole('button', { name: 'Reprocessar' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(dialog).getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await within(dialog).findByText('Versão 1 (publicada)')).toBeInTheDocument();
+  });
+
+  it('sem versão publicada, avisa e Reprocessar fica desabilitado com "Publique uma versão para reprocessar."', async () => {
+    api.respond(WORKFLOW, json({ ...publishedWorkflow(), published_version: null }));
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+
+    expect(await within(dialog).findByText('Este workflow não tem versão publicada')).toBeInTheDocument();
+    const button = within(dialog).getByRole('button', { name: 'Reprocessar' });
+    expect(button).toHaveAccessibleDescription('Publique uma versão para reprocessar.');
+  });
+
+  it('com a versão fixa (D64), mostra essa versão e a nota do escopo inteiro e envia {version}', async () => {
+    const created = execution({ mode: 'reprocessing' });
+    api.respond(REPROCESS, json(created, 202));
+    const { user, onReprocessed } = renderDialog({ version: 3, restarted: true });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+
+    expect(await within(dialog).findByText('Versão 3 (publicada)')).toBeInTheDocument();
+    expect(within(dialog).getByText('A execução de origem usou a v1.')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('O reprocessamento começa com todos os registros do período. Para reprocessar só alguns, selecione-os de novo.'),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    await waitFor(() => expect(onReprocessed).toHaveBeenCalledWith(created));
+    expect(await bodyOf(api.callsTo(REPROCESS)[0]!)).toEqual({ version: 3 });
+  });
+
+  it('enquanto envia, Cancelar e Esc não fecham; a resposta chama onReprocessed', async () => {
+    const answer = held();
+    api.respond(REPROCESS, answer.route);
+    const { user, onClose, onReprocessed } = renderDialog({ resultKeys: ['rk_1'] });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    expect(await within(dialog).findByText('Só o registro selecionado')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+    await waitFor(() => expect(api.callsTo(REPROCESS)).toHaveLength(1));
+    const cancel = within(dialog).getByRole('button', { name: 'Cancelar' });
+    expect(cancel).toHaveAccessibleDescription('Aguarde o envio do reprocessamento');
+    await user.click(cancel);
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+
+    const created = execution({ mode: 'reprocessing' });
+    answer.release(json(created, 202));
+    await waitFor(() => expect(onReprocessed).toHaveBeenCalledWith(created));
+    expect(await bodyOf(api.callsTo(REPROCESS)[0]!)).toEqual({ result_keys: ['rk_1'] });
+  });
+
+  it.each([
+    ['execution_not_finished', 'A execução ainda não terminou.'],
+    ['execution_not_reprocessable', 'Uma simulação não é reprocessada.'],
+    ['workflow_busy', 'O workflow está ocupado. Tente de novo em instantes.'],
+  ])('o 409 %s mostra o texto da API', async (code, detail) => {
+    api.respond(REPROCESS, problem(409, code, { detail }));
+    const { user, onReprocessed } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Versão 1 (publicada)');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível reprocessar');
+    expect(alert).toHaveTextContent(detail);
+    expect(onReprocessed).not.toHaveBeenCalled();
+  });
+
+  it('o 422 unknown_records mostra o texto da API', async () => {
+    api.respond(REPROCESS, problem(422, 'unknown_records', { detail: '2 registros não são desta execução.', result_keys: ['x', 'y'] }));
+    const { user } = renderDialog({ resultKeys: ['x', 'y'] });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Só os 2 selecionados');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('2 registros não são desta execução.');
+  });
+
+  it('o reprocessing_pending sem onOpenExecution mostra só o texto, sem o link', async () => {
+    api.respond(REPROCESS, problem(409, 'reprocessing_pending', { detail: 'Já existe um pendente.', pending_execution: { id: ORIGIN_ID, created_at: '2026-12-10T14:00:00Z' } }));
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Versão 1 (publicada)');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Já existe um pendente.');
+    expect(within(dialog).queryByRole('button', { name: 'Abrir reprocessamento pendente' })).not.toBeInTheDocument();
+  });
+});

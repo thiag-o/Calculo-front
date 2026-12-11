@@ -39,8 +39,10 @@ export const OVERLAP_CODE = 'scope_already_delivered';
 
 /** The note on a scope already delivered (E7-22). */
 export const OVERLAP_TITLE = 'Este escopo já foi entregue';
-export const OVERLAP_MESSAGE =
-  'Executar de novo entrega tudo outra vez, com uma revisão nova. O reprocessamento só do que mudou chega depois.';
+export const OVERLAP_MESSAGE = 'Executar de novo entrega tudo outra vez, com uma revisão nova.';
+/** With `executions.reprocess` (E11-18): what **Reprocessar** does instead. */
+export const OVERLAP_REPROCESS_MESSAGE =
+  'Reprocessar parte da execução mais recente: simula primeiro e entrega só o que mudou, depois da sua confirmação.';
 
 /** The executions of the same scope in a `scope_already_delivered`, newest first (at most 5); `null` for any other error. */
 export function overlappingFrom(error: unknown): OverlappingExecution[] | null {

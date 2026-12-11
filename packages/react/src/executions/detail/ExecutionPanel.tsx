@@ -15,6 +15,7 @@ import {
 import { TRIGGER_PERMISSION } from '../trigger';
 import { ReferenceComparison } from '../comparison';
 import { AwaitingConfirmation, DeliveryDiff, EXPIRED_TEXT, hasDeliveryDiff } from '../diff';
+import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
 import { CancelDialog, CancelExecution } from './CancelExecution';
 import { DownloadOutput } from './DownloadOutput';
 import {
@@ -29,6 +30,7 @@ import {
 } from './format';
 import { CheckIcon, ChevronIcon } from './icons';
 import { ABORT_GUIDANCE, canRetryExecution, executionErrorMessage, proceedErrorMessage } from './messages';
+import { DerivedExecutions, OriginLine } from './Lineage';
 import { DecisionNote, DuplicateKeyExamples, PreValidationSummary, duplicateKeysText } from './PreValidation';
 import { SourceCounts } from './SourceCounts';
 import { StateSection } from './StateSection';
@@ -38,8 +40,8 @@ import './execution-panel.css';
 export const TRACES_PERMISSION = 'traces.view';
 /** The permission of the simulations: it also decides on, and cancels, a simulation (E7-21). */
 export const SIMULATIONS_PERMISSION = 'simulations.run';
-/** The permission of the reprocessing and of the failure retry (epic 11). */
-export const REPROCESS_PERMISSION = 'executions.reprocess';
+/** The permission of the reprocessing and of the failure retry (epic 11), declared with the dialog of the reprocessing. */
+export { REPROCESS_PERMISSION };
 
 /** The permission that cancels an execution and decides on its pre-validation alert, by the mode (contract, ADR 0046). */
 export const MODE_PERMISSIONS: Readonly<Record<ExecutionMode, string>> = {
@@ -63,7 +65,8 @@ export interface ExecutionPanelProps {
   renderRecordAction?: RenderRecordAction;
   /**
    * Opens the panel of another execution (`/executions/:id` in the module): the execution this one ran again over (a
-   * confirmed overlap, E7-21). Without it, that execution is plain text.
+   * confirmed overlap, E7-21), the origin and the reprocessings of this one, the reprocessing just triggered and the one that
+   * already waits (E11-18). Without it, those executions are plain text and the dialog only closes after **Reprocessar**.
    */
   onOpenExecution?: (id: string) => void;
   /**
@@ -107,6 +110,8 @@ export function ExecutionPanel({
   // the dialog (with the error of a `409 execution_finished`) must stay where it is.
   const [cancelling, setCancelling] = useState<{ origin: HTMLElement | null } | null>(null);
   const [recordsFilter, setRecordsFilter] = useState<RecordsFilter>(NO_RECORDS_FILTER);
+  // The **Reprocessar** dialog (E11-18), from the header, the chosen records or the band of a reprocessing that got outdated.
+  const [reprocessing, setReprocessing] = useState<ReprocessRequest | null>(null);
   const proceed = useProceedExecution(executionId);
   const canViewTraces = session.hasPermission(TRACES_PERMISSION);
 
@@ -151,6 +156,7 @@ export function ExecutionPanel({
   const awaitingDecision = execution.status === 'awaiting_decision';
   // The reprocessing waiting for the confirmation (E11-19): the band at the top has its own "Cancelar".
   const awaitingConfirmation = execution.status === 'awaiting_confirmation';
+  const canReprocess = session.hasPermission(REPROCESS_PERMISSION) && isReprocessable(execution);
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
 
   function chooseGroup(group: ErrorGroupFilter) {
@@ -187,11 +193,23 @@ export function ExecutionPanel({
             ) : null}
           </div>
           {execution.overlap_of ? <Overlap overlap={execution.overlap_of} onOpenExecution={onOpenExecution} /> : null}
+          {execution.origin_execution ? (
+            <OriginLine origin={execution.origin_execution} mode={execution.mode} onOpenExecution={onOpenExecution} />
+          ) : null}
         </div>
         <div className="fc-execution-actions">
           {/* While the alert or the confirmation waits, "Cancelar" is in it: one button per action. */}
           {canDecide && !awaitingDecision && !awaitingConfirmation ? (
             <CancelExecution execution={execution} onRequest={(origin) => setCancelling({ origin })} />
+          ) : null}
+          {canReprocess ? (
+            <Button
+              onClick={(event) =>
+                setReprocessing({ originId: execution.id, resultKeys: null, restarted: false, opener: event.currentTarget })
+              }
+            >
+              Reprocessar
+            </Button>
           ) : null}
           <DownloadOutput execution={execution} />
         </div>
@@ -239,6 +257,26 @@ export function ExecutionPanel({
             />
           )}
           fallbackFocus={() => title.current}
+          onReprocessAgain={({ origin, version }) =>
+            // D64: the whole scope again, on the version of the cancelled reprocessing; the dialog says why.
+            setReprocessing({ originId: origin.id, resultKeys: null, version: version ?? undefined, restarted: true, opener: null })
+          }
+        />
+      ) : null}
+      {reprocessing ? (
+        <ReprocessDialog
+          workflowId={execution.workflow_id}
+          originId={reprocessing.originId}
+          resultKeys={reprocessing.resultKeys}
+          version={reprocessing.version}
+          restarted={reprocessing.restarted}
+          focusOnClose={() => (reprocessing.opener?.isConnected ? reprocessing.opener : title.current)}
+          onClose={() => setReprocessing(null)}
+          onOpenExecution={onOpenExecution}
+          onReprocessed={(created) => {
+            setReprocessing(null);
+            onOpenExecution?.(created.id);
+          }}
         />
       ) : null}
       {canDecide ? (
@@ -273,6 +311,10 @@ export function ExecutionPanel({
         <Summary execution={execution} />
       </section>
 
+      {execution.derived_executions && execution.derived_executions.length > 0 ? (
+        <DerivedExecutions executions={execution.derived_executions} onOpenExecution={onOpenExecution} />
+      ) : null}
+
       {/* A simulation without a file or a reprocessing: the diff against the deliveries, after the summary (E11-17). */}
       {hasDeliveryDiff(execution) ? <DeliveryDiff execution={execution} /> : null}
 
@@ -303,10 +345,28 @@ export function ExecutionPanel({
           onFilterChange={setRecordsFilter}
           renderRecordTrace={renderRecordTrace}
           renderRecordAction={renderRecordAction}
+          onReprocessSelected={
+            canReprocess
+              ? (resultKeys, opener) => setReprocessing({ originId: execution.id, resultKeys, restarted: false, opener })
+              : undefined
+          }
         />
       ) : null}
     </section>
   );
+}
+
+/** What the **Reprocessar** dialog opens with (E11-18, D64). */
+interface ReprocessRequest {
+  originId: string;
+  /** The chosen records; `null`: every record of the period. */
+  resultKeys: readonly string[] | null;
+  /** The version of a reprocessing cancelled because it got outdated; absent: the published one. */
+  version?: number;
+  /** Opened again after a `409 reprocessing_outdated`. */
+  restarted: boolean;
+  /** The button that opened it, which gets the focus back; `null` falls to the title of the panel. */
+  opener: HTMLElement | null;
 }
 
 /** The abort reason, the wait for the lock of the state, the cancel request and the wait for the source. */
