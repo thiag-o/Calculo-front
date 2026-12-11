@@ -1,0 +1,151 @@
+import { ApiError, type Schemas } from '../../api';
+import { FINAL_STATUSES, type Execution, type RecordFailureCode } from '../api';
+
+const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
+
+/** The permission of **Ignorar com justificativa** (epic 11, ADR 0046). */
+export const DISMISS_PERMISSION = 'errors.ignore';
+
+/** The justification is from 10 to 500 characters, not blank (contract `DismissalRequest`). */
+export const JUSTIFICATION_MIN_LENGTH = 10;
+export const JUSTIFICATION_MAX_LENGTH = 500;
+
+/** The most records a dismissal takes by key (`result_keys`, 1 to 1.000 in the contract). */
+export const DISMISS_KEYS_LIMIT = 1000;
+
+/** The note of the modal (E11-21). */
+export const DISMISS_NOTE = 'Não dá para desfazer. Fica registrado quem, quando e por quê.';
+
+/** The reason beside the disabled "Cancelar" while the dismissal is sent (estilos.md §14). */
+export const SENDING_REASON = 'Aguarde o envio da justificativa';
+
+/** Why the main button is disabled while the justification is empty, blank or short (estilos.md §14). */
+export const SHORT_JUSTIFICATION_REASON = `Escreva ao menos ${JUSTIFICATION_MIN_LENGTH} caracteres na justificativa.`;
+
+/**
+ * Whether **Ignorar com justificativa** applies to the execution: one that is not a simulation and has finished (`409
+ * execution_not_reprocessable` and `409 execution_not_finished` otherwise).
+ */
+export function canDismiss(execution: Pick<Execution, 'mode' | 'status'>): boolean {
+  return execution.mode !== 'simulation' && FINAL_STATUSES.includes(execution.status);
+}
+
+/** "1.234". */
+function count(value: number): string {
+  return value.toLocaleString('pt-BR');
+}
+
+/** "Ignorar 12 registros com erro?" (E11-21). */
+export function dismissTitle(total: number): string {
+  return total === 1 ? 'Ignorar 1 registro com erro?' : `Ignorar ${count(total)} registros com erro?`;
+}
+
+/** What the modal ignores: one error group (every record with that error in that block) or the chosen records. */
+export type DismissTarget =
+  | {
+      kind: 'group';
+      /** The block; `null` in the batch source and in the key errors. */
+      nodeId: string | null;
+      code: RecordFailureCode;
+      /** How the group reads in the panel ("Fator da categoria" or "Fonte do lote"). */
+      label: string;
+      /** How many records the panel counts in the group. */
+      count: number;
+    }
+  | {
+      kind: 'keys';
+      /** The `result_key` of the chosen records with error. */
+      resultKeys: readonly string[];
+    };
+
+/** How many records the target ignores, as far as the screen knows. */
+export function targetCount(target: DismissTarget): number {
+  return target.kind === 'group' ? target.count : target.resultKeys.length;
+}
+
+/** "Os 12 registros do grupo Fator da categoria · multiple_rows." or "Os 3 registros com erro selecionados." */
+export function scopeText(target: DismissTarget): string {
+  const total = targetCount(target);
+  if (target.kind === 'group') {
+    const what = total === 1 ? 'O registro' : `Os ${count(total)} registros`;
+    return `${what} do grupo ${target.label} · ${target.code}.`;
+  }
+  return total === 1 ? 'O registro com erro selecionado.' : `Os ${count(total)} registros com erro selecionados.`;
+}
+
+/** The body of the request for a target and a justification (the contract wants `error_group` or `result_keys`, never both). */
+export function dismissalBody(target: DismissTarget, justification: string): Schemas['DismissalRequest'] {
+  return target.kind === 'group'
+    ? { error_group: { node_id: target.nodeId, code: target.code }, justification }
+    : { result_keys: [...target.resultKeys], justification };
+}
+
+/** Why **Ignorar com justificativa** of the selection is disabled: no record with error chosen or above the limit (estilos.md §14). */
+export function selectionDismissReason(total: number): string | undefined {
+  if (total === 0) return 'Selecione ao menos um registro com erro para ignorar.';
+  if (total > DISMISS_KEYS_LIMIT) return `Selecione no máximo ${count(DISMISS_KEYS_LIMIT)} registros com erro para ignorar.`;
+  return undefined;
+}
+
+/** "1 registro ignorado com justificativa" / "12 registros ignorados com justificativa" (the subtitle of **Ignorados**). */
+export function dismissedSummary(total: number): string {
+  return total === 1 ? '1 registro ignorado com justificativa' : `${count(total)} registros ignorados com justificativa`;
+}
+
+/** The keys the API refused in a `409 record_not_failed` (up to 100), or none. */
+export function refusedKeys(error: unknown): readonly string[] {
+  if (!(error instanceof ApiError) || error.code !== 'record_not_failed') return [];
+  const keys = (error.body as Partial<Schemas['ResultKeysProblem']> | undefined)?.result_keys;
+  return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : [];
+}
+
+/** "1 registro foi recusado." / "3 registros foram recusados e saíram da seleção." */
+export function refusedText(refused: number, leftSelection: boolean): string {
+  const what = refused === 1 ? '1 registro foi recusado' : `${count(refused)} registros foram recusados`;
+  if (!leftSelection) return `${what}.`;
+  return `${what} e ${refused === 1 ? 'saiu' : 'saíram'} da seleção.`;
+}
+
+export interface DismissErrorMessage {
+  title: string;
+  message: string;
+  /** What the API said about the justification field, when it is the only problem. */
+  justification?: string;
+}
+
+/** What went wrong with the dismissal, by `code` (ADR 0008); the text is the one of the API (E11-21). */
+export function dismissErrorMessage(error: unknown): DismissErrorMessage {
+  const title = 'Não foi possível ignorar os registros';
+  if (!(error instanceof ApiError)) return { title, message: UNKNOWN_MESSAGE };
+  switch (error.code) {
+    case 'record_not_failed':
+      return { title: 'Alguns registros não estão com erro', message: error.message };
+    case 'unknown_records':
+      return { title: 'Registros que não são desta execução', message: error.message };
+    case 'execution_not_finished':
+      return { title: 'A execução ainda não terminou', message: error.message };
+    case 'execution_not_reprocessable':
+      return { title: 'Simulação não tem o que ignorar', message: error.message };
+    case 'invalid_data': {
+      const justification = error.fields.justification;
+      return justification ? { title, message: error.message, justification } : { title, message: error.message };
+    }
+    case 'no_permission':
+      return { title, message: 'Você não tem permissão para ignorar registros neste tenant. Peça acesso a um Admin.' };
+    default:
+      return { title, message: error.message };
+  }
+}
+
+/** Why the list of the dismissals could not be read, by `code` (ADR 0008). */
+export function dismissalsErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return UNKNOWN_MESSAGE;
+  switch (error.code) {
+    case 'no_permission':
+      return 'Você não tem permissão para ver as execuções neste tenant. Peça acesso a um Admin.';
+    case 'invalid_cursor':
+      return 'Não foi possível continuar de onde a lista parou. Recarregue a lista para vê-la desde o início.';
+    default:
+      return error.message;
+  }
+}

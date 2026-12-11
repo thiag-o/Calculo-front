@@ -15,6 +15,7 @@ import {
 import { TRIGGER_PERMISSION } from '../trigger';
 import { ReferenceComparison } from '../comparison';
 import { AwaitingConfirmation, DeliveryDiff, EXPIRED_TEXT, hasDeliveryDiff } from '../diff';
+import { DISMISS_PERMISSION, DismissDialog, DismissedSection, canDismiss, type DismissTarget } from '../dismissals';
 import { FailureRetryDialog, canRetryFailures } from '../failure-retry';
 import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
 import { CancelDialog, CancelExecution } from './CancelExecution';
@@ -116,6 +117,8 @@ export function ExecutionPanel({
   const [reprocessing, setReprocessing] = useState<ReprocessRequest | null>(null);
   // The **Reprocessar falhas** dialog (E11-20); the button that opened it gets the focus back.
   const [retrying, setRetrying] = useState<{ opener: HTMLElement } | null>(null);
+  // The **Ignorar com justificativa** modal of an error group (E11-21); the button that opened it gets the focus back.
+  const [dismissing, setDismissing] = useState<{ target: DismissTarget; opener: HTMLElement } | null>(null);
   const proceed = useProceedExecution(executionId);
   const canViewTraces = session.hasPermission(TRACES_PERMISSION);
 
@@ -162,6 +165,7 @@ export function ExecutionPanel({
   const awaitingConfirmation = execution.status === 'awaiting_confirmation';
   const canReprocess = session.hasPermission(REPROCESS_PERMISSION) && isReprocessable(execution);
   const canRetry = session.hasPermission(REPROCESS_PERMISSION) && canRetryFailures(execution);
+  const canIgnore = session.hasPermission(DISMISS_PERMISSION) && canDismiss(execution);
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
 
   function chooseGroup(group: ErrorGroupFilter) {
@@ -296,6 +300,15 @@ export function ExecutionPanel({
           }}
         />
       ) : null}
+      {dismissing && canIgnore ? (
+        <DismissDialog
+          executionId={execution.id}
+          target={dismissing.target}
+          focusOnClose={() => (dismissing.opener.isConnected ? dismissing.opener : title.current)}
+          onClose={() => setDismissing(null)}
+          onDismissed={() => setDismissing(null)}
+        />
+      ) : null}
       {canDecide ? (
         <CancelDialog
           execution={execution}
@@ -354,7 +367,11 @@ export function ExecutionPanel({
         execution={execution}
         selected={recordsFilter.group}
         onChoose={canViewTraces ? chooseGroup : undefined}
+        onDismiss={canIgnore ? (target, opener) => setDismissing({ target, opener }) : undefined}
       />
+
+      {/* The records ignored with a justification (E11-21): only when there is one. */}
+      {execution.totals.dismissed > 0 ? <DismissedSection executionId={execution.id} total={execution.totals.dismissed} /> : null}
 
       {canViewTraces ? (
         <ExecutionRecords
@@ -369,6 +386,7 @@ export function ExecutionPanel({
               ? (resultKeys, opener) => setReprocessing({ originId: execution.id, resultKeys, restarted: false, opener })
               : undefined
           }
+          canDismiss={canIgnore}
         />
       ) : null}
     </section>
@@ -581,19 +599,21 @@ function Summary({ execution }: { execution: Execution }) {
   );
 }
 
-const TOTALS: readonly { key: keyof Execution['totals']; label: string }[] = [
+const TOTALS: readonly { key: keyof Execution['totals']; label: string; onlyWithAny?: boolean }[] = [
   { key: 'read', label: 'Lidos' },
   { key: 'ok', label: 'Ok' },
   { key: 'ok_with_warnings', label: 'Com avisos' },
   { key: 'error', label: 'Com erro' },
   { key: 'ignored', label: 'Ignorados' },
   { key: 'filtered', label: 'Filtrados' },
+  // Epic 11 (E11-21): the errors ignored with a justification; the line only shows once there is one.
+  { key: 'dismissed', label: 'Ignorados com justificativa', onlyWithAny: true },
 ];
 
 function Totals({ execution }: { execution: Execution }) {
   return (
     <dl className="fc-execution-totals">
-      {TOTALS.map((total) => (
+      {TOTALS.filter((total) => !total.onlyWithAny || execution.totals[total.key] > 0).map((total) => (
         <div key={total.key} className="fc-execution-total">
           <dt>{total.label}</dt>
           <dd className="fc-execution-number">{countText(execution.totals[total.key])}</dd>
@@ -612,10 +632,12 @@ interface ErrorGroupsProps {
   selected: ErrorGroupFilter | null;
   /** With `traces.view`: a click on a group filters the records. Without it, the groups are only read. */
   onChoose?: (group: ErrorGroupFilter) => void;
+  /** With `errors.ignore` on a finished execution: **Ignorar com justificativa** on each group (E11-21), with the button. */
+  onDismiss?: (target: DismissTarget, opener: HTMLElement) => void;
 }
 
 /** The errors grouped by block and code, from the largest (E6-21). */
-function ErrorGroups({ execution, selected, onChoose }: ErrorGroupsProps) {
+function ErrorGroups({ execution, selected, onChoose, onDismiss }: ErrorGroupsProps) {
   const groups = execution.error_groups;
   return (
     <section className="fc-execution-box" aria-label="Erros agrupados">
@@ -638,7 +660,7 @@ function ErrorGroups({ execution, selected, onChoose }: ErrorGroupsProps) {
               </>
             );
             return (
-              <li key={`${group.node_id ?? ''}:${group.code}`} className="fc-execution-group">
+              <li key={`${group.node_id ?? ''}:${group.code}`} className={onDismiss ? 'fc-execution-group fc-execution-group-with-action' : 'fc-execution-group'}>
                 {onChoose ? (
                   <button
                     type="button"
@@ -652,6 +674,17 @@ function ErrorGroups({ execution, selected, onChoose }: ErrorGroupsProps) {
                 ) : (
                   <div className="fc-execution-group-line">{content}</div>
                 )}
+                {onDismiss ? (
+                  <Button
+                    size="small"
+                    aria-label={`Ignorar com justificativa os ${recordsCount(group.count)} de ${label}, ${group.code}`}
+                    onClick={(event) =>
+                      onDismiss({ kind: 'group', nodeId: group.node_id, code: group.code, label, count: group.count }, event.currentTarget)
+                    }
+                  >
+                    Ignorar com justificativa
+                  </Button>
+                ) : null}
               </li>
             );
           })}

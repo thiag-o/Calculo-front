@@ -245,6 +245,25 @@
   border-top: 1px solid var(--fc-border);
 }
 
+/* A group with **Ignorar com justificativa** (E11-21): the line that filters grows and the button sits at its end. */
+.fc-execution-group-with-action {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-8);
+  padding-right: var(--fc-space-8);
+}
+
+.fc-execution-group-with-action > .fc-button {
+  flex: none;
+}
+
+.fc-execution-group-with-action > .fc-execution-group-button,
+.fc-execution-group-with-action > .fc-execution-group-line {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
 .fc-execution-group-button,
 .fc-execution-group-line {
   box-sizing: border-box;

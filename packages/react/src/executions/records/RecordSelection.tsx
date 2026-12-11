@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, textClasses } from '../../design-system';
+import { selectionDismissReason } from '../dismissals';
 import { selectedText, selectionReason } from '../reprocessing';
-import type { ExecutionRecordSummary } from '../api';
+import type { ExecutionRecordSummary, RecordStatus } from '../api';
 
 /** The choice of records of the list (E11-18): on or off, and the result keys chosen, kept across pages and filters. */
 export interface RecordSelectionState {
   /** "Selecionar registros" turned the boxes on. */
   active: boolean;
   selected: ReadonlySet<string>;
+  /**
+   * The chosen records that had the status `error` when they were chosen (E11-21): the ones **Ignorar com justificativa**
+   * takes. A subset of `selected`.
+   */
+  errorKeys?: ReadonlySet<string>;
   /** Turns the boxes on, or off clearing the choice. */
   setActive: (active: boolean) => void;
   /** Marks or unmarks one record. */
@@ -18,32 +24,45 @@ export interface RecordSelectionState {
 
 const NONE: ReadonlySet<string> = new Set();
 
-export function useRecordSelection(): RecordSelectionState {
+/** A copy of the set with the keys added or taken away. */
+function withKeys(current: ReadonlySet<string>, keys: readonly string[], checked: boolean): ReadonlySet<string> {
+  const next = new Set(current);
+  for (const key of keys) {
+    if (checked) next.add(key);
+    else next.delete(key);
+  }
+  return next;
+}
+
+/**
+ * @param statusOf The status of a loaded record by its result key: the choice remembers which chosen records had an error
+ *   (`errorKeys`), because the list may show other records, or other pages, when the person acts on the choice.
+ */
+export function useRecordSelection(statusOf?: (resultKey: string) => RecordStatus | undefined): RecordSelectionState {
   const [active, setActiveState] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(NONE);
+  const [errorKeys, setErrorKeys] = useState<ReadonlySet<string>>(NONE);
+
+  function change(resultKeys: readonly string[], checked: boolean) {
+    setSelected((current) => withKeys(current, resultKeys, checked));
+    // Unmarking always takes the keys away; marking adds only the ones with error.
+    const failed = checked ? resultKeys.filter((key) => statusOf?.(key) === 'error') : resultKeys;
+    setErrorKeys((current) => withKeys(current, failed, checked));
+  }
+
   return {
     active,
     selected,
+    errorKeys,
     setActive: (next) => {
       setActiveState(next);
-      if (!next) setSelected(NONE);
+      if (!next) {
+        setSelected(NONE);
+        setErrorKeys(NONE);
+      }
     },
-    toggle: (resultKey, checked) =>
-      setSelected((current) => {
-        const next = new Set(current);
-        if (checked) next.add(resultKey);
-        else next.delete(resultKey);
-        return next;
-      }),
-    toggleAll: (resultKeys, checked) =>
-      setSelected((current) => {
-        const next = new Set(current);
-        for (const key of resultKeys) {
-          if (checked) next.add(key);
-          else next.delete(key);
-        }
-        return next;
-      }),
+    toggle: (resultKey, checked) => change([resultKey], checked),
+    toggleAll: (resultKeys, checked) => change(resultKeys, checked),
   };
 }
 
@@ -57,7 +76,12 @@ interface RecordSelectionBarProps {
   /** The result keys of the records loaded now. */
   loadedKeys: readonly string[];
   /** **Reprocessar selecionados**: the chosen keys and the button, which gets the focus back when the dialog closes. */
-  onReprocessSelected: (resultKeys: readonly string[], opener: HTMLElement) => void;
+  onReprocessSelected?: (resultKeys: readonly string[], opener: HTMLElement) => void;
+  /**
+   * **Ignorar com justificativa** (E11-21): the chosen keys with error (up to 1.000) and the button, which gets the focus
+   * back when the modal closes. Without it, the bar has no such action.
+   */
+  onDismissSelected?: (resultKeys: readonly string[], opener: HTMLElement) => void;
 }
 
 /**
@@ -65,10 +89,11 @@ interface RecordSelectionBarProps {
  * count ("312 selecionados"), **Reprocessar selecionados** (disabled with the reason with none or above 10.000) and "Cancelar
  * seleção", which turns them off and clears the choice.
  */
-export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected }: RecordSelectionBarProps) {
+export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected, onDismissSelected }: RecordSelectionBarProps) {
   const startButton = useRef<HTMLButtonElement>(null);
   const allBox = useRef<HTMLButtonElement>(null);
   const reprocessButton = useRef<HTMLButtonElement>(null);
+  const dismissButton = useRef<HTMLButtonElement>(null);
   const total = selection.selected.size;
   // Turning the boxes on or off takes away the button that was pressed: the focus goes to the first control of the new bar.
   const active = selection.active;
@@ -92,6 +117,8 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected 
   const loadedChosen = loadedKeys.filter((key) => selection.selected.has(key)).length;
   const allState = loadedKeys.length > 0 && loadedChosen === loadedKeys.length ? true : loadedChosen > 0 ? 'indeterminate' : false;
   const reason = selectionReason(total);
+  const errorKeys = [...selection.selected].filter((key) => selection.errorKeys?.has(key));
+  const dismissReason = selectionDismissReason(errorKeys.length);
 
   return (
     <div className="fc-records-selection" role="group" aria-label="Seleção de registros">
@@ -105,18 +132,38 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected 
       <span role="status" className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>
         {selectedText(total)}
       </span>
-      <Button
-        ref={reprocessButton}
-        size="small"
-        variant="primary"
-        disabledReason={reason}
-        showReason="beside"
-        onClick={() => {
-          if (reprocessButton.current) onReprocessSelected([...selection.selected], reprocessButton.current);
-        }}
-      >
-        Reprocessar selecionados
-      </Button>
+      {onDismissSelected && total > 0 ? (
+        <span className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>
+          {`${errorKeys.length.toLocaleString('pt-BR')} com erro`}
+        </span>
+      ) : null}
+      {onReprocessSelected ? (
+        <Button
+          ref={reprocessButton}
+          size="small"
+          variant="primary"
+          disabledReason={reason}
+          showReason="beside"
+          onClick={() => {
+            if (reprocessButton.current) onReprocessSelected([...selection.selected], reprocessButton.current);
+          }}
+        >
+          Reprocessar selecionados
+        </Button>
+      ) : null}
+      {onDismissSelected ? (
+        <Button
+          ref={dismissButton}
+          size="small"
+          disabledReason={dismissReason}
+          showReason="beside"
+          onClick={() => {
+            if (dismissButton.current) onDismissSelected(errorKeys, dismissButton.current);
+          }}
+        >
+          Ignorar com justificativa
+        </Button>
+      ) : null}
       <Button
         size="small"
         variant="ghost"

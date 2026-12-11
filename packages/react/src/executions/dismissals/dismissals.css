@@ -1,0 +1,83 @@
+/*
+ * "Ignorar com justificativa" modal and the "Ignorados" section (estilos.md §3, §4, §7.2, §7.6, §7.7 and §14). Only fc-
+ * classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-dismiss-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+  margin: 0;
+}
+
+.fc-dismiss-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The justification: a text area that looks like the fields of §7.2 (6px radius, border as a shadow, ring on focus). */
+.fc-dismiss-reason {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 80px;
+  margin: 0;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--fc-background-100);
+  color: var(--fc-text);
+  box-shadow: 0 0 0 1px var(--fc-border);
+  font-family: var(--fc-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  resize: vertical;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: box-shadow 150ms ease-out;
+}
+
+.fc-dismiss-reason:hover {
+  box-shadow: 0 0 0 1px var(--fc-border-hover);
+}
+
+.fc-dismiss-reason:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--fc-border-hover),
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-dismiss-reason[aria-invalid='true'] {
+  box-shadow: 0 0 0 1px var(--fc-red-700);
+}
+
+.fc-dismiss-reason[aria-invalid='true']:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--fc-red-700),
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* The section "Ignorados": the same box as the others of the panel; the table scrolls inside it when narrow. */
+.fc-dismissed-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+}
+
+.fc-dismissed-top p {
+  margin: 0;
+}
+
+.fc-dismissed-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-dismissed-more {
+  display: flex;
+  justify-content: center;
+}

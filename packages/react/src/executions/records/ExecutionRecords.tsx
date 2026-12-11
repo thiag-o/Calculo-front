@@ -12,6 +12,7 @@ import {
   type RecordFailureCode,
   type RecordStatus,
 } from '../api';
+import { DismissDialog } from '../dismissals';
 import { EmptyFilterIcon, ListIcon } from './icons';
 import { RECORD_STATUS, RECORD_STATUS_CHOICES, nodelessName, recordKeyText } from './labels';
 import { recordsErrorMessage, recordsSummary } from './messages';
@@ -67,6 +68,12 @@ export interface ExecutionRecordsProps {
    * when the dialog closes. Without it, the list has no choice.
    */
   onReprocessSelected?: (resultKeys: readonly string[], opener: HTMLElement) => void;
+  /**
+   * **Ignorar com justificativa** of the choice (E11-21, `errors.ignore` on a finished execution that is not a simulation): the
+   * bar of the choice gets the action, which takes only the chosen records with error and opens the modal. The list turns the
+   * choice on even without `onReprocessSelected`.
+   */
+  canDismiss?: boolean;
 }
 
 /**
@@ -75,7 +82,7 @@ export interface ExecutionRecordsProps {
  * record opens its trace in the side drawer. While the execution runs, the list is read again at each new chunk.
  */
 export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsProps>(function ExecutionRecords(
-  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected },
+  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected, canDismiss = false },
   headingRef,
 ) {
   const titleId = useId();
@@ -93,8 +100,15 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
   const apiFilter = apiRecordFilter(filter);
   const list = useExecutionRecords(execution.id, apiFilter);
   const records = list.data;
-  const selection = useRecordSelection();
-  const choosing = onReprocessSelected !== undefined && selection.active;
+  const statusByKey = useMemo(
+    () => new Map((records ?? []).flatMap((record) => (record.result_key ? [[record.result_key, record.status] as const] : []))),
+    [records],
+  );
+  const selection = useRecordSelection((resultKey) => statusByKey.get(resultKey));
+  // The records ignored by the modal, which opens from the bar; the button that opened it gets the focus back.
+  const [dismissing, setDismissing] = useState<{ resultKeys: readonly string[]; opener: HTMLElement } | null>(null);
+  const hasSelection = onReprocessSelected !== undefined || canDismiss;
+  const choosing = hasSelection && selection.active;
   const loadedKeys = useMemo(() => selectableKeys(records), [records]);
   // A record without `result_key` (failed before it had one) is told apart by its place in the list: two of them can
   // share the record key and the error code.
@@ -283,8 +297,32 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
         ) : null}
       </div>
 
-      {onReprocessSelected ? (
-        <RecordSelectionBar selection={selection} loadedKeys={loadedKeys} onReprocessSelected={onReprocessSelected} />
+      {hasSelection ? (
+        <RecordSelectionBar
+          selection={selection}
+          loadedKeys={loadedKeys}
+          onReprocessSelected={onReprocessSelected}
+          onDismissSelected={canDismiss ? (resultKeys, opener) => setDismissing({ resultKeys, opener }) : undefined}
+        />
+      ) : null}
+      {dismissing ? (
+        <DismissDialog
+          executionId={execution.id}
+          target={{ kind: 'keys', resultKeys: dismissing.resultKeys }}
+          focusOnClose={() => (dismissing.opener.isConnected ? dismissing.opener : heading.current)}
+          onClose={() => setDismissing(null)}
+          onRefused={(refused) => {
+            // The API said these are not errors (any more): they leave the choice and the target of the modal, so the next try
+            // does not repeat the refusal.
+            selection.toggleAll(refused, false);
+            setDismissing((current) => (current ? { ...current, resultKeys: current.resultKeys.filter((key) => !refused.includes(key)) } : current));
+          }}
+          onDismissed={() => {
+            // The ignored records leave the choice: they are not errors any more.
+            selection.toggleAll(dismissing.resultKeys, false);
+            setDismissing(null);
+          }}
+        />
       ) : null}
 
       <Table

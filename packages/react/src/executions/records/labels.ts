@@ -23,6 +23,8 @@ export const RECORD_STATUS_CHOICES: readonly { value: RecordStatus; label: strin
   { value: 'error', label: 'erro' },
   { value: 'ignored', label: 'ignorado' },
   { value: 'filtered', label: 'filtrado' },
+  // Epic 11 (E11-21): the errors ignored with a justification.
+  { value: 'dismissed', label: 'ignorado com justificativa' },
 ];
 
 /** The two key errors of the batch (D75): the record was not calculated and has no trace of its own. */

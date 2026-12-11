@@ -1,6 +1,6 @@
 # 0075. Sub-vertical `executions/comparison/` importa `api` e `records`, e `detail` importa `comparison`
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0095](0095-sub-vertical-executions-dismissals.md))
 - **Data:** 2026-11-25
 - **Quem decidiu:** orquestração (tarefa F127)
 - **Relacionadas:** plano E7-20, ADRs 0003, 0063, 0066 (complementa a 0063 e a 0066)

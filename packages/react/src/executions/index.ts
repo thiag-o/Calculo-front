@@ -61,6 +61,11 @@ export type { ReprocessDialogProps } from './reprocessing';
 export { FailureRetryDialog, FAILURE_RETRY_PERMISSION as EXECUTIONS_FAILURE_RETRY_PERMISSION, canRetryFailures } from './failure-retry';
 export type { FailureRetryDialogProps } from './failure-retry';
 
+// **Ignorar com justificativa** (E11-21): the modal (by error group or by the chosen records with error), the section
+// **Ignorados** of the panel and the permission, for whoever shows the entry elsewhere.
+export { DismissDialog, DismissedSection, DISMISS_PERMISSION as EXECUTIONS_DISMISS_PERMISSION } from './dismissals';
+export type { DismissDialogProps, DismissTarget } from './dismissals';
+
 // The diff against the deliveries (E11-17) of a simulation without a file or of a reprocessing, shown in the panel, and its
 // cache keys (`['executions', id, 'diff']` and `['executions', id, 'diff', 'records', classes]`).
 export { DeliveryDiff, diffKey, diffRecordListsKey, diffRecordsKey } from './diff';
