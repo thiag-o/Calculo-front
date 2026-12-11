@@ -56,6 +56,11 @@ export type { SimulationDialogProps, SimulationTarget } from './simulation';
 export { ReprocessDialog, REPROCESS_PERMISSION as EXECUTIONS_REPROCESS_PERMISSION } from './reprocessing';
 export type { ReprocessDialogProps } from './reprocessing';
 
+// **Reprocessar falhas** (E11-20): the dialog (the records with error read again, with an optional corrected Excel file per
+// dataset) that the panel opens, and whether it applies to an execution.
+export { FailureRetryDialog, FAILURE_RETRY_PERMISSION as EXECUTIONS_FAILURE_RETRY_PERMISSION, canRetryFailures } from './failure-retry';
+export type { FailureRetryDialogProps } from './failure-retry';
+
 // The diff against the deliveries (E11-17) of a simulation without a file or of a reprocessing, shown in the panel, and its
 // cache keys (`['executions', id, 'diff']` and `['executions', id, 'diff', 'records', classes]`).
 export { DeliveryDiff, diffKey, diffRecordListsKey, diffRecordsKey } from './diff';

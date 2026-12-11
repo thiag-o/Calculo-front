@@ -15,6 +15,7 @@ import {
 import { TRIGGER_PERMISSION } from '../trigger';
 import { ReferenceComparison } from '../comparison';
 import { AwaitingConfirmation, DeliveryDiff, EXPIRED_TEXT, hasDeliveryDiff } from '../diff';
+import { FailureRetryDialog, canRetryFailures } from '../failure-retry';
 import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
 import { CancelDialog, CancelExecution } from './CancelExecution';
 import { DownloadOutput } from './DownloadOutput';
@@ -30,6 +31,7 @@ import {
 } from './format';
 import { CheckIcon, ChevronIcon } from './icons';
 import { ABORT_GUIDANCE, canRetryExecution, executionErrorMessage, proceedErrorMessage } from './messages';
+import { FilesRead } from './FilesRead';
 import { DerivedExecutions, OriginLine } from './Lineage';
 import { DecisionNote, DuplicateKeyExamples, PreValidationSummary, duplicateKeysText } from './PreValidation';
 import { SourceCounts } from './SourceCounts';
@@ -112,6 +114,8 @@ export function ExecutionPanel({
   const [recordsFilter, setRecordsFilter] = useState<RecordsFilter>(NO_RECORDS_FILTER);
   // The **Reprocessar** dialog (E11-18), from the header, the chosen records or the band of a reprocessing that got outdated.
   const [reprocessing, setReprocessing] = useState<ReprocessRequest | null>(null);
+  // The **Reprocessar falhas** dialog (E11-20); the button that opened it gets the focus back.
+  const [retrying, setRetrying] = useState<{ opener: HTMLElement } | null>(null);
   const proceed = useProceedExecution(executionId);
   const canViewTraces = session.hasPermission(TRACES_PERMISSION);
 
@@ -157,6 +161,7 @@ export function ExecutionPanel({
   // The reprocessing waiting for the confirmation (E11-19): the band at the top has its own "Cancelar".
   const awaitingConfirmation = execution.status === 'awaiting_confirmation';
   const canReprocess = session.hasPermission(REPROCESS_PERMISSION) && isReprocessable(execution);
+  const canRetry = session.hasPermission(REPROCESS_PERMISSION) && canRetryFailures(execution);
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
 
   function chooseGroup(group: ErrorGroupFilter) {
@@ -211,6 +216,7 @@ export function ExecutionPanel({
               Reprocessar
             </Button>
           ) : null}
+          {canRetry ? <Button onClick={(event) => setRetrying({ opener: event.currentTarget })}>Reprocessar falhas</Button> : null}
           <DownloadOutput execution={execution} />
         </div>
       </header>
@@ -279,6 +285,17 @@ export function ExecutionPanel({
           }}
         />
       ) : null}
+      {retrying && canRetry ? (
+        <FailureRetryDialog
+          execution={execution}
+          focusOnClose={() => (retrying.opener.isConnected ? retrying.opener : title.current)}
+          onClose={() => setRetrying(null)}
+          onRetried={(created) => {
+            setRetrying(null);
+            onOpenExecution?.(created.id);
+          }}
+        />
+      ) : null}
       {canDecide ? (
         <CancelDialog
           execution={execution}
@@ -310,6 +327,8 @@ export function ExecutionPanel({
         </Text>
         <Summary execution={execution} />
       </section>
+
+      {execution.files_read.length > 0 ? <FilesRead files={execution.files_read} /> : null}
 
       {execution.derived_executions && execution.derived_executions.length > 0 ? (
         <DerivedExecutions executions={execution.derived_executions} onOpenExecution={onOpenExecution} />

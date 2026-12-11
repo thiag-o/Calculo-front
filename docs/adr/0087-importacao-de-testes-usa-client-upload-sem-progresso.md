@@ -1,6 +1,6 @@
 # 0087. Importação de testes usa `client.upload` sem barra de progresso
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0093](0093-multipart-com-resposta-202-usa-client-post-com-body-serializer.md))
 - **Data:** 2026-12-03
 - **Quem decidiu:** orquestração (tarefa F171)
 - **Relacionadas:** ADRs 0005, 0008, 0035, 0078; `packages/react/src/api/client/upload.ts`, `packages/react/src/test-cases/cases/`

@@ -495,3 +495,21 @@
   line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
+
+/* The Excel files the execution read (E11-20): dataset, file, cut hash and the "corrigido" badge, wrapping on a narrow box. */
+.fc-execution-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-execution-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-4) var(--fc-space-12);
+  min-width: 0;
+}

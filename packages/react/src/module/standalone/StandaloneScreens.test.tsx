@@ -348,6 +348,8 @@ describe('Executions avulso e Workflows com execuções', () => {
       comparison: null,
       // The field of epic 9: a workflow without an Estado block has no state application.
       state_application: null,
+      // The field of epic 11 that the panel reads (the Excel files the execution read).
+      files_read: [],
     };
     const DRAFT = {
       workflow_id: WORKFLOW.id,

@@ -1,0 +1,82 @@
+import { ApiError } from '../../api';
+import { isReprocessable, REPROCESS_PERMISSION } from '../reprocessing';
+import type { Execution } from '../api';
+
+const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
+
+/** The permission of the failure retry: the same as the reprocessing (ADR 0046). */
+export const FAILURE_RETRY_PERMISSION = REPROCESS_PERMISSION;
+
+/** The most a corrected file weighs, the API default (`FLUXO_EXCEL_MAX_SIZE_MB`); the API still decides. */
+export const MAX_FILE_MB = 20;
+export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+
+/** The file input offers only `.xlsx`. */
+export const XLSX_ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** The reason beside the disabled "Cancelar" while the retry is sent (estilos.md §14). */
+export const SENDING_REASON = 'Aguarde o envio do reprocessamento das falhas';
+
+/** Whether **Reprocessar falhas** applies: a finished execution that is not a simulation and has records with error (E11-20). */
+export function canRetryFailures(execution: Pick<Execution, 'mode' | 'status' | 'totals'>): boolean {
+  return isReprocessable(execution) && execution.totals.error > 0;
+}
+
+/** "Relê só os 12 registros com erro, na mesma versão e no mesmo período." */
+export function retryNote(errors: number): string {
+  const what = errors === 1 ? 'o registro com erro' : `os ${errors.toLocaleString('pt-BR')} registros com erro`;
+  return `Relê só ${what}, na mesma versão e no mesmo período.`;
+}
+
+/** The SHA-256 cut to its first 12 characters, with an ellipsis ("3f2a1c9d8e7b…"); the whole one goes in the `title`. */
+export function shortHash(hash: string): string {
+  return hash.length > 12 ? `${hash.slice(0, 12)}…` : hash;
+}
+
+/** "512 B", "20 KB", "1,2 MB" (base 1024). */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes.toLocaleString('pt-BR')} B`;
+  const format = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  if (bytes < 1024 * 1024) return `${format.format(bytes / 1024)} KB`;
+  return `${format.format(bytes / (1024 * 1024))} MB`;
+}
+
+/** Why a chosen file is refused in the browser; `undefined` when it can be sent. */
+export function fileProblem(file: Pick<File, 'name' | 'size'>): string | undefined {
+  if (!file.name.toLowerCase().endsWith('.xlsx')) {
+    return 'Só dá para enviar planilhas .xlsx. Abra o arquivo no Excel, salve como .xlsx e envie de novo.';
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return `O arquivo tem ${fileSize(file.size)} e o limite é de ${MAX_FILE_MB} MB. Divida a planilha ou tire as abas que não são lidas e envie de novo.`;
+  }
+  return undefined;
+}
+
+export interface FailureRetryErrorMessage {
+  title: string;
+  message: string;
+}
+
+/** What went wrong with the retry, by `code` (ADR 0008); the text is the one of the API (E11-20). */
+export function retryErrorMessage(error: unknown): FailureRetryErrorMessage {
+  const title = 'Não foi possível reprocessar as falhas';
+  if (!(error instanceof ApiError)) return { title, message: UNKNOWN_MESSAGE };
+  // A proxy in front of the API may refuse the size with a 413 that is not problem+json.
+  if (error.status === 413 && error.code !== 'file_too_large') {
+    return { title: 'Arquivo grande demais', message: `O arquivo passa do tamanho máximo aceito (${MAX_FILE_MB} MB).` };
+  }
+  switch (error.code) {
+    case 'no_failed_records':
+      return { title: 'Não há falhas para reprocessar', message: error.message };
+    case 'file_too_large':
+      return { title: 'Arquivo grande demais', message: error.message };
+    case 'excel_file_unreadable':
+      return { title: 'Não foi possível ler o arquivo corrigido', message: error.message };
+    case 'dataset_not_excel':
+      return { title: 'Este dataset não é de Excel', message: error.message };
+    case 'no_permission':
+      return { title, message: 'Você não tem permissão para reprocessar execuções neste tenant. Peça acesso a um Admin.' };
+    default:
+      return { title, message: error.message };
+  }
+}

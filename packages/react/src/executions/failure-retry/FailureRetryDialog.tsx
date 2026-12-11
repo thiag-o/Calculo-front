@@ -1,0 +1,222 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import { Button, Dialog, DialogClose, FieldMessage, Notice, Text, type DialogProps } from '../../design-system';
+import { isSameSessionData } from '../../session';
+import type { Execution } from '../api';
+import {
+  SENDING_REASON,
+  XLSX_ACCEPT,
+  fileProblem,
+  fileSize,
+  retryErrorMessage,
+  retryNote,
+  shortHash,
+} from './messages';
+import { useRetryFailures, type CorrectedFiles } from './queries';
+import './failure-retry.css';
+
+type FileRead = Execution['files_read'][number];
+
+export interface FailureRetryDialogProps {
+  /** The finished execution whose failures are read again (`origin_execution` of the new one). */
+  execution: Execution;
+  /** Called on close without sending (Cancelar, Esc or "Fechar"). Never while the retry is sent. */
+  onClose: () => void;
+  /** Called with the new execution (`pending`): the caller closes the dialog and opens its panel. */
+  onRetried: (execution: Execution) => void;
+  /** Who gets focus on close (the button that opened the dialog). */
+  focusOnClose?: DialogProps['focusOnClose'];
+}
+
+/** A copy of the record without one key. */
+function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+}
+
+/** One Excel file the origin read: the dataset, the file and its hash, with the optional corrected file. */
+function FileRow({
+  file,
+  corrected,
+  problem,
+  disabled,
+  onChoose,
+  onRemove,
+  buttonRef,
+}: {
+  file: FileRead;
+  corrected: File | undefined;
+  problem: string | undefined;
+  disabled: boolean;
+  onChoose: (file: File | undefined) => void;
+  onRemove: () => void;
+  buttonRef: (element: HTMLButtonElement | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <li className="fc-failure-retry-file">
+      <div className="fc-failure-retry-file-what">
+        <Text as="p" variant="heading-14" className="fc-failure-retry-wrap">
+          {file.dataset_name}
+        </Text>
+        <Text as="p" variant="label-13" emphasis="secondary" className="fc-failure-retry-wrap">
+          {file.file_name}
+        </Text>
+        <Text as="p" variant="mono-13" emphasis="secondary" title={file.sha256}>
+          <span className="fc-visually-hidden">SHA-256 </span>
+          {shortHash(file.sha256)}
+        </Text>
+      </div>
+      <div className="fc-failure-retry-file-action">
+        <input
+          ref={input}
+          type="file"
+          accept={XLSX_ACCEPT}
+          hidden
+          tabIndex={-1}
+          aria-label={`Arquivo corrigido de ${file.dataset_name} (.xlsx)`}
+          onChange={(event) => {
+            onChoose(event.target.files?.[0]);
+            // Choosing the same file again (after fixing it) must fire the change again.
+            event.target.value = '';
+          }}
+        />
+        {corrected ? (
+          <div className="fc-failure-retry-chosen">
+            <Text as="p" variant="label-13" className="fc-failure-retry-wrap">
+              {`${corrected.name} · ${fileSize(corrected.size)}`}
+            </Text>
+            <Button
+              size="small"
+              ref={buttonRef}
+              aria-label={`Remover o arquivo corrigido de ${file.dataset_name}`}
+              disabledReason={disabled ? SENDING_REASON : undefined}
+              onClick={onRemove}
+            >
+              Remover
+            </Button>
+          </div>
+        ) : (
+          <Button
+            ref={buttonRef}
+            aria-label={`Enviar arquivo corrigido de ${file.dataset_name}`}
+            disabledReason={disabled ? SENDING_REASON : undefined}
+            onClick={() => input.current?.click()}
+          >
+            Enviar arquivo corrigido
+          </Button>
+        )}
+      </div>
+      {problem ? (
+        <FieldMessage type="error" role="alert" className="fc-failure-retry-problem">
+          {problem}
+        </FieldMessage>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * **Reprocessar falhas** (E11-20): reads again only the records with error of a finished execution, on the same version and
+ * period ("Relê só os 12 registros com erro, na mesma versão e no mesmo período."). Each Excel file the origin read
+ * (`files_read`) shows the dataset, the file and the cut SHA-256, with an optional **Enviar arquivo corrigido** (`.xlsx` up
+ * to 20 MB, refused on screen with the reason when it is not one) and **Remover**. **Reprocessar falhas** sends `{}` or, with
+ * corrected files, the `multipart/form-data` with `files[<dataset_id>]`; the errors show the text of the API. Locked while it
+ * is sent (ADR 0064). Mount it only while open; needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
+ */
+export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose }: FailureRetryDialogProps) {
+  const formId = useId();
+  const queryClient = useQueryClient();
+  const retry = useRetryFailures(execution.id);
+  const sending = retry.isPending;
+  const [corrected, setCorrected] = useState<CorrectedFiles>({});
+  const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const failure = retry.error ? retryErrorMessage(retry.error) : null;
+
+  function choose(datasetId: string, file: File | undefined) {
+    if (file === undefined) return;
+    const problem = fileProblem(file);
+    setProblems((current) => {
+      const rest = without(current, datasetId);
+      return problem === undefined ? rest : { ...rest, [datasetId]: problem };
+    });
+    if (problem === undefined) setCorrected((current) => ({ ...current, [datasetId]: file }));
+  }
+
+  function remove(datasetId: string) {
+    setCorrected((current) => without(current, datasetId));
+    // The button that was here is gone: the focus goes to the one that replaces it.
+    queueMicrotask(() => buttons.current.get(datasetId)?.focus());
+  }
+
+  function submit(event: { preventDefault: () => void }) {
+    event.preventDefault();
+    if (sending) return;
+    retry.mutate(corrected, {
+      // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
+      onSuccess: (created, _files, mark) => {
+        if (isSameSessionData(queryClient, mark)) onRetried(created);
+      },
+    });
+  }
+
+  const files = execution.files_read;
+  return (
+    <Dialog
+      open
+      focusOnClose={focusOnClose}
+      onOpenChange={(open) => {
+        // Locked while the retry is sent: closing now would lose it and invite a second one (ADR 0064).
+        if (!open && !sending) onClose();
+      }}
+      title="Reprocessar falhas"
+      description={retryNote(execution.totals.error)}
+      actions={
+        <>
+          <DialogClose>
+            <Button disabledReason={sending ? SENDING_REASON : undefined}>Cancelar</Button>
+          </DialogClose>
+          <Button type="submit" form={formId} variant="primary" loading={sending}>
+            Reprocessar falhas
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} className="fc-failure-retry-form" onSubmit={submit} noValidate>
+        {files.length > 0 ? (
+          <section className="fc-failure-retry-files" aria-label="Arquivos lidos">
+            <Text as="p" variant="label-13" emphasis="secondary">
+              Arquivos Excel lidos. Se o erro estava na planilha, envie a corrigida; sem ela, a leitura usa o mesmo arquivo.
+            </Text>
+            <ul className="fc-failure-retry-list">
+              {files.map((file) => (
+                <FileRow
+                  key={file.dataset_id}
+                  file={file}
+                  corrected={corrected[file.dataset_id]}
+                  problem={problems[file.dataset_id]}
+                  disabled={sending}
+                  onChoose={(chosen) => choose(file.dataset_id, chosen)}
+                  onRemove={() => remove(file.dataset_id)}
+                  buttonRef={(element) => {
+                    if (element) buttons.current.set(file.dataset_id, element);
+                    else buttons.current.delete(file.dataset_id);
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <Text as="p" variant="label-13" emphasis="secondary">
+            Esta execução não leu arquivos Excel: a leitura é refeita nas mesmas fontes.
+          </Text>
+        )}
+        {failure ? (
+          <Notice type="error" title={failure.title}>
+            {failure.message}
+          </Notice>
+        ) : null}
+      </form>
+    </Dialog>
+  );
+}

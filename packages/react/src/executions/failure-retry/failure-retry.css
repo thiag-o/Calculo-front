@@ -1,0 +1,76 @@
+/*
+ * "Reprocessar falhas" dialog (estilos.md §3, §4, §7.6, §7.7 and §14). Only fc- classes and --fc-* variables; no global
+ * reset (ADR 0002).
+ */
+
+.fc-failure-retry-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+  margin: 0;
+}
+
+.fc-failure-retry-form p {
+  margin: 0;
+}
+
+.fc-failure-retry-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-failure-retry-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-failure-retry-file {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--fc-space-12);
+  min-width: 0;
+  padding: var(--fc-space-12);
+  border: 1px solid var(--fc-border);
+  border-radius: 8px;
+}
+
+.fc-failure-retry-file-what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.fc-failure-retry-wrap {
+  overflow-wrap: anywhere;
+}
+
+.fc-failure-retry-file-action {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fc-failure-retry-chosen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-failure-retry-problem {
+  flex-basis: 100%;
+}
