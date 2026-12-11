@@ -6,6 +6,7 @@ import { Epic2Simulation, type InitialAccount } from '../epic-2/support/simulati
 import { CatalogSimulation, type SampleDatabase } from '../epic-3/support/simulation';
 import { WorkflowSimulation } from '../epic-4/support/simulation';
 import { expect, test as base, type E2EApi } from '../support/fixtures';
+import { freezeSimulationClock } from '../support/simulation-clock';
 
 /** Minimum text contrast (estilos.md §14): WCAG 2.2 AA, 4.5:1 for text. */
 export const MIN_TEXT_CONTRAST = 4.5;
@@ -15,6 +16,17 @@ export const FIXED_TIME_ZONE = 'America/Sao_Paulo';
 
 /** The browser clock of the captures: noon, local time of {@link FIXED_TIME_ZONE}, on a fixed date. */
 export const FIXED_NOW = new Date('2026-12-10T12:00:00-03:00');
+
+/**
+ * Freezes the clock of the simulated servers at {@link FIXED_NOW} (F224): the dates the simulation writes (the alerts of "Precisa
+ * de você", the workflows' dates) come from the same instant the browser clock is fixed to. It has to be on before the
+ * simulation is built (it reads the clock in the constructor), so a spec calls it in `beforeAll`, which runs before the fixtures
+ * of the test. Returns the release.
+ */
+export function freezeSimulationClockAtFixedNow(): () => void {
+  freezeSimulationClock(FIXED_NOW.getTime());
+  return () => freezeSimulationClock(null);
+}
 
 /** The sidebar turns into icons only below this module width (estilos.md §15). */
 export const FULL_MENU_WIDTH = 1180;

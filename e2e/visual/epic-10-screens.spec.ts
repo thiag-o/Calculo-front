@@ -13,7 +13,7 @@ import { writeFormula } from '../epic-4/support/screens';
 import { openWorkflowEditor, shownValue, typeRecordKey } from '../epic-5/support/screens';
 import { fixPeriod } from '../epic-6/support/screens';
 import { DATA_MONTH } from '../epic-7/support/campaign';
-import { expect, test } from '../epic-10/support/fixtures';
+import { expect, test as epic10Test } from '../epic-10/support/fixtures';
 import {
   changedTest,
   expectedGrid,
@@ -36,7 +36,27 @@ import {
   versionSection,
 } from '../epic-10/support/screens';
 import { T1_JUSTIFICATION, T1_NAME, T1_V2_POINTS, V2_MESSAGE, V2_MULTIPLIER, recordsChangedBy } from '../support/versions-campaign';
-import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+import { FIXED_NOW, FIXED_TIME_ZONE, THEMES, VIEWPORT_HEIGHT, WIDTHS, freezeSimulationClockAtFixedNow, inspect } from './support';
+
+/** The epic 10 fixture with the fixed time zone and clock of the captures (F208, F224): the relative times do not move with the hour. */
+const test = epic10Test.extend<{ fixedClock: void }>({
+  timezoneId: FIXED_TIME_ZONE,
+  fixedClock: [
+    async ({ page }, use) => {
+      await page.clock.setFixedTime(FIXED_NOW);
+      await use();
+    },
+    { auto: true },
+  ],
+});
+
+// The simulated server writes its dates from the same instant (F224). In `beforeAll` because the simulation reads the clock when the
+// fixture builds it, before the fixtures of this file's `fixedClock`.
+let releaseServerClock: (() => void) | undefined;
+test.beforeAll(() => {
+  releaseServerClock = freezeSimulationClockAtFixedNow();
+});
+test.afterAll(() => releaseServerClock?.());
 
 /** The texts that vary at each run: dates and hours of the simulated server, the relative times and the ids. */
 function clockAreas(page: Page): Locator[] {

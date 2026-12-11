@@ -39,6 +39,7 @@ import {
 } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas, type Session } from './contract';
 import { notificationPage } from './needs-action';
+import { simulationNow } from './simulation-clock';
 import { API_ROUTES, isApiCall } from './simulated-api';
 import {
   PREPARE_LOCAL_MESSAGE,
@@ -166,7 +167,7 @@ export class VersionsSimulation {
 
   constructor(
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {
     const createdAt = this.now() - 2 * 60 * 60 * 1000;
     const definition = versionsDefinition();
@@ -988,7 +989,14 @@ export class VersionsSimulation {
    */
   private notifications(url: URL, approves: boolean): Schemas['NotificationList'] {
     const examples = structuredClone(EXAMPLES.NotificationListVersions) as unknown as Schemas['NotificationList'];
-    const items = [...this.alerts, ...examples.items];
+    // The contract's examples have dates written in the contract; their relative time ("há 3 h") would depend on the clock
+    // of the test. They are placed at a fixed distance before the clock of the simulation, in the same order (F224).
+    // To the minute: the sub-minute drift of a frozen clock does not change the "há N min" of the page.
+    const exampleBase = Math.floor(this.now() / 60_000) * 60_000;
+    const exampleItems = [...examples.items]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((item, index) => ({ ...item, created_at: iso(exampleBase - (index + 1) * EXAMPLE_ALERT_SPACING_MS) }));
+    const items = [...this.alerts, ...exampleItems];
     const versionInReview = (alert: Notification) =>
       approves &&
       this.workflows.some(
@@ -1437,6 +1445,9 @@ function readCursor(cursor: string | null): number | null {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Distance between the contract's example alerts, counted back from the clock of the simulation. */
+const EXAMPLE_ALERT_SPACING_MS = 45 * 60 * 1000;
 
 const iso = (instant: number) => new Date(instant).toISOString();
 
