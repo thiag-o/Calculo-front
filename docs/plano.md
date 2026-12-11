@@ -2852,6 +2852,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (F198, médio) os filtros da lista de execuções se mantêm quando a pessoa abre a **Depurar** e volta (no endereço ou no estado da navegação).
   - (F198, baixo) o **Voltar** da **Depurar** volta no histórico (ou usa `replace`), sem empilhar uma entrada nova no navegador.
   - (D179 do back) o diálogo **Reprocessar** com registros escolhidos trata o `409 previous_values_unavailable` (da B275): mostra "Os valores anteriores dos outros registros deste período não estão mais disponíveis. Reprocesse o período inteiro." e oferece reprocessar todos os registros; os tipos regenerados trazem o código.
+  - (D180 do back) a execução `cancelled` também pode ser reprocessada, como a `aborted`: o **Reprocessar** aparece nela.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F206 · Correção: testes da Home que dependem da hora do dia**
