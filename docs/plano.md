@@ -2736,7 +2736,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F192 · Reprocessar falhas com o Excel corrigido**
 - dep: F188
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/failure-retry/` (novo), `packages/react/src/executions/detail/` (só o **Reprocessar falhas** e os arquivos lidos), `packages/react/src/executions/index.ts`
+- arquivos: `packages/react/src/executions/failure-retry/` (novo), `packages/react/src/executions/detail/` (só o **Reprocessar falhas** e os arquivos lidos), `packages/react/src/executions/index.ts`, e a linha `files_read: []` da fixture EXECUTION de `packages/react/src/module/standalone/StandaloneScreens.test.tsx` (campo exigido pelo contrato desde a F188; D66)
 - Fazer (E11-20): o diálogo com os arquivos lidos e o envio opcional de cada arquivo corrigido (o multipart com `files[<dataset_id>]`), o disparo e os erros; os arquivos lidos no painel (o SHA-256 cortado, com o inteiro no `title`, e "corrigido").
 - Aceite: testes do diálogo sem arquivo (o envio vazio) e com um arquivo (o multipart com o campo do dataset certo); do arquivo que não é `.xlsx` (recusado na tela, com o motivo); do `no_failed_records`; dos arquivos lidos no painel; e da navegação por teclado.
 
@@ -2777,7 +2777,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Aceite: testes dos dois tipos novos no sino (o texto e o destino); do "Precisa de você" com um item de cada tipo e a ação certa, do limite de 10 com **Ver todos** e do vazio; do caminho numa execução (os links e o corte no meio em tela estreita); do **Ctrl K** (abre, filtra "camp", Enter abre o workflow, Esc fecha e devolve o foco) e do ⌘K; do incorporado sem a prop (o atalho não abre); e os testes do sino e do Início (épicos 7 e 10) seguem verdes.
 
 **F198 · Integração do épico 11: rotas, interface pública, simulado e glossário**
-- dep: F189, F190, F191, F192, F193, F194, F195, F196, F197, F224
+- dep: F189, F190, F191, F192, F193, F194, F195, F196, F197, F224, F225
 - modelo: sonnet
 - arquivos: `packages/react/src/module/` (menos `shell/` e `embedded/`, que são da F197), `packages/react/src/index.ts` (só a prop `commandPalette`, se precisar), `e2e/support/` (a API simulada responde a simulação sem arquivo, o reprocessamento, o diff, a confirmação, o reprocessar falhas com o upload, as dispensas, o reprocessamento com Estado com a cascata, a definição com os tipos e o `needs_action`, com os exemplos do contrato), `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`, e `e2e/visual/__screenshots__/` só para as telas que mudam pelo épico (o relatório lista as telas)
 - Fazer (E11-26): a rota da depuração; as render props (o canvas da depuração e o **Simular** na tela da versão); o evento `reprocessing_confirmed`; a API simulada; os nomes novos no glossário (reprocessamento, execução de origem, diff contra as entregas, aguardando confirmação, confirmar entrega, reprocessar falhas, arquivo corrigido, ignorado com justificativa, depurar, precisa de ação, busca), com um changeset `minor`.
@@ -2853,9 +2853,15 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - arquivos: `e2e/support/`, `e2e/epic-2/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só a hora dos alertas simulados), `e2e/visual/` (só a spec do `epic10-needs-you`, no ponto do relógio, e o helper `freezeSimulationClockAtFixedNow()` em `e2e/visual/support.ts`) e os PNGs `epic10-needs-you` de `e2e/visual/__screenshots__/`, regravados só se o diff for apenas o texto de data e hora
 - Fazer (achado da verificação da F189): depois da F197, a captura `epic10-needs-you` depende da hora. O horário relativo de cada alerta no "Precisa de você" vem do relógio real do servidor simulado, enquanto a página usa o relógio fixo da F208; a largura do texto muda com a hora e a descrição "Arquivo da execução atrasado" quebra a linha em outro ponto. Os alertas simulados passam a ter a hora derivada do mesmo relógio fixo da F208 (um deslocamento fixo dele), sem depender do relógio da máquina.
 - Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado duas vezes com o relógio da máquina em horas diferentes (como na F208); `pnpm e2e`, `pnpm typecheck` e `pnpm lint` verdes.
+**F225 · Correção: capturas do e2e:visual sem depender da data da máquina**
+- dep: F224
+- modelo: sonnet
+- arquivos: `e2e/support/` e as simulações `e2e/*/support/*.ts` (só o ponto do relógio), `e2e/visual/` (a configuração e o `support.ts`, só o relógio) e os PNGs de `e2e/visual/__screenshots__/` afetados, regravados só depois de achar a causa e só se o diff de cada um for o que a causa explica
+- Fazer (achado da F192, D66): depois da meia-noite de 2026-12-10 para 2026-12-11, o `e2e:visual` reprova em 68 PNGs no HEAD limpo (`epic5-*-dark`, `epic6-parameters-*`, `epic6-trigger-dialog-*-900`, `epic7-bell-*` e `epic8-*`; os `epic5-*-light` às vezes), e às 23:5x dava 42 de 42. Hipótese a provar primeiro: simulações que usam o `Date.now` real (como a `Epic7Simulation`) saem do relógio fixo da página (2026-12-10 12:00) quando a data da máquina muda. Todas as simulações passam a derivar a hora do mesmo relógio fixo (o helper da F224), sem depender da data nem da hora da máquina. Se a causa for outra, o relatório a mostra com a prova.
+- Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado com a data da máquina em dois dias diferentes (por exemplo, com o relógio fixo e o `TZ` deixando a data local antes e depois da meia-noite) e em horas diferentes; o relatório lista os PNGs regravados e a mudança de cada um; `pnpm e2e`, `pnpm typecheck` e `pnpm lint` verdes.
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225
 - modelo: sonnet
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
 
