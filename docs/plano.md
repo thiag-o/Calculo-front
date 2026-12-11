@@ -2721,9 +2721,9 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F190 · Simular sem arquivo no editor e na versão**
 - dep: F189
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/simulation/` (novo), `packages/react/src/executions/index.ts` (só exportar o diálogo), `packages/react/src/editor/layout/` (só o **Simular** na barra), `packages/react/src/workflows/versions/` (só a escolha do **Simular** na tela da versão)
+- arquivos: `packages/react/src/executions/simulation/` (novo), `packages/react/src/executions/index.ts` (só exportar o diálogo), `packages/react/src/editor/layout/` (só o **Simular** na barra), `packages/react/src/workflows/versions/` (só a escolha do **Simular** na tela da versão), e os PNGs de `e2e/visual/__screenshots__/` que mudam pelo **Simular** (menos os do `epic10-needs-you`, que são da F224), regravados só depois de olhar o diff de cada um
 - Fazer (E11-16): o diálogo com o alvo e os parâmetros, o disparo e a navegação ao painel; o botão na barra do editor (desabilitado com os motivos); a escolha na tela da versão (o diálogo novo ou o `SimulateDialog` do E7, recebidos por render prop do `module/`).
-- Aceite: testes do diálogo do rascunho (o envio `{revision, parameters}` e a navegação) e da versão (`{version, parameters}`); do botão desabilitado com "Salvando…" e com o problema; dos `409` com o texto da API; da escolha na tela da versão; do botão sem `simulations.run` (não aparece); e da navegação por teclado. Os testes da barra do editor e da tela da versão (épico 10) seguem verdes.
+- Aceite: testes do diálogo do rascunho (o envio `{revision, parameters}` e a navegação) e da versão (`{version, parameters}`); do botão desabilitado com "Salvando…" e com o problema; dos `409` com o texto da API; da escolha na tela da versão; do botão sem `simulations.run` (não aparece); e da navegação por teclado. Os testes da barra do editor e da tela da versão (épico 10) seguem verdes. O `pnpm e2e:visual` passa, exceto o `epic10-needs-you`, e o relatório lista os PNGs regravados com a mudança de cada um; o verificador confere uma amostra.
 
 **F191 · Reprocessar no painel, na lista de registros e na sobreposição**
 - dep: F189
