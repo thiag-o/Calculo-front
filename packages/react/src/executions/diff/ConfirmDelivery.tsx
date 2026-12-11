@@ -7,7 +7,7 @@ import { useCancelExecution, type Execution } from '../api';
 import { shortDateTime } from '../list/format';
 import { confirmDescription, confirmTitle } from './labels';
 import { CANCELLING_PENDING_REASON, CONFIRMING_REASON, confirmErrorMessage, isOutdated, reprocessCancelErrorMessage } from './messages';
-import { useConfirmDelivery, type DiffCounts } from './queries';
+import { useConfirmDelivery, useExecutionDiff, type DiffCounts } from './queries';
 import './diff.css';
 
 /**
@@ -23,6 +23,9 @@ export interface ReprocessAgain {
 
 const CONFIRM_FAILED_TITLE = 'Não foi possível confirmar a entrega';
 const CANCEL_FAILED_TITLE = 'Não foi possível cancelar';
+
+const STATE_NOTICE_UNKNOWN =
+  'Não foi possível ler se esta entrega mexe no Estado. Se a execução de origem aplicou Estado, ele não muda; depois de confirmar, o Fluxo propõe um ajuste.';
 
 const NO_COUNTS: DiffCounts = { changed: 0, equal: 0, new: 0, not_in_result: 0, failed: 0 };
 
@@ -73,6 +76,10 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
   const deadline = execution.confirmation ? shortDateTime(execution.confirmation.expires_at) : '';
   const title = deadline ? `Aguardando confirmação · confirme até ${deadline}` : 'Aguardando confirmação';
   const awaiting = execution.status === 'awaiting_confirmation';
+  // The summary is the one the section "Diferenças" reads (same key, never stale): only the note of the Estado is taken from it.
+  const diff = useExecutionDiff(execution.id, awaiting);
+  // Without the summary the note cannot be told apart: the band says it generally, before an action that cannot be undone.
+  const stateNotice = diff.isError ? STATE_NOTICE_UNKNOWN : (diff.data?.state_notice ?? null);
   const cancelError = cancel.isError ? reprocessCancelErrorMessage(cancel.error) : null;
 
   // A failed cancel of **Reprocessar** usually means the execution left the wait (`409 execution_finished`, which fetches it
@@ -135,6 +142,7 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
       {awaiting ? (
         <Band
           title={title}
+          stateNotice={stateNotice}
           canConfirm={canConfirm}
           outdated={outdated}
           confirmButton={confirmButton}
@@ -184,6 +192,8 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
 
 interface BandProps {
   title: string;
+  /** The note of the back when the origin applied Estado ("O estado não muda. Depois de confirmar, o Fluxo propõe um ajuste."). */
+  stateNotice: string | null;
   canConfirm: boolean;
   /** The message of the `409 reprocessing_outdated`, once it came. */
   outdated: string | null;
@@ -200,6 +210,7 @@ interface BandProps {
 
 function Band({
   title,
+  stateNotice,
   canConfirm,
   outdated,
   confirmButton,
@@ -212,6 +223,8 @@ function Band({
 }: BandProps) {
   return (
     <div className="fc-diff-band">
+      {/* Above **Confirmar entrega**: what the confirmation does to the Estado is read before it (E11-24). */}
+      {stateNotice !== null ? <Notice type="warning">{stateNotice}</Notice> : null}
       <Notice
         type="warning"
         title={title}

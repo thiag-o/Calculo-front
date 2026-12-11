@@ -3,7 +3,7 @@ import { Button, Card, Status, Text } from '../../design-system';
 import { useSession } from '../../session';
 import { relativeTime } from '../../workflows';
 import { AdjustValueDialog, type AdjustTarget } from '../adjustment';
-import { hasValue, keysCountText, scalarText, versionText, type State, type StatementLine } from '../api';
+import { hasValue, keysCountText, scalarText, versionText, type State, type StateKey, type StatementLine } from '../api';
 import { CascadeDialog } from '../cascade';
 import { adjustReason, canAdjust, canSimulateCascade, cascadeReason } from './actions';
 
@@ -18,18 +18,27 @@ export function CurrentValue({
   now,
   onAdjusted,
   onOpenCascade,
+  initialKey,
+  onInitialKeyUsed,
 }: {
   state: State;
   now: Date;
   onAdjusted?: (line: StatementLine) => void;
   /** Opens the screen of a simulation the dialog started. */
   onOpenCascade?: (cascadeId: string) => void;
+  /** The key of the address (`?key=`): the dialog **Simular cascata** opens at once with it filled in; nothing is sent. */
+  initialKey?: StateKey;
+  /** Called when that dialog closes, so the key leaves the address and does not open it again. */
+  onInitialKeyUsed?: () => void;
 }) {
   const titleId = useId();
   const adjustButton = useRef<HTMLButtonElement>(null);
   const cascadeButton = useRef<HTMLButtonElement>(null);
   const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
-  const [simulating, setSimulating] = useState(false);
+  const [simulating, setSimulating] = useState(initialKey !== undefined);
+  // A simulation the dialog started goes to its own address (the screen of the cascade), which already leaves the `key` behind:
+  // clearing it afterwards would replace that entry and bring the screen of the state back.
+  const simulated = useRef(false);
   const session = useSession();
   const global = state.key.length === 0;
   const showAdjust = global && canAdjust(session.hasPermission);
@@ -104,8 +113,16 @@ export function CurrentValue({
         <CascadeDialog
           state={state}
           open={simulating}
-          onClose={() => setSimulating(false)}
-          onSimulated={(simulation) => onOpenCascade?.(simulation.id)}
+          initialKey={initialKey}
+          onClose={() => {
+            setSimulating(false);
+            if (initialKey && !simulated.current) onInitialKeyUsed?.();
+            simulated.current = false;
+          }}
+          onSimulated={(simulation) => {
+            simulated.current = true;
+            onOpenCascade?.(simulation.id);
+          }}
           focusOnClose={cascadeButton}
         />
       ) : null}

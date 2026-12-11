@@ -1,0 +1,194 @@
+// The screen of a state opened by the address of the module (E11-24): `?cascade=<id>` opens the cascade simulation a reprocessing
+// started, and leaving it takes the parameter out of the address.
+import { screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BUDGET_ID, CAP_ID, CAP_VALUES, budget, cap, firstExecutionStatement, json, page, renderScreen, simulateApi } from '../api/states.test-support';
+import { SECOND_SIMULATION_ID, budgetApplications, secondSimulation } from '../cascade/cascade.test-support';
+import { States, statesLocation, statesPath } from '..';
+import { pendingSimulation } from '../cascade/cascade.test-support';
+import { StateDetail, readStateAddress, stateSearch } from '.';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function Address() {
+  const location = useLocation();
+  return (
+    <>
+      <output aria-label="Endereço">{`${location.pathname}${location.search}`}</output>
+      <output aria-label="Origem">{JSON.stringify(location.state)}</output>
+    </>
+  );
+}
+
+function start() {
+  const api = simulateApi();
+  api.respond(`GET /v1/states/${BUDGET_ID}`, json(budget()));
+  api.respond(`GET /v1/states/${BUDGET_ID}/statement`, page(firstExecutionStatement()));
+  api.respond(`GET /v1/cascade-simulations/${SECOND_SIMULATION_ID}`, json(secondSimulation()));
+}
+
+describe('tela do estado aberta pelo endereço', () => {
+  it('?cascade= abre a simulação de cascata, com a proposta de ajuste', async () => {
+    start();
+    renderScreen(
+      <MemoryRouter initialEntries={[`/states/${BUDGET_ID}?cascade=${SECOND_SIMULATION_ID}`]}>
+        <StateDetail stateId={BUDGET_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Voltar para o estado' })).toBeInTheDocument();
+  });
+
+  it('Voltar para o estado tira o parâmetro do endereço e mostra a tela do estado', async () => {
+    start();
+    const { user } = renderScreen(
+      <MemoryRouter initialEntries={[`/states/${BUDGET_ID}?cascade=${SECOND_SIMULATION_ID}&outro=1`]}>
+        <StateDetail stateId={BUDGET_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Voltar para o estado' }, { timeout: 4000 }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orçamento da campanha' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent(`/states/${BUDGET_ID}?outro=1`);
+  });
+
+  it('sem o parâmetro, abre a tela do estado', async () => {
+    start();
+    renderScreen(
+      <MemoryRouter initialEntries={[`/states/${BUDGET_ID}`]}>
+        <StateDetail stateId={BUDGET_ID} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orçamento da campanha' }, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it('a rota do módulo (cascadeId) vale mais que o endereço', async () => {
+    start();
+    renderScreen(
+      <MemoryRouter initialEntries={[`/states/${BUDGET_ID}?cascade=outra`]}>
+        <StateDetail stateId={BUDGET_ID} cascadeId={SECOND_SIMULATION_ID} onCloseCascade={() => undefined} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, { timeout: 4000 })).toBeInTheDocument();
+  });
+});
+
+function startCap() {
+  const api = simulateApi();
+  api.respond(`GET /v1/states/${CAP_ID}`, json(cap()));
+  api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+  api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
+  api.respond(`GET /v1/states/${CAP_ID}/applications`, page(budgetApplications()));
+}
+
+function keyAddress(key: unknown) {
+  return `/states/${CAP_ID}?key=${encodeURIComponent(typeof key === 'string' ? key : JSON.stringify(key))}`;
+}
+
+describe('a chave pelo endereço', () => {
+  it('?key= abre o Simular cascata com a chave preenchida, e ao fechar tira a chave do endereço', async () => {
+    startCap();
+    const { user } = renderScreen(
+      <MemoryRouter initialEntries={[{ pathname: `/states/${CAP_ID}`, search: `?key=${encodeURIComponent('{"cliente_id":"11"}')}`, state: { from: 'execucao' } }]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' }, { timeout: 4000 });
+    expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('11');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent(`/states/${CAP_ID}`);
+    expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
+    // The entry keeps where the person came from ("Voltar para a execução").
+    expect(screen.getByLabelText('Origem')).toHaveTextContent('{"from":"execucao"}');
+  });
+
+  it.each([
+    ['JSON malformado', '{cliente_id'],
+    ['não é objeto', '["1"]'],
+    ['valor que não é texto', '{"cliente_id":1}'],
+    ['parte que não é do estado', '{"cliente_id":"11","outra":"x"}'],
+  ])('?key= inválido (%s) é ignorado e a tela abre normal', async (_name, key) => {
+    startCap();
+    renderScreen(
+      <MemoryRouter initialEntries={[keyAddress(key)]}>
+        <StateDetail stateId={CAP_ID} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('?key= num estado global é ignorado', async () => {
+    start();
+    renderScreen(
+      <MemoryRouter initialEntries={[`/states/${BUDGET_ID}?key=${encodeURIComponent('{"cliente_id":"1"}')}`]}>
+        <StateDetail stateId={BUDGET_ID} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orçamento da campanha' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+/** The module's wiring: the location comes from the path and every change of location is a navigation. */
+function RoutedStates() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return <States location={statesLocation(location.pathname)} onLocationChange={(next) => void navigate(statesPath(next))} />;
+}
+
+describe('simular a cascata aberta pelo ?key=', () => {
+  it('enviar a simulação leva à tela da cascata e a rota fica nela (a limpeza do key não a desfaz)', async () => {
+    startCap();
+    const api = simulateApi();
+    api.respond(`GET /v1/states/${CAP_ID}`, json(cap()));
+    api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+    api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
+    api.respond(`GET /v1/states/${CAP_ID}/applications`, page(budgetApplications()));
+    api.respond(`POST /v1/states/${CAP_ID}/cascade-simulations`, json({ ...pendingSimulation(), state_id: CAP_ID, key: { cliente_id: '11' } }, 202));
+    api.respond(`GET /v1/cascade-simulations/${pendingSimulation().id}`, json({ ...pendingSimulation(), state_id: CAP_ID }));
+    const { user } = renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <RoutedStates />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' }, { timeout: 4000 });
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Execução de partida' }));
+    await user.click((await screen.findAllByRole('option'))[0]!);
+    await user.click(within(dialog).getByLabelText('Valor antes desta execução'));
+    await user.paste('200,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Simular cascata' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Endereço')).toHaveTextContent(`/states/${CAP_ID}/cascades/${pendingSimulation().id}`),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
+  });
+});
+
+describe('endereço da tela do estado', () => {
+  it('lê e monta o ?cascade=', () => {
+    expect(readStateAddress('?cascade=abc')).toEqual({ cascadeId: 'abc' });
+    expect(readStateAddress('?cascade=')).toEqual({});
+    expect(readStateAddress('')).toEqual({});
+    expect(stateSearch({ cascadeId: 'a b' })).toBe('?cascade=a+b');
+    expect(stateSearch({})).toBe('');
+    expect(readStateAddress(stateSearch({ key: { a: '1' } }))).toEqual({ key: { a: '1' } });
+    expect(readStateAddress('?key=%7Bruim')).toEqual({});
+  });
+});

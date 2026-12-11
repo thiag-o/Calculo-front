@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useInRouterContext } from 'react-router';
 import { Button, Card, Loading, Notice, Skeleton, Text } from '../../design-system';
 import { isFinalError, readErrorMessage, shapeAndTypeText, stateKey, useStateDetail, type State, type StatementLine } from '../api';
 import { CascadeSimulationView } from '../cascade';
 import { Statement } from '../statement';
 import { adjustReason } from './actions';
+import { CASCADE_PARAM, KEY_PARAM, keyOfState, useRouterAddress, type StateAddress } from './address';
 import { CurrentValue } from './CurrentValue';
 import { InitialValue } from './InitialValue';
 import { StateValues } from './StateValues';
@@ -73,19 +75,39 @@ function useRefreshAfterLock(state: State | undefined) {
   }, [id, locked, queryClient]);
 }
 
+interface StateDetailScreenProps extends StateDetailProps {
+  /** What the module address asks to open (`?cascade=<id>`, E11-24); the simulation of the route comes by `cascadeId`. */
+  address?: StateAddress;
+  /** Takes the simulation of the address out of it, when the screen closes it by itself. */
+  onClearAddress?: (param: string) => void;
+}
+
 /**
  * The screen of a state (E9-27; design §15): the name, the shape, the type and the workflow that uses it; the boxes **Valor
  * atual** (with **Ajustar valor** and **Simular cascata**) and **Valor inicial**; in the per-key state, **Valores por chave**;
- * and the **Extrato**. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
+ * and the **Extrato**. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`. Inside the router of the module, the address
+ * `/states/:id?cascade=<id>` opens the simulation that a reprocessing of an execution started (E11-24).
  */
-export function StateDetail({
+export function StateDetail(props: StateDetailProps) {
+  // Whether there is a router never changes while the screen lives, so the hook of the address is always or never called.
+  return useInRouterContext() ? <RoutedStateDetail {...props} /> : <StateDetailScreen {...props} />;
+}
+
+function RoutedStateDetail(props: StateDetailProps) {
+  const { address, clearParam } = useRouterAddress();
+  return <StateDetailScreen {...props} address={address} onClearAddress={clearParam} />;
+}
+
+function StateDetailScreen({
   stateId,
   onOpenWorkflow,
   onOpenExecution,
   cascadeId,
   onOpenCascade,
   onCloseCascade,
-}: StateDetailProps) {
+  address,
+  onClearAddress,
+}: StateDetailScreenProps) {
   const titleId = useId();
   const detail = useStateDetail(stateId);
   const state = detail.data;
@@ -101,12 +123,21 @@ export function StateDetail({
   }, [adjusted]);
   // The simulation open on screen when the module does not keep it in the route.
   const [ownCascadeId, setOwnCascadeId] = useState<string | undefined>(undefined);
-  const openCascadeId = cascadeId ?? ownCascadeId;
-  const openCascade = (id: string) => (onOpenCascade ? onOpenCascade(id) : setOwnCascadeId(id));
+  const openCascadeId = cascadeId ?? ownCascadeId ?? address?.cascadeId;
+  const openCascade = (id: string) => {
+    if (onOpenCascade) return onOpenCascade(id);
+    // No route keeps the simulation: the screen opens it itself and the `key` of the address, now used, goes.
+    setOwnCascadeId(id);
+    onClearAddress?.(KEY_PARAM);
+  };
   // Leaving the simulation, by "Voltar para o estado" or by the host (the route changed), unmounts its screen with the focus on
   // it: the title of the state takes the focus back. Watching the simulation go from open to closed leaves no flag to get stuck.
   const section = useRef<HTMLElement>(null);
-  const closeCascade = () => (onCloseCascade ? onCloseCascade() : setOwnCascadeId(undefined));
+  const closeCascade = () => {
+    if (onCloseCascade) return onCloseCascade();
+    setOwnCascadeId(undefined);
+    onClearAddress?.(CASCADE_PARAM);
+  };
   const cascadeWasOpen = useRef(false);
   useEffect(() => {
     if (openCascadeId) {
@@ -209,7 +240,14 @@ export function StateDetail({
       ) : null}
 
       <div className="fc-state-boxes">
-        <CurrentValue state={state} now={now} onAdjusted={onAdjusted} onOpenCascade={openCascade} />
+        <CurrentValue
+          state={state}
+          now={now}
+          onAdjusted={onAdjusted}
+          onOpenCascade={openCascade}
+          initialKey={keyOfState(address?.key, state.key)}
+          onInitialKeyUsed={() => onClearAddress?.(KEY_PARAM)}
+        />
         <InitialValue state={state} />
       </div>
 

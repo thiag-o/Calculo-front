@@ -23,6 +23,8 @@ export interface CascadeDialogProps {
   onClose: () => void;
   /** Called with the simulation the API accepted (`pending`), before the dialog closes: the screen opens it. */
   onSimulated: (simulation: CascadeSimulation) => void;
+  /** The key the fields start with when the dialog opens (the address of the screen, E11-24); parts the state lacks are ignored. */
+  initialKey?: StateKey;
   /** Who gets the focus when the dialog closes: the button that opened it. */
   focusOnClose?: ComponentProps<typeof Dialog>['focusOnClose'];
 }
@@ -38,6 +40,16 @@ function typedKey(parts: State['key'], values: Readonly<Record<string, string>>)
   return key;
 }
 
+/** The fields of the key at the start: the parts of the state that `initialKey` fills in. */
+function startingKey(parts: State['key'], initialKey: StateKey | undefined): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const part of parts) {
+    const value = initialKey?.[part.name];
+    if (value !== undefined) values[part.name] = value;
+  }
+  return values;
+}
+
 /**
  * The dialog **Simular cascata** (E9-29): the **Execução de partida** (the executions that applied the state, "27/11 14:05 ·
  * fev/2026 · 1.000,00 → 0,00"), the **Valor antes desta execução** (in the Brazilian pattern, with the places of the type)
@@ -45,7 +57,7 @@ function typedKey(parts: State['key'], values: Readonly<Record<string, string>>)
  * filled in. The `409 cascade_needs_trace` lists the executions without the trace values, with the text of the API. Needs
  * `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose }: CascadeDialogProps) {
+export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, focusOnClose }: CascadeDialogProps) {
   const formId = useId();
   const perKey = state.key.length > 0;
   const applications = useStateApplications(state.id, open);
@@ -61,7 +73,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, focusOnClose 
     if (open) {
       setExecutionId('');
       setBeforeText('');
-      setKeyValues({});
+      setKeyValues(startingKey(state.key, initialKey));
     }
   }
 

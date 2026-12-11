@@ -17,6 +17,7 @@ import {
   type SimulatedApi,
 } from '../api/states.test-support';
 import { StateDetail } from '../detail';
+import { CascadeDialog } from './CascadeDialog';
 import { NEEDS_TRACE, SECOND_EXECUTION_ID, budgetApplications, pendingSimulation } from './cascade.test-support';
 
 const BUDGET = `GET /v1/states/${BUDGET_ID}`;
@@ -121,6 +122,19 @@ describe('Simular cascata: o diálogo', () => {
     expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Execução 6a7b8c · trace Mínimo']);
     expect(onOpenCascade).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Simular cascata' })).toBeInTheDocument();
+  });
+
+  it('com initialKey, a Chave já vem preenchida e nada é enviado sozinho', async () => {
+    const posted = vi.fn();
+    api.respond(POST_CAP, () => {
+      posted();
+      return json({ ...pendingSimulation(), state_id: CAP_ID }, 202);
+    });
+    renderScreen(<CascadeDialog state={cap()} open initialKey={{ cliente_id: '11' }} onClose={() => undefined} onSimulated={() => undefined} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' });
+
+    expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('11');
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it('no estado por chave, pede a Chave e a envia com o nome da parte', async () => {

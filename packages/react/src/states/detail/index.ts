@@ -3,3 +3,6 @@
 // cascata" here.
 export { StateDetail } from './StateDetail';
 export type { StateDetailProps } from './StateDetail';
+// The address that opens the screen on a cascade simulation (`/states/:id?cascade=<id>`, E11-24).
+export { CASCADE_PARAM, KEY_PARAM, readStateAddress, stateSearch } from './address';
+export type { StateAddress } from './address';
