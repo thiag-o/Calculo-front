@@ -5,7 +5,7 @@
 import { signIn } from '../support/screens';
 import { BLOCKS, CAMPAIGN_WORKFLOW } from '../epic-5/support/campaign';
 import { FIRST_RECORD } from '../epic-5/support/expected';
-import { expect, test } from '../epic-5/support/fixtures';
+import { expect, test as epic5Test } from '../epic-5/support/fixtures';
 import {
   calculate,
   canvasValues,
@@ -18,7 +18,11 @@ import {
   unitRunForm,
 } from '../epic-5/support/screens';
 import { layers, properties } from '../epic-4/support/screens';
-import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+
+// The browser clock and the simulated server clock stop at the same instant (F225): the relative texts ("Salvo há 1 h", "há 2 min",
+// "ontem") and the dates the simulation writes do not depend on the machine's date and hour.
+const test = epic5Test.extend(FIXED_CLOCK_FIXTURES);
 
 for (const theme of THEMES) {
   for (const width of WIDTHS) {

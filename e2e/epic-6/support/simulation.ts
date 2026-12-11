@@ -21,6 +21,7 @@ import { EXAMPLES, LEGACY_SETTINGS, type ErrorBody, type Schemas, type Session }
 import { API_ROUTES, isApiCall } from '../../support/simulated-api';
 import { CAMPAIGN_DEFINITION_6, CAMPAIGN_WORKFLOW, DEFECTS, DEFECTS_DEFINITION, DEFECTS_WORKFLOW, ITEMS_WITH_DATE, epic6VariablesOf } from './campaign';
 import { analyzeDefinition, previewWith, resolveParameters, runBatch, runKeyWith, type Analysis, type BatchRecord } from './engine';
+import { simulationNow } from '../../support/simulation-clock';
 
 type Definition = Schemas['WorkflowDefinition'];
 type UserRef = Schemas['UserRef'];
@@ -157,7 +158,7 @@ export class Epic6Simulation {
 
   constructor(
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {
     const created = this.now() - 60 * 60 * 1000;
     const seed = (name: string, objective: string, source: Definition, legacySettings = false) => {
@@ -905,7 +906,7 @@ function emptyTestRun(request: Request): Schemas['TestRun'] {
   const revision = readJson(request)?.revision;
   return {
     target: { kind: 'draft', revision: typeof revision === 'number' ? revision : 0, version: null },
-    ran_at: new Date().toISOString(),
+    ran_at: new Date(simulationNow()).toISOString(),
     summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
     results: [],
   };

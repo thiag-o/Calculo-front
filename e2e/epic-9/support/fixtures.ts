@@ -21,6 +21,7 @@ import type { Schemas } from '../../support/contract';
 import { BUDGET_WORKFLOW, CAMPAIGN_WORKFLOW, CAP_WORKFLOW, EPIC9_CATALOG, budgetDefinition, capDefinition, epic9VariablesOf } from './campaign';
 import { stateEngine } from './engine';
 import { StateStore } from './states';
+import { simulationNow } from '../../support/simulation-clock';
 
 export { expect };
 
@@ -79,7 +80,7 @@ async function signInAsAdmin(page: Page, apiUrl: string, credentials: LoginCrede
 
 /** A new simulation of epic 9: the epic 7 one with the engine of the Estado block, its catalog, the three workflows and the store. */
 function statesSimulation(shellOrigin: string, store: StateStore): Epic7Simulation {
-  return new Epic7Simulation(shellOrigin, Date.now, {
+  return new Epic7Simulation(shellOrigin, simulationNow, {
     engine: stateEngine(store),
     catalog: { datasets: EPIC9_CATALOG, variablesOf: epic9VariablesOf },
     workflows: [

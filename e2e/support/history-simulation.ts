@@ -27,6 +27,7 @@ import {
   variablesOf,
 } from './history-campaign';
 import { API_ROUTES, isApiCall } from './simulated-api';
+import { simulationNow } from './simulation-clock';
 
 type Definition = Schemas['WorkflowDefinition'];
 type UserRef = Schemas['UserRef'];
@@ -74,7 +75,7 @@ export class HistorySimulation {
 
   constructor(
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {
     const created = this.now() - 60 * 60 * 1000;
     const add = (name: string, objective: string, definition: Definition, revision: number) =>
@@ -346,7 +347,7 @@ function emptyTestRun(request: Request): Schemas['TestRun'] {
   const revision = readJson(request)?.revision;
   return {
     target: { kind: 'draft', revision: typeof revision === 'number' ? revision : 0, version: null },
-    ran_at: new Date().toISOString(),
+    ran_at: new Date(simulationNow()).toISOString(),
     summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
     results: [],
   };

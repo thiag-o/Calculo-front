@@ -9,7 +9,7 @@
 // the simulation (the campaign's data, the reference file, the counts and the names). No screen of this spec is save-only.
 import type { Locator, Page } from '@playwright/test';
 import { CAMPAIGN_WORKFLOW, DATA_MONTH, EMPTIES_WORKFLOW } from '../epic-7/support/campaign';
-import { expect, test } from '../epic-7/support/fixtures';
+import { expect, test as epic7Test } from '../epic-7/support/fixtures';
 import { changedFile, campaignReferenceFile } from '../epic-7/support/reference-file';
 import {
   alertsPopover,
@@ -32,7 +32,11 @@ import {
 } from '../epic-7/support/screens';
 import { triggerDialog } from '../epic-6/support/screens';
 import { signIn } from '../support/screens';
-import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+
+// The browser clock and the simulated server clock stop at the same instant (F225): the relative texts ("Salvo há 1 h", "há 2 min",
+// "ontem") and the dates the simulation writes do not depend on the machine's date and hour.
+const test = epic7Test.extend(FIXED_CLOCK_FIXTURES);
 
 /** The texts that vary at each run: dates and hours of the simulated server, relative times, durations and ids. */
 function clockAreas(page: Page): Locator[] {

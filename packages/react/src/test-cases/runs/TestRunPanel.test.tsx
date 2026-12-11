@@ -160,6 +160,8 @@ describe('Testes › painel compacto, no rascunho', () => {
   });
 
   it('sem testes: diz que o workflow ainda não tem testes', async () => {
+    // Frozen clock: "rodou há" (and not "rodou ontem 11:00") does not depend on the machine's date (F225).
+    freezeClock();
     const api = simulateApi();
     api.respond(DRAFT_RUN_ROUTE, json(runOf([])));
     const { user } = renderPanel();

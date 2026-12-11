@@ -1,6 +1,6 @@
 # 0071. Comparar pixels no e2e:visual, com máscara nos relógios e tolerância de 2 pixels
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0094](0094-relogio-unico-da-simulacao-e2e-congelado-no-visual.md))
 - **Data:** 2026-11-25
 - **Quem decidiu:** orquestração (tarefa F134)
 - **Relacionadas:** ADR 0036 (e2e serve o shell compilado), que esta complementa; ADR 0029

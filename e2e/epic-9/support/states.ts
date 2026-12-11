@@ -17,6 +17,7 @@ import type { ApplierExecution, Caller, RouteResponse, StateApplier } from '../.
 import { EXAMPLES, type ErrorBody, type Schemas } from '../../support/contract';
 import { BUDGET_STATE, BUDGET_STATE_ID, BUDGET_WORKFLOW, CAP_STATE_ID, CAP_WORKFLOW, EPIC9_CATALOG, SIMULATED_CAMPAIGNS, budgetState, capState, epic9VariablesOf, type NewState, type StateNode } from './campaign';
 import { applyRule, difference, keyText, knownValues, outputFieldsOf, recordStateKey, sameScalar, stateNodes, sum, type Scalar } from './rule';
+import { simulationNow } from '../../support/simulation-clock';
 
 type State = Schemas['State'];
 type StateDefinition = Schemas['StateDefinition'];
@@ -103,7 +104,7 @@ export class StateStore implements StateApplier {
   /** The workflow of each state of `prepare-local`, by name, until it is resolved. */
   private readonly owners = new Map<string, string>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(private readonly now: () => number = simulationNow) {}
 
   attach(workflows: () => readonly { id: string; name: string }[]): void {
     this.workflows = workflows;

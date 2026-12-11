@@ -9,6 +9,7 @@ import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { isApiCall, API_ROUTES } from '../../support/simulated-api';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from '../../support/contract';
 import { notificationPage } from '../../support/needs-action';
+import { simulationNow } from '../../support/simulation-clock';
 
 type PermissionCode = Schemas['PermissionCode'];
 type SecurityField = keyof Schemas['SecuritySettingsUpdate'];
@@ -250,7 +251,7 @@ export class Epic2Simulation {
     accounts: readonly InitialAccount[],
     /** Shell address: the base of the reset link (the backend's `FLUXO_SHELL_URL`). */
     private readonly shellUrl: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {
     for (const name of new Set(accounts.flatMap((account) => Object.keys(account.roles)))) this.createTenant(name);
     for (const account of accounts) {

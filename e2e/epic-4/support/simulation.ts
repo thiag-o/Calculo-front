@@ -11,6 +11,7 @@ import type { BrowserContext, Page, Request, Response, Route } from '@playwright
 import { EXAMPLE_DRAFT_DEFINITION, EXAMPLES, type ErrorBody, type Schemas, type Session } from '../../support/contract';
 import { API_ROUTES, isApiCall } from '../../support/simulated-api';
 import { analyze, runUnit, type Analysis } from './engine';
+import { simulationNow } from '../../support/simulation-clock';
 
 type Definition = Schemas['WorkflowDefinition'];
 type Workflow = Schemas['Workflow'];
@@ -75,7 +76,7 @@ export class WorkflowSimulation {
 
   constructor(
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {
     const created = this.now() - 60 * 60 * 1000;
     const definition = structuredClone(EXAMPLE_DRAFT_DEFINITION);
@@ -428,7 +429,7 @@ function emptyTestRun(request: Request): Schemas['TestRun'] {
   const revision = readJson(request)?.revision;
   return {
     target: { kind: 'draft', revision: typeof revision === 'number' ? revision : 0, version: null },
-    ran_at: new Date().toISOString(),
+    ran_at: new Date(simulationNow()).toISOString(),
     summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
     results: [],
   };

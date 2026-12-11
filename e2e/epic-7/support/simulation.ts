@@ -47,6 +47,7 @@ import {
   type ParameterValues,
   type ReadReferenceFile,
 } from './engine';
+import { simulationNow } from '../../support/simulation-clock';
 
 type Definition = Schemas['WorkflowDefinition'];
 type Parameter = Schemas['WorkflowParameter'];
@@ -310,7 +311,7 @@ export class Epic7Simulation {
 
   constructor(
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
     options: Epic7SimulationOptions = {},
   ) {
     this.engine = options.engine ?? EPIC7_ENGINE;
@@ -1710,7 +1711,7 @@ function emptyTestRun(request: Request): Schemas['TestRun'] {
   const revision = readJson(request)?.revision;
   return {
     target: { kind: 'draft', revision: typeof revision === 'number' ? revision : 0, version: null },
-    ran_at: new Date().toISOString(),
+    ran_at: new Date(simulationNow()).toISOString(),
     summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
     results: [],
   };

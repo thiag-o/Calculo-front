@@ -19,14 +19,37 @@ export const FIXED_NOW = new Date('2026-12-10T12:00:00-03:00');
 
 /**
  * Freezes the clock of the simulated servers at {@link FIXED_NOW} (F224): the dates the simulation writes (the alerts of "Precisa
- * de você", the workflows' dates) come from the same instant the browser clock is fixed to. It has to be on before the
- * simulation is built (it reads the clock in the constructor), so a spec calls it in `beforeAll`, which runs before the fixtures
- * of the test. Returns the release.
+ * de você", the workflows' dates, "Salvo há 1 h") come from the same instant the browser clock is fixed to. Returns the release.
  */
 export function freezeSimulationClockAtFixedNow(): () => void {
   freezeSimulationClock(FIXED_NOW.getTime());
   return () => freezeSimulationClock(null);
 }
+
+/**
+ * The fixtures of the fixed clock of the captures (F208, F224, F225): the time zone and the browser clock stop at {@link FIXED_NOW}
+ * and the clock of the simulated servers stops at the same instant, so no text depends on the machine's date and hour (the relative
+ * texts "Salvo há 1 h", "há 2 min" and "ontem", the dates of the parameters and of the executions). A spec whose fixture does not
+ * come from here (epics 5 to 10 extend their own) uses `test.extend(FIXED_CLOCK_FIXTURES)`.
+ *
+ * It wraps `page`, which every simulation fixture takes: the freeze (and the restart of the 1 ms steps of the clock) happens
+ * before the simulation is built, which reads the clock in its constructor, and is the same at each test.
+ */
+export const FIXED_CLOCK_FIXTURES: {
+  timezoneId: string;
+  page: (args: { page: Page }, use: (page: Page) => Promise<void>) => Promise<void>;
+} = {
+  timezoneId: FIXED_TIME_ZONE,
+  page: async ({ page }, use) => {
+    const release = freezeSimulationClockAtFixedNow();
+    try {
+      await page.clock.setFixedTime(FIXED_NOW);
+      await use(page);
+    } finally {
+      release();
+    }
+  },
+};
 
 /** The sidebar turns into icons only below this module width (estilos.md §15). */
 export const FULL_MENU_WIDTH = 1180;
@@ -226,18 +249,10 @@ function accounts(api: E2EApi): InitialAccount[] {
  * The demonstration Admin (every permission) on the three simulations the screens need: session and Admin (epic 2),
  * catalog (epic 3) and workflows with the "Pontuação de exemplo" (epic 4). Always simulated: the captures need stable data.
  */
-export const test = base.extend<{ simulations: void; fixedClock: void }>({
-  // Fixed time zone: the texts with the time of day ("Salvo às HH:MM", "ontem") do not depend on the machine's zone.
-  timezoneId: FIXED_TIME_ZONE,
-  // The browser clock stops at a noon of a fixed date (F208): the relative texts ("Salvo às", "há 2 h", "ontem") no longer
-  // depend on the real time of day (between 00:00 and 02:00, 36 captures changed). Timers keep running.
-  fixedClock: [
-    async ({ page }, use) => {
-      await page.clock.setFixedTime(FIXED_NOW);
-      await use();
-    },
-    { auto: true },
-  ],
+export const test = base.extend<{ simulations: void }>({
+  // Fixed time zone, browser clock and clock of the simulated servers (F208, F224, F225): the texts with the time of day ("Salvo às
+  // HH:MM", "ontem", "há 2 h") do not depend on the machine. Timers keep running.
+  ...FIXED_CLOCK_FIXTURES,
   // Without the entrance animations (the design system turns them off with prefers-reduced-motion): stable captures.
   reducedMotion: 'reduce',
   simulations: [

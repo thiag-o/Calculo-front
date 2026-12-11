@@ -34,6 +34,7 @@ import { EPIC7_ENGINE, type SimulationEngine } from '../../epic-7/support/simula
 import type { BatchRecord, BatchRun, ParameterValues } from '../../epic-7/support/engine';
 import type { Schemas } from '../../support/contract';
 import { HISTORY_CATALOG, historyVariablesOf } from './campaign';
+import { simulationNow } from '../../support/simulation-clock';
 
 type Definition = Schemas['WorkflowDefinition'];
 type WorkflowNode = Definition['root']['nodes'][number];
@@ -722,7 +723,7 @@ function runFormula(node: FormulaNode, scope: Scope, workflowMode: Schemas['Roun
 const outcomes = new WeakMap<BatchRecord, Map<string, MultipleOutcome>>();
 
 /** The day of `now`, for the anchor `now` (the business day is close enough for the simulation's data, all in the past). */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(simulationNow()).toISOString().slice(0, 10);
 
 function itemsLevel(definition: Definition): ItemsInTrace {
   return definition.settings.trace_level === 'full' ? 'all' : 'count';

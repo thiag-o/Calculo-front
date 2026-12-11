@@ -12,6 +12,7 @@ import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { API_ROUTES, isApiCall } from '../../support/simulated-api';
 import { EXAMPLES, type ErrorBody, type Schemas } from '../../support/contract';
 import type { Workbook } from './workbook';
+import { simulationNow } from '../../support/simulation-clock';
 
 type Connection = Schemas['Connection'];
 type ConnectionType = Connection['type'];
@@ -196,7 +197,7 @@ export class CatalogSimulation {
   constructor(
     private readonly sample: SampleDatabase,
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {}
 
   /** A workbook the test is going to send: the upload of these bytes answers with its sheets and declared types. */

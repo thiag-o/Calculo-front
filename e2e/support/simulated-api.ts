@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from './contract';
 import { notificationPage } from './needs-action';
+import { simulationNow } from './simulation-clock';
 
 type TenantSummary = Schemas['TenantSummary'];
 
@@ -76,7 +77,7 @@ export class SimulatedApi {
 
   constructor(
     private readonly accounts: readonly SimulatedAccount[],
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {}
 
   /** Turns the simulation on for the page: every call to `/v1/...` outside the shell origin lands here. */

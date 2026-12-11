@@ -11,7 +11,7 @@ import { editorOf, openOverview } from '../epic-4/support/screens';
 import { BLOCKS } from '../epic-5/support/campaign';
 import { openEditor } from '../epic-5/support/screens';
 import { CAMPAIGN_WORKFLOW, DATA_MONTH } from '../epic-6/support/campaign';
-import { expect, test } from '../epic-6/support/fixtures';
+import { expect, test as epic6Test } from '../epic-6/support/fixtures';
 import {
   errorGroups,
   executionPanel,
@@ -30,7 +30,11 @@ import {
 } from '../epic-6/support/screens';
 import type { Locator, Page } from '@playwright/test';
 import { signIn } from '../support/screens';
-import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+
+// The browser clock and the simulated server clock stop at the same instant (F225): the relative texts ("Salvo há 1 h", "há 2 min",
+// "ontem") and the dates the simulation writes do not depend on the machine's date and hour.
+const test = epic6Test.extend(FIXED_CLOCK_FIXTURES);
 
 /**
  * The moment of the execution in the path of the content bar ("10/12 14:00", E11-25), from the clock of the simulated server.

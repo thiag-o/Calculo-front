@@ -15,6 +15,7 @@ import { API_ROUTES, isApiCall } from '../../support/simulated-api';
 import { runUnit } from '../../epic-4/support/engine';
 import { CAMPAIGN_DEFINITION, CAMPAIGN_WORKFLOW, CATALOG, variablesOf } from './campaign';
 import { analyze, findRecord, preview, runRecord, type Analysis } from './engine';
+import { simulationNow } from '../../support/simulation-clock';
 
 type Definition = Schemas['WorkflowDefinition'];
 type UserRef = Schemas['UserRef'];
@@ -76,7 +77,7 @@ export class CampaignSimulation {
 
   constructor(
     private readonly shellOrigin: string,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = simulationNow,
   ) {
     const created = this.now() - 60 * 60 * 1000;
     const definition = structuredClone(CAMPAIGN_DEFINITION);
@@ -414,7 +415,7 @@ function emptyTestRun(request: Request): Schemas['TestRun'] {
   const revision = readJson(request)?.revision;
   return {
     target: { kind: 'draft', revision: typeof revision === 'number' ? revision : 0, version: null },
-    ran_at: new Date().toISOString(),
+    ran_at: new Date(simulationNow()).toISOString(),
     summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
     results: [],
   };

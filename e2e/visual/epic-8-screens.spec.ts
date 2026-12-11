@@ -14,9 +14,13 @@ import { openBottomTab, openWorkflowEditor, previewCounts, previewPanel, runPrev
 import { fixPeriod, recordsTable } from '../epic-6/support/screens';
 import { executionPanel, expectStatus, finishRun, keyText, openTriggerFor, openWorkflow, traceDrawer, triggerConfirmingOverlap } from '../epic-7/support/screens';
 import { DATA_MONTH, HISTORY_BLOCKS, HISTORY_WORKFLOW, withTraceLevel } from '../epic-8/support/campaign';
-import { expect, test } from '../epic-8/support/fixtures';
+import { expect, test as epic8Test } from '../epic-8/support/fixtures';
 import { blockLayer, calculateRecord, copyHistory, sourceProperties } from '../epic-8/support/screens';
-import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+
+// The browser clock and the simulated server clock stop at the same instant (F225): the relative texts ("Salvo há 1 h", "há 2 min",
+// "ontem") and the dates the simulation writes do not depend on the machine's date and hour.
+const test = epic8Test.extend(FIXED_CLOCK_FIXTURES);
 
 /** The texts that vary at each run: dates and hours of the simulated server, relative times, durations and ids. */
 function clockAreas(page: Page): Locator[] {

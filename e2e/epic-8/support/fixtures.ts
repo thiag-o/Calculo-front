@@ -17,6 +17,7 @@ import { expect, test as base, type LoginCredentials } from '../../support/fixtu
 import { CAMPAIGN_DEFINITION_6 } from '../../epic-6/support/campaign';
 import { CAMPAIGN_WORKFLOW, HISTORY_CATALOG, HISTORY_DEFINITION, HISTORY_WORKFLOW, historyVariablesOf } from './campaign';
 import { HISTORY_ENGINE } from './engine';
+import { simulationNow } from '../../support/simulation-clock';
 
 export { expect };
 
@@ -51,7 +52,7 @@ function variable(name: string, defaultValue?: string): string {
 
 /** A new simulation of epic 8: the epic 7 one with the history engine, its catalog and the two workflows of the epic. */
 function historySimulation(shellOrigin: string): Epic7Simulation {
-  return new Epic7Simulation(shellOrigin, Date.now, {
+  return new Epic7Simulation(shellOrigin, simulationNow, {
     engine: HISTORY_ENGINE,
     catalog: { datasets: HISTORY_CATALOG, variablesOf: historyVariablesOf },
     workflows: [

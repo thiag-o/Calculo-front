@@ -17,7 +17,7 @@ import { fixPeriod } from '../epic-6/support/screens';
 import { executionPanel, openWorkflow } from '../epic-7/support/screens';
 import { calculateRecord } from '../epic-8/support/screens';
 import { BUDGET_BLOCK, BUDGET_WORKFLOW, DATA_MONTH } from '../epic-9/support/campaign';
-import { expect, test } from '../epic-9/support/fixtures';
+import { expect, test as epic9Test } from '../epic-9/support/fixtures';
 import {
   adjustDialog,
   canvasToolbar,
@@ -40,7 +40,11 @@ import {
   triggerBatch,
   waitNote,
 } from '../epic-9/support/screens';
-import { THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
+
+// The browser clock and the simulated server clock stop at the same instant (F225): the relative texts ("Salvo há 1 h", "há 2 min",
+// "ontem") and the dates the simulation writes do not depend on the machine's date and hour.
+const test = epic9Test.extend(FIXED_CLOCK_FIXTURES);
 
 /** The texts that vary at each run: dates and hours of the simulated server, relative times and the ids of the executions. */
 function clockAreas(page: Page): Locator[] {
