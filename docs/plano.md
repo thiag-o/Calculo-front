@@ -2887,7 +2887,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F226 · Auditoria de configuração: a entidade Execução e os eventos do épico 11, e acabamentos dos e2e da F199**
 - dep: F199
 - modelo: sonnet
-- arquivos: `packages/react/src/audit/configuration/eventTypes.ts` e os seus testes (e o componente do filtro da tela Auditoria › Configuração, só se a entidade nova pedir), `e2e/epic-11/` (a spec nova do roteiro 16 e, dos achados, `failures.spec.ts` e `reprocess.spec.ts`), `e2e/support/fixtures.ts`, `e2e/support/states-simulation.ts` (só os casts), as simulações de `e2e/*/support/` (só o arquivo corrigido do "Reprocessar falhas"), o `expectSameAsBackend` e o ponto do valor da cascata em `e2e/support/`
+- arquivos: `packages/react/src/audit/configuration/eventTypes.ts` e os seus testes (e o componente do filtro da tela Auditoria › Configuração, só se a entidade nova pedir), `e2e/epic-11/` (a spec nova do roteiro 16 e, dos achados, `failures.spec.ts` e `reprocess.spec.ts`), `e2e/support/fixtures.ts`, `e2e/support/states-simulation.ts` (só os casts), as simulações de `e2e/*/support/` (só o arquivo corrigido do "Reprocessar falhas"), o `expectSameAsBackend` e o ponto do valor da cascata em `e2e/support/`, `e2e/epic-5/roles.spec.ts` (só a corrida do `status`)
 - Fazer (achado da F199: o roteiro 16 do épico 11 não tem cobertura porque falta no produto):
   - `ENTITIES` ganha `execution` ("Execução") e `EVENT_KINDS` ganha `execution_reprocessing_confirmed` ("Reprocessamento confirmado") e `execution_records_dismissed` ("Registros ignorados"), como no contrato; a tela filtra por Execução e por esses tipos e mostra os rótulos, nunca o código cru; o link da entidade abre o detalhe da execução;
   - a spec do roteiro 16 em `e2e/epic-11/`, no simulado e no modo real;
@@ -2898,6 +2898,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (F199, baixo) o simulado lê o conteúdo do arquivo corrigido do "Reprocessar falhas" e recusa um que não tenha as chaves pedidas;
   - (F199, baixo) o `expectSameAsBackend` falha (ou avisa com a lista) quando descarta colunas;
   - (F199, baixo) o valor esperado da cascata vem do arquivo de exemplo lido no teste, não fixo no código.
+  - (F199, intermitente) `e2e/epic-5/roles.spec.ts:42` falha às vezes na suíte cheia por uma corrida antiga do `status`: esperar o estado certo antes de conferir; a spec passa 10 de 10 com `--repeat-each=10` dentro da suíte.
 - Aceite: um teste por item; o `pnpm e2e` com a spec nova verde; `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o `pnpm e2e:visual` sem capturas mudadas, salvo as da tela de auditoria, se houver.
 
 **F201 · Portão do épico 11**
