@@ -2846,7 +2846,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F224 · Correção: o "Precisa de você" das capturas sem depender da hora**
 - dep: F197, F208
 - modelo: sonnet
-- arquivos: `e2e/support/`, `e2e/epic-2/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só a hora dos alertas simulados), `e2e/visual/` (só a spec do `epic10-needs-you`, no ponto do relógio) e os PNGs `epic10-needs-you` de `e2e/visual/__screenshots__/`, regravados só se o diff for apenas o texto de data e hora
+- arquivos: `e2e/support/`, `e2e/epic-2/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só a hora dos alertas simulados), `e2e/visual/` (só a spec do `epic10-needs-you`, no ponto do relógio, e o helper `freezeSimulationClockAtFixedNow()` em `e2e/visual/support.ts`) e os PNGs `epic10-needs-you` de `e2e/visual/__screenshots__/`, regravados só se o diff for apenas o texto de data e hora
 - Fazer (achado da verificação da F189): depois da F197, a captura `epic10-needs-you` depende da hora. O horário relativo de cada alerta no "Precisa de você" vem do relógio real do servidor simulado, enquanto a página usa o relógio fixo da F208; a largura do texto muda com a hora e a descrição "Arquivo da execução atrasado" quebra a linha em outro ponto. Os alertas simulados passam a ter a hora derivada do mesmo relógio fixo da F208 (um deslocamento fixo dele), sem depender do relógio da máquina.
 - Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado duas vezes com o relógio da máquina em horas diferentes (como na F208); `pnpm e2e`, `pnpm typecheck` e `pnpm lint` verdes.
 **F201 · Portão do épico 11**
