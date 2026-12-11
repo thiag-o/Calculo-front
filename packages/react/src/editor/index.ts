@@ -17,3 +17,7 @@ export { UnitRunResult, type UnitRunResultProps } from './unit-run/UnitRunResult
 
 // "Calcular" on a version (E10-31, F181): the screen of the version gets it by `renderUnitRun` (workflows never imports the editor, ADR 0062).
 export { VersionUnitRun, type VersionUnitRunProps } from './unit-run/VersionUnitRun';
+
+// The canvas of the "Depurar" screen (E11-22, F195): the frozen definition in read-only with the values of a stored record.
+// `executions/debug` gets it by `renderRecordCanvas` from the module (executions never imports the editor, ADR 0062).
+export { RecordCanvas, type RecordCanvasProps } from './canvas/run-values/RecordCanvas';

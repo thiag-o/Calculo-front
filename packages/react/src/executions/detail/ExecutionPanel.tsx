@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Loading, Notice, Skeleton, Status, Text } from '../../design-system';
 import { useSession } from '../../session';
 import { isRunning, statusPresentation, useExecution, useProceedExecution, type Execution, type ExecutionMode } from '../api';
@@ -18,6 +18,7 @@ import { AwaitingConfirmation, DeliveryDiff, EXPIRED_TEXT, hasDeliveryDiff } fro
 import { DISMISS_PERMISSION, DismissDialog, DismissedSection, canDismiss, type DismissTarget } from '../dismissals';
 import { FailureRetryDialog, canRetryFailures } from '../failure-retry';
 import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
+import { NO_RECORD_TO_DEBUG, useFirstRecordOfGroup } from '../debug';
 import { CancelDialog, CancelExecution } from './CancelExecution';
 import { DownloadOutput } from './DownloadOutput';
 import {
@@ -83,6 +84,12 @@ export interface ExecutionPanelProps {
    * only when whoever mounts the panel passes this prop.
    */
   onOpenCatalog?: () => void;
+  /**
+   * **Depurar** (E11-22, `traces.view`): opens the "Depurar" screen of a record (the module navigates to
+   * `/executions/:id/records/:resultKey/debug`): on each record, in the trace drawer and, as "Depurar o primeiro", on each
+   * error group. Without it, none of them shows.
+   */
+  onDebugRecord?: (resultKey: string) => void;
 }
 
 /**
@@ -102,6 +109,7 @@ export function ExecutionPanel({
   onOpenExecution,
   onOpenState,
   onOpenCatalog,
+  onDebugRecord,
 }: ExecutionPanelProps) {
   const titleId = useId();
   const session = useSession();
@@ -121,6 +129,13 @@ export function ExecutionPanel({
   const [dismissing, setDismissing] = useState<{ target: DismissTarget; opener: HTMLElement } | null>(null);
   const proceed = useProceedExecution(executionId);
   const canViewTraces = session.hasPermission(TRACES_PERMISSION);
+  // "Depurar o primeiro" of an error group (E11-22): the first record of the group with a trace opens the "Depurar" screen.
+  const firstOfGroup = useFirstRecordOfGroup(executionId);
+  const [debugFailure, setDebugFailure] = useState<string | null>(null);
+  const [debuggingGroup, setDebuggingGroup] = useState<string | null>(null);
+  // The search of the first record is dropped when the panel leaves (nothing is set nor opened after that).
+  const debugSearch = useRef<AbortController | null>(null);
+  useEffect(() => () => debugSearch.current?.abort(), []);
 
   if (!execution) {
     if (query.isPending) {
@@ -167,6 +182,27 @@ export function ExecutionPanel({
   const canRetry = session.hasPermission(REPROCESS_PERMISSION) && canRetryFailures(execution);
   const canIgnore = session.hasPermission(DISMISS_PERMISSION) && canDismiss(execution);
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
+
+  async function debugFirst(group: ErrorGroupFilter) {
+    // One search at a time: the clicks while one runs are ignored.
+    if (!onDebugRecord || debugSearch.current !== null) return;
+    const id = `${group.nodeId ?? ''}:${group.code}`;
+    const controller = new AbortController();
+    debugSearch.current = controller;
+    setDebuggingGroup(id);
+    setDebugFailure(null);
+    try {
+      const resultKey = await firstOfGroup({ nodeId: group.nodeId, code: group.code }, controller.signal);
+      if (controller.signal.aborted) return;
+      if (resultKey) onDebugRecord(resultKey);
+      else setDebugFailure(NO_RECORD_TO_DEBUG);
+    } catch {
+      if (!controller.signal.aborted) setDebugFailure('Não foi possível abrir o primeiro registro deste grupo. Tente de novo em instantes.');
+    } finally {
+      if (debugSearch.current === controller) debugSearch.current = null;
+      if (!controller.signal.aborted) setDebuggingGroup(null);
+    }
+  }
 
   function chooseGroup(group: ErrorGroupFilter) {
     setRecordsFilter({ status: null, group });
@@ -368,6 +404,9 @@ export function ExecutionPanel({
         selected={recordsFilter.group}
         onChoose={canViewTraces ? chooseGroup : undefined}
         onDismiss={canIgnore ? (target, opener) => setDismissing({ target, opener }) : undefined}
+        onDebugFirst={canViewTraces && onDebugRecord ? (group) => void debugFirst(group) : undefined}
+        debugging={debuggingGroup}
+        debugFailure={debugFailure}
       />
 
       {/* The records ignored with a justification (E11-21): only when there is one. */}
@@ -387,6 +426,7 @@ export function ExecutionPanel({
               : undefined
           }
           canDismiss={canIgnore}
+          onDebugRecord={onDebugRecord}
         />
       ) : null}
     </section>
@@ -634,10 +674,19 @@ interface ErrorGroupsProps {
   onChoose?: (group: ErrorGroupFilter) => void;
   /** With `errors.ignore` on a finished execution: **Ignorar com justificativa** on each group (E11-21), with the button. */
   onDismiss?: (target: DismissTarget, opener: HTMLElement) => void;
+  /** With `traces.view` and the **Depurar** of the module: "Depurar o primeiro" on each group with a trace (E11-22). */
+  onDebugFirst?: (group: ErrorGroupFilter) => void;
+  /** The group whose first record is being looked for (`node:code`). */
+  debugging?: string | null;
+  /** Why "Depurar o primeiro" could not open a record. */
+  debugFailure?: string | null;
 }
 
+/** The errors without a trace of their own (the record was not calculated): nothing to debug. */
+const NO_TRACE_CODES: ReadonlySet<string> = new Set(['null_record_key', 'duplicate_record_key', 'empty_row']);
+
 /** The errors grouped by block and code, from the largest (E6-21). */
-function ErrorGroups({ execution, selected, onChoose, onDismiss }: ErrorGroupsProps) {
+function ErrorGroups({ execution, selected, onChoose, onDismiss, onDebugFirst, debugging = null, debugFailure = null }: ErrorGroupsProps) {
   const groups = execution.error_groups;
   return (
     <section className="fc-execution-box" aria-label="Erros agrupados">
@@ -650,6 +699,8 @@ function ErrorGroups({ execution, selected, onChoose, onDismiss }: ErrorGroupsPr
             const label = group.node_name ?? group.node_id ?? nodelessName(group.code);
             const filter: ErrorGroupFilter = { nodeId: group.node_id, code: group.code, label };
             const isSelected = selected !== null && selected.nodeId === group.node_id && selected.code === group.code;
+            const debuggable = onDebugFirst !== undefined && !NO_TRACE_CODES.has(group.code);
+            const groupId = `${group.node_id ?? ''}:${group.code}`;
             const content = (
               <>
                 <span className="fc-execution-group-what">
@@ -660,7 +711,7 @@ function ErrorGroups({ execution, selected, onChoose, onDismiss }: ErrorGroupsPr
               </>
             );
             return (
-              <li key={`${group.node_id ?? ''}:${group.code}`} className={onDismiss ? 'fc-execution-group fc-execution-group-with-action' : 'fc-execution-group'}>
+              <li key={groupId} className={onDismiss || debuggable ? 'fc-execution-group fc-execution-group-with-action' : 'fc-execution-group'}>
                 {onChoose ? (
                   <button
                     type="button"
@@ -674,6 +725,16 @@ function ErrorGroups({ execution, selected, onChoose, onDismiss }: ErrorGroupsPr
                 ) : (
                   <div className="fc-execution-group-line">{content}</div>
                 )}
+                {debuggable ? (
+                  <Button
+                    size="small"
+                    loading={debugging === groupId}
+                    aria-label={`Depurar o primeiro registro de ${label}, ${group.code}`}
+                    onClick={() => onDebugFirst?.(filter)}
+                  >
+                    Depurar o primeiro
+                  </Button>
+                ) : null}
                 {onDismiss ? (
                   <Button
                     size="small"
@@ -689,7 +750,9 @@ function ErrorGroups({ execution, selected, onChoose, onDismiss }: ErrorGroupsPr
             );
           })}
         </ul>
-      ) : (
+      ) : null}
+      {groups.length > 0 && debugFailure ? <Notice type="error">{debugFailure}</Notice> : null}
+      {groups.length > 0 ? null : (
         <Text as="p" variant="label-13" emphasis="secondary">
           {isRunning(execution.status) ? 'Nenhum registro com erro até agora.' : 'Nenhum registro com erro.'}
         </Text>

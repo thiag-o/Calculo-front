@@ -15,7 +15,7 @@ import {
 import { DismissDialog } from '../dismissals';
 import { EmptyFilterIcon, ListIcon } from './icons';
 import { RECORD_STATUS, RECORD_STATUS_CHOICES, nodelessName, recordKeyText } from './labels';
-import { recordsErrorMessage, recordsSummary } from './messages';
+import { DEBUG_LABEL, recordsErrorMessage, recordsSummary } from './messages';
 import { RecordSelectionBar, selectableKeys, useRecordSelection } from './RecordSelection';
 import { RecordTraceDrawer, type RenderRecordAction, type RenderRecordTrace } from './RecordTraceDrawer';
 import './records.css';
@@ -44,6 +44,25 @@ export interface RecordsFilter {
 }
 
 export const NO_RECORDS_FILTER: RecordsFilter = { status: null, group: null };
+
+/** **Depurar** on each calculated record (E11-22): a record without `result_key` has no trace to debug. */
+function debugColumn(onDebugRecord: (resultKey: string) => void): TableColumn<ExecutionRecordSummary> {
+  return {
+    key: 'debug',
+    title: 'Ações',
+    hiddenTitle: true,
+    skeletonWidth: 72,
+    cell: (record) => {
+      const resultKey = record.result_key;
+      if (!resultKey) return null;
+      return (
+        <Button size="small" aria-label={`${DEBUG_LABEL} ${recordKeyText(record.record_key)}`} onClick={() => onDebugRecord(resultKey)}>
+          {DEBUG_LABEL}
+        </Button>
+      );
+    },
+  };
+}
 
 /** The API filter of the table filter. A group without a node filters with `without_node=true` (B154) and the code. */
 export function apiRecordFilter(filter: RecordsFilter): ExecutionRecordFilter {
@@ -74,6 +93,12 @@ export interface ExecutionRecordsProps {
    * choice on even without `onReprocessSelected`.
    */
   canDismiss?: boolean;
+  /**
+   * **Depurar** (E11-22, `traces.view`): opens the "Depurar" screen of a record (the module navigates to
+   * `/executions/:id/records/:resultKey/debug`). With it, each calculated record and the trace drawer get the action; without
+   * it, they are as before.
+   */
+  onDebugRecord?: (resultKey: string) => void;
 }
 
 /**
@@ -82,7 +107,7 @@ export interface ExecutionRecordsProps {
  * record opens its trace in the side drawer. While the execution runs, the list is read again at each new chunk.
  */
 export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsProps>(function ExecutionRecords(
-  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected, canDismiss = false },
+  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected, canDismiss = false, onDebugRecord },
   headingRef,
 ) {
   const titleId = useId();
@@ -241,6 +266,7 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
           </span>
         ) : null,
     },
+    ...(onDebugRecord ? [debugColumn(onDebugRecord)] : []),
   ];
 
   // The API refused the filter chosen: trying again with it changes nothing, so it also offers the unfiltered records.
@@ -409,6 +435,7 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
         renderRecordTrace={renderRecordTrace}
         renderRecordAction={renderRecordAction}
         focusOnClose={() => opener.current}
+        onDebugRecord={onDebugRecord}
       />
     </section>
   );

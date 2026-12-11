@@ -1,0 +1,208 @@
+/*
+ * Executions › "Depurar" (E11-22; estilos.md §8 "Debug", §9 "Editor", §14): full screen like the editor, a top bar of 48px
+ * (back, key, status, version, the group navigation and **Salvar como teste**), the canvas (flexible) and the side panel of
+ * 340px. Only fc- classes and --fc-* variables over the module root; no global selector (ADR 0002).
+ */
+
+.fc-debug {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background-color: var(--fc-background-200);
+  color: var(--fc-text);
+}
+
+.fc-debug-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-12);
+  min-height: 48px;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border-bottom: 1px solid var(--fc-border);
+  background-color: var(--fc-background-100);
+  box-sizing: border-box;
+}
+
+.fc-debug-record {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-debug-key {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-debug-version {
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-debug-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-8);
+}
+
+.fc-debug-position {
+  min-width: 56px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-debug-action {
+  margin-left: auto;
+}
+
+.fc-debug-note {
+  margin: var(--fc-space-12) var(--fc-space-12) 0;
+}
+
+.fc-debug-message {
+  padding: var(--fc-space-24);
+  max-width: 720px;
+}
+
+.fc-debug-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The canvas takes the rest of the width; a one-cell grid makes the canvas of the editor fill it. */
+.fc-debug-canvas {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 420px;
+}
+
+.fc-debug-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  flex: none;
+  width: 340px;
+  max-width: 45%;
+  padding: var(--fc-space-16);
+  border-left: 1px solid var(--fc-border);
+  background-color: var(--fc-background-100);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.fc-debug-panel:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fc-focus);
+}
+
+.fc-debug-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  padding: var(--fc-space-16);
+}
+
+.fc-debug-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}
+
+.fc-debug-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--fc-space-8);
+}
+
+.fc-debug-block-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-debug-block-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  color: var(--fc-danger-text);
+}
+
+.fc-debug-block-error > p,
+.fc-debug-state {
+  margin: 0;
+}
+
+.fc-debug-state {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-debug-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-debug-section > h3,
+.fc-debug-section > p {
+  margin: 0;
+}
+
+.fc-debug-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  margin: 0;
+}
+
+.fc-debug-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-debug-value-name,
+.fc-debug-value-text {
+  margin: 0;
+  font-family: var(--fc-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.fc-debug-value-name {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fc-text-secondary);
+}
+
+.fc-debug-value-text {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-debug-code {
+  overflow-wrap: anywhere;
+}
+
+.fc-debug-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -324,3 +324,8 @@
 .fc-records-check .fc-checkbox-row {
   gap: 0;
 }
+
+/* **Depurar** in the drawer (E11-22): at the end of the line of the status and the key. */
+.fc-record-drawer-debug {
+  margin-left: auto;
+}

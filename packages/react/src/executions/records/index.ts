@@ -6,3 +6,9 @@ export type { ErrorGroupFilter, ExecutionRecordsProps, RecordsFilter } from './E
 export { MINIMAL_TRACE_NOTE, RecordTraceDrawer } from './RecordTraceDrawer';
 export type { RecordActionRenderProps, RecordTraceDrawerProps, RecordTraceRenderProps, RenderRecordAction, RenderRecordTrace } from './RecordTraceDrawer';
 export { BATCH_KEY_NAME, BATCH_SOURCE_NAME, RECORD_STATUS, nodelessName, recordKeyText } from './labels';
+// What the "Depurar" screen (E11-22, `debug/`) shares with the drawer: the label, the types of the values (the frozen ones and
+// the one of each state), the names of the blocks and the message of an error of the trace.
+export { DEBUG_LABEL, traceErrorMessage } from './messages';
+export { frozenTypeSymbols } from './frozenTypes';
+export { stateNodes, stateSymbols } from './StateTrace';
+export { blockNames } from './MultipleItems';

@@ -1,5 +1,8 @@
 import { ApiError } from '../../api';
 
+/** The action that opens the canvas with the values of a stored record (estilos §13, E11-27). */
+export const DEBUG_LABEL = 'Depurar';
+
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
 
 /** Error of the record list, by `code` (ADR 0008). */

@@ -45,6 +45,9 @@ export function rowsFoundText(count: number): string {
 export const RUN_BANNER_TEXT = 'Os valores são do último cálculo';
 export const RUN_BANNER_LABEL = 'Valores do último cálculo';
 export const CLEAR_RUN_LABEL = 'Limpar';
+/** The banner on the canvas of the "Depurar" screen (E11-22): the values are of the stored record, nothing to clear. */
+export const RECORD_BANNER_TEXT = 'Os valores são deste registro';
+export const RECORD_BANNER_LABEL = 'Valores do registro';
 /** The list of the values of a block: "Valores de Pontos". */
 export function runValuesLabel(name: string): string {
   return `Valores de ${name}`;

@@ -47,6 +47,12 @@ export { ExecutionPanel, TRACES_PERMISSION as EXECUTIONS_TRACES_PERMISSION } fro
 export type { ExecutionPanelProps } from './detail';
 export type { RecordActionRenderProps, RecordTraceRenderProps, RenderRecordAction, RenderRecordTrace } from './records';
 
+// **Depurar** (E11-22): the screen of one stored record (`/executions/:id/records/:resultKey/debug`, F198). The canvas comes by
+// `renderRecordCanvas`: the module passes the `RecordCanvas` of the editor (executions never imports the editor, ADR 0062).
+// The panel gets the entries by `onDebugRecord`.
+export { RecordDebug, debugAnalysisKey } from './debug';
+export type { RecordCanvasRenderProps, RecordDebugProps, RenderRecordCanvas } from './debug';
+
 // **Simular** without a file (E11-16), on the saved draft or on a version: the dialog for the editor bar and the version screen.
 export { SimulationDialog, SIMULATION_NOTE } from './simulation';
 export type { SimulationDialogProps, SimulationTarget } from './simulation';

@@ -8,7 +8,7 @@ import { MultipleItems, blockNames } from './MultipleItems';
 import { StateTrace, stateNodes, stateSymbols } from './StateTrace';
 import { frozenTypeSymbols } from './frozenTypes';
 import { RECORD_STATUS, recordKeyText } from './labels';
-import { traceErrorMessage } from './messages';
+import { DEBUG_LABEL, traceErrorMessage } from './messages';
 
 /** What the drawer gives the trace component (the one of the editor's "Calcular", wired by the module, ADR 0062). */
 export interface RecordTraceRenderProps {
@@ -62,6 +62,8 @@ export interface RecordTraceDrawerProps {
   renderRecordTrace?: RenderRecordTrace;
   /** Who gets the focus back on close (the key that opened the drawer); a function, read only on close. */
   focusOnClose?: () => HTMLElement | null | undefined;
+  /** **Depurar** (E11-22): opens the "Depurar" screen of the open record. Without it, the drawer has no such action. */
+  onDebugRecord?: (resultKey: string) => void;
 }
 
 /**
@@ -70,7 +72,16 @@ export interface RecordTraceDrawerProps {
  * and the hashes). Modal: the focus stays inside, Esc and "Fechar" close and the focus goes back to the record. The portal
  * sits in the module root (ADR 0011).
  */
-export function RecordTraceDrawer({ executionId, workflowId, resultKey, onClose, renderRecordTrace, renderRecordAction, focusOnClose }: RecordTraceDrawerProps) {
+export function RecordTraceDrawer({
+  executionId,
+  workflowId,
+  resultKey,
+  onClose,
+  renderRecordTrace,
+  renderRecordAction,
+  focusOnClose,
+  onDebugRecord,
+}: RecordTraceDrawerProps) {
   const portal = useFluxoPortal();
   const panel = useRef<HTMLDivElement>(null);
   return (
@@ -113,6 +124,7 @@ export function RecordTraceDrawer({ executionId, workflowId, resultKey, onClose,
                 resultKey={resultKey}
                 renderRecordTrace={renderRecordTrace}
                 renderRecordAction={renderRecordAction}
+                onDebugRecord={onDebugRecord}
               />
             </div>
           </RadixDialog.Content>
@@ -128,12 +140,14 @@ function DrawerContent({
   resultKey,
   renderRecordTrace,
   renderRecordAction,
+  onDebugRecord,
 }: {
   executionId: string;
   workflowId?: string;
   resultKey: string;
   renderRecordTrace?: RenderRecordTrace;
   renderRecordAction?: RenderRecordAction;
+  onDebugRecord?: (resultKey: string) => void;
 }) {
   const query = useExecutionRecord(executionId, resultKey);
   const record = query.data;
@@ -175,6 +189,11 @@ function DrawerContent({
           <span className="fc-visually-hidden">Registro </span>
           {recordKeyText(record.record_key)}
         </Text>
+        {onDebugRecord ? (
+          <Button size="small" className="fc-record-drawer-debug" onClick={() => onDebugRecord(resultKey)}>
+            {DEBUG_LABEL}
+          </Button>
+        ) : null}
       </div>
       {workflowId !== undefined && renderRecordAction ? renderRecordAction({ workflowId, executionId, resultKey, record }) : null}
 

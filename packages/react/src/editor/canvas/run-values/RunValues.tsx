@@ -9,6 +9,8 @@ import {
   CLEAR_RUN_LABEL,
   NODE_RUN_STATUS,
   NO_RULE_TEXT,
+  RECORD_BANNER_LABEL,
+  RECORD_BANNER_TEXT,
   RECORD_RUN_STATUS,
   RUN_BANNER_LABEL,
   RUN_BANNER_TEXT,
@@ -17,6 +19,7 @@ import {
   ruleText,
   runValuesLabel,
 } from './messages';
+import { useExternalRun } from './externalRun';
 import type { NodeRunStatus, NodeRunView, RecordRunStatus, RunViews } from './views';
 import './run-values.css';
 
@@ -97,18 +100,24 @@ export function groupRuns(views: RunViews | null): ReadonlyMap<string, GroupRun>
   return runs;
 }
 
-/** The banner over the canvas while it shows the values of the last run: the record's status and "Limpar". */
+/**
+ * The banner over the canvas while it shows the values of the last run: the record's status and "Limpar". On the "Depurar"
+ * screen (values from outside, E11-22) it says the values are of the record, without "Limpar".
+ */
 export function RunBanner({ record, onClear }: { record: RecordRunStatus; onClear: () => void }) {
+  const external = useExternalRun() !== null;
   const { tone } = RECORD_RUN_STATUS[record];
   return (
-    <div className="fc-run-banner" role="region" aria-label={RUN_BANNER_LABEL}>
-      <span className={textClasses({ variant: 'label-13' })}>{RUN_BANNER_TEXT}</span>
+    <div className="fc-run-banner" role="region" aria-label={external ? RECORD_BANNER_LABEL : RUN_BANNER_LABEL}>
+      <span className={textClasses({ variant: 'label-13' })}>{external ? RECORD_BANNER_TEXT : RUN_BANNER_TEXT}</span>
       <Status tone={tone} className="fc-run-status">
         {recordText(record)}
       </Status>
-      <Button variant="secondary" size="small" onClick={onClear}>
-        {CLEAR_RUN_LABEL}
-      </Button>
+      {external ? null : (
+        <Button variant="secondary" size="small" onClick={onClear}>
+          {CLEAR_RUN_LABEL}
+        </Button>
+      )}
     </div>
   );
 }
