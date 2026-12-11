@@ -48,7 +48,8 @@ export function FluxoScreenOnHost({ token, onExpire }: { token: string; onExpire
 | `screen` | `FluxoScreen` | Tela em que o módulo abre: `'home'`, `'catalog'`, `'workflows'`, `'executions'`, `'states'`, `'reviews'`, `'audit'`, `'admin'`, `'users'`, `'roles'`, `'integration'` ou `'security'`. Sem a permissão da tela, abre na primeira tela permitida. |
 | `theme` | `'light' \| 'dark' \| 'system'` | Padrão `'system'`. Veja a seção 5. |
 | `navigation` | `'url' \| 'memory'` | Padrão `'memory'` com `token`, `'url'` sem. Veja a seção 7. |
-| `onEvent` | `(event: FluxoEvent) => void` | Avisos ao hospedeiro, só para informar. Hoje há um: `{ type: 'version_published', workflowId, number }`, quando alguém publica uma versão no módulo (**Publicar versão**); publicar por outro caminho, ou ler uma versão já publicada, não dispara. Cada épico acrescenta os seus. |
+| `onEvent` | `(event: FluxoEvent) => void` | Avisos ao hospedeiro, só para informar. Hoje há dois: `{ type: 'version_published', workflowId, number }`, quando alguém publica uma versão no módulo (**Publicar versão**), e `{ type: 'reprocessing_confirmed', executionId, originExecutionId, workflowId }`, quando alguém confirma a entrega de um reprocessamento no módulo (**Confirmar entrega**). Publicar ou confirmar por outro caminho, ou apenas ler o que já aconteceu, não dispara. Cada épico acrescenta os seus. |
+| `commandPalette` | `boolean` | Só no layout incorporado (com `token`): liga a busca (Ctrl K e o botão **Buscar** ao lado do sino), que abre telas e workflows do módulo. Padrão `false`, para o módulo não tomar o atalho da página do hospedeiro. |
 | `onSessionExpired` | `() => void` | Chamado quando não há mais sessão. Veja a seção 3. |
 
 Os tipos `FluxoCalculoProps`, `FluxoScreen`, `FluxoNavigation`, `FluxoEvent` e `FluxoTheme` também saem do pacote.
@@ -98,7 +99,7 @@ Props, iguais às do `<FluxoCalculo>` (tipos `HomeProps`, `CatalogProps`, `Workf
 | `apiUrl` | `string` (obrigatória) | Endereço da API, **sem** o `/v1`. |
 | `token` | `string` | Com ele, `Authorization: Bearer` (seção 3). Sem ele, o cookie de sessão. |
 | `theme` | `'light' \| 'dark' \| 'system'` | Padrão `'system'` (seção 5). |
-| `onEvent` | `(event: FluxoEvent) => void` | Como no `<FluxoCalculo>` (`version_published`, quando a tela publica uma versão). |
+| `onEvent` | `(event: FluxoEvent) => void` | Como no `<FluxoCalculo>` (`version_published`, quando a tela publica uma versão, e `reprocessing_confirmed`, quando confirma a entrega de um reprocessamento). |
 | `onSessionExpired` | `() => void` | Como no `<FluxoCalculo>`: uma vez por token, depois de `401 no_session`. |
 
 Não há `screen` nem `navigation`:

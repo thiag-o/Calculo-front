@@ -26,8 +26,14 @@ export interface FluxoCalculoProps {
   theme?: FluxoTheme;
   /** `url` (shell) or `memory`, which does not touch the host app URL. Default: `memory` with `token`, `url` without. */
   navigation?: FluxoNavigation;
-  /** Notices to the host app of what the module did, for information only (see `FluxoEvent`: `version_published`). */
+  /** Notices to the host app of what the module did, for information only (see `FluxoEvent`: `version_published`, `reprocessing_confirmed`). */
   onEvent?: (event: FluxoEvent) => void;
+  /**
+   * The search of Ctrl K (⌘K on the Mac) when embedded (with `token`). Off by default, so the module does not take the shortcut the
+   * host app may already use; on, the shortcut and a **Buscar** button on the tab row open the search. In the shell the search is
+   * always on, so the prop does nothing there.
+   */
+  commandPalette?: boolean;
   /**
    * Called when there is no session anymore: the API answered `401 no_session` (expired, revoked, token expired) or
    * the person signed out. In the shell, it is time to go back to sign-in; embedded, to renew the token.
@@ -54,12 +60,12 @@ export interface FluxoModuleProps extends Omit<FluxoCalculoProps, 'screen'> {
  * The module with the given screens: the internal provider (root, API, cache and session end) and, inside it, the
  * router and the mode layout (shell or embedded).
  */
-export function FluxoModule({ apiUrl, token, screen, theme, navigation, onEvent, onSessionExpired, screens }: FluxoModuleProps) {
+export function FluxoModule({ apiUrl, token, screen, theme, navigation, onEvent, onSessionExpired, commandPalette, screens }: FluxoModuleProps) {
   const embedded = token !== undefined;
   const navigationMode: FluxoNavigation = navigation ?? (embedded ? 'memory' : 'url');
   return (
     <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
-      <ModuleContent embedded={embedded} navigation={navigationMode} screen={screen} screens={screens} />
+      <ModuleContent embedded={embedded} navigation={navigationMode} screen={screen} screens={screens} commandPalette={commandPalette === true} />
     </ModuleProvider>
   );
 }
@@ -69,10 +75,11 @@ interface ModuleContentProps {
   navigation: FluxoNavigation;
   screen: string | undefined;
   screens: readonly ScreenDefinition[];
+  commandPalette: boolean;
 }
 
 /** Waits for the session; with it, mounts the router and the mode layout (shell or embedded). */
-function ModuleContent({ embedded, navigation, screen, screens }: ModuleContentProps) {
+function ModuleContent({ embedded, navigation, screen, screens, commandPalette }: ModuleContentProps) {
   const session = useSession();
 
   // With a session in the cache, an error on a new fetch does not take the module down; without it, shows the fetch state.
@@ -89,7 +96,7 @@ function ModuleContent({ embedded, navigation, screen, screens }: ModuleContentP
 
   return (
     <ModuleRouter navigation={navigation} initialPath={`/${initial.path}`}>
-      <ModuleRoutes embedded={embedded} session={session.data} screens={visible} initial={initial} />
+      <ModuleRoutes embedded={embedded} session={session.data} screens={visible} initial={initial} commandPalette={commandPalette} />
     </ModuleRouter>
   );
 }
@@ -99,18 +106,19 @@ interface ModuleRoutesProps {
   session: Session;
   screens: readonly ScreenDefinition[];
   initial: ScreenDefinition;
+  commandPalette: boolean;
 }
 
 /**
  * One route per allowed screen, and one per section, which opens its first allowed screen. A route without permission or
  * unknown (including after switching tenant) goes back to the initial screen.
  */
-function ModuleRoutes({ embedded, session, screens, initial }: ModuleRoutesProps) {
+function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: ModuleRoutesProps) {
   const toInitial = <Navigate to={`/${initial.path}`} replace />;
   const { sections } = groupBySection(screens);
   return (
     <Routes>
-      <Route element={embedded ? <EmbeddedLayout screens={screens} /> : <ShellLayout session={session} screens={screens} />}>
+      <Route element={embedded ? <EmbeddedLayout screens={screens} commandPalette={commandPalette} /> : <ShellLayout session={session} screens={screens} />}>
         <Route index element={toInitial} />
         {screens.map((definition) => (
           <Route

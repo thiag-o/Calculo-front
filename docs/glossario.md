@@ -149,6 +149,7 @@ Muda na versão maior da F41 (changeset `.changeset/f41-codigo-em-ingles.md`).
 | `/auditoria` | `/audit` |
 | `/administracao`, `/administracao/usuarios`, `/administracao/papeis`, `/administracao/integracao`, `/administracao/seguranca` | `/admin`, `/admin/users`, `/admin/roles`, `/admin/integration`, `/admin/security` |
 | `/catalogo` (épico 3) | `/catalog` |
+| (épico 11) | `/executions/:id/records/:resultKey/debug` (a Depurar, em tela cheia), `/states/:id?cascade=<id>` e `/states/:id?key=<JSON da chave>` (nascidas em inglês; ADR 0097) |
 | (épico 10) | `/workflows/:id/versions`, `/workflows/:id/versions/:number`, `/workflows/:id/description`, `/reviews`, `/audit/configuration` (nascidas em inglês) |
 | `teste-incorporacao.html` (página de teste) | `embed-test.html` |
 | elemento `#raiz` do `index.html` | `#root` |
@@ -341,6 +342,27 @@ Nomes nascidos já em inglês no épico 10, pelo vocabulário do back (`backend/
 | evento do módulo ao hospedeiro | `FluxoEvent`: `{ type: 'version_published', workflowId, number }`; `watchModuleEvents` (`module/events.ts`) |
 | ligações do módulo | `versionPath`, `RoutedReviews`, `RoutedAudit`, `ReviewsWithVersion`; `onOpenCatalog` (`<ExecutionPanel>`, o botão **Abrir catálogo** do `catalog_changed`); `onOpenTests`, `onOpenVersion`, `renderTestTrace` (`<Editor>`); `onOpenAudit` (`<Workflows>`) |
 | API simulada do épico 10 (e2e) | `VersionsSimulation` (`e2e/support/versions-simulation.ts`); fixture `versions` |
+
+## Reprocessamento, diff, falhas, ignorados, depuração e busca (épico 11, F184 a F198)
+
+Nomes nascidos já em inglês no épico 11, pelo vocabulário do back. Subverticais novas de `executions`: `reprocessing`, `diff`, `failure-retry`, `dismissals` e `debug` (ADR 0095 e 0096); `RecordCanvas` é do `editor`, e a busca é da casca (`module/shell`).
+
+| Conceito | Nome no código |
+|---|---|
+| reprocessamento (refazer uma execução com a versão publicada; nada é entregue sem confirmação) | `mode: 'reprocessing'`; `POST /v1/executions/{id}/reprocessings` (`ReprocessingRequest`: `version`, `result_keys`); `ReprocessDialog`, `useReprocessExecution`, `isReprocessable`; permissão `executions.reprocess`; **Reprocessar** e **Reprocessar selecionados** |
+| execução de origem (a que o reprocessamento ou a repetição de falhas refaz) | `Execution.origin_execution` (`ExecutionOrigin`); `Execution.derived_executions`; `Lineage` |
+| aguardando confirmação (o reprocessamento já simulado, com o diff pronto, que espera alguém entregar) | `status: 'awaiting_confirmation'`; `Execution.confirmation` (`expires_at`, `confirmed_by`, `confirmed_at`); `AwaitingConfirmation`; `409 not_awaiting_confirmation` |
+| diff contra as entregas (a nova rodada contra o que já foi entregue, chave a chave) | `ExecutionDiff` (`counts`, `against`, `old_values`, `state_notice`); `DiffRecord` (`class`: `changed`, `equal`, `new`, `not_in_result`, `failed`); `GET …/diff` e `GET …/diff/records`; `DeliveryDiff`, `useExecutionDiff`, `useDiffRecords`; `Execution.diff_summary` |
+| confirmar entrega (entrega os que mudam e os novos, com a revisão seguinte) | `POST /v1/executions/{id}/confirmation`; `useConfirmDelivery`; **Confirmar entrega**; `409 reprocessing_outdated`; `reprocessing_confirmed` (evento do módulo) |
+| reprocessar falhas (refazer só os registros com erro, com o arquivo corrigido se for o caso) | `mode: 'failure_retry'`; `POST …/failure-retries` (JSON ou `multipart` com `files[<dataset_id>]`); `FailureRetryDialog`; **Reprocessar falhas** |
+| arquivo corrigido (o Excel que substitui o da execução de origem na repetição das falhas) | `Execution.files_read` (`FileRead`: `file_name`, `sha256`, `corrected`); `FilesRead` |
+| ignorado com justificativa (registro com erro que alguém tirou dos erros, sem apagar) | `Dismissal` (`justification`, `dismissed_by`, `dismissed_at`); `POST/GET …/dismissals`; `ExecutionTotals.dismissed`; `DismissDialog`, `DismissedSection`; permissão `errors.ignore`; **Ignorar** |
+| depurar (ver o registro com erro sobre a definição congelada, com os valores) | `RecordDebug`, `RecordCanvas` (`renderRecordCanvas`, `renderRecordAction`); `debugPath`, `DEBUG_ROUTE_PATH`; **Depurar**; permissão `traces.view` |
+| simulação sem arquivo | `POST /v1/workflows/{id}/simulations` (`SimulationRequest`: `revision` ou `version`, `parameters`); `SimulationDialog`; **Simular** |
+| precisa de ação (os alertas que esperam uma pessoa) | `needs_action` em `GET /v1/notifications`; `reprocessing_awaiting_confirmation` |
+| busca (Ctrl K) | `CommandPalette`, `SearchButton`; prop `commandPalette` do `<FluxoCalculo>` (só no modo incorporado) |
+| endereço da tela do estado e abertura com alvo | `stateSearch`, `readStateAddress` (`states/index.ts`); `onOpenState(stateId, { cascadeId?, key? })`; `StateTarget` |
+| API simulada do épico 11 (e2e) | `reprocessing-simulation.ts` (as entregas por chave, o diff e as páginas dele) e as rotas do épico 11 em `VersionsSimulation` |
 
 ## Chaves de cache (TanStack Query)
 

@@ -200,7 +200,7 @@ const ALERTS: Schemas['Notification'][] = [
   },
 ];
 
-const OPERATOR = ['workflows.view', 'executions.view', 'executions.trigger', 'executions.schedule'];
+const OPERATOR = ['workflows.view', 'executions.view', 'executions.trigger', 'executions.schedule', 'traces.view'];
 const CONFIGURATOR = ['workflows.view', 'workflows.edit', 'test_cases.edit', 'versions.submit', 'simulations.run', 'connections.view', 'executions.view'];
 const APPROVER = ['workflows.view', 'versions.approve', 'simulations.run', 'executions.view'];
 const AUDITOR = ['workflows.view', 'connections.view', 'executions.view', 'audit.view', 'traces.view'];

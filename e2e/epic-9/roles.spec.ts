@@ -1,6 +1,6 @@
 // Epic 9 · the roles (E9-27 to E9-30; backend Q13): the Admin prepares a copy of the budget with a new state and runs it;
 // - the Operador (`states.view`, `states.adjust`) sees Estados, adjusts the value and simulates the cascade, without "Ver
-//   registros" (no `traces.view` nor `simulations.run`);
+//   registros" available (`traces.view`, D173);
 // - the Configurador (`workflows.edit`, `simulations.run`, no `states.view`) creates the block and the state and sees the state in
 //   "Calcular", without the item Estados and without "Abrir estado";
 // - the Auditor (every `.view`) sees the state, the statement and the section of the panel, without "Ajustar valor" nor "Simular
@@ -41,7 +41,7 @@ async function preparedBudget(page: Page, epic9: Epic9, label: string): Promise<
   return { name, stateName };
 }
 
-test('o Operador vê Estados, ajusta o valor e simula a cascata, sem Ver registros', async ({ page, epic9 }) => {
+test('o Operador vê Estados, ajusta o valor e simula a cascata, vê Ver registros', async ({ page, epic9 }) => {
   test.setTimeout(epic9.mode === 'real' ? 300_000 : 90_000);
   const { stateName } = await preparedBudget(page, epic9, 'operador');
   await switchAccount(page, epic9, 'admin', 'operator');
@@ -57,7 +57,7 @@ test('o Operador vê Estados, ajusta o valor e simula a cascata, sem Ver registr
   expect(simulated.status(), 'o Operador simula a cascata').toBe(202);
   await expectCascadeDone(page, epic9);
   await expect(cascadeSteps(page)).toHaveCount(2);
-  await expect(page.getByRole('button', { name: /^Ver registros/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Ver registros/ }).first()).toBeVisible();
 });
 
 test('o Configurador cria o bloco e o estado e vê o Calcular, sem o item Estados', async ({ page, epic9 }) => {

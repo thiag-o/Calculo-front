@@ -1,24 +1,26 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Admin, ADMIN_TAB_PERMISSIONS, type AdminTab } from '../admin';
 import { Audit, type AuditTab, type EntityFilter } from '../audit';
 import { Catalog, CATALOG_PERMISSION, useDatasetVariables, type CatalogLocation, type CatalogTab } from '../catalog';
 import { Button } from '../design-system';
-import { Editor, UnitRunResult, UnsavedChangesNotice, VersionUnitRun, type UnitRunResultProps } from '../editor';
+import { Editor, RecordCanvas, UnitRunResult, UnsavedChangesNotice, VersionUnitRun, type UnitRunResultProps } from '../editor';
 import {
   ExecutionList,
   ExecutionPanel,
   NO_EXECUTION_LIST_CHOICES,
+  RecordDebug,
   ScheduleList,
   type ExecutionListChoices,
   type RenderRecordAction,
+  type RenderRecordCanvas,
   type RenderRecordTrace,
 } from '../executions';
 import { Home } from '../home';
 import { useOpenNotificationBell } from '../notifications';
 import { Reviews, REVIEWS_PATH } from '../reviews';
 import { useSession } from '../session';
-import { STATES_VIEW_PERMISSION, States, statesLocation, statesPath, type StatesLocation } from '../states';
+import { STATES_VIEW_PERMISSION, States, stateSearch, statesLocation, statesPath, type StatesLocation } from '../states';
 import { SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
 import { renderTestTraceFor } from './TestTraceView';
@@ -139,6 +141,8 @@ export const WORKFLOW_EDITOR_PATH = `${WORKFLOWS_PATH}/:id/${EDITOR_SEGMENT}`;
 const STATES_PATH = 'states';
 const EXECUTIONS_SEGMENT = 'executions';
 const EXECUTIONS_PATH = 'executions';
+const RECORDS_SEGMENT = 'records';
+const DEBUG_SEGMENT = 'debug';
 const SCHEDULES_SEGMENT = 'schedules';
 const TESTS_SEGMENT = 'tests';
 const VERSIONS_SEGMENT = 'versions';
@@ -195,6 +199,20 @@ export function executionPath(id: string): string {
   return `/${EXECUTIONS_PATH}/${encodeURIComponent(id)}`;
 }
 
+/** Route path of the "Depurar" screen of a stored record of an execution (E11-22). */
+export function debugPath(executionId: string, resultKey: string): string {
+  return `${executionPath(executionId)}/${RECORDS_SEGMENT}/${encodeURIComponent(resultKey)}/${DEBUG_SEGMENT}`;
+}
+
+/** Route pattern of the "Depurar" screen, for the module to mount it full screen like the editor. */
+export const DEBUG_ROUTE_PATH = `${EXECUTIONS_PATH}/:id/${RECORDS_SEGMENT}/:resultKey/${DEBUG_SEGMENT}`;
+
+/** The record of the "Depurar" address (`/executions/:id/records/:resultKey/debug`), or `null` when the address is not that screen. */
+function debugResultKey(pathname: string): string | null {
+  const [, , id, records, resultKey, debug, ...rest] = pathname.split('/');
+  return id && records === RECORDS_SEGMENT && resultKey && debug === DEBUG_SEGMENT && rest.every((part) => part === '') ? safeDecode(resultKey) : null;
+}
+
 /** Route path of the Agendamentos tab of a workflow, or of the tenant when the person has no access to Workflows. */
 export function schedulesPath(workflowId: string, workflowsAllowed: boolean): string {
   return workflowsAllowed ? workflowsPath({ view: 'executions', id: workflowId, tab: 'schedules' }) : `/${EXECUTIONS_PATH}/${SCHEDULES_SEGMENT}`;
@@ -203,6 +221,14 @@ export function schedulesPath(workflowId: string, workflowsAllowed: boolean): st
 /** Route path of the screen of a state (the Estados screen, E9-30). */
 export function statePath(id: string): string {
   return statesPath({ view: 'detail', id });
+}
+
+/**
+ * Address of the screen of a state, with where it opens: the cascade simulation a reprocessing started (`?cascade=`) or a changed
+ * key (`?key=`), E11-24 and ADR 0097. Without a target, the screen of the state as usual.
+ */
+function stateAddress(id: string, target?: { cascadeId?: string; key?: Record<string, string> }) {
+  return { pathname: statePath(id), search: stateSearch(target ?? {}) };
 }
 
 /**
@@ -275,6 +301,9 @@ export function RoutedWorkflows({
  */
 /** What reading the stored trace of a record takes (the trace drawer and **Salvar como teste** there). */
 const TRACES_VIEW_PERMISSION = 'traces.view';
+
+/** The canvas of "Depurar": the frozen definition of the execution, read-only, with the values of the record (the editor draws it). */
+const renderRecordCanvas: RenderRecordCanvas = (props) => <RecordCanvas {...props} />;
 
 const renderRecordTrace: RenderRecordTrace = ({ trace, definition, symbols }) => <RecordTrace trace={trace} definition={definition} symbols={symbols} />;
 
@@ -434,6 +463,25 @@ export function RoutedExecutions({
       )
     : undefined;
   const openExecution = (opened: string) => void navigate(executionPath(opened), { state: openedFrom(pathname) });
+  const debugKey = debugResultKey(pathname);
+  if (id !== null && debugKey !== null) {
+    // "Depurar" reads the stored trace: without `traces.view` the address leads back to the panel.
+    if (!canViewTraces) return <Navigate to={executionPath(id)} replace state={state} />;
+    return (
+      <div className="fc-module-fill">
+        <RecordDebug
+          executionId={id}
+          resultKey={debugKey}
+          renderRecordCanvas={renderRecordCanvas}
+          renderRecordAction={renderRecordAction}
+          // Back in the panel, it keeps the origin it had (where it was opened from).
+          onBack={() => void navigate(executionPath(id), { state })}
+          // Anterior and Próximo walk the error group: each record replaces the last one, so Voltar leaves the screen at once.
+          onOpenRecord={(next) => void navigate(debugPath(id, next), { replace: true, state })}
+        />
+      </div>
+    );
+  }
   if (id === null || (!standalone && id === SCHEDULES_SEGMENT)) {
     const tab = id === null ? 'executions' : 'schedules';
     return (
@@ -462,7 +510,8 @@ export function RoutedExecutions({
         renderRecordTrace={renderRecordTrace}
         renderRecordAction={renderRecordAction}
         onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
-        onOpenState={states ? (stateId) => void navigate(statePath(stateId), { state: openedFrom(pathname, state) }) : undefined}
+        onOpenState={states ? (stateId, target) => void navigate(stateAddress(stateId, target), { state: openedFrom(pathname, state) }) : undefined}
+        onDebugRecord={canViewTraces ? (resultKey) => void navigate(debugPath(id, resultKey), { state }) : undefined}
         onOpenCatalog={canOpenCatalog ? () => void navigate(catalogPath({ tab: 'connections', id: null })) : undefined}
       />
     </div>
@@ -628,6 +677,8 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     icon: <ExecutionsIcon />,
     permission: EXECUTIONS_VIEW_PERMISSION,
     nested: true,
+    // "Depurar" fills the module like the editor, with neither the sidebar nor the tabs.
+    fullScreenPath: DEBUG_ROUTE_PATH,
     content: <RoutedExecutions states catalog />,
   },
   {

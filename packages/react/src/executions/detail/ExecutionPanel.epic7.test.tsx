@@ -649,6 +649,7 @@ describe('Painel da execução (épico 7): Fontes', () => {
   });
 
   it('sem traces.view: as mesmas palavras, a cor segue o valor (aviso acima de zero) e a definição não é pedida', async () => {
+    api = simulateApi(OPERATOR_PERMISSIONS.filter((code) => code !== 'traces.view'));
     api.respond(GET, json(finished({ source_counts: COUNTS })));
     const { queryClient } = renderPanel();
 

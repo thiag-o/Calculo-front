@@ -37,7 +37,7 @@ import { FilesRead } from './FilesRead';
 import { DerivedExecutions, OriginLine } from './Lineage';
 import { DecisionNote, DuplicateKeyExamples, PreValidationSummary, duplicateKeysText } from './PreValidation';
 import { SourceCounts } from './SourceCounts';
-import { StateSection } from './StateSection';
+import { StateSection, type StateTarget } from './StateSection';
 import './execution-panel.css';
 
 /** The permission of the records table and of the trace (E6-21). */
@@ -76,8 +76,10 @@ export interface ExecutionPanelProps {
   /**
    * Opens the screen of a state (`/states/:id` in the module): the "Abrir estado" of the Estado section, which shows only with
    * `states.view`. The module passes it, because executions never imports `states` (ADR 0081). Without it, the link does not show.
+   * After a confirmed reprocessing with Estado, `target` says where the screen opens: the cascade simulation it started
+   * (`cascadeId`, **Ver proposta**) or a changed key (`key`, **Simular cascata**); the module builds the address (ADR 0097).
    */
-  onOpenState?: (stateId: string) => void;
+  onOpenState?: (stateId: string, target?: StateTarget) => void;
   /**
    * Opens the catalog (`/catalog` in the module): the "Abrir catálogo" of an execution aborted by `catalog_changed` (E10-32),
    * which says a variable changed in the catalog since the version. Executions never imports `catalog`, so the button shows

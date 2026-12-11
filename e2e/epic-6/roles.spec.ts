@@ -1,5 +1,5 @@
 // Epic 6 · by role (fluxo 8 and roteiro 10): the Operador triggers "Executar lote" and follows the execution, cancels while
-// it runs and downloads the CSV, without the records and the trace (no `traces.view`); the Aprovador sees the lists and the
+// it runs and downloads the CSV, and sees the records, the trace and "Depurar" (`traces.view`, D173) and can dismiss errors; the Aprovador sees the lists and the
 // panel but neither triggers nor cancels; the Auditor sees the records and the trace but neither triggers nor cancels.
 // The executions the Aprovador and the Auditor look at are triggered first by the Admin, through the API.
 import type { Page } from '@playwright/test';
@@ -59,7 +59,7 @@ async function prepareExecutions(page: Page, epic6: Epic6): Promise<{ finished: 
   return { finished, queued };
 }
 
-test('o Operador dispara, acompanha, baixa o CSV e não vê o trace', async ({ page, epic6 }) => {
+test('o Operador dispara, acompanha, baixa o CSV, vê os registros, o trace e o Depurar, e pode ignorar com justificativa', async ({ page, epic6 }) => {
   await signIn(page, epic6.account('operator'));
   await openOverview(page, CAMPAIGN_WORKFLOW);
   await expect(page.getByRole('button', { name: 'Ver execuções', exact: true })).toBeVisible();
@@ -72,10 +72,12 @@ test('o Operador dispara, acompanha, baixa o CSV e não vê o trace', async ({ p
   await expectStatus(page, epic6, panel, 'Com erros');
   await expect(panel.getByRole('button', { name: 'Cancelar execução', exact: true })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Baixar CSV', exact: true })).toBeEnabled();
-  // Without `traces.view`: the error groups are only read, and there are no records nor trace.
+  // With `traces.view` and `errors.ignore`: the records, "Depurar" and "Ignorar com justificativa" are there.
   await expect(errorGroups(page)).toContainText('no_match');
-  await expect(errorGroups(page).getByRole('button')).toHaveCount(0);
-  await expect(recordsSection(page)).toHaveCount(0);
+  await expect(errorGroups(page).getByRole('button', { name: /^Depurar o primeiro/ })).toBeVisible();
+  await expect(errorGroups(page).getByRole('button', { name: /^Ignorar com justificativa/ })).toBeVisible();
+  await expect(recordsSection(page)).toBeVisible();
+  await expect(recordsSection(page).getByRole('button', { name: /^Abrir o trace de / }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Voltar para execuções', exact: true }).click();
   const row = executionsTable(page).getByRole('row').filter({ hasText: epic6.accountName('operator') }).first();

@@ -76,6 +76,7 @@ const INITIAL_ROLES: Readonly<Record<string, readonly PermissionCode[]>> = {
     'executions.schedule',
     'executions.reprocess',
     'errors.ignore',
+    'traces.view',
     'states.view',
     'states.adjust',
   ],

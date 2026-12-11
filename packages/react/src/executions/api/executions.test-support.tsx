@@ -32,8 +32,8 @@ prototype.scrollIntoView ??= () => {};
 
 export const API = 'https://api.teste';
 
-/** The Operator: sees and triggers executions. */
-export const OPERATOR_PERMISSIONS = ['workflows.view', 'executions.view', 'executions.trigger'];
+/** The Operator: sees and triggers executions and reads the stored trace of a record (`traces.view`, D173). */
+export const OPERATOR_PERMISSIONS = ['workflows.view', 'executions.view', 'executions.trigger', 'traces.view'];
 /** The Approver or the Auditor: only sees them. */
 export const VIEWER_PERMISSIONS = ['workflows.view', 'executions.view'];
 

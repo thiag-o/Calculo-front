@@ -129,7 +129,7 @@ const TRACE: Schemas['UnitRunTrace'] = {
   warnings: [],
 };
 
-const OPERATOR = ['workflows.view', 'executions.view', 'executions.trigger'];
+const OPERATOR = ['workflows.view', 'executions.view', 'executions.trigger', 'traces.view'];
 const APPROVER = ['workflows.view', 'versions.approve', 'simulations.run', 'executions.view'];
 const AUDITOR = ['workflows.view', 'executions.view', 'traces.view', 'audit.view'];
 

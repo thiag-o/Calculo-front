@@ -203,8 +203,9 @@ export class WorkflowSimulation {
         return view ?? this.withWorkflow(id, (w) => json(200, this.draftBody(w)));
       case 'PUT /v1/workflows/{id}/draft':
         return edit ?? this.withWorkflow(id, (w) => this.saveDraft(w, request, caller));
+      // The analysis of a frozen definition is also read by who debugs a record (D67): `workflows.edit` or `traces.view`.
       case 'POST /v1/workflows/{id}/draft/analysis':
-        return edit ?? this.withWorkflow(id, () => this.analysis(request));
+        return (can('workflows.edit', 'traces.view') ? null : problem(ERRORS.NoPermission)) ?? this.withWorkflow(id, () => this.analysis(request));
       case 'POST /v1/workflows/{id}/draft/test-runs':
         // The editor runs the tests by itself on open and after each save (E10-26); the seeded workflows have no tests.
         return view ?? this.withWorkflow(id, () => json(200, emptyTestRun(request)));

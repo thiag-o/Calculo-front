@@ -39,6 +39,19 @@ import {
 } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas, type Session } from './contract';
 import { notificationPage } from './needs-action';
+import {
+  CONFIRMATION_DAYS,
+  deliveryId,
+  diffPage,
+  executionDiffOf,
+  isDiffClass,
+  outputsOf,
+  readCorrectedFiles,
+  type Deliveries,
+  type Delivery,
+  type Dismissals,
+  type StoredDiff,
+} from './reprocessing-simulation';
 import { simulationNow } from './simulation-clock';
 import { API_ROUTES, isApiCall } from './simulated-api';
 import {
@@ -129,6 +142,13 @@ interface StoredExecution {
   records: BatchRecord[];
   comparison: Comparison | null;
   csv: string | null;
+  /** The diff against the deliveries (a simulation or a reprocessing), made when the run ended. */
+  diff: StoredDiff | null;
+  /** The keys a reprocessing was asked for (`result_keys`); null: every key of the origin. */
+  scope: readonly BatchRecord[];
+  /** A confirmed reprocessing that is still `delivering`: the next read settles it. */
+  settling: boolean;
+  dismissals: Dismissals;
 }
 
 interface Caller {
@@ -162,8 +182,8 @@ export class VersionsSimulation {
   private readonly alerts: Notification[] = [];
   private readonly executions: StoredExecution[] = [];
   private readonly sessions = new Map<BrowserContext, Promise<Caller | null>>();
-  /** `workflow_id:result_key` → the last revision delivered in a CSV. */
-  private readonly deliveries = new Map<string, number>();
+  /** `workflow_id:result_key` → what was last delivered in a CSV (its revision and values). */
+  private readonly deliveries: Deliveries = new Map();
 
   constructor(
     private readonly shellOrigin: string,
@@ -374,7 +394,8 @@ export class VersionsSimulation {
       case 'PUT /v1/workflows/{id}/draft':
         return denied('workflows.edit') ?? workflow((stored) => this.saveDraft(stored, request, caller));
       case 'POST /v1/workflows/{id}/draft/analysis':
-        return denied('workflows.edit') ?? workflow(() => this.analysis(request));
+        // The analysis of a frozen definition is read by who debugs a record too (D67).
+        return denied('workflows.edit', 'traces.view') ?? workflow(() => this.analysis(request));
       case 'POST /v1/workflows/{id}/draft/previews':
         return denied('workflows.edit', 'simulations.run') ?? workflow((stored) => this.preview(stored, request));
       case 'POST /v1/workflows/{id}/draft/unit-runs':
@@ -450,20 +471,37 @@ export class VersionsSimulation {
       case 'GET /v1/executions':
         return denied('executions.view') ?? this.executionList(url);
       case 'GET /v1/executions/{id}':
-        return denied('executions.view') ?? execution((stored) => json(200, stored.body));
+        return denied('executions.view') ?? execution((stored) => json(200, this.settled(stored).body));
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??
           json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: null, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
         );
       case 'GET /v1/executions/{id}/output':
-        return denied('executions.view') ?? execution((stored) => this.output(stored));
+        return denied('executions.view') ?? execution((stored) => this.output(this.settled(stored)));
       case 'GET /v1/executions/{id}/records':
         return execution((stored) => this.traceDenied(stored, can) ?? this.records(stored, url));
       case 'GET /v1/executions/{id}/records/{result_key}':
         return execution((stored) => this.traceDenied(stored, can) ?? this.record(stored, second));
       case 'GET /v1/executions/{id}/comparison/records':
         return denied('simulations.run', 'traces.view') ?? execution((stored) => this.comparisonRecords(stored, url));
+      // --- Epic 11: simulation without a file, reprocessing, diff, confirmation, failure retry and dismissals ---
+      case 'POST /v1/workflows/{id}/simulations':
+        return denied('simulations.run') ?? workflow((stored) => this.simulateWithoutFile(stored, request, caller));
+      case 'POST /v1/executions/{id}/reprocessings':
+        return denied('executions.reprocess') ?? execution((stored) => this.reprocess(stored, request, caller));
+      case 'GET /v1/executions/{id}/diff':
+        return denied('executions.view') ?? execution((stored) => this.diff(stored));
+      case 'GET /v1/executions/{id}/diff/records':
+        return denied('simulations.run', 'traces.view') ?? execution((stored) => this.diffRecords(stored, url));
+      case 'POST /v1/executions/{id}/confirmation':
+        return denied('executions.reprocess') ?? execution((stored) => this.confirm(stored, caller));
+      case 'POST /v1/executions/{id}/failure-retries':
+        return denied('executions.reprocess') ?? execution((stored) => this.retryFailures(stored, request, caller));
+      case 'GET /v1/executions/{id}/dismissals':
+        return denied('executions.view') ?? execution((stored) => json(200, { items: [...stored.dismissals.values()], next_cursor: null } satisfies Schemas['DismissalList']));
+      case 'POST /v1/executions/{id}/dismissals':
+        return denied('errors.ignore') ?? execution((stored) => this.dismiss(stored, request, caller));
       case 'GET /v1/audit/configuration-events':
         return denied('audit.view') ?? this.auditEvents(url);
       default:
@@ -1157,10 +1195,13 @@ export class VersionsSimulation {
     source: Definition,
     values: ParameterValues,
     caller: Caller,
-    origin: { mode: Schemas['ExecutionMode']; revision: number; version: number | null; file: StoredReferenceFile | null },
+    origin: { mode: Schemas['ExecutionMode']; revision: number; version: number | null; file: StoredReferenceFile | null; only?: ReadonlySet<string> },
   ): StoredExecution {
     const definition = structuredClone(source);
-    const { records } = runBatch(definition, values, caller.tenantId, workflow.id);
+    const all = runBatch(definition, values, caller.tenantId, workflow.id).records;
+    // A reprocessing by key and a failure retry run only the keys they were asked for.
+    const only = origin.only;
+    const records = only ? all.filter((record) => record.resultKey !== null && only.has(record.resultKey)) : all;
     const at = iso(this.now());
     const count = (status: Schemas['UnitRunStatus']) => records.filter((record) => record.status === status).length;
     const totals = { read: records.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0 };
@@ -1169,6 +1210,10 @@ export class VersionsSimulation {
       records,
       comparison: origin.file ? compare(records, origin.file.read, caller.tenantId, workflow.id) : null,
       csv: null,
+      diff: null,
+      scope: [],
+      settling: false,
+      dismissals: new Map(),
       body: {
         id: randomUUID(),
         workflow_id: workflow.id,
@@ -1219,35 +1264,277 @@ export class VersionsSimulation {
     return execution;
   }
 
-  /** The CSV of the contract (`GET …/output`): RFC 4180, `\r\n`, with the `workflow_version` the batch ran (E10-16). */
+  /** Delivers `delivered` (a new revision of each key) and writes the CSV of the contract (`GET …/output`) for them. */
   private csv(execution: StoredExecution, delivered: readonly BatchRecord[]): string {
-    const { body, definition } = execution;
-    const keys = definition.root.batch_source?.key ?? [];
-    const fields = definition.root.output.fields.map((field) => field.name);
-    const lines = [['result_key', 'revision', 'run_id', 'workflow_version', 'status', ...keys, ...fields, '_warnings']];
-    for (const record of delivered) {
-      const id = `${body.workflow_id}:${record.resultKey ?? ''}`;
-      const revision = (this.deliveries.get(id) ?? 0) + 1;
-      this.deliveries.set(id, revision);
+    const { body } = execution;
+    const rows = delivered.map((record) => {
+      const id = deliveryId(body.workflow_id, record.resultKey ?? '');
       const warnings = [...new Set(record.trace?.warnings.map((warning) => warning.code) ?? [])].join('|');
-      lines.push([
-        record.resultKey ?? '',
-        String(revision),
-        body.id,
-        String(body.workflow_version ?? ''),
-        record.status,
-        ...keys.map((name) => record.recordKey[name] ?? ''),
-        ...fields.map((name) => csvValue(record.trace?.outputs[name] ?? null)),
+      const delivery = {
+        revision: (this.deliveries.get(id)?.revision ?? 0) + 1,
+        status: record.status,
+        outputs: outputsOf(record),
+        recordKey: record.recordKey,
+        executionId: body.id,
+        workflowVersion: body.workflow_version,
         warnings,
-      ]);
-    }
-    return lines.map((line) => line.map(csvField).join(',')).join('\r\n') + '\r\n';
+      };
+      this.deliveries.set(id, delivery);
+      return { resultKey: record.resultKey ?? '', delivery };
+    });
+    return csvOf(execution.definition, rows);
+  }
+
+  /** The whole CSV of the scope of a confirmed reprocessing: every key delivered in it, with its revision now. */
+  private scopeCsv(execution: StoredExecution): string {
+    const rows = execution.scope
+      .flatMap((record) => {
+        const delivery = this.deliveries.get(deliveryId(execution.body.workflow_id, record.resultKey ?? ''));
+        return record.resultKey !== null && delivery ? [{ resultKey: record.resultKey, delivery }] : [];
+      })
+      .concat(
+        (execution.diff?.rows ?? [])
+          .filter((row) => row.class === 'new')
+          .flatMap((row) => {
+            const delivery = this.deliveries.get(deliveryId(execution.body.workflow_id, row.result_key));
+            return delivery ? [{ resultKey: row.result_key, delivery }] : [];
+          }),
+      );
+    return csvOf(execution.definition, rows);
   }
 
   /** The records, the trace and the frozen definition: `traces.view`; in a simulation, also `simulations.run`. */
   private traceDenied(execution: StoredExecution, can: (...permissions: string[]) => boolean): RouteResponse | null {
     const allowed = execution.body.mode === 'simulation' ? can('traces.view', 'simulations.run') : can('traces.view');
     return allowed ? null : problem(EXAMPLES.NoPermission);
+  }
+
+  // --- Epic 11: simulation without a file, reprocessing, diff, confirmation, failure retry, dismissals ---------------------
+
+  /** The execution a settled `delivering` reprocessing became: delivered, with its CSV, at the first read after the confirmation. */
+  private settled(stored: StoredExecution): StoredExecution {
+    if (!stored.settling) return stored;
+    stored.settling = false;
+    stored.csv = this.scopeCsv(stored);
+    const { body } = stored;
+    body.status = body.totals.error > 0 ? 'completed_with_errors' : 'completed';
+    body.finished_at = iso(this.now());
+    body.output = { available: true, expires_at: iso(this.now() + OUTPUT_DAYS * 24 * 60 * 60 * 1000), rows: Math.max(0, stored.csv.split('\r\n').length - 2) };
+    return stored;
+  }
+
+  private scopeHash(records: readonly BatchRecord[]): string {
+    return createHash('sha256').update(records.map((record) => record.resultKey ?? '').join(',')).digest('hex');
+  }
+
+  /** "Simular" without a file (E11): the draft by `revision` or a version by `version`, with the diff against the deliveries. */
+  private simulateWithoutFile(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
+    const body = readJson(request);
+    let definition: Definition;
+    let revision: number;
+    let versionNumber: number | null = null;
+    if (typeof body?.version === 'number') {
+      const stored = workflow.versions.find((each) => each.body.number === body.version);
+      if (!stored) return problem(EXAMPLES.VersionNotFound);
+      definition = stored.definition;
+      revision = stored.body.draft_revision;
+      versionNumber = stored.body.number;
+    } else {
+      if (typeof body?.revision !== 'number') return problem(EXAMPLES.InvalidData);
+      if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+      if (workflow.draft.analysis.problems.length > 0) return problem({ ...EXAMPLES.ExecutionDraftHasProblems, problems: workflow.draft.analysis.problems });
+      definition = workflow.draft.definition;
+      revision = workflow.draft.revision;
+    }
+    if (!definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
+    const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
+    if (!resolved.ok) return problem(resolved.problem);
+    const execution = this.run(workflow, definition, resolved.values, caller, { mode: 'simulation', revision, version: versionNumber, file: null });
+    execution.scope = execution.records;
+    execution.diff = executionDiffOf(workflow.id, execution.records, execution.records, this.deliveries, this.scopeHash(execution.records));
+    execution.body.diff_summary = execution.diff.counts;
+    return json(202, execution.body);
+  }
+
+  private isFinal(body: Execution): boolean {
+    return body.status === 'completed' || body.status === 'completed_with_errors' || body.status === 'aborted';
+  }
+
+  /** **Reprocessar** (E11-4): the published version over the period of a finished execution; it waits for the confirmation. */
+  private reprocess(origin: StoredExecution, request: Request, caller: Caller): RouteResponse {
+    const { body: originBody } = origin;
+    if (!['batch', 'reprocessing', 'failure_retry'].includes(originBody.mode)) return problem(EXAMPLES.ExecutionNotReprocessable);
+    if (!this.isFinal(this.settled(origin).body)) return problem(EXAMPLES.ExecutionNotFinished);
+    const workflow = this.workflows.find((each) => each.id === originBody.workflow_id);
+    if (!workflow) return problem(EXAMPLES.NotFound);
+    const published = this.published(workflow);
+    if (!published) return problem(EXAMPLES.NoPublishedVersion);
+    const body = readJson(request) ?? {};
+    if (body.version !== undefined && body.version !== published.body.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.body.number });
+    let only: ReadonlySet<string> | undefined;
+    if (body.result_keys !== undefined) {
+      const keys = body.result_keys;
+      if (!Array.isArray(keys) || keys.length === 0 || keys.some((key) => typeof key !== 'string')) return problem(EXAMPLES.InvalidData);
+      const known = new Set(origin.records.map((record) => record.resultKey));
+      const unknown = (keys as string[]).filter((key) => !known.has(key));
+      if (unknown.length > 0) return problem({ ...EXAMPLES.UnknownRecords, result_keys: unknown });
+      only = new Set(keys as string[]);
+    }
+    const pending = this.executions.find((each) => each.body.mode === 'reprocessing' && each.body.status === 'awaiting_confirmation' && each.body.workflow_id === workflow.id);
+    if (pending) return problem({ ...EXAMPLES.ReprocessingPending, pending_execution: { id: pending.body.id, created_at: pending.body.created_at } });
+    if (!published.definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
+
+    const execution = this.run(workflow, published.definition, originBody.parameters as ParameterValues, caller, {
+      mode: 'reprocessing',
+      revision: published.body.draft_revision,
+      version: published.body.number,
+      file: null,
+      only,
+    });
+    execution.scope = only ? origin.records.filter((record) => record.resultKey !== null && only.has(record.resultKey)) : origin.records;
+    execution.diff = executionDiffOf(workflow.id, execution.records, execution.scope, this.deliveries, this.scopeHash(execution.scope));
+    execution.body = {
+      ...execution.body,
+      status: 'awaiting_confirmation',
+      finished_at: null,
+      origin_execution: { id: originBody.id, mode: originBody.mode, created_at: originBody.created_at },
+      confirmation: { expires_at: iso(this.now() + CONFIRMATION_DAYS * 24 * 60 * 60 * 1000), confirmed_by: null, confirmed_at: null },
+      diff_summary: execution.diff.counts,
+    };
+    originBody.derived_executions = [...(originBody.derived_executions ?? []), { id: execution.body.id, mode: 'reprocessing', status: execution.body.status, created_at: execution.body.created_at }];
+    return json(202, execution.body);
+  }
+
+  private diff(stored: StoredExecution): RouteResponse {
+    const { diff, body } = stored;
+    if (!diff) return problem(EXAMPLES.DiffNotFound);
+    return json(200, {
+      execution_id: body.id,
+      mode: body.mode,
+      status: body.status,
+      against: { scope_hash: diff.scopeHash, delivered_keys: diff.deliveredKeys },
+      counts: diff.counts,
+      old_values: 'available',
+      state_notice: null,
+    } satisfies Schemas['ExecutionDiff']);
+  }
+
+  private diffRecords(stored: StoredExecution, url: URL): RouteResponse {
+    if (!stored.diff) return problem(EXAMPLES.DiffNotFound);
+    const classes = url.searchParams.getAll('class');
+    if (!classes.every(isDiffClass)) return problem(EXAMPLES.InvalidDataDiffClass);
+    const page = diffPage(stored.diff, classes, url.searchParams.get('cursor'));
+    return page ? json(200, page) : problem(EXAMPLES.InvalidCursor);
+  }
+
+  /** **Confirmar entrega** (E11-5): delivers the keys that changed and the new ones, with the next revision; the rest stays. */
+  private confirm(stored: StoredExecution, caller: Caller): RouteResponse {
+    const { body, diff } = stored;
+    const expires = body.confirmation ? Date.parse(body.confirmation.expires_at) : 0;
+    if (body.mode !== 'reprocessing' || body.status !== 'awaiting_confirmation' || !diff || expires <= this.now()) return problem(EXAMPLES.NotAwaitingConfirmation);
+    for (const [resultKey, revision] of diff.seen) {
+      if (this.deliveries.get(deliveryId(body.workflow_id, resultKey))?.revision !== revision) return problem(EXAMPLES.ReprocessingOutdated);
+    }
+    for (const row of diff.rows) {
+      if (row.class === 'new' && this.deliveries.has(deliveryId(body.workflow_id, row.result_key))) return problem(EXAMPLES.ReprocessingOutdated);
+    }
+    for (const row of diff.rows) {
+      if (row.class !== 'changed' && row.class !== 'new') continue;
+      const record = stored.records.find((each) => each.resultKey === row.result_key);
+      if (!record) continue;
+      const id = deliveryId(body.workflow_id, row.result_key);
+      this.deliveries.set(id, {
+        revision: (this.deliveries.get(id)?.revision ?? 0) + 1,
+        status: record.status,
+        outputs: outputsOf(record),
+        recordKey: record.recordKey,
+        executionId: body.id,
+        workflowVersion: body.workflow_version,
+        warnings: [...new Set(record.trace?.warnings.map((warning) => warning.code) ?? [])].join('|'),
+      });
+    }
+    body.status = 'delivering';
+    body.confirmation = { ...body.confirmation!, confirmed_by: caller.user, confirmed_at: iso(this.now()) };
+    stored.settling = true;
+    return json(200, body);
+  }
+
+  /** **Reprocessar falhas** (E11-9): only the keys that failed, on the frozen definition of the origin; JSON or with the corrected files. */
+  private retryFailures(origin: StoredExecution, request: Request, caller: Caller): RouteResponse {
+    const { body: originBody } = origin;
+    if (!['batch', 'reprocessing', 'failure_retry'].includes(originBody.mode)) return problem(EXAMPLES.ExecutionNotReprocessable);
+    if (!this.isFinal(this.settled(origin).body)) return problem(EXAMPLES.ExecutionNotFinished);
+    const workflow = this.workflows.find((each) => each.id === originBody.workflow_id);
+    if (!workflow) return problem(EXAMPLES.NotFound);
+    const failed = origin.records.filter((record) => record.status === 'error' && record.resultKey !== null && !origin.dismissals.has(record.resultKey));
+    if (failed.length === 0) return problem(EXAMPLES.NoFailedRecords);
+    const files = isMultipart(request) ? readCorrectedFiles(request.headers()['content-type'] ?? '', request.postDataBuffer()) : [];
+
+    const execution = this.run(workflow, origin.definition, originBody.parameters as ParameterValues, caller, {
+      mode: 'failure_retry',
+      revision: originBody.draft_revision,
+      version: originBody.workflow_version,
+      file: null,
+      only: new Set(failed.map((record) => record.resultKey!)),
+    });
+    const delivered = execution.records.filter((record) => record.status === 'ok' || record.status === 'ok_with_warnings');
+    execution.csv = this.csv(execution, delivered);
+    execution.body = {
+      ...execution.body,
+      origin_execution: { id: originBody.id, mode: originBody.mode, created_at: originBody.created_at },
+      output: { available: true, expires_at: iso(this.now() + OUTPUT_DAYS * 24 * 60 * 60 * 1000), rows: delivered.length },
+      files_read: files.flatMap((file) => {
+        const dataset = EPIC7_CATALOG.find((each) => each.id === file.datasetId);
+        if (!dataset) return [];
+        return [
+          {
+            dataset_id: dataset.id,
+            dataset_name: dataset.name,
+            excel_file_id: datasetBody(dataset).excel_file_id ?? randomUUID(),
+            file_name: file.fileName,
+            sha256: createHash('sha256').update(`${file.fileName}:${file.bytes}`).digest('hex'),
+            corrected: true,
+          },
+        ];
+      }),
+    };
+    originBody.derived_executions = [...(originBody.derived_executions ?? []), { id: execution.body.id, mode: 'failure_retry', status: execution.body.status, created_at: execution.body.created_at }];
+    return json(202, execution.body);
+  }
+
+  /** **Ignorar** (E11-12): marks failed records as dismissed, with the justification; they leave the errors and the totals follow. */
+  private dismiss(stored: StoredExecution, request: Request, caller: Caller): RouteResponse {
+    const { body } = stored;
+    if (body.mode === 'simulation') return problem(EXAMPLES.ExecutionNotReprocessable);
+    if (!this.isFinal(this.settled(stored).body)) return problem(EXAMPLES.ExecutionNotFinished);
+    const input = readJson(request);
+    const justification = typeof input?.justification === 'string' ? input.justification.trim() : '';
+    if (justification === '') return problem({ ...EXAMPLES.InvalidData, fields: { justification: 'Escreva a justificativa.' } });
+    const group = input?.error_group;
+    let targets: BatchRecord[];
+    if (Array.isArray(input?.result_keys)) {
+      const keys = input.result_keys as string[];
+      const found = keys.map((key) => stored.records.find((record) => record.resultKey === key));
+      const unknown = keys.filter((_, index) => !found[index]);
+      if (unknown.length > 0) return problem({ ...EXAMPLES.UnknownRecords, result_keys: unknown });
+      const notFailed = found.filter((record) => record!.status !== 'error' || stored.dismissals.has(record!.resultKey!));
+      if (notFailed.length > 0) return problem({ ...EXAMPLES.RecordNotFailed, result_keys: notFailed.map((record) => record!.resultKey!) });
+      targets = found as BatchRecord[];
+    } else if (isObject(group)) {
+      targets = stored.records.filter((record) => record.status === 'error' && record.resultKey !== null && !stored.dismissals.has(record.resultKey) && record.errorCode === group.code && record.errorNodeId === (group.node_id ?? null));
+    } else {
+      return problem(EXAMPLES.InvalidData);
+    }
+    const at = iso(this.now());
+    for (const record of targets) {
+      stored.dismissals.set(record.resultKey!, { result_key: record.resultKey!, record_key: Object.fromEntries(Object.entries(record.recordKey).map(([name, value]) => [name, value ?? ''])), justification, dismissed_by: caller.user, dismissed_at: at });
+    }
+    body.totals = { ...body.totals, error: body.totals.error - targets.length, dismissed: body.totals.dismissed + targets.length };
+    body.error_groups = body.error_groups
+      .map((each) => ({ ...each, count: each.count - targets.filter((record) => record.errorCode === each.code && record.errorNodeId === each.node_id).length }))
+      .filter((each) => each.count > 0);
+    if (body.totals.error === 0 && body.status === 'completed_with_errors') body.status = 'completed';
+    return json(200, { dismissed: targets.length, totals: body.totals } satisfies Schemas['DismissalResult']);
   }
 
   private executionList(url: URL): RouteResponse {
@@ -1258,7 +1545,7 @@ export class VersionsSimulation {
       .filter((each) => workflowId === null || each.body.workflow_id === workflowId)
       .filter((each) => mode === null || each.body.mode === mode)
       .filter((each) => statuses.length === 0 || statuses.includes(each.body.status))
-      .map((each) => each.body)
+      .map((each) => this.settled(each).body)
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
     return json(200, { items, next_cursor: null } satisfies Schemas['ExecutionList']);
   }
@@ -1426,6 +1713,26 @@ function csvValue(value: Schemas['Value']): string {
   if (value === null) return '';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** The CSV of the contract: RFC 4180, `\r\n`, with the `workflow_version` that delivered each line. */
+function csvOf(definition: Definition, rows: readonly { resultKey: string; delivery: Delivery }[]): string {
+  const keys = definition.root.batch_source?.key ?? [];
+  const fields = definition.root.output.fields.map((field) => field.name);
+  const lines = [['result_key', 'revision', 'run_id', 'workflow_version', 'status', ...keys, ...fields, '_warnings']];
+  for (const { resultKey, delivery } of rows) {
+    lines.push([
+      resultKey,
+      String(delivery.revision),
+      delivery.executionId,
+      String(delivery.workflowVersion ?? ''),
+      delivery.status,
+      ...keys.map((name) => delivery.recordKey[name] ?? ''),
+      ...fields.map((name) => csvValue(delivery.outputs[name] ?? null)),
+      delivery.warnings,
+    ]);
+  }
+  return lines.map((line) => line.map(csvField).join(',')).join('\r\n') + '\r\n';
 }
 
 function csvField(text: string): string {

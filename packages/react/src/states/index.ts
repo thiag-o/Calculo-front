@@ -8,6 +8,10 @@ export type { StatesProps } from './States';
 export { STATES_PATH, statesLocation, statesPath } from './routes';
 export type { StatesLocation } from './routes';
 
+// The search of the address that opens the screen of a state on a cascade simulation (`?cascade=<id>`) or on a key
+// (`?key=<JSON>`), and its reading (E11-24, ADR 0097): the module builds it, the screen reads it.
+export { readStateAddress, stateSearch } from './detail';
+
 // Each part, standalone.
 export { StateList } from './list';
 export type { StateListProps } from './list';

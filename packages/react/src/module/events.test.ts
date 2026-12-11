@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearSessionData } from '../session';
+import { executionKey } from '../executions';
 import { workflowVersionKey } from '../workflows';
 import { watchModuleEvents, type FluxoEvent } from './events';
 
@@ -78,5 +79,64 @@ describe('watchModuleEvents', () => {
     expect(() => queryClient.setQueryData(key, PUBLISHED)).not.toThrow();
     expect(queryClient.getQueryData(key)).toEqual(PUBLISHED);
     expect(reported).toHaveBeenCalledWith(boom);
+  });
+});
+
+const EXECUTION_ID = '60000000-0000-0000-0000-000000000002';
+const ORIGIN_ID = '60000000-0000-0000-0000-000000000001';
+
+/** The answer of **Confirmar entrega** (`POST …/confirmation`): the reprocessing `delivering`, with who confirmed and when. */
+const CONFIRMED = {
+  id: EXECUTION_ID,
+  workflow_id: WORKFLOW_ID,
+  mode: 'reprocessing',
+  status: 'delivering',
+  cancel_requested_at: null,
+  origin_execution: { id: ORIGIN_ID, mode: 'batch', created_at: '2026-12-10T09:00:00Z' },
+  confirmation: { expires_at: '2026-12-17T14:00:00Z', confirmed_by: { id: 'u1', name: 'Ana' }, confirmed_at: '2026-12-10T14:00:00Z' },
+};
+
+describe('watchModuleEvents: o reprocessamento confirmado', () => {
+  it('avisa quando a resposta de Confirmar entrega é escrita na chave da execução, e só uma vez', () => {
+    const { queryClient, events } = setup();
+    queryClient.setQueryData(executionKey(EXECUTION_ID), CONFIRMED);
+    queryClient.setQueryData(executionKey(EXECUTION_ID), { ...CONFIRMED, status: 'delivering' });
+    expect(events).toEqual([{ type: 'reprocessing_confirmed', executionId: EXECUTION_ID, originExecutionId: ORIGIN_ID, workflowId: WORKFLOW_ID }]);
+  });
+
+  it('um reprocessamento que ainda espera a confirmação, ou o disparo do reprocessamento, não avisa', () => {
+    const { queryClient, events } = setup();
+    const waiting = { ...CONFIRMED, status: 'awaiting_confirmation', confirmation: { ...CONFIRMED.confirmation, confirmed_by: null, confirmed_at: null } };
+    queryClient.setQueryData(executionKey(EXECUTION_ID), { ...waiting, status: 'pending', confirmation: null });
+    queryClient.setQueryData(executionKey(EXECUTION_ID), waiting);
+    expect(events).toEqual([]);
+  });
+
+  it('só o reprocessamento conta: um lote entregando, ou um cancelamento pedido, não avisa', () => {
+    const { queryClient, events } = setup();
+    queryClient.setQueryData(executionKey(EXECUTION_ID), { ...CONFIRMED, mode: 'batch' });
+    queryClient.setQueryData(executionKey(ORIGIN_ID), { ...CONFIRMED, id: ORIGIN_ID, cancel_requested_at: '2026-12-10T14:01:00Z' });
+    expect(events).toEqual([]);
+  });
+
+  it('uma execução lida da API (fetch) que já vem confirmada não avisa, nem depois de um refetch', async () => {
+    const { queryClient, events } = setup();
+    const key = executionKey(EXECUTION_ID);
+    await queryClient.fetchQuery({ queryKey: key, queryFn: () => Promise.resolve(CONFIRMED) });
+    await queryClient.refetchQueries({ queryKey: key });
+    expect(events).toEqual([]);
+  });
+
+  it('só a chave da execução conta: uma chave mais funda não avisa', () => {
+    const { queryClient, events } = setup();
+    queryClient.setQueryData([...executionKey(EXECUTION_ID), 'diff'], CONFIRMED);
+    expect(events).toEqual([]);
+  });
+
+  it('a publicação da versão e a confirmação do reprocessamento avisam, cada uma uma vez', () => {
+    const { queryClient, events } = setup();
+    queryClient.setQueryData(workflowVersionKey(WORKFLOW_ID, 2), PUBLISHED);
+    queryClient.setQueryData(executionKey(EXECUTION_ID), CONFIRMED);
+    expect(events.map((event) => event.type)).toEqual(['version_published', 'reprocessing_confirmed']);
   });
 });
