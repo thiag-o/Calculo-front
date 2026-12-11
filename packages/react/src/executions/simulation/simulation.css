@@ -1,0 +1,22 @@
+/*
+ * "Simular" dialog without a file (estilos.md §4, §7.7 and §14). Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-simulation-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+  margin: 0;
+}
+
+.fc-simulation-target {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-simulation-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}

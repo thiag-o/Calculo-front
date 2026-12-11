@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorScreen } from '.';
-import { DRAFT, DraftProbe, WORKFLOW_ID, json, renderScreen, simulateApi, type SimulatedApi } from '../draft/editor.test-support';
+import { DRAFT, DraftProbe, WORKFLOW_ID, json, problem, renderScreen, simulateApi, type SimulatedApi } from '../draft/editor.test-support';
 import type { Schemas } from '../../api';
 
 const TRIGGER_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/executions`;
@@ -150,5 +150,103 @@ describe('Editor: nota de sobreposição do Executar lote', () => {
 
     expect(await within(dialog).findByText('Este escopo já foi entregue')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /Abrir a execução de/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Editor: Simular na barra', () => {
+  const SIMULATE_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/simulations`;
+  const SIMULATOR = ['workflows.view', 'workflows.edit', 'simulations.run', 'executions.view'];
+
+  function openSimulator(permissions: string[], onOpenExecution?: (id: string) => void) {
+    const view = openEditor(permissions, onOpenExecution);
+    api.respond(SIMULATE_ROUTE, json({ ...CREATED, mode: 'simulation' }, 202));
+    return view;
+  }
+
+  const simulateButton = async () => within(await screen.findByRole('banner')).findByRole('button', { name: 'Simular' });
+
+  it('com simulations.run, o botão fica entre Rodar testes e Enviar para revisão, sem Enviar habilitado antes dele', async () => {
+    openSimulator([...SIMULATOR, 'versions.submit'], vi.fn());
+
+    await simulateButton();
+    const names = within(bar())
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(names.indexOf('Rodar testes')).toBeLessThan(names.indexOf('Simular'));
+    expect(names.indexOf('Simular')).toBeLessThan(names.indexOf('Enviar para revisão'));
+  });
+
+  it('sem simulations.run, o botão não aparece', async () => {
+    openSimulator(['workflows.view', 'workflows.edit', 'executions.view'], vi.fn());
+
+    await screen.findByText('Rascunho');
+    expect(within(bar()).queryByRole('button', { name: 'Simular' })).not.toBeInTheDocument();
+  });
+
+  it('sem onOpenExecution (o editor fora do módulo completo), o botão não aparece', async () => {
+    openSimulator(SIMULATOR);
+
+    await screen.findByText('Rascunho');
+    expect(within(bar()).queryByRole('button', { name: 'Simular' })).not.toBeInTheDocument();
+  });
+
+  it('abre o diálogo do rascunho salvo, envia {revision, parameters} e abre o painel da simulação', async () => {
+    const onOpenExecution = vi.fn();
+    const { user } = openSimulator(SIMULATOR, onOpenExecution);
+
+    const button = await simulateButton();
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    expect(await within(dialog).findByText(`Rascunho · revisão ${DRAFT.revision}`)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith(EXECUTION_ID));
+    expect(api.bodiesTo(SIMULATE_ROUTE)).toEqual([{ revision: DRAFT.revision, parameters: {} }]);
+  });
+
+  it('sem executions.view, a simulação é criada e a barra avisa, sem abrir o painel', async () => {
+    const onOpenExecution = vi.fn();
+    const { user } = openSimulator(['workflows.view', 'workflows.edit', 'simulations.run'], onOpenExecution);
+
+    const button = await simulateButton();
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText(`Rascunho · revisão ${DRAFT.revision}`);
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    expect(await within(bar()).findByText('Simulação criada. Você não tem permissão para acompanhar as execuções.')).toBeInTheDocument();
+    expect(onOpenExecution).not.toHaveBeenCalled();
+  });
+
+  it('o 409 draft_conflict mostra o texto da API no diálogo e não abre o painel', async () => {
+    const onOpenExecution = vi.fn();
+    const { user } = openSimulator(SIMULATOR, onOpenExecution);
+    api.respond(SIMULATE_ROUTE, problem(409, 'draft_conflict', { current_revision: DRAFT.revision + 1 }));
+
+    const button = await simulateButton();
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText(`Rascunho · revisão ${DRAFT.revision}`);
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    expect(await within(dialog).findByText('Texto do servidor para draft_conflict.')).toBeInTheDocument();
+    expect(onOpenExecution).not.toHaveBeenCalled();
+  });
+
+  it('pelo teclado: Enter no botão abre o diálogo e Esc fecha devolvendo o foco ao botão', async () => {
+    const { user } = openSimulator(SIMULATOR, vi.fn());
+
+    const button = await simulateButton();
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    button.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Simular' });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
   });
 });

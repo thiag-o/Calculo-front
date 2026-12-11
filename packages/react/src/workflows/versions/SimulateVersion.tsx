@@ -1,9 +1,14 @@
 import { useRef, useState } from 'react';
-import { Button, Menu } from '../../design-system';
-import { isNoPermission } from './messages';
+import { Button, Menu, type MenuItem } from '../../design-system';
+import { SimulationDialog, type SimulationDialogProps } from '../../executions';
 import { SimulateDialog, useReferenceFiles, type ReferenceFile, type Simulation } from '../../test-cases';
+import { isNoPermission } from './messages';
 
-/** Why **Simular** is disabled (D62 and estilos.md §14). */
+/** The choice that simulates against what was delivered, without a file (E11-16). */
+export const AGAINST_DELIVERED_LABEL = 'Contra o que foi entregue';
+/** The choice that simulates against a reference file (E10-30): with files, one item per file; without, this one, disabled. */
+export const WITH_REFERENCE_FILE_LABEL = 'Com arquivo de referência';
+/** Why "Com arquivo de referência" is disabled (D62 and estilos.md §14). */
 export const NO_FILES_REASON = 'Envie um arquivo de referência na tela Testes.';
 const LOADING_FILES_REASON = 'Aguarde a lista de arquivos de referência';
 const FILES_ERROR_REASON = 'Não foi possível ler os arquivos de referência. Recarregue a tela.';
@@ -16,26 +21,25 @@ export interface SimulateVersionProps {
   onSimulated: (simulation: Simulation) => void;
 }
 
+/** What is open: the dialog without a file, or the one of a reference file. */
+type Choice = { kind: 'delivered' } | { kind: 'file'; file: ReferenceFile } | null;
+
 /**
- * **Simular** on a version (E10-30, D62): a secondary button that opens a menu of the reference files of the workflow, newest
- * first as the API lists them; the one picked opens the `SimulateDialog` of `test-cases` with the target `version`. Without
- * any file it is disabled with "Envie um arquivo de referência na tela Testes.". The caller shows it only with
- * `simulations.run` or `workflows.edit`.
+ * **Simular** on a version (E11-16, E10-30, D62): a secondary button that opens the choice "Contra o que foi entregue" (the
+ * dialog of `executions`, with the target `version`) or, with a reference file, the name of the file (the `SimulateDialog`
+ * of `test-cases`, newest file first as the API lists them). Without any file, "Com arquivo de referência" is disabled with
+ * "Envie um arquivo de referência na tela Testes.". The caller shows it only with `simulations.run` or `workflows.edit`.
  */
 export function SimulateVersion({ workflowId, version, onSimulated }: SimulateVersionProps) {
   const files = useReferenceFiles(workflowId);
-  const [file, setFile] = useState<ReferenceFile | null>(null);
+  const [choice, setChoice] = useState<Choice>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
-  let button;
+  const items: MenuItem[] = [{ label: AGAINST_DELIVERED_LABEL, onSelect: () => setChoice({ kind: 'delivered' }) }, { type: 'separator' }];
   if (files.data && files.data.length > 0) {
-    button = (
-      <Menu
-        align="start"
-        trigger={<Button ref={trigger}>Simular</Button>}
-        items={files.data.map((item) => ({ label: item.name, onSelect: () => setFile(item) }))}
-      />
-    );
+    for (const file of files.data) {
+      items.push({ label: file.name, onSelect: () => setChoice({ kind: 'file', file }) });
+    }
   } else {
     const reason = files.isPending
       ? LOADING_FILES_REASON
@@ -44,27 +48,34 @@ export function SimulateVersion({ workflowId, version, onSimulated }: SimulateVe
           ? FILES_NO_PERMISSION_REASON
           : FILES_ERROR_REASON
         : NO_FILES_REASON;
-    button = (
-      <Button disabledReason={reason} showReason="beside">
-        Simular
-      </Button>
-    );
+    items.push({ label: WITH_REFERENCE_FILE_LABEL, onSelect: () => undefined, disabledReason: reason });
   }
+
+  const done: SimulationDialogProps['onSimulated'] = (execution) => {
+    setChoice(null);
+    onSimulated(execution);
+  };
 
   return (
     <>
-      {button}
-      {file ? (
+      <Menu align="start" trigger={<Button ref={trigger}>Simular</Button>} items={items} />
+      {choice?.kind === 'delivered' ? (
+        <SimulationDialog
+          workflowId={workflowId}
+          target={{ kind: 'version', number: version }}
+          focusOnClose={trigger}
+          onClose={() => setChoice(null)}
+          onSimulated={done}
+        />
+      ) : null}
+      {choice?.kind === 'file' ? (
         <SimulateDialog
           workflowId={workflowId}
-          file={file}
+          file={choice.file}
           version={version}
           focusOnClose={trigger}
-          onClose={() => setFile(null)}
-          onSimulated={(simulation) => {
-            setFile(null);
-            onSimulated(simulation);
-          }}
+          onClose={() => setChoice(null)}
+          onSimulated={done}
         />
       ) : null}
     </>

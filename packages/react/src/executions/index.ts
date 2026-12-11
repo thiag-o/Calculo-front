@@ -47,6 +47,10 @@ export { ExecutionPanel, TRACES_PERMISSION as EXECUTIONS_TRACES_PERMISSION } fro
 export type { ExecutionPanelProps } from './detail';
 export type { RecordActionRenderProps, RecordTraceRenderProps, RenderRecordAction, RenderRecordTrace } from './records';
 
+// **Simular** without a file (E11-16), on the saved draft or on a version: the dialog for the editor bar and the version screen.
+export { SimulationDialog, SIMULATION_NOTE } from './simulation';
+export type { SimulationDialogProps, SimulationTarget } from './simulation';
+
 // The diff against the deliveries (E11-17) of a simulation without a file or of a reprocessing, shown in the panel, and its
 // cache keys (`['executions', id, 'diff']` and `['executions', id, 'diff', 'records', classes]`).
 export { DeliveryDiff, diffKey, diffRecordListsKey, diffRecordsKey } from './diff';

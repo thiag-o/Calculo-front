@@ -6,6 +6,7 @@ import { EXECUTIONS_VIEW_PERMISSION } from '../../workflows';
 import { READ_ONLY_REASON, SaveIndicator } from '../draft';
 import { ProblemCounter } from '../problems';
 import { ArrowLeftIcon } from './icons';
+import { SimulateDraft, type SimulateDraftProps } from './SimulateDraft';
 import { SubmitForReview, type SubmitForReviewProps } from './SubmitForReview';
 
 export interface EditorBarProps {
@@ -32,6 +33,11 @@ export interface EditorBarProps {
   onRunTests?: () => void;
   /** The tests are running: **Rodar testes** shows it is busy. */
   runningTests?: boolean;
+  /**
+   * **Simular** (E11-16, with `simulations.run`): simulates the saved draft against what was delivered and opens the panel of the
+   * simulation (without `executions.view` the bar stays and tells it was created). Without it, no button.
+   */
+  simulate?: Omit<SimulateDraftProps, 'onSimulated'>;
   /** **Enviar para revisão** (with `versions.submit`). Without it, no button. */
   submit?: SubmitForReviewProps;
 }
@@ -39,8 +45,9 @@ export interface EditorBarProps {
 /**
  * The editor bar (E4-20, E10-26; estilos.md §9 and §16): ←, the path (Workflows / name), the "Rascunho" badge and "baseado na
  * v1" (the published version, in mono), "Só leitura" without `workflows.edit`, the clickable "● N problemas", "Salvo há…" and,
- * on the right, "Executar lote" (secondary: it runs the published version, E6-19), **Rodar testes** (secondary) and
- * **Enviar para revisão** (the main action of the bar, disabled with the reason beside it). Simular comes with epic 11.
+ * on the right, "Executar lote" (secondary: it runs the published version, E6-19), **Rodar testes** (secondary), **Simular** (secondary,
+ * disabled with the reason while saving or with problems) and **Enviar para revisão** (the main action of the bar, disabled with
+ * the reason beside it).
  */
 export function EditorBar({
   workflowId,
@@ -53,10 +60,11 @@ export function EditorBar({
   basedOnVersion,
   onRunTests,
   runningTests = false,
+  simulate,
   submit,
 }: EditorBarProps) {
   const canViewExecutions = useSession().hasPermission(EXECUTIONS_VIEW_PERMISSION);
-  const [created, setCreated] = useState(false);
+  const [created, setCreated] = useState<'batch' | 'simulation' | null>(null);
   return (
     <>
       <Button
@@ -101,7 +109,7 @@ export function EditorBar({
       <SaveIndicator />
       {created ? (
         <span role="status" className="fc-editor-triggered">
-          Lote criado. Você não tem permissão para acompanhar as execuções.
+          {created === 'batch' ? 'Lote criado' : 'Simulação criada'}. Você não tem permissão para acompanhar as execuções.
         </span>
       ) : null}
       {onOpenExecution ? (
@@ -109,13 +117,19 @@ export function EditorBar({
           workflowId={workflowId}
           // The executions of the overlap note open their panel, which takes `executions.view`.
           onOpenExecution={canViewExecutions ? onOpenExecution : undefined}
-          onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated(true))}
+          onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('batch'))}
         />
       ) : null}
       {onRunTests ? (
         <Button className="fc-editor-bar-action" loading={runningTests} onClick={onRunTests}>
           Rodar testes
         </Button>
+      ) : null}
+      {simulate && onOpenExecution ? (
+        <SimulateDraft
+          {...simulate}
+          onSimulated={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('simulation'))}
+        />
       ) : null}
       {submit ? <SubmitForReview {...submit} /> : null}
     </>

@@ -358,6 +358,7 @@ describe('Versão: Publicar versão', () => {
 describe('Versão: Simular', () => {
   const FILES_ROUTE = `GET ${BASE}/reference-files`;
   const DEFINITION_ROUTE = `GET ${versionRoute(2, '/definition')}`;
+  const SIMULATIONS_ROUTE = `POST ${BASE}/simulations`;
   const NEWER = referenceFile('5e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a01', 'esperado-novembro.csv', '2026-12-10T12:00:00Z');
   const OLDER = referenceFile('5e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a02', 'esperado-outubro.csv', '2026-11-10T12:00:00Z');
 
@@ -387,28 +388,54 @@ describe('Versão: Simular', () => {
     return { api, onOpenExecution, ...view };
   }
 
+  async function openChoice(user: ReturnType<typeof renderScreen>['user']) {
+    await title();
+    await user.click(await screen.findByRole('button', { name: 'Simular' }));
+    return screen.findAllByRole('menuitem');
+  }
+
+  it('o botão Simular nunca fica desabilitado: "Contra o que foi entregue" não depende de arquivo', async () => {
+    const { user } = setupSimulate(APPROVER, []);
+    await title();
+
+    expect(await screen.findByRole('button', { name: 'Simular' })).not.toHaveAttribute('aria-disabled');
+    const items = await openChoice(user);
+    expect(items[0]).toHaveTextContent('Contra o que foi entregue');
+    expect(items[0]).not.toHaveAttribute('aria-disabled');
+  });
+
   it.each([
     [403, 'no_permission', 'Você não tem permissão para ver os arquivos de referência. Peça acesso a um Admin.'],
     [500, 'internal_error', 'Não foi possível ler os arquivos de referência. Recarregue a tela.'],
-  ])('com %i na lista dos arquivos, o Simular fica desabilitado dizendo o motivo certo', async (status, code, reason) => {
-    const { api } = setupSimulate([...APPROVER, 'executions.view']);
+  ])('com %i na lista dos arquivos, "Com arquivo de referência" fica desabilitado dizendo o motivo certo', async (status, code, reason) => {
+    const { api, user } = setupSimulate([...APPROVER, 'executions.view']);
     api.respond(FILES_ROUTE, problem(status, code));
     await title();
+    await vi.waitFor(() => expect(api.callsTo(FILES_ROUTE).length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const button = await screen.findByRole('button', { name: 'Simular' });
-    await vi.waitFor(() => expect(button).toHaveAccessibleDescription(reason));
-    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await vi.waitFor(async () => {
+      if (!screen.queryByRole('menuitem')) await user.click(screen.getByRole('button', { name: 'Simular' }));
+      const item = screen.getByRole('menuitem', { name: 'Com arquivo de referência' });
+      expect(item).toHaveAccessibleDescription(reason);
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+    });
   });
 
-  it('abre o menu com os arquivos, do mais novo ao mais antigo, e simula a versão com {version: 2}', async () => {
+  it('abre a escolha com os arquivos, do mais novo ao mais antigo, e simula a versão com {version: 2}', async () => {
     const { api, user, onOpenExecution } = setupSimulate([...APPROVER, 'executions.view']);
     api.respond(`POST ${BASE}/reference-files/${NEWER.id}/simulations`, json({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c99' }, 202));
     await title();
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Simular' })).not.toHaveAttribute('aria-disabled'));
+    await vi.waitFor(() => expect(api.callsTo(FILES_ROUTE).length).toBeGreaterThan(0));
     await user.click(screen.getByRole('button', { name: 'Simular' }));
-    const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['esperado-novembro.csv', 'esperado-outubro.csv']);
-    await user.click(items[0]!);
+    await vi.waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(3));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Contra o que foi entregue',
+      'esperado-novembro.csv',
+      'esperado-outubro.csv',
+    ]);
+    await user.click(items[1]!);
     const dialog = await screen.findByRole('dialog', { name: 'Simular' });
     expect(dialog).toHaveAccessibleDescription('Simula a versão 2 e compara com o arquivo. Nada é entregue.');
     await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simular' })).not.toHaveAttribute('aria-disabled'));
@@ -419,13 +446,51 @@ describe('Versão: Simular', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('sem arquivos, fica desabilitado com "Envie um arquivo de referência na tela Testes."', async () => {
-    setupSimulate(APPROVER, []);
+  it('"Contra o que foi entregue" abre o diálogo novo, simula com {version: 2, parameters} e abre o painel', async () => {
+    const { api, user, onOpenExecution } = setupSimulate([...APPROVER, 'executions.view']);
+    api.respond(SIMULATIONS_ROUTE, json({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c98' }, 202));
+    const items = await openChoice(user);
+    await user.click(items[0]!);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    expect(dialog).toHaveAccessibleDescription('Nada é entregue e o estado não muda.');
+    expect(await within(dialog).findByText('Versão 2')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    await vi.waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith('6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c98'));
+    const [call] = api.callsTo(SIMULATIONS_ROUTE);
+    expect(await call!.json()).toEqual({ version: 2, parameters: {} });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('o 409 version_returned mostra o texto da API no diálogo novo e nada abre', async () => {
+    const { api, user, onOpenExecution } = setupSimulate([...APPROVER, 'executions.view']);
+    api.respond(SIMULATIONS_ROUTE, problem(409, 'version_returned'));
+    const items = await openChoice(user);
+    await user.click(items[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText('Versão 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    expect(await within(dialog).findByText('Texto do servidor para version_returned.')).toBeInTheDocument();
+    expect(within(dialog).getByText('A versão foi devolvida')).toBeInTheDocument();
+    expect(onOpenExecution).not.toHaveBeenCalled();
+  });
+
+  it('pelo teclado: Enter abre a escolha, as setas andam e Enter abre o diálogo novo; Esc devolve o foco ao botão', async () => {
+    const { user } = setupSimulate([...APPROVER, 'executions.view']);
     await title();
-    await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Simular' })).toHaveAccessibleDescription('Envie um arquivo de referência na tela Testes.'),
-    );
-    expect(screen.getByRole('button', { name: 'Simular' })).toHaveAttribute('aria-disabled', 'true');
+    const button = await screen.findByRole('button', { name: 'Simular' });
+    button.focus();
+    await user.keyboard('{Enter}');
+    await screen.findAllByRole('menuitem');
+    await user.keyboard('{ArrowDown}{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText('Versão 2');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
   });
 
   it('só aparece com simulations.run ou workflows.edit: o Publicador e o Auditor não simulam', async () => {
@@ -445,9 +510,10 @@ describe('Versão: Simular', () => {
     const { api, user, onOpenExecution } = setupSimulate(APPROVER);
     api.respond(`POST ${BASE}/reference-files/${NEWER.id}/simulations`, json({ id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c99' }, 202));
     await title();
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Simular' })).not.toHaveAttribute('aria-disabled'));
+    await vi.waitFor(() => expect(api.callsTo(FILES_ROUTE).length).toBeGreaterThan(0));
     await user.click(screen.getByRole('button', { name: 'Simular' }));
-    await user.click((await screen.findAllByRole('menuitem'))[0]!);
+    await vi.waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(3));
+    await user.click(screen.getAllByRole('menuitem')[1]!);
     const dialog = await screen.findByRole('dialog', { name: 'Simular' });
     await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simular' })).not.toHaveAttribute('aria-disabled'));
     await user.click(within(dialog).getByRole('button', { name: 'Simular' }));

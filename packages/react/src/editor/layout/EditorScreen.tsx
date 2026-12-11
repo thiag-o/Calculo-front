@@ -23,6 +23,7 @@ import { ProblemList, useProblemCounts } from '../problems';
 import { EditorBar } from './EditorBar';
 import { EditorLayout, findBottomTab, type BottomTab } from './EditorLayout';
 import { ArrowLeftIcon } from './icons';
+import { simulateReason } from './simulateReason';
 import { submitReason } from './submitReason';
 import { TESTS_TAB, TestsTab } from './TestsTab';
 import { useDraftTests } from './useDraftTests';
@@ -30,6 +31,9 @@ import './editor-layout.css';
 
 /** The value of the Problems tab of the bottom panel. */
 export const PROBLEMS_TAB = 'problems';
+
+/** Permission to simulate the draft: it shows **Simular** in the bar (E11-16). */
+const SIMULATIONS_RUN = 'simulations.run';
 
 export interface EditorScreenProps {
   workflowId: string;
@@ -227,6 +231,11 @@ function LoadedEditor({
           basedOnVersion={workflow.data?.published_version?.number ?? null}
           onRunTests={() => void tests.runner.runTests()}
           runningTests={tests.runner.isRunning}
+          simulate={
+            session.hasPermission(SIMULATIONS_RUN)
+              ? { workflowId: draft.workflow_id, disabledReason: simulateReason({ problems: counts.total, saveStatus: save.status }) }
+              : undefined
+          }
           submit={
             session.hasPermission(VERSIONS_SUBMIT)
               ? { workflowId: draft.workflow_id, revision, disabledReason, onSubmitted: (version) => setSubmitted({ version, revision }) }

@@ -370,3 +370,37 @@ describe('Editor › só leitura', () => {
     expect(api.callCount(ANALYSIS_ROUTE)).toBe(0);
   });
 });
+
+describe('Editor › Simular desabilitado com o motivo', () => {
+  const SIMULATOR = [...SUBMITTER, 'simulations.run'];
+  const simulateButton = () => within(bar()).getByRole('button', { name: 'Simular' });
+
+  it('"Resolva 1 problema para simular." com 1 problema no rascunho', async () => {
+    api = simulateApi(SIMULATOR);
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(draftWith({ problems: [TYPE_MISMATCH] })));
+    api.respond(RUN_ROUTE, json(runOf(DRAFT.revision, 0)));
+    renderScreen(<EditorScreen workflowId={WORKFLOW_ID} onBack={() => {}} onOpenExecution={() => {}} canvas={<DraftProbe />} />);
+
+    await screen.findByRole('region', { name: 'Editor de Pontuação de exemplo' });
+    await waitFor(() => expect(simulateButton()).toHaveAttribute('aria-disabled', 'true'));
+    expect(simulateButton()).toHaveAccessibleDescription('Resolva 1 problema para simular.');
+    expect(simulateButton()).toHaveClass('fc-button-secondary');
+  });
+
+  it('"Salvando…" enquanto o rascunho é salvo, e volta a habilitar depois', async () => {
+    openEditor(SIMULATOR, { onOpenExecution: () => {} });
+    api.respond(RUN_ROUTE, json(runOf(DRAFT.revision, 0)));
+    const pending = pendingResponse(() => json(draftWith({ revision: 4, expression: 'valor_item' })));
+    api.respond(SAVE_ROUTE, pending.promise);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(simulateButton()).not.toHaveAttribute('aria-disabled'));
+
+    fireEvent.change(formula(), { target: { value: 'valor_item' } });
+    expect(simulateButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(simulateButton()).toHaveAccessibleDescription('Salvando…');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar agora' }));
+    pending.release();
+    await waitFor(() => expect(simulateButton()).not.toHaveAttribute('aria-disabled'));
+  });
+});
