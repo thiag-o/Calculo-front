@@ -2884,10 +2884,27 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Fazer (achado da F192, D66): depois da meia-noite de 2026-12-10 para 2026-12-11, o `e2e:visual` reprova em 68 PNGs no HEAD limpo (`epic5-*-dark`, `epic6-parameters-*`, `epic6-trigger-dialog-*-900`, `epic7-bell-*` e `epic8-*`; os `epic5-*-light` às vezes), e às 23:5x dava 42 de 42. Hipótese a provar primeiro: simulações que usam o `Date.now` real (como a `Epic7Simulation`) saem do relógio fixo da página (2026-12-10 12:00) quando a data da máquina muda. Todas as simulações passam a derivar a hora do mesmo relógio fixo (o helper da F224), sem depender da data nem da hora da máquina. Se a causa for outra, o relatório a mostra com a prova.
 - Também (achado da F192): o teste "sem testes: diz que o workflow ainda não tem testes" de `TestRunPanel.test.tsx` espera "rodou há" e recebe "rodou ontem 11:00" quando a data da máquina muda; ele passa a usar um relógio fixo (`vi.setSystemTime` ou equivalente).
 - Aceite: o `pnpm e2e:visual` passa 42 de 42 rodado com a data da máquina em dois dias diferentes (por exemplo, com o relógio fixo e o `TZ` deixando a data local antes e depois da meia-noite) e em horas diferentes; o relatório lista os PNGs regravados e a mudança de cada um; `pnpm e2e`, `pnpm typecheck` e `pnpm lint` verdes.
+**F226 · Auditoria de configuração: a entidade Execução e os eventos do épico 11, e acabamentos dos e2e da F199**
+- dep: F199
+- modelo: sonnet
+- arquivos: `packages/react/src/audit/configuration/eventTypes.ts` e os seus testes (e o componente do filtro da tela Auditoria › Configuração, só se a entidade nova pedir), `e2e/epic-11/` (a spec nova do roteiro 16 e, dos achados, `failures.spec.ts` e `reprocess.spec.ts`), `e2e/support/fixtures.ts`, `e2e/support/states-simulation.ts` (só os casts), as simulações de `e2e/*/support/` (só o arquivo corrigido do "Reprocessar falhas"), o `expectSameAsBackend` e o ponto do valor da cascata em `e2e/support/`
+- Fazer (achado da F199: o roteiro 16 do épico 11 não tem cobertura porque falta no produto):
+  - `ENTITIES` ganha `execution` ("Execução") e `EVENT_KINDS` ganha `execution_reprocessing_confirmed` ("Reprocessamento confirmado") e `execution_records_dismissed` ("Registros ignorados"), como no contrato; a tela filtra por Execução e por esses tipos e mostra os rótulos, nunca o código cru; o link da entidade abre o detalhe da execução;
+  - a spec do roteiro 16 em `e2e/epic-11/`, no simulado e no modo real;
+  - (F199, baixo) `failures.spec.ts:95` e `reprocess.spec.ts:101` conferem o rótulo que o roteiro diz ("Concluída"), não `Entregue|Com erros`;
+  - (F199, baixo) o `fixtures.ts` fecha os contextos num `finally`, mesmo quando a limpeza lança;
+  - (F199, baixo) o `deadlineText` usa `hourCycle: "h23"` em vez de `hour12: false`;
+  - (F199, baixo) sem `as unknown as ErrorBody` em `states-simulation.ts`: um tipo de corpo de erro próprio;
+  - (F199, baixo) o simulado lê o conteúdo do arquivo corrigido do "Reprocessar falhas" e recusa um que não tenha as chaves pedidas;
+  - (F199, baixo) o `expectSameAsBackend` falha (ou avisa com a lista) quando descarta colunas;
+  - (F199, baixo) o valor esperado da cascata vem do arquivo de exemplo lido no teste, não fixo no código.
+- Aceite: um teste por item; o `pnpm e2e` com a spec nova verde; `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o `pnpm e2e:visual` sem capturas mudadas, salvo as da tela de auditoria, se houver.
+
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226
 - modelo: sonnet
+- Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
 
 ### Épico 12 — Componentes (workflow função)
