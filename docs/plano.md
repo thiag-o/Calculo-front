@@ -2940,10 +2940,23 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   13. `FluxoCalculo.tsx`: reindentar o bloco `<Routes>`; e o teste só com teclado de `diff-load-more-focus.spec.ts` fica como guarda do caminho comum, com isso no comentário (quem prova a correção é o do `focusout`).
 - Aceite: um teste por item de 4 a 12, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e`, `pnpm e2e:visual` (54 de 54, sem regravar) e `pnpm build` verdes.
 
-**F228 · Épico 11: os erros e os campos novos do contrato da B275**
-- dep: F200, F229, B275
+**F230 · Manutenção: achados da F229**
+- dep: F229
 - modelo: sonnet
-- arquivos: `packages/react/src/api/generated/` e `e2e/support/contract-schema.ts` (só a regeneração com o contrato da B275), `packages/react/src/executions/diff/` (`labels.ts`, `messages.ts`, `queries.ts`, `DeliveryDiff.tsx`, `ConfirmDelivery.tsx`), `packages/react/src/executions/reprocessing/` (`ReprocessDialog.tsx`, `messages.ts`, `queries.ts`), `packages/react/src/executions/failure-retry/`, `packages/react/src/states/cascade/CascadeRecords.tsx` e `format.ts`, `e2e/support/versions-simulation.ts` e `e2e/support/states-simulation.ts` (só os erros novos e o cast do evento de auditoria, se o tipo regenerado o dispensar), `packages/react/src/executions/dismissals/DismissedSection.tsx` e `packages/react/src/executions/records/labels.ts` (só a chave indisponível) e os testes deles
+- arquivos: `packages/react/src/notifications/queries.ts` (só a busca do Precisa de você), `packages/react/src/home/NeedsYou.tsx` (só se o teste pedir), `packages/react/src/states/cascade/CascadeDialog.tsx` (só o erro do envio), `e2e/support/versions-simulation-http.ts` e quem o usa em `e2e/support/versions-simulation-*.ts` (só os tipos), e os testes de todos eles
+- Fazer:
+  1. `notifications/queries.ts`: um alerta marcado como lido enquanto uma busca nos mais antigos está rodando não volta com a resposta dela;
+  2. `notifications/queries.ts`: sair do Início cancela as chamadas da busca (o `signal` da consulta), em vez de só descartar a resposta;
+  3. `CascadeDialog.tsx`: com um erro de envio na tela, a segunda chave vinda do endereço troca os campos e tira o erro antigo;
+  4. testes próprios para as duas proteções que ficaram sem: a da linha 169 do `queries.ts` e o `searchError` sem permissão no `NeedsYou.tsx`; cada teste falha sem a proteção; se não der para provar que ela faz diferença, tirar as linhas;
+  5. `versions-simulation-http.ts`: o `ProblemExample` deixa de aceitar qualquer campo extra, como na F229.
+- Ficam como estão, decidido pela global em 2026-12-12: o alerta resolvido por outra pessoa sai da lista ao sair do Início (ao abrir, a pessoa vê o estado atual); com versões na lista, o **Ver todos** basta, porque o sino tem todos os alertas; a nota do cancelamento, porque o status não volta no contrato.
+- Aceite: um teste por item de 1 a 4, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` (162 passando, 12 puladas) e `pnpm build` verdes.
+
+**F228 · Épico 11: os erros e os campos novos do contrato da B275**
+- dep: F200, F229, F230, B275
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/` e `e2e/support/contract-schema.ts` (só a regeneração com o contrato da B275), `packages/react/src/executions/diff/` (`labels.ts`, `messages.ts`, `queries.ts`, `DeliveryDiff.tsx`, `ConfirmDelivery.tsx`), `packages/react/src/executions/reprocessing/` (`ReprocessDialog.tsx`, `messages.ts`, `queries.ts`), `packages/react/src/executions/failure-retry/`, `packages/react/src/states/cascade/CascadeRecords.tsx` e `format.ts`, `e2e/support/versions-simulation.ts`, os módulos `e2e/support/versions-simulation-*.ts` e `e2e/support/states-simulation.ts` (só os erros novos e o cast do evento de auditoria, se o tipo regenerado o dispensar), `packages/react/src/executions/dismissals/DismissedSection.tsx` e `packages/react/src/executions/records/labels.ts` (só a chave indisponível) e os testes deles
 - Fazer (itens que saíram da F200 em 2026-12-12, porque dependem do contrato da B275):
   - (D174 do back) o diff mostra no lado antigo, no lugar do "—", uma frase própria para cada `old_unavailable`: `trace_minimal` "Valor antigo indisponível: a execução anterior guardou só o trace mínimo."; `trace_expired` "Valor antigo indisponível: o trace da execução anterior expirou."; `trace_inconsistent` (novo, da B275) "Valor antigo indisponível: o trace da entrega está inconsistente."; os tipos são regenerados do contrato da B275 e o mapa dos motivos é exaustivo.
   - (D179 do back) o diálogo **Reprocessar** com registros escolhidos trata o `409 previous_values_unavailable` (da B275): mostra "Os valores anteriores dos outros registros deste período não estão mais disponíveis. Reprocesse o período inteiro." e oferece reprocessar todos os registros; os tipos regenerados trazem o código.
@@ -2957,7 +2970,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227, F228, F229
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227, F228, F229, F230
 - modelo: sonnet
 - Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Também, no modo real (F226): a comparação com o `expected_reprocessing.csv` da B277; o "Com erros" na spec da auditoria depois de ignorar 1 dos 2 registros com erro; e vigiar a captura `epic10-version-diff-light-1440`, que falhou uma vez por pixels com a máquina carregada.
