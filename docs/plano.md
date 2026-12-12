@@ -3261,9 +3261,10 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F222 · Manutenção: acabamentos agrupados do épico 12 (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando); (F199) `e2e/support/versions-simulation.ts` e os módulos novos que saírem dele em `e2e/support/`
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando); (F199) `e2e/support/versions-simulation.ts` e os módulos novos que saírem dele em `e2e/support/`, (F226) `e2e/support/states-simulation.ts` (só os tipos)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
   - (F199, baixo) `e2e/support/versions-simulation.ts` passa de 2.000 linhas: dividir por assunto em módulos menores de `e2e/support/`, sem mudar comportamento; o `pnpm e2e` continua com as mesmas contagens.
+  - (F226, baixo) `e2e/support/states-simulation.ts`: o `ProblemExample` deixa de aceitar qualquer campo extra, e sai o `as unknown as Schemas['ExecutionDiff']`.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
