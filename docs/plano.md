@@ -2967,6 +2967,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D188 do back) a confirmação do reprocessamento também pode responder `409 reprocessing_pending`: mostra o texto da API, continua aguardando confirmação e oferece **Abrir execução** com o `pending_execution`; teste.
   - (D190 do back) o `old.status` e o `record_key` do diff, e o `record_key` da dispensa, podem vir nulos quando o trace de quem entregou não existe mais: no lugar da chave, a linha mostra "Chave indisponível" e os 8 primeiros caracteres do `result_key`, para as linhas não ficarem iguais; nada quebra com o status nulo; testes do diff e dos **Ignorados**.
   - (B275) o reprocessar falhas aceita até 20 arquivos por pedido: o `422` com o erro em `files` ("Envie até 20 arquivos.") aparece no diálogo com o texto da API, e os arquivos escolhidos continuam lá; teste.
+  - (F230) `e2e/support/versions-simulation-reprocessing.ts`: reprocessar com uma versão que não é a publicada responde `409 version_not_published` com `published_version`, como o contrato e o back, e não `published_version_changed`; conferir também os outros erros desse módulo contra o contrato do `POST …/reprocessings`; um teste da simulação fixa o código e o corpo.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
 **F201 · Portão do épico 11**
