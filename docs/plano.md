@@ -2888,18 +2888,20 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F226 · Auditoria de configuração: a entidade Execução e os eventos do épico 11, e acabamentos dos e2e da F199**
 - dep: F199
 - modelo: sonnet
-- arquivos: `packages/react/src/audit/configuration/eventTypes.ts` e os seus testes (e o componente do filtro da tela Auditoria › Configuração, só se a entidade nova pedir), `e2e/epic-11/` (a spec nova do roteiro 16 e, dos achados, `failures.spec.ts` e `reprocess.spec.ts`), `e2e/support/fixtures.ts`, `e2e/support/states-simulation.ts` (só os casts), as simulações de `e2e/*/support/` (só o arquivo corrigido do "Reprocessar falhas"), o `expectSameAsBackend` e o ponto do valor da cascata em `e2e/support/`, `e2e/epic-5/roles.spec.ts` (só a corrida do `status`)
+- arquivos: `packages/react/src/audit/configuration/eventTypes.ts` e os seus testes (e o componente do filtro da tela Auditoria › Configuração, só se a entidade nova pedir), `e2e/epic-11/` (a spec nova do roteiro 16 e, dos achados, `failures.spec.ts` e `reprocess.spec.ts`), `e2e/support/states-simulation.ts` (só os casts), as simulações de `e2e/*/support/` (só o arquivo corrigido do "Reprocessar falhas"), o `expectSameAsBackend` e o ponto do valor da cascata em `e2e/support/`, `e2e/epic-5/roles.spec.ts` (só a corrida do `status`), `e2e/support/versions-simulation.ts` (o `deadlineText`, a leitura do arquivo corrigido e os eventos de auditoria da execução), `e2e/epic-11/support/` e `e2e/visual/epic-11-screens.spec.ts`
 - Fazer (achado da F199: o roteiro 16 do épico 11 não tem cobertura porque falta no produto):
-  - `ENTITIES` ganha `execution` ("Execução") e `EVENT_KINDS` ganha `execution_reprocessing_confirmed` ("Reprocessamento confirmado") e `execution_records_dismissed` ("Registros ignorados"), como no contrato; a tela filtra por Execução e por esses tipos e mostra os rótulos, nunca o código cru; o link da entidade abre o detalhe da execução;
+  - `ENTITIES` ganha `execution` ("Execução") e `EVENT_KINDS` ganha `execution_reprocessing_confirmed` ("Reprocessamento confirmado") e `execution_records_dismissed` ("Registros ignorados"), como no contrato; a tela filtra por Execução e por esses tipos e mostra os rótulos, nunca o código cru; a Execução fica igual às outras entidades, sem link próprio (decisão da global: a tela não tem link para nenhuma entidade);
   - a spec do roteiro 16 em `e2e/epic-11/`, no simulado e no modo real;
   - (F199, baixo) `failures.spec.ts:95` e `reprocess.spec.ts:101` conferem o rótulo que o roteiro diz ("Concluída"), não `Entregue|Com erros`;
-  - (F199, baixo) o `fixtures.ts` fecha os contextos num `finally`, mesmo quando a limpeza lança;
   - (F199, baixo) o `deadlineText` usa `hourCycle: "h23"` em vez de `hour12: false`;
   - (F199, baixo) sem `as unknown as ErrorBody` em `states-simulation.ts`: um tipo de corpo de erro próprio;
   - (F199, baixo) o simulado lê o conteúdo do arquivo corrigido do "Reprocessar falhas" e recusa um que não tenha as chaves pedidas;
   - (F199, baixo) o `expectSameAsBackend` falha (ou avisa com a lista) quando descarta colunas;
   - (F199, baixo) o valor esperado da cascata vem do arquivo de exemplo lido no teste, não fixo no código.
   - (F199, intermitente) `e2e/epic-5/roles.spec.ts:42` falha às vezes na suíte cheia por uma corrida antiga do `status`: esperar o estado certo antes de conferir; a spec passa 10 de 10 com `--repeat-each=10` dentro da suíte.
+  - (F199 t2, baixo) `e2e/visual/epic-11-screens.spec.ts`: esperar a região "Canvas do registro" antes de capturar a Depurar (linha 136); a regex do id curto não casa um número de 8 dígitos (linha 48); usar o helper `debugBlockPanel` em vez de repetir o seletor (linha 135);
+  - (F199 t2, baixo) `e2e/epic-11/failures.spec.ts:97`: esperar algo positivo da execução nova antes de conferir que o grupo de erro sumiu;
+  - (F199 t2, baixo) `e2e/epic-11/debug.spec.ts`: "1 de N" (linhas 43, 47, 51 e 58) não aceita o final de um número maior; as asserções da gaveta (linhas 118 a 121) leem rótulo e valor em separado, sem depender do texto colado.
 - Aceite: um teste por item; o `pnpm e2e` com a spec nova verde; `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o `pnpm e2e:visual` sem capturas mudadas, salvo as da tela de auditoria, se houver.
 
 **F201 · Portão do épico 11**
