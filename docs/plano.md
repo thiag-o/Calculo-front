@@ -2859,6 +2859,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D183 do back) `states/cascade/CascadeRecords.tsx` e `format.ts`: o `CascadeRecord.original` pode vir nulo (registro que só existe no reprocessamento): a linha mostra só o valor novo, com "—" no lado original; teste.
   - (D183 do back) o diálogo **Reprocessar** com registros escolhidos trata o `422 invalid_data` de `fields.result_keys` ("Este cálculo usa Estado. Reprocesse o período inteiro."): mostra o texto da API e oferece reprocessar todos os registros, como no `previous_values_unavailable`; teste.
   - (D183 do back) `executions/detail/StateSection.tsx`: a cascata do reprocessamento que termina sem `proposed_adjustment` diz que o valor do estado já está certo, sem **Ver proposta**; teste.
+  - (D184 do back) a **Simular cascata** de uma chave aberta pelo `state_reprocessing` pode responder `409 execution_not_applied` (a execução de origem não tinha usado o estado dessa chave): o diálogo mostra "Esta execução não tinha usado o estado desta chave. Confira o valor e ajuste direto no estado.", sem oferecer tentar de novo; teste.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F206 · Correção: testes da Home que dependem da hora do dia**
