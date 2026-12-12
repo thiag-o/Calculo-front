@@ -2902,6 +2902,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (F199 t2, baixo) `e2e/visual/epic-11-screens.spec.ts`: esperar a região "Canvas do registro" antes de capturar a Depurar (linha 136); a regex do id curto não casa um número de 8 dígitos (linha 48); usar o helper `debugBlockPanel` em vez de repetir o seletor (linha 135);
   - (F199 t2, baixo) `e2e/epic-11/failures.spec.ts:97`: esperar algo positivo da execução nova antes de conferir que o grupo de erro sumiu;
   - (F199 t2, baixo) `e2e/epic-11/debug.spec.ts`: "1 de N" (linhas 43, 47, 51 e 58) não aceita o final de um número maior; as asserções da gaveta (linhas 118 a 121) leem rótulo e valor em separado, sem depender do texto colado.
+  - (D71) os três testes exigem "Com erros", no simulado e no modo real: a nota 5 item 3 e a nota 14 item 1 (`no_match` no nó `produto`) falham em toda execução de fevereiro. A simulação do orçamento passa a ter esses 2 erros (totais, grupo de erro e `failed` = 2 no diff), com o status `completed_with_errors`.
 - Aceite: um teste por item; o `pnpm e2e` com a spec nova verde; `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o `pnpm e2e:visual` sem capturas mudadas, salvo as da tela de auditoria, se houver.
 
 **F201 · Portão do épico 11**
