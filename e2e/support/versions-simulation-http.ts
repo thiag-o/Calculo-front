@@ -1,5 +1,6 @@
 // Epic 10/11 simulated API: the answers (json, problem+json, Markdown) and the readers of a request (JSON, multipart, cursor), shared by its modules.
 import type { Request } from '@playwright/test';
+import type { Schemas } from './contract';
 import type { RouteResponse } from './versions-simulation-model';
 
 /** The cursor of a page: the position of its first item, as an opaque text. */
@@ -26,8 +27,20 @@ export function markdown({ text, filename }: { text: string; filename: string })
   return { status: 200, contentType: 'text/markdown', body: text, headers: { 'content-disposition': `attachment; filename="${filename}"` } };
 }
 
-/** A problem+json body: the contract's example, whatever its own members (`open_version`, `test_run`, `current_version`…). */
-export type ProblemExample = { type: string; title: string; status: number; detail: string; code: string; [member: string]: unknown };
+/** A problem+json body that is only the five members every problem has. */
+type PlainProblem = { type: string; title: string; status: number; detail: string; code: string };
+
+/** A problem+json body: the plain one, or the contract's type of each problem with members of its own (`fields`, `open_version`, `result_keys`…). */
+export type ProblemExample =
+  | PlainProblem
+  | Schemas['InvalidDataProblem']
+  | Schemas['DraftConflictProblem']
+  | Schemas['DraftRunConflictProblem']
+  | Schemas['VersionConflictProblem']
+  | Schemas['TestCaseRejectedProblem']
+  | Schemas['TriggerConflictProblem']
+  | Schemas['ReprocessingConflictProblem']
+  | Schemas['ResultKeysProblem'];
 
 export function problem(example: ProblemExample): RouteResponse {
   return { status: example.status, contentType: 'application/problem+json', body: example };

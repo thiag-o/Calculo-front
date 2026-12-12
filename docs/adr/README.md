@@ -119,7 +119,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0097](0097-endereco-da-tela-do-estado-e-callback-on-open-state-com-alvo.md) | Endereço da tela do estado (`?cascade`, `?key`) e callback `onOpenState(stateId, target?: StateTarget)`, montado pelo `module/` (complementa 0081) | aceita, revisar no checkpoint | 2026-12-11 |
 | [0098](0098-use-narrow-module-copiado-por-vertical-como-divida.md) | `useNarrowModule` copiado por vertical (`home`) como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003) | dívida paga pela F229 em 2026-12-12 | 2026-12-12 |
 | [0099](0099-audit-importa-executions-so-para-counts-summary.md) | `audit` importa `executions` só para `countsSummary`, pelo `index.ts` (segue a 0003) | aceita, revisar no checkpoint | 2026-12-12 |
-| [0100](0100-busca-acumulada-no-cache-com-gctime-zero-e-marca-da-visita.md) | Resultado de busca acumulada no cache com `gcTime: 0`, escrita protegida pela marca da sessão e pela marca da visita (complementa 0015 e 0049) | aceita, revisar no checkpoint | 2026-12-12 |
+| [0100](0100-busca-acumulada-no-cache-com-gctime-zero-e-marca-da-visita.md) | Resultado de busca acumulada no cache com `gcTime: 0`, escrita protegida pela marca da sessão e pela marca da visita (complementa 0015 e 0049) | aceita, revisar no checkpoint (atualizada na F230) | 2026-12-12 |
 | [0101](0101-simulacao-e2e-das-versoes-em-cadeia-de-classes-por-assunto.md) | Simulação e2e das versões como cadeia de classes, um assunto por arquivo (complementa 0029) | aceita, revisar no checkpoint | 2026-12-12 |
 
 ## Pendentes (sem ADR ainda)

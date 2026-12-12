@@ -26,4 +26,4 @@
 
 - **Bom:** o maior módulo tem 315 linhas; o corpo dos métodos ficou idêntico (a prova foi comparar as linhas não vazias, sem ordem); `handle` e a ordem de casamento das rotas não mudaram.
 - **Ruim:** ordem de herança fixa e acoplada (um método só enxerga o que os elos anteriores definem); `protected` em tudo; a tabela de rotas ainda é um arquivo central.
-- **A fazer:** ao crescer a tabela de rotas na entrada, avaliar dividi-la por assunto também. `ProblemExample` com índice aberto em `versions-simulation-http.ts` continua como estava.
+- **A fazer:** ao crescer a tabela de rotas na entrada, avaliar dividi-la por assunto também. (O `ProblemExample` com índice aberto em `versions-simulation-http.ts` foi resolvido na F230.)

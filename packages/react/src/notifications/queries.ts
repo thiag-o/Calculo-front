@@ -32,6 +32,9 @@ export const NEEDS_ACTION_MAX_READS = 5;
  */
 export const NEEDS_ACTION_OLDER_KEY = [...NOTIFICATIONS_KEY, 'needs-action-older'] as const;
 
+/** The key of the search that fills `NEEDS_ACTION_OLDER_KEY`: a marking finds the ones still running by it. */
+const SEARCH_OLDER_KEY = [...NOTIFICATIONS_KEY, 'search-older'] as const;
+
 /** The key of the two "marcar como lido" mutations: while one runs, the 30 s refresh waits. */
 const MARKING_KEY = [...NOTIFICATIONS_KEY, 'marking'] as const;
 
@@ -85,6 +88,16 @@ interface OlderNeedsAction {
   next_cursor: string | null;
 }
 
+/** One search for older alerts, while it runs. */
+interface OlderSearch {
+  /** The cursor of its first page. */
+  from: string;
+  /** Aborted when the screen that started it is left: the calls stop, and nothing that arrives after that is kept. */
+  signal: AbortSignal;
+  /** The alerts marked as read since it started (`null`: all of them), filled in by the markings (`dropReadFromOlder`). */
+  readMeanwhile: Set<string | null>;
+}
+
 /** What one search for older alerts found: how many alerts, and whether the history still goes on. */
 export interface OlderSearchOutcome {
   found: number;
@@ -101,7 +114,8 @@ export interface OlderSearchOutcome {
  * - `search`, `isSearching`, `error` (the last search failed: nothing was kept, the next one repeats the same pages) and
  *   `outcome` (what the last search found).
  * The result lives in the cache under `NEEDS_ACTION_OLDER_KEY` and only while a screen watches it: leaving the Início, a
- * sign-out, another person or a tenant switch clear it, and an answer that arrives after that is dropped (ADR 0015).
+ * sign-out, another person or a tenant switch clear it, and an answer that arrives after that is dropped (ADR 0015). Leaving
+ * also aborts the search on its way, which is not a failure. An alert read while a search runs does not come back with it.
  */
 export function useOlderNeedsAction(head: NotificationList | undefined) {
   const client = useApiClient();
@@ -112,32 +126,31 @@ export function useOlderNeedsAction(head: NotificationList | undefined) {
   const items = (older?.items ?? []).filter((notification) => !headIds.has(notification.id));
   const nextCursor = head === undefined || head.next_cursor === null ? null : older ? older.next_cursor : head.next_cursor;
 
-  // One per mount of the screen: an answer that comes after the screen was left belongs to a visit that is over, even when the
-  // person is back already (the new visit watches the same cache entry).
-  const [ownVisit] = useState({ alive: false });
-  useEffect(() => {
-    ownVisit.alive = true;
-    return () => {
-      ownVisit.alive = false;
-    };
-  }, [ownVisit]);
+  // One per mount of the screen: a search belongs to the visit that started it, even when the person is back already (the new
+  // visit watches the same cache entry). `running` is the search of this visit, known at once: the button is only busy after
+  // the mutation tells the screen, and a second click may come before that.
+  const [ownVisit] = useState(() => ({ leaving: new AbortController(), running: null as OlderSearch | null }));
 
   const searching = useMutation({
-    mutationKey: [...NOTIFICATIONS_KEY, 'search-older'],
-    mutationFn: async (from: string): Promise<OlderNeedsAction> => {
+    mutationKey: SEARCH_OLDER_KEY,
+    // A mutation gets no `signal` from TanStack Query: the one of the visit comes with the search.
+    mutationFn: async ({ from, signal, readMeanwhile }: OlderSearch): Promise<OlderNeedsAction> => {
       let found: Notification[] = [];
       let cursor: string | null = from;
       for (let reads = 0; reads < NEEDS_ACTION_MAX_READS && cursor !== null && found.length < NEEDS_ACTION_PAGE_SIZE; reads += 1) {
-        const page: NotificationList = await dataOrError(client.GET('/v1/notifications', { params: { query: { needs_action: true, cursor } } }));
+        signal.throwIfAborted();
+        const page: NotificationList = await dataOrError(
+          client.GET('/v1/notifications', { params: { query: { needs_action: true, cursor } }, signal }),
+        );
         found = [...found, ...page.items];
         cursor = page.next_cursor;
       }
-      return { items: found, next_cursor: cursor };
+      return { items: withoutRead(found, readMeanwhile), next_cursor: cursor };
     },
     onMutate: () => sessionDataMark(queryClient),
-    onSuccess: (read, _from, mark) => {
+    onSuccess: (read, { signal }, mark) => {
       // The screen was left (even if the person came back) or the session changed: the answer is dropped.
-      if (!ownVisit.alive || !isSameSessionData(queryClient, mark)) return;
+      if (signal.aborted || !isSameSessionData(queryClient, mark)) return;
       queryClient.setQueryData<OlderNeedsAction>(NEEDS_ACTION_OLDER_KEY, (previous) => {
         const kept = new Set((previous?.items ?? []).map((notification) => notification.id));
         return {
@@ -146,15 +159,29 @@ export function useOlderNeedsAction(head: NotificationList | undefined) {
         };
       });
     },
+    onSettled: (_read, _error, search) => {
+      // A search of a visit that is over ends without letting go of the one of this visit.
+      if (ownVisit.running === search) ownVisit.running = null;
+    },
   });
+
+  // Leaving ends the visit: its search is aborted and forgotten, even if it takes long to end, so a screen that was only hidden
+  // comes back neither busy nor in error. An effect that runs again (StrictMode, a screen shown again) starts a new visit.
+  const { reset } = searching;
+  useEffect(() => {
+    if (ownVisit.leaving.signal.aborted) ownVisit.leaving = new AbortController();
+    return () => {
+      ownVisit.leaving.abort();
+      ownVisit.running = null;
+      reset();
+    };
+  }, [ownVisit, reset]);
 
   // The failure stays while the retry runs, so the "Tentar de novo" that started it keeps its place (and the focus).
   const [lastFailure, setLastFailure] = useState<unknown>(null);
-  if (searching.isError && searching.error !== lastFailure) setLastFailure(searching.error);
-  if (searching.isSuccess && lastFailure !== null) setLastFailure(null);
-  let error: unknown = null;
-  if (searching.isError) error = searching.error;
-  else if (searching.isPending) error = lastFailure;
+  const failure: unknown = searching.error;
+  if (!searching.isPending && failure !== lastFailure) setLastFailure(failure);
+  const error = searching.isPending ? lastFailure : failure;
 
   // The same object until the next search ends: the screen moves the focus once per search, not once per render.
   const { data: searched } = searching;
@@ -166,7 +193,10 @@ export function useOlderNeedsAction(head: NotificationList | undefined) {
     items,
     nextCursor,
     search: () => {
-      if (nextCursor !== null && !searching.isPending) searching.mutate(nextCursor);
+      if (nextCursor === null || ownVisit.running !== null) return;
+      const next: OlderSearch = { from: nextCursor, signal: ownVisit.leaving.signal, readMeanwhile: new Set() };
+      ownVisit.running = next;
+      searching.mutate(next);
     },
     isSearching: searching.isPending,
     error,
@@ -234,19 +264,25 @@ function refetchList(queryClient: QueryClient, mark: number | undefined) {
 }
 
 /**
- * A `pre_validation_alert` stops waiting for the person once it is read; the other kinds keep waiting (`listing.py` of the
- * API). Takes the ones just read (`id`, or every one with `null`) out of what the search for older alerts found.
+ * The alerts that still wait for the person after the ones in `read` were marked as read (`null` among them: all were). A
+ * `pre_validation_alert` stops waiting once it is read; the other kinds keep waiting (`listing.py` of the API).
+ */
+function withoutRead(notifications: Notification[], read: ReadonlySet<string | null>): Notification[] {
+  return notifications.filter(
+    (notification) => !(notification.kind === 'pre_validation_alert' && (read.has(null) || read.has(notification.id))),
+  );
+}
+
+/**
+ * Takes the alert just read (`id`, or every one with `null`) out of what the search for older alerts found, and tells the
+ * searches still running: a page they read before the marking brings the alert as pending.
  */
 function dropReadFromOlder(queryClient: QueryClient, id: string | null) {
+  for (const search of queryClient.getMutationCache().findAll({ mutationKey: SEARCH_OLDER_KEY, status: 'pending' })) {
+    (search.state.variables as OlderSearch | undefined)?.readMeanwhile.add(id);
+  }
   queryClient.setQueryData<OlderNeedsAction>(NEEDS_ACTION_OLDER_KEY, (older) =>
-    older
-      ? {
-          ...older,
-          items: older.items.filter(
-            (notification) => !(notification.kind === 'pre_validation_alert' && (id === null || notification.id === id)),
-          ),
-        }
-      : older,
+    older ? { ...older, items: withoutRead(older.items, new Set([id])) } : older,
   );
 }
 

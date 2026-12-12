@@ -1,8 +1,9 @@
 // The search for older pending alerts (F229, E11-25): what the marking does to what it found, and the answers that arrive late.
 import '@testing-library/jest-dom/vitest';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Activity, Fragment, StrictMode, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider, createQueryClient, type Schemas } from '../api';
 import { FluxoRoot } from '../design-system';
@@ -37,6 +38,9 @@ function Probe({ head = HEAD, markId }: { head?: NotificationList; markId?: stri
         ))}
       </ul>
       <output aria-label="Cursor">{older.nextCursor ?? 'fim'}</output>
+      <output aria-label="Achou">{older.outcome === null ? '' : older.outcome.found}</output>
+      <output aria-label="Falha">{older.error === null ? '' : 'falhou'}</output>
+      <output aria-label="Estado">{older.isSearching ? 'buscando' : 'parada'}</output>
       <button type="button" onClick={older.search}>
         Buscar
       </button>
@@ -50,22 +54,29 @@ function Probe({ head = HEAD, markId }: { head?: NotificationList; markId?: stri
   );
 }
 
-function mount(element = <Probe />, queryClient = createQueryClient()) {
+/** `Root` is `StrictMode` to mount twice: React only does it when the whole tree is inside it, not just a part. */
+function mount(element = <Probe />, queryClient = createQueryClient(), Root: typeof Fragment | typeof StrictMode = Fragment) {
   queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
   const user = userEvent.setup({ delay: null });
-  const view = render(
-    <FluxoRoot theme="light">
-      <ApiProvider apiUrl={API}>
-        <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>
-      </ApiProvider>
-    </FluxoRoot>,
+  const inModule = (content: ReactElement) => (
+    <Root>
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>{content}</QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>
+    </Root>
   );
-  return { user, queryClient, view };
+  const view = render(inModule(element));
+  return { user, queryClient, show: (content: ReactElement) => view.rerender(inModule(content)) };
 }
 
 const found = () => within(screen.getByRole('list', { name: 'Achados' }));
 const titles = () => found().queryAllByRole('listitem').map((item) => item.textContent);
 const cursor = () => screen.getByLabelText('Cursor').textContent;
+const foundCount = () => screen.getByLabelText('Achou').textContent;
+const failure = () => screen.getByLabelText('Falha').textContent;
+const searchState = () => screen.getByLabelText('Estado').textContent;
 
 function held() {
   let release: (response: Response) => void = () => undefined;
@@ -151,6 +162,266 @@ describe('marcar como lido o que a busca achou', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Marcar todos' })).toBeEnabled());
     expect(titles()).toEqual(['Pré-validação', 'Decisão']);
+  });
+});
+
+describe('marcar como lido enquanto a busca roda', () => {
+  /** Starts a search whose only page is held, so the marking ends before it. */
+  async function searching(markId?: string) {
+    const answer = held();
+    const api = simulateApi();
+    api.respond(LIST, () => answer.promise);
+    const { user, queryClient } = mount(<Probe markId={markId} />);
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(1));
+    /** Clicks the marking button and waits for its answer: only the search is still running. */
+    async function mark(button: string) {
+      await user.click(screen.getByRole('button', { name: button }));
+      await waitFor(() => expect(api.callsTo(READ)).toHaveLength(1));
+      await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+    }
+    return { answer, api, mark };
+  }
+
+  it('o alerta de pré-validação lido não volta com a resposta da busca, nem entra na conta do que ela achou', async () => {
+    const pre = PRE();
+    const { answer, api, mark } = await searching(pre.id);
+    api.respond(READ, noContent());
+
+    await mark('Marcar um');
+    answer.release(page([pre, DECISION(), alert({ kind: 'pre_validation_alert', title: 'Outra pré-validação' })]));
+
+    await waitFor(() => expect(cursor()).toBe('fim'));
+    expect(titles()).toEqual(['Decisão', 'Outra pré-validação']);
+    await waitFor(() => expect(foundCount()).toBe('2'));
+  });
+
+  it('marcar todos: nenhum de pré-validação volta com a resposta, e os outros tipos entram', async () => {
+    const { answer, api, mark } = await searching();
+    api.respond(READ, noContent());
+
+    await mark('Marcar todos');
+    answer.release(page([PRE(), DECISION(), PRE()]));
+
+    await waitFor(() => expect(cursor()).toBe('fim'));
+    expect(titles()).toEqual(['Decisão']);
+  });
+
+  it('um alerta de outro tipo, lido durante a busca, continua pendente e entra na lista', async () => {
+    const decision = DECISION();
+    const { answer, api, mark } = await searching(decision.id);
+    api.respond(READ, noContent());
+
+    await mark('Marcar um');
+    answer.release(page([PRE(), decision]));
+
+    await waitFor(() => expect(titles()).toEqual(['Pré-validação', 'Decisão']));
+  });
+
+  it.each(['Marcar um', 'Marcar todos'])('%s que falha durante a busca não tira nada da resposta', async (button) => {
+    const pre = PRE();
+    const { answer, api, mark } = await searching(pre.id);
+    api.respond(READ, problem(500, 'internal_error'));
+
+    await mark(button);
+    answer.release(page([pre, DECISION()]));
+
+    await waitFor(() => expect(titles()).toEqual(['Pré-validação', 'Decisão']));
+  });
+});
+
+describe('sair da tela durante a busca', () => {
+  /** An answer that never comes: it only rejects, as the browser does, when the request is aborted. */
+  function untilAborted(request: Request): Promise<Response> {
+    return new Promise((_resolve, reject) => {
+      request.signal.addEventListener('abort', () => reject(request.signal.reason as Error), { once: true });
+    });
+  }
+
+  it('aborta a chamada em andamento', async () => {
+    const signals: AbortSignal[] = [];
+    const api = simulateApi();
+    api.respond(LIST, (request) => {
+      signals.push(request.signal);
+      return untilAborted(request);
+    });
+    const { user, queryClient } = mount();
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(signals).toHaveLength(1));
+    expect(signals[0]!.aborted).toBe(false);
+
+    cleanup();
+
+    expect(signals[0]!.aborted).toBe(true);
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  });
+
+  it('não começa a página seguinte, nem quando a resposta da atual chega assim mesmo', async () => {
+    const answer = held();
+    const api = simulateApi();
+    api.respond(LIST, () => answer.promise);
+    const { user, queryClient } = mount();
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(1));
+
+    cleanup();
+    answer.release(page([], { nextCursor: 'c1' }));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(api.callsTo(LIST)).toHaveLength(1);
+  });
+
+  it('em StrictMode: sair cancela, e a visita seguinte começa sem erro e busca normalmente', async () => {
+    let answered = false;
+    const signals: AbortSignal[] = [];
+    const api = simulateApi();
+    api.respond(LIST, (request) => {
+      signals.push(request.signal);
+      return answered ? page([DECISION()]) : untilAborted(request);
+    });
+    const { user, queryClient } = mount(<Probe />, createQueryClient(), StrictMode);
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(signals).toHaveLength(1));
+    expect(signals[0]!.aborted).toBe(false);
+    cleanup();
+    expect(signals[0]!.aborted).toBe(true);
+    answered = true;
+
+    const again = mount(<Probe />, queryClient, StrictMode);
+    expect(failure()).toBe('');
+    expect(searchState()).toBe('parada');
+    await again.user.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    await waitFor(() => expect(titles()).toEqual(['Decisão']));
+    expect(failure()).toBe('');
+  });
+
+  it('escondida e mostrada de novo com o mesmo estado (Activity): o cancelamento não vira erro e dá para buscar de novo', async () => {
+    let answered = false;
+    const api = simulateApi();
+    api.respond(LIST, (request) => (answered ? page([DECISION()]) : untilAborted(request)));
+    const inActivity = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Probe />
+      </Activity>
+    );
+    const { user, queryClient, show } = mount(inActivity('visible'));
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(1));
+
+    show(inActivity('hidden'));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    answered = true;
+    show(inActivity('visible'));
+
+    await waitFor(() => expect(searchState()).toBe('parada'));
+    expect(failure()).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(titles()).toEqual(['Decisão']));
+  });
+});
+
+describe('uma busca por vez', () => {
+  it.each([
+    ['sucesso', () => page([], { nextCursor: 'c0' })],
+    ['falha', () => problem(500, 'internal_error')],
+  ])('depois do fim com %s, dá para buscar de novo', async (_end, first) => {
+    const api = simulateApi();
+    let answer = first;
+    api.respond(LIST, () => answer());
+    const { user, queryClient } = mount();
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    await waitFor(() => expect(searchState()).toBe('parada'));
+    answer = () => page([DECISION()]);
+
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    await waitFor(() => expect(titles()).toEqual(['Decisão']));
+  });
+
+  /** The old search goes on after being cancelled: its call does not react to the abort, so it is still pending in the new visit. */
+  async function leftPending(Root: typeof Fragment | typeof StrictMode, element: ReactElement) {
+    const stale = held();
+    const api = simulateApi();
+    let reads = 0;
+    api.respond(LIST, () => {
+      reads += 1;
+      return reads === 1 ? stale.promise : page([DECISION()]);
+    });
+    const visit = mount(element, createQueryClient(), Root);
+    await visit.user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(reads).toBe(1));
+    return { ...visit, stale };
+  }
+
+  /** The new visit searches with the old search still pending, whose end does not let a second search of this visit through. */
+  async function searchesAlone(user: ReturnType<typeof userEvent.setup>, queryClient: QueryClient) {
+    expect(queryClient.isMutating()).toBe(1);
+    await waitFor(() => expect(searchState()).toBe('parada'));
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(titles()).toEqual(['Decisão']));
+    await waitFor(() => expect(searchState()).toBe('parada'));
+  }
+
+  it.each([
+    ['sem StrictMode', Fragment],
+    ['em StrictMode', StrictMode],
+  ])('a busca da visita anterior, ainda pendente, não impede a da visita nova (%s)', async (_name, Root) => {
+    const { queryClient, stale } = await leftPending(Root, <Probe />);
+    cleanup();
+
+    const again = mount(<Probe />, queryClient, Root);
+    await searchesAlone(again.user, queryClient);
+
+    stale.release(page([]));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(titles()).toEqual(['Decisão']);
+  });
+
+  it('a tela some e volta (Activity) com a busca anterior ainda pendente: não fica ocupada e busca de novo', async () => {
+    const inActivity = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Probe />
+      </Activity>
+    );
+    const { user, queryClient, stale, show } = await leftPending(Fragment, inActivity('visible'));
+    show(inActivity('hidden'));
+    show(inActivity('visible'));
+
+    await searchesAlone(user, queryClient);
+
+    stale.release(page([]));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(titles()).toEqual(['Decisão']);
+    expect(failure()).toBe('');
+  });
+
+  it('o fim da busca da visita anterior não libera uma segunda busca enquanto a da visita nova roda', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const api = simulateApi();
+    api.respond(LIST, () => new Promise<Response>((resolve) => answers.push(resolve)));
+    const inActivity = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Probe />
+      </Activity>
+    );
+    const { user, queryClient, show } = mount(inActivity('visible'));
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    show(inActivity('hidden'));
+    show(inActivity('visible'));
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[0]!(page([]));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    expect(queryClient.isMutating()).toBe(1);
+    answers[1]!(page([DECISION()]));
+    await waitFor(() => expect(titles()).toEqual(['Decisão']));
+    expect(answers).toHaveLength(2);
   });
 });
 

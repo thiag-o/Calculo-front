@@ -67,6 +67,8 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
   const [keyValues, setKeyValues] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(false);
   const [seenInitialKey, setSeenInitialKey] = useState(initialKey);
+  // The failure of a key that is no longer in the fields.
+  const [staleError, setStaleError] = useState<Error | null>(null);
 
   // Opening the dialog starts the form again.
   if (open !== wasOpen) {
@@ -78,12 +80,17 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
     }
   }
 
-  // A new key while the dialog is open (another link to the same state) fills the key fields in, unless a request is on its
-  // way: what is being sent is not changed under it, and that key is not applied later either.
+  // A new key while the dialog is open (another link to the same state) fills the key fields in and takes away the error of the
+  // key before, unless a request is on its way: what is being sent is not changed under it, and that key is not applied later
+  // either.
   if (initialKey !== seenInitialKey) {
     setSeenInitialKey(initialKey);
-    if (open && wasOpen && initialKey !== undefined && !mutation.isPending) setKeyValues(startingKey(state.key, initialKey));
+    if (open && wasOpen && initialKey !== undefined && !mutation.isPending) {
+      setKeyValues(startingKey(state.key, initialKey));
+      setStaleError(mutation.error);
+    }
   }
+  const submitError = mutation.error === staleError ? null : mutation.error;
 
   const options = (applications.data ?? []).map((application) => ({
     value: application.execution_id,
@@ -129,10 +136,10 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
     if (mutation.isError) mutation.reset();
   }
 
-  const fieldErrors = simulateFieldErrors(mutation.error);
+  const fieldErrors = simulateFieldErrors(submitError);
   const fieldOnly = fieldErrors.key !== undefined || fieldErrors.beforeValue !== undefined;
-  const errorNote = mutation.error !== null && (fieldErrors.others || !fieldOnly);
-  const traceExecutions = readTraceExecutions(mutation.error);
+  const errorNote = submitError !== null && (fieldErrors.others || !fieldOnly);
+  const traceExecutions = readTraceExecutions(submitError);
 
   let executionField;
   if (applications.isPending) {
@@ -263,7 +270,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
         )}
         {errorNote ? (
           <Notice type="error">
-            {simulateErrorMessage(mutation.error)}
+            {simulateErrorMessage(submitError)}
             {traceExecutions.length > 0 ? (
               <ul className="fc-cascade-trace-list" aria-label="Execuções sem os valores do trace">
                 {traceExecutions.map((execution) => (

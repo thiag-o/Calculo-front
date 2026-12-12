@@ -858,6 +858,55 @@ describe('Início, Precisa de você: Procurar nos mais antigos', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: SEARCH })).not.toHaveAttribute('aria-busy'));
   });
 
+  /** Two clicks before the screen knows that a search started: the button is not busy yet for the second one. */
+  async function clickTwice(button: HTMLElement) {
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+  }
+
+  it('dois cliques no mesmo instante em Procurar nos mais antigos fazem uma busca só', async () => {
+    let release: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const api = simulate(EXECUTIONS_VIEWER, pages((_cursor, read) => (read <= 5 ? pendingPage([], `cursor-${read}`) : held)));
+    const { queryClient } = open({ onOpenAlerts: vi.fn() });
+
+    await clickTwice(await screen.findByRole('button', { name: SEARCH }));
+
+    expect(queryClient.isMutating()).toBe(1);
+    expect(api.calls('GET /v1/notifications')).toHaveLength(6);
+    release(pendingPage([], null));
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+  });
+
+  it('dois cliques no mesmo instante em Tentar de novo fazem uma busca só', async () => {
+    let release: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const api = simulate(
+      EXECUTIONS_VIEWER,
+      pages((_cursor, read) => {
+        if (read <= 5) return pendingPage([], `cursor-${read}`);
+        return read === 6 ? problem(500, 'internal_error') : held;
+      }),
+    );
+    const { user, queryClient } = open({ onOpenAlerts: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    expect(await screen.findByText(noticeTitle)).toBeInTheDocument();
+
+    await clickTwice(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(queryClient.isMutating()).toBe(1);
+    expect(api.calls('GET /v1/notifications')).toHaveLength(7);
+    release(pendingPage([], null));
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+  });
+
   it('nada de novo e ainda com cursor: a mesma frase e o botão, e o botão continua com o foco; nova busca segue do cursor novo', async () => {
     const api = simulate(EXECUTIONS_VIEWER, pages((_cursor, read) => pendingPage([], `cursor-${read}`)));
     const { user } = open({ onOpenAlerts: vi.fn() });
@@ -1008,6 +1057,23 @@ describe('Início, Precisa de você: Procurar nos mais antigos', () => {
     expect(await screen.findByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
     expect(screen.queryByText('Execução aguarda decisão')).not.toBeInTheDocument();
     expect(within(needsRegion()).getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('sem a permissão de ver execuções, a falha da busca também sai da tela', async () => {
+    simulate(EXECUTIONS_VIEWER, {
+      ...pages((_cursor, read) => (read <= 5 ? pendingPage([], `cursor-${read}`) : problem(500, 'internal_error'))),
+      ...APPROVED_ROUTE,
+    });
+    const { user, queryClient } = open({ onOpenVersion: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    expect(await screen.findByText(noticeTitle)).toBeInTheDocument();
+
+    // An Admin takes the permission away while the failure is on screen; the person still publishes versions.
+    act(() => queryClient.setQueryData(['session'], sessionOf(PUBLISHER)));
+
+    expect(await screen.findByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(screen.queryByText(noticeTitle)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
   });
 
   it('trocar de tenant zera o que foi achado: a varredura recomeça do primeiro trecho', async () => {

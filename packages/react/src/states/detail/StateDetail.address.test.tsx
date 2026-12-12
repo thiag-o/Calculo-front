@@ -88,6 +88,7 @@ function startCap() {
   api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
   api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
   api.respond(`GET /v1/states/${CAP_ID}/applications`, page(budgetApplications()));
+  return api;
 }
 
 function keyAddress(key: unknown) {
@@ -404,6 +405,35 @@ describe('a segunda chave pelo endereço', () => {
     await waitFor(() =>
       expect(within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('22'),
     );
+  });
+
+  it.each([
+    ['a nota do erro', () => problem(500, 'internal_error', { detail: 'O servidor falhou.' }), 'O servidor falhou.'],
+    ['o erro do campo da chave', () => problem(422, 'invalid_data', { fields: { key: 'A chave não tem valor neste estado.' } }), 'A chave não tem valor neste estado.'],
+  ])('com um erro de envio na tela, a chave nova troca os campos e tira %s; o erro do envio seguinte aparece', async (_name, refusal, message) => {
+    const api = startCap();
+    api.respond(`POST /v1/states/${CAP_ID}/cascade-simulations`, refusal);
+    const navigation: { current: NavigateFunction | undefined } = { current: undefined };
+    const { user } = renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <StateDetail stateId={CAP_ID} />
+        <Navigator holder={navigation} />
+      </MemoryRouter>,
+    );
+    await sendSimulation(user);
+    const dialog = screen.getByRole('dialog', { name: 'Simular cascata' });
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+
+    await act(async () => {
+      await navigation.current!(keyAddress({ cliente_id: '22' }));
+    });
+
+    await waitFor(() => expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('22'));
+    expect(within(dialog).queryByText(message)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Simular cascata' }));
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(api.callsTo(`POST /v1/states/${CAP_ID}/cascade-simulations`)).toHaveLength(2);
   });
 
   it('durante o envio a chave nova é descartada: o que está sendo enviado não muda, e ela não volta depois', async () => {
