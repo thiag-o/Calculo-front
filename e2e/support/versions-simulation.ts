@@ -20,24 +20,36 @@
 // simulation's (a value of the wrong type for an input of the campaign, a name repeated).
 import { createHash, randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Response, Route } from '@playwright/test';
-import type { CatalogDataset } from '../epic-5/support/campaign';
+import { FACTORS, type CatalogDataset } from '../epic-5/support/campaign';
 import { epic7VariablesOf } from '../epic-7/support/campaign';
 import {
   EPIC7_CATALOG,
-  analysisOf,
+  analysisOf as engineAnalysis,
   compare,
-  previewOf,
+  previewOf as enginePreview,
   readReferenceFile,
   resolveRun,
-  runBatch,
+  runBatch as engineBatch,
   sourceCounts,
-  unitRunOf,
+  unitRunOf as engineUnitRun,
   type BatchRecord,
   type Comparison,
   type ParameterValues,
   type ReadReferenceFile,
 } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas, type Session } from './contract';
+import {
+  CORRECTED_FILE_NAME,
+  FAILURES_WORKFLOW,
+  FAILURES_WORKFLOW_ID,
+  REPEATED_EXCEL_FILE_ID,
+  REPEATED_FACTORS,
+  REPEATED_FILE_NAME,
+  asCampaignFactors,
+  failuresDefinition,
+  readsRepeatedFactors,
+  withRepeatedFactor,
+} from './failures-campaign';
 import { notificationPage } from './needs-action';
 import {
   CONFIRMATION_DAYS,
@@ -84,6 +96,14 @@ const RESULT_KEY = /^[0-9a-f]{64}$/;
 const NAME_MAX = 200;
 const RECORDS_PAGE = 50;
 const OUTPUT_DAYS = 7;
+
+// The epic 7 engine reads only its own catalog: the "— falhas" is read over the sheet of the campaign (failures-campaign.ts).
+const analysisOf = (definition: Schemas['WorkflowDefinition']) => engineAnalysis(asCampaignFactors(definition));
+const previewOf = (definition: Schemas['WorkflowDefinition'], values: ParameterValues, size: number) => enginePreview(asCampaignFactors(definition), values, size);
+const unitRunOf = (definition: Schemas['WorkflowDefinition'], values: ParameterValues, key: Readonly<Record<string, unknown>>) =>
+  engineUnitRun(asCampaignFactors(definition), values, key);
+const runBatch = (definition: Schemas['WorkflowDefinition'], values: ParameterValues, tenantId: string, workflowId: string) =>
+  engineBatch(asCampaignFactors(definition), values, tenantId, workflowId);
 /** Who created the seeded workflow in the backend: `prepare-local`, with the demonstration Admin. */
 const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', name: 'Administradora Demonstração' };
 /** The input types of the campaign a test line may give (for the problems of a line of the import file). */
@@ -171,7 +191,20 @@ export interface ReceivedCall {
   body: unknown;
 }
 
-const KNOWN_ROUTES = ['workflows', 'formula-language', 'datasets', 'notifications', 'schedules', 'versions', 'executions', 'audit'];
+/**
+ * What a flow adds to the simulation of the epic 10. The routes of the epic 11 that follow the contract (the `409
+ * scope_already_delivered` of a batch over a delivered scope, the `variable_types` of the frozen definition, `GET /v1/states`,
+ * `POST /v1/executions/{id}/cancel` and the expiry of a reprocessing) answer in every world, with or without these options.
+ */
+export interface VersionsSimulationOptions {
+  /**
+   * Seeds only the "Campanha de referência — falhas" (epic 11), with its v1 published, and its dataset with the repeated row
+   * (failures-campaign.ts). Off by default: the workflow and the dataset do not show on the screens of the epics 7 to 10.
+   */
+  failures?: boolean;
+}
+
+const KNOWN_ROUTES = ['workflows', 'formula-language', 'datasets', 'notifications', 'schedules', 'versions', 'executions', 'audit', 'states'];
 
 export class VersionsSimulation {
   readonly unexpected: string[] = [];
@@ -184,11 +217,15 @@ export class VersionsSimulation {
   private readonly sessions = new Map<BrowserContext, Promise<Caller | null>>();
   /** `workflow_id:result_key` → what was last delivered in a CSV (its revision and values). */
   private readonly deliveries: Deliveries = new Map();
+  /** The catalog served: the epic 7 one and, with the "— falhas", its repeated sheet (failures-campaign.ts). */
+  private readonly catalog: readonly CatalogDataset[];
 
   constructor(
     private readonly shellOrigin: string,
     private readonly now: () => number = simulationNow,
+    options: VersionsSimulationOptions = {},
   ) {
+    this.catalog = options.failures ? [...EPIC7_CATALOG, REPEATED_FACTORS] : EPIC7_CATALOG;
     const createdAt = this.now() - 2 * 60 * 60 * 1000;
     const definition = versionsDefinition();
     const seeded: StoredWorkflow = {
@@ -229,6 +266,33 @@ export class VersionsSimulation {
     v1.test_run = { ran_at: run.ran_at, ...run.summary };
     seeded.versions.push({ body: v1, definition: structuredClone(definition), tests: structuredClone(seeded.tests), run });
     this.workflows.push(seeded);
+    if (options.failures) this.workflows.push(this.seedFailures(createdAt, v1));
+  }
+
+  /** The "Campanha de referência — falhas" (epic 11), made by `prepare-local` with its v1 published and no tests. */
+  private seedFailures(createdAt: number, model: Version): StoredWorkflow {
+    const definition = failuresDefinition();
+    const revision = 1;
+    const workflow: StoredWorkflow = {
+      id: FAILURES_WORKFLOW_ID,
+      name: FAILURES_WORKFLOW,
+      objective: 'A campanha de referência com o Excel de fatores com uma categoria repetida (épico 11).',
+      createdAt,
+      createdBy: PREPARE_LOCAL,
+      updatedAt: createdAt,
+      updatedBy: PREPARE_LOCAL,
+      draft: { revision, definition, analysis: analysisOf(definition), updatedAt: createdAt, updatedBy: PREPARE_LOCAL },
+      versions: [],
+      tests: [],
+      changes: [],
+      origins: new Map(),
+      files: [],
+    };
+    const v1: Version = { ...structuredClone(model), workflow_id: workflow.id, workflow: { id: workflow.id, name: workflow.name }, draft_revision: revision };
+    const run = runTests([], definition, { kind: 'version', revision, version: 1 }, iso(createdAt), true);
+    v1.test_run = { ran_at: run.ran_at, ...run.summary };
+    workflow.versions.push({ body: v1, definition: structuredClone(definition), tests: [], run });
+    return workflow;
   }
 
   /** The definition saved in the draft of the seeded workflow (a copy), for the tests to check what the editor wrote. */
@@ -364,15 +428,19 @@ export class VersionsSimulation {
       case 'GET /v1/formula-language':
         return denied('workflows.view') ?? json(200, EXAMPLES.FormulaLanguage);
       case 'GET /v1/datasets':
-        return denied('connections.view') ?? json(200, { items: EPIC7_CATALOG.map(datasetBody) } satisfies Schemas['DatasetList']);
+        return denied('connections.view') ?? json(200, { items: this.catalog.map(datasetBody) } satisfies Schemas['DatasetList']);
       case 'GET /v1/datasets/{id}': {
-        const found = EPIC7_CATALOG.find((each) => each.id === id);
+        const found = this.catalog.find((each) => each.id === id);
         return denied('connections.view') ?? (found ? json(200, datasetBody(found)) : problem(EXAMPLES.NotFound));
       }
       case 'GET /v1/datasets/{id}/variables': {
-        const found = EPIC7_CATALOG.find((each) => each.id === id);
-        return denied('connections.view') ?? (found ? json(200, { items: epic7VariablesOf(found) } satisfies Schemas['VariableList']) : problem(EXAMPLES.NotFound));
+        const found = this.catalog.find((each) => each.id === id);
+        // The repeated sheet has the columns of the campaign's, with the same variables (failures-campaign.ts).
+        return denied('connections.view') ?? (found ? json(200, { items: epic7VariablesOf(found === REPEATED_FACTORS ? FACTORS : found) } satisfies Schemas['VariableList']) : problem(EXAMPLES.NotFound));
       }
+      case 'GET /v1/states':
+        // The search of Ctrl K reads the states of the tenant (E11-25); the workflows of this simulation have none.
+        return denied('states.view') ?? json(200, { items: [], next_cursor: null } satisfies Schemas['StateList']);
       case 'GET /v1/schedules':
         return denied('executions.view') ?? json(200, { items: [], next_cursor: null } satisfies Schemas['ScheduleList']);
       case 'GET /v1/notifications':
@@ -475,7 +543,7 @@ export class VersionsSimulation {
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??
-          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: null, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
+          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
         );
       case 'GET /v1/executions/{id}/output':
         return denied('executions.view') ?? execution((stored) => this.output(this.settled(stored)));
@@ -494,6 +562,9 @@ export class VersionsSimulation {
         return denied('executions.view') ?? execution((stored) => this.diff(stored));
       case 'GET /v1/executions/{id}/diff/records':
         return denied('simulations.run', 'traces.view') ?? execution((stored) => this.diffRecords(stored, url));
+      case 'POST /v1/executions/{id}/cancel':
+        // A reprocessing waiting for the confirmation is cancelled by who triggers executions, as a batch (E6-21, D63).
+        return denied(...cancelPermission(this.executions.find((each) => each.body.id === id)?.body)) ?? execution((stored) => this.cancel(stored));
       case 'POST /v1/executions/{id}/confirmation':
         return denied('executions.reprocess') ?? execution((stored) => this.confirm(stored, caller));
       case 'POST /v1/executions/{id}/failure-retries':
@@ -1026,6 +1097,7 @@ export class VersionsSimulation {
    * With `needs_action=true`, only the pending ones: a `version_submitted` while its version is in review here, for who approves.
    */
   private notifications(url: URL, approves: boolean): Schemas['NotificationList'] {
+    for (const stored of this.executions) this.expire(stored);
     const examples = structuredClone(EXAMPLES.NotificationListVersions) as unknown as Schemas['NotificationList'];
     // The contract's examples have dates written in the contract; their relative time ("há 3 h") would depend on the clock
     // of the test. They are placed at a fixed distance before the clock of the simulation, in the same order (F224).
@@ -1042,7 +1114,12 @@ export class VersionsSimulation {
           workflow.id === alert.workflow.id &&
           workflow.versions.some((each) => each.body.number === alert.version_number && each.body.status === 'in_review'),
       );
-    return notificationPage({ ...examples, items, unread_count: items.filter((item) => !item.read).length }, url, { versionInReview });
+    // A reprocessing of this simulation waits while it is `awaiting_confirmation`; one of the examples (not here) counts as waiting.
+    const executionAwaiting = (alert: Notification) => {
+      const found = this.executions.find((each) => each.body.id === alert.execution?.id);
+      return found ? found.body.status === 'awaiting_confirmation' : true;
+    };
+    return notificationPage({ ...examples, items, unread_count: items.filter((item) => !item.read).length }, url, { versionInReview, executionAwaiting });
   }
 
   // --- Alerts and audit ------------------------------------------------------------------------------------------------------
@@ -1061,6 +1138,23 @@ export class VersionsSimulation {
       execution: null,
       schedule: null,
       version_number: versionNumber,
+    });
+  }
+
+  /** An alert of an execution (epic 11): the reprocessing waiting for the confirmation, or the one that expired. */
+  private executionAlert(workflow: StoredWorkflow, executionId: string, kind: Notification['kind'], title: string, detail: string): void {
+    const last = this.alerts[0]?.created_at;
+    this.alerts.unshift({
+      id: randomUUID(),
+      kind,
+      title,
+      detail,
+      created_at: iso(Math.max(this.now(), last ? Date.parse(last) + 1 : 0)),
+      read: false,
+      workflow: { id: workflow.id, name: workflow.name },
+      execution: { id: executionId },
+      schedule: null,
+      version_number: null,
     });
   }
 
@@ -1180,13 +1274,44 @@ export class VersionsSimulation {
     if (!published.definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
     const resolved = resolveRun(published.definition.parameters ?? [], body.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
+    const overlapping = this.overlapping(workflow, resolved.values);
+    if (overlapping.length > 0 && body.confirm_overlap !== true) {
+      return problem({
+        ...EXAMPLES.ScopeAlreadyDelivered,
+        overlapping: overlapping.slice(0, 5).map((each) => ({
+          id: each.id,
+          status: each.status,
+          created_at: each.created_at,
+          finished_at: each.finished_at,
+          triggered_by: each.triggered_by,
+          schedule: each.schedule,
+        })),
+      });
+    }
     const execution = this.run(workflow, published.definition, resolved.values, caller, {
       mode: 'batch',
       revision: published.body.draft_revision,
       version: published.body.number,
       file: null,
     });
+    const newest = overlapping[0];
+    if (newest) execution.body.overlap_of = { id: newest.id, created_at: newest.created_at };
     return json(202, execution.body);
+  }
+
+  /**
+   * The executions that delivered the same scope (E7-6, E11-18): the batches and the confirmed reprocessings of the workflow
+   * with the same parameters that ended with a CSV, newest first. A simulation, a pending or cancelled reprocessing and a
+   * failure retry (only some keys) do not count.
+   */
+  private overlapping(workflow: StoredWorkflow, values: ParameterValues): Execution[] {
+    const scope = JSON.stringify(values);
+    return this.executions
+      .map((each) => this.settled(each).body)
+      .filter((each) => each.workflow_id === workflow.id && (each.mode === 'batch' || each.mode === 'reprocessing'))
+      .filter((each) => each.status === 'completed' || each.status === 'completed_with_errors')
+      .filter((each) => JSON.stringify(each.parameters) === scope)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
   }
 
   /** A batch or a simulation, run to its end at once: the records, the totals and the CSV (a batch) or the comparison (a simulation). */
@@ -1195,10 +1320,20 @@ export class VersionsSimulation {
     source: Definition,
     values: ParameterValues,
     caller: Caller,
-    origin: { mode: Schemas['ExecutionMode']; revision: number; version: number | null; file: StoredReferenceFile | null; only?: ReadonlySet<string> },
+    origin: {
+      mode: Schemas['ExecutionMode'];
+      revision: number;
+      version: number | null;
+      file: StoredReferenceFile | null;
+      only?: ReadonlySet<string>;
+      /** A failure retry with `fatores.xlsx` in place of the repeated sheet: the items of the repeated category find one row. */
+      corrected?: boolean;
+    },
   ): StoredExecution {
     const definition = structuredClone(source);
-    const all = runBatch(definition, values, caller.tenantId, workflow.id).records;
+    const repeated = readsRepeatedFactors(definition);
+    const calculated = runBatch(definition, values, caller.tenantId, workflow.id).records;
+    const all = repeated && !origin.corrected ? calculated.map(withRepeatedFactor) : calculated;
     // A reprocessing by key and a failure retry run only the keys they were asked for.
     const only = origin.only;
     const records = only ? all.filter((record) => record.resultKey !== null && only.has(record.resultKey)) : all;
@@ -1249,7 +1384,7 @@ export class VersionsSimulation {
         origin_execution: null,
         confirmation: null,
         diff_summary: null,
-        files_read: [],
+        files_read: repeated ? [repeatedFileRead(origin.corrected === true)] : [],
         cancellation_reason: null,
         state_reprocessing: null,
       },
@@ -1313,6 +1448,7 @@ export class VersionsSimulation {
 
   /** The execution a settled `delivering` reprocessing became: delivered, with its CSV, at the first read after the confirmation. */
   private settled(stored: StoredExecution): StoredExecution {
+    this.expire(stored);
     if (!stored.settling) return stored;
     stored.settling = false;
     stored.csv = this.scopeCsv(stored);
@@ -1320,7 +1456,35 @@ export class VersionsSimulation {
     body.status = body.totals.error > 0 ? 'completed_with_errors' : 'completed';
     body.finished_at = iso(this.now());
     body.output = { available: true, expires_at: iso(this.now() + OUTPUT_DAYS * 24 * 60 * 60 * 1000), rows: Math.max(0, stored.csv.split('\r\n').length - 2) };
+    this.syncDerived(stored);
     return stored;
+  }
+
+  /**
+   * A reprocessing that waited past its deadline (E11-6, the scheduler of the backend): cancelled with
+   * `confirmation_expired`, nothing delivered, and the alert `reprocessing_expired`. Read on each access, so the clock of
+   * the simulation (moved by the test) decides.
+   */
+  private expire(stored: StoredExecution): void {
+    const { body } = stored;
+    if (body.status !== 'awaiting_confirmation' || !body.confirmation) return;
+    if (Date.parse(body.confirmation.expires_at) > this.now()) return;
+    body.status = 'cancelled';
+    body.cancellation_reason = 'confirmation_expired';
+    body.finished_at = body.confirmation.expires_at;
+    this.syncDerived(stored);
+    const workflow = this.workflows.find((each) => each.id === body.workflow_id);
+    if (workflow) {
+      this.executionAlert(workflow, body.id, 'reprocessing_expired', 'Reprocessamento expirado', `O reprocessamento de ${workflow.name} expirou sem confirmação. Nada foi entregue.`);
+    }
+  }
+
+  /** The status of a reprocessing or failure retry as the panel of its origin lists it (`derived_executions`). */
+  private syncDerived(stored: StoredExecution): void {
+    const originId = stored.body.origin_execution?.id;
+    const origin = this.executions.find((each) => each.body.id === originId);
+    if (!origin?.body.derived_executions) return;
+    origin.body.derived_executions = origin.body.derived_executions.map((each) => (each.id === stored.body.id ? { ...each, status: stored.body.status } : each));
   }
 
   private scopeHash(records: readonly BatchRecord[]): string {
@@ -1380,7 +1544,12 @@ export class VersionsSimulation {
       if (unknown.length > 0) return problem({ ...EXAMPLES.UnknownRecords, result_keys: unknown });
       only = new Set(keys as string[]);
     }
-    const pending = this.executions.find((each) => each.body.mode === 'reprocessing' && each.body.status === 'awaiting_confirmation' && each.body.workflow_id === workflow.id);
+    // A reprocessing past its deadline expires here first: it is no longer pending (`settled` does the same on reading).
+    const pending = this.executions.find((each) => {
+      if (each.body.mode !== 'reprocessing' || each.body.workflow_id !== workflow.id) return false;
+      this.expire(each);
+      return each.body.status === 'awaiting_confirmation';
+    });
     if (pending) return problem({ ...EXAMPLES.ReprocessingPending, pending_execution: { id: pending.body.id, created_at: pending.body.created_at } });
     if (!published.definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
 
@@ -1402,6 +1571,15 @@ export class VersionsSimulation {
       diff_summary: execution.diff.counts,
     };
     originBody.derived_executions = [...(originBody.derived_executions ?? []), { id: execution.body.id, mode: 'reprocessing', status: execution.body.status, created_at: execution.body.created_at }];
+    const counts = execution.diff.counts;
+    const deadline = deadlineText(execution.body.confirmation!.expires_at);
+    this.executionAlert(
+      workflow,
+      execution.body.id,
+      'reprocessing_awaiting_confirmation',
+      'Reprocessamento aguardando confirmação',
+      `O reprocessamento de ${workflow.name} está pronto: ${String(counts.changed)} ${counts.changed === 1 ? 'muda' : 'mudam'}, ${String(counts.equal)} ${counts.equal === 1 ? 'igual' : 'iguais'}. Confirme até ${deadline}.`,
+    );
     return json(202, execution.body);
   }
 
@@ -1427,8 +1605,25 @@ export class VersionsSimulation {
     return page ? json(200, page) : problem(EXAMPLES.InvalidCursor);
   }
 
+  /**
+   * The cancel of an execution of this simulation: only a reprocessing still waiting for the confirmation can be cancelled
+   * (the batches end at once here), right away and with nothing delivered.
+   */
+  private cancel(stored: StoredExecution): RouteResponse {
+    this.expire(stored);
+    const { body } = stored;
+    if (body.status !== 'awaiting_confirmation') return problem(EXAMPLES.ExecutionFinished);
+    const at = iso(this.now());
+    body.status = 'cancelled';
+    body.cancel_requested_at = at;
+    body.finished_at = at;
+    this.syncDerived(stored);
+    return json(202, body);
+  }
+
   /** **Confirmar entrega** (E11-5): delivers the keys that changed and the new ones, with the next revision; the rest stays. */
   private confirm(stored: StoredExecution, caller: Caller): RouteResponse {
+    this.expire(stored);
     const { body, diff } = stored;
     const expires = body.confirmation ? Date.parse(body.confirmation.expires_at) : 0;
     if (body.mode !== 'reprocessing' || body.status !== 'awaiting_confirmation' || !diff || expires <= this.now()) return problem(EXAMPLES.NotAwaitingConfirmation);
@@ -1456,6 +1651,7 @@ export class VersionsSimulation {
     body.status = 'delivering';
     body.confirmation = { ...body.confirmation!, confirmed_by: caller.user, confirmed_at: iso(this.now()) };
     stored.settling = true;
+    this.syncDerived(stored);
     return json(200, body);
   }
 
@@ -1469,6 +1665,8 @@ export class VersionsSimulation {
     const failed = origin.records.filter((record) => record.status === 'error' && record.resultKey !== null && !origin.dismissals.has(record.resultKey));
     if (failed.length === 0) return problem(EXAMPLES.NoFailedRecords);
     const files = isMultipart(request) ? readCorrectedFiles(request.headers()['content-type'] ?? '', request.postDataBuffer()) : [];
+    // Any corrected file for the repeated sheet is read as `fatores.xlsx`, which has the category in one row (failures-campaign.ts).
+    const corrected = files.some((file) => file.datasetId === REPEATED_FACTORS.id);
 
     const execution = this.run(workflow, origin.definition, originBody.parameters as ParameterValues, caller, {
       mode: 'failure_retry',
@@ -1476,6 +1674,7 @@ export class VersionsSimulation {
       version: originBody.workflow_version,
       file: null,
       only: new Set(failed.map((record) => record.resultKey!)),
+      corrected,
     });
     const delivered = execution.records.filter((record) => record.status === 'ok' || record.status === 'ok_with_warnings');
     execution.csv = this.csv(execution, delivered);
@@ -1483,8 +1682,9 @@ export class VersionsSimulation {
       ...execution.body,
       origin_execution: { id: originBody.id, mode: originBody.mode, created_at: originBody.created_at },
       output: { available: true, expires_at: iso(this.now() + OUTPUT_DAYS * 24 * 60 * 60 * 1000), rows: delivered.length },
-      files_read: files.flatMap((file) => {
-        const dataset = EPIC7_CATALOG.find((each) => each.id === file.datasetId);
+      // Without a corrected file, the files the run read (the same as the origin's).
+      files_read: files.length === 0 ? execution.body.files_read : files.flatMap((file) => {
+        const dataset = this.catalog.find((each) => each.id === file.datasetId);
         if (!dataset) return [];
         return [
           {
@@ -1562,15 +1762,18 @@ export class VersionsSimulation {
     const code = url.searchParams.get('code');
     const offset = readCursor(url.searchParams.get('cursor'));
     if (offset === null) return problem(EXAMPLES.InvalidCursor);
+    // A record ignored with a justification (E11-12) is listed as `dismissed`, no longer as an error.
+    const statusOf = (record: BatchRecord): Schemas['ExecutionRecordStatus'] =>
+      record.resultKey !== null && execution.dismissals.has(record.resultKey) ? 'dismissed' : record.status;
     const matching = execution.records
-      .filter((record) => statuses.length === 0 || statuses.includes(record.status))
+      .filter((record) => statuses.length === 0 || statuses.includes(statusOf(record)))
       .filter((record) => nodeId === null || record.errorNodeId === nodeId)
       .filter((record) => !withoutNode || (record.errorCode !== null && record.errorNodeId === null))
       .filter((record) => code === null || record.errorCode === code);
     const items = matching.slice(offset, offset + RECORDS_PAGE).map((record) => ({
       result_key: record.resultKey,
       record_key: record.recordKey,
-      status: record.status,
+      status: statusOf(record),
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
     }));
@@ -1604,6 +1807,11 @@ export class VersionsSimulation {
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
     return json(200, { items: matching.slice(offset, offset + RECORDS_PAGE), next_cursor: next } satisfies Schemas['ComparisonRecordList']);
   }
+}
+
+/** Who cancels an execution: `simulations.run` for a simulation, `executions.trigger` for the others (as the epic 7 simulation). */
+function cancelPermission(execution: Execution | undefined): string[] {
+  return [execution?.mode === 'simulation' ? 'simulations.run' : 'executions.trigger'];
 }
 
 function versionTarget(version: Version): Schemas['DefinitionTarget'] {
@@ -1680,6 +1888,28 @@ function errorGroups(records: readonly BatchRecord[], definition: Definition): S
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
+/**
+ * The types of the catalog variables frozen with the execution (E11-1): every variable the batch source and the Fonte blocks
+ * read, with its type and places, as the analysis of the definition gives them.
+ */
+function variableTypesOf(definition: Definition): Schemas['ExecutionDefinition']['variable_types'] {
+  const read = analysisOf(definition).symbols.filter((symbol) => symbol.origin === 'batch_source' || symbol.origin === 'source');
+  return Object.fromEntries(read.flatMap((symbol) => (symbol.type === null ? [] : [[symbol.name, { type: symbol.type, scale: symbol.scale }]])));
+}
+
+/** The Excel file a run of the "— falhas" read: the repeated sheet, or the corrected `fatores.xlsx` of a failure retry. */
+function repeatedFileRead(corrected: boolean): Schemas['FileRead'] {
+  const fileName = corrected ? CORRECTED_FILE_NAME : REPEATED_FILE_NAME;
+  return {
+    dataset_id: REPEATED_FACTORS.id,
+    dataset_name: REPEATED_FACTORS.name,
+    excel_file_id: REPEATED_EXCEL_FILE_ID,
+    file_name: fileName,
+    sha256: createHash('sha256').update(fileName).digest('hex'),
+    corrected,
+  };
+}
+
 function datasetBody(dataset: CatalogDataset): Schemas['Dataset'] {
   return {
     id: dataset.id,
@@ -1689,7 +1919,7 @@ function datasetBody(dataset: CatalogDataset): Schemas['Dataset'] {
     schema_name: dataset.schema,
     object_name: dataset.object,
     sql: null,
-    excel_file_id: dataset.type === 'excel' ? '7c5e0000-0000-4000-8000-0000000000e1' : null,
+    excel_file_id: dataset.type === 'excel' ? (dataset.id === REPEATED_FACTORS.id ? REPEATED_EXCEL_FILE_ID : '7c5e0000-0000-4000-8000-0000000000e1') : null,
     sheet: dataset.sheet,
     columns: dataset.columns.map((column) => ({ name: column.name, source_type: column.sourceType, type: column.type, scale: column.scale, nullable: false })),
     columns_refreshed_at: '2026-11-20T12:00:00Z',
@@ -1752,6 +1982,13 @@ function readCursor(cursor: string | null): number | null {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** "18/12 às 06:02": the deadline of a reprocessing, as the alert of the backend writes it (the time of Brasília). */
+function deadlineText(instant: string): string {
+  const parts = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((each) => each.type === type)?.value ?? '';
+  return `${part('day')}/${part('month')} às ${part('hour')}:${part('minute')}`;
+}
 
 /** Distance between the contract's example alerts, counted back from the clock of the simulation. */
 const EXAMPLE_ALERT_SPACING_MS = 45 * 60 * 1000;

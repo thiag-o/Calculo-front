@@ -50,6 +50,9 @@ const RESULT_KEY = /^[0-9a-f]{64}$/;
 const SAMPLE_MAX = 100;
 const DEFAULT_SAMPLE = 20;
 const STATES_PER_WORKFLOW = 5;
+/** The days a reprocessing waits for the confirmation (the contract: 7 days). */
+const CONFIRMATION_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** Who created the workflows in the backend: `prepare-local`, with the demonstration Admin. */
 const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', name: 'Administradora Demonstração' };
 /** The two workflows of the examples keep the ids the contract gives them (the states point to them). */
@@ -108,6 +111,9 @@ export class StatesSimulation {
   private readonly workflows: StoredWorkflow[] = [];
   private readonly states: StoredState[] = [];
   private readonly cascades = new Map<string, StoredCascade>();
+  /** The reprocessings of an execution of the budget (epic 11), by id, and the ones confirmed but not read since. */
+  private readonly reprocessings = new Map<string, Execution>();
+  private readonly settling = new Set<string>();
   private readonly sessions = new Map<BrowserContext, Promise<Caller | null>>();
 
   constructor(
@@ -295,6 +301,17 @@ export class StatesSimulation {
         return denied('states.view') ?? this.cascade(id);
       case 'GET /v1/cascade-simulations/{id}/steps/{index}/records':
         return denied('traces.view', 'simulations.run') ?? this.cascadeRecords(id, second);
+      // --- Epic 11: the reprocessing of an execution of the budget, with the proposal of the cascade ---
+      case 'POST /v1/executions/{id}/reprocessings':
+        return denied('executions.reprocess') ?? this.withExecution(id, (e) => this.reprocess(e, request, caller));
+      case 'GET /v1/executions/{id}/diff':
+        return denied('executions.view') ?? this.withExecution(id, (e) => this.diff(e));
+      case 'GET /v1/executions/{id}/diff/records':
+        return denied('simulations.run', 'traces.view') ?? this.withExecution(id, (e) => (this.reprocessings.has(e.id) ? json(200, EXAMPLES.DiffRecordList) : problem(EXAMPLES.DiffNotFound)));
+      case 'POST /v1/executions/{id}/confirmation':
+        return denied('executions.reprocess') ?? this.withExecution(id, (e) => this.confirm(e, caller));
+      case 'GET /v1/executions/{id}/dismissals':
+        return denied('executions.view') ?? this.withExecution(id, () => json(200, { items: [], next_cursor: null } satisfies Schemas['DismissalList']));
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, (e) => json(200, e));
       case 'GET /v1/executions/{id}/definition':
@@ -559,8 +576,122 @@ export class StatesSimulation {
   // --- Executions ------------------------------------------------------------------------------------------------------
 
   private withExecution(id: string, then: (execution: Execution) => RouteResponse): RouteResponse {
+    const reprocessing = this.reprocessings.get(id);
+    if (reprocessing) return then(this.settled(reprocessing));
     const found = executionExamples().find((execution) => execution.id === id);
-    return found ? then(found) : problem(EXAMPLES.NotFound);
+    if (!found) return problem(EXAMPLES.NotFound);
+    const derived = [...this.reprocessings.values()]
+      .filter((each) => each.origin_execution?.id === found.id)
+      .map((each) => ({ id: each.id, mode: each.mode, status: this.settled(each).status, created_at: each.created_at }));
+    return then(derived.length > 0 ? { ...found, derived_executions: derived } : found);
+  }
+
+  // --- Reprocessing with a state (epic 11) ---------------------------------------------------------------------------------
+
+  /**
+   * **Reprocessar** of a batch of the budget (E11-13): the published version over the same period, waiting for the
+   * confirmation. The diff and its notice are the contract's (`ExecutionDiffState`): the state does not change, a proposal comes
+   * after the confirmation. One pending reprocessing per workflow (`409 reprocessing_pending`).
+   */
+  private reprocess(origin: Execution, request: Request, caller: Caller): RouteResponse {
+    if (origin.mode !== 'batch' || this.reprocessings.has(origin.id)) return problem(EXAMPLES.ExecutionNotReprocessable);
+    const workflow = this.workflows.find((each) => each.id === origin.workflow_id);
+    if (!workflow) return problem(EXAMPLES.NotFound);
+    const published = this.summary(workflow).published_version;
+    if (!published) return problem(EXAMPLES.NoPublishedVersion);
+    const body = readJson(request) ?? {};
+    if (body.version !== undefined && body.version !== published.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.number });
+    const pending = [...this.reprocessings.values()].find((each) => each.workflow_id === workflow.id && this.settled(each).status === 'awaiting_confirmation');
+    if (pending) return problem({ ...EXAMPLES.ReprocessingPending, pending_execution: { id: pending.id, created_at: pending.created_at } } as unknown as ErrorBody);
+    const at = iso(this.now());
+    const example = structuredClone(EXAMPLES.ExecutionReprocessingState) as unknown as Execution;
+    const created: Execution = {
+      ...example,
+      id: randomUUID(),
+      workflow_id: workflow.id,
+      workflow_name: workflow.name,
+      draft_revision: workflow.draft.revision,
+      workflow_version: published.number,
+      status: 'awaiting_confirmation',
+      parameters: origin.parameters,
+      now: at,
+      triggered_by: caller.user,
+      created_at: at,
+      started_at: at,
+      data_read_at: at,
+      finished_at: null,
+      output: { available: false, expires_at: null, rows: null },
+      state_application: null,
+      origin_execution: { id: origin.id, mode: origin.mode, created_at: origin.created_at },
+      confirmation: { expires_at: iso(this.now() + CONFIRMATION_DAYS * DAY_MS), confirmed_by: null, confirmed_at: null },
+      files_read: [],
+      state_reprocessing: null,
+    };
+    this.reprocessings.set(created.id, created);
+    return json(202, created);
+  }
+
+  private diff(execution: Execution): RouteResponse {
+    if (!this.reprocessings.has(execution.id)) return problem(EXAMPLES.DiffNotFound);
+    const body: Schemas['ExecutionDiff'] = { ...(EXAMPLES.ExecutionDiffState as unknown as Schemas['ExecutionDiff']), execution_id: execution.id, status: execution.status };
+    return json(200, body);
+  }
+
+  /** **Confirmar entrega**: delivers (the next read finds it done), the state stays as it is and the cascade of the proposal starts. */
+  private confirm(execution: Execution, caller: Caller): RouteResponse {
+    const stored = this.reprocessings.get(execution.id);
+    if (!stored || stored.status !== 'awaiting_confirmation') return problem(EXAMPLES.NotAwaitingConfirmation);
+    stored.status = 'delivering';
+    stored.confirmation = { ...stored.confirmation!, confirmed_by: caller.user, confirmed_at: iso(this.now()) };
+    this.settling.add(stored.id);
+    return json(200, stored);
+  }
+
+  /**
+   * A confirmed reprocessing, at its first read after the confirmation: done, the state not applied (it corrects forward, E11-13)
+   * and, for the global budget, the cascade simulation that proposes the adjustment (the contract's
+   * `CascadeSimulationReprocessing`, from the value and version the state has now, so **Ajustar valor** fits it).
+   */
+  private settled(execution: Execution): Execution {
+    if (!this.settling.delete(execution.id)) return execution;
+    const state = this.states.find((each) => each.body.id === BUDGET_STATE_ID)!;
+    const row = state.values.find((value) => value.key === null) ?? { value: '0.00', version: 0 };
+    const at = iso(this.now());
+    const model = structuredClone(EXAMPLES.CascadeSimulationReprocessing) as unknown as Cascade;
+    const current = String(row.value);
+    const proposed = String(model.proposed_adjustment?.value ?? current);
+    const delta = cents(proposed) - cents(current);
+    const cascade: Cascade = {
+      ...model,
+      id: randomUUID(),
+      state_id: state.body.id,
+      state_name: state.body.name,
+      from_execution: { id: execution.origin_execution!.id, created_at: execution.origin_execution!.created_at },
+      before_value: current,
+      created_by: execution.confirmation?.confirmed_by ?? PREPARE_LOCAL,
+      created_at: at,
+      finished_at: at,
+      base: { value: row.value, version: row.version },
+      steps: model.steps.map((step) => ({
+        ...step,
+        execution: step.execution ? { ...step.execution, id: execution.id, workflow_name: execution.workflow_name, created_at: execution.created_at } : null,
+      })),
+      proposed_adjustment: { value: proposed, delta: centsText(delta) },
+      origin: { kind: 'reprocessing', execution_id: execution.id },
+    };
+    this.cascades.set(cascade.id, { done: cascade, polls: 0 });
+    const example = structuredClone(EXAMPLES.ExecutionReprocessingState) as unknown as Execution;
+    execution.status = 'completed';
+    execution.finished_at = at;
+    execution.output = { available: true, expires_at: iso(this.now() + CONFIRMATION_DAYS * DAY_MS), rows: execution.totals.ok };
+    execution.state_application = example.state_application && {
+      ...example.state_application,
+      states: example.state_application.states.map((applied) => ({ ...applied, state_id: state.body.id, state_name: state.body.name, before: current, after: current, version_before: row.version })),
+    };
+    execution.state_reprocessing = {
+      states: [{ state_id: state.body.id, state_name: state.body.name, keyed: false, cascade_simulation_id: cascade.id, keys_changed: null, keys_changed_count: 0 }],
+    };
+    return execution;
   }
 
   private definitionOf(execution: Execution): Definition {
@@ -664,6 +795,10 @@ function isDefinition(value: unknown): value is Definition {
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const iso = (instant: number) => new Date(instant).toISOString();
+
+/** A decimal of 2 places in cents, and back (`-37.50`). */
+const cents = (value: string) => Math.round(Number(value) * 100);
+const centsText = (value: number) => (value / 100).toFixed(2);
 
 function json(status: number, body: unknown): RouteResponse {
   return { status, contentType: 'application/json', body };
