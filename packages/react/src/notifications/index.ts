@@ -15,7 +15,7 @@ export { NEEDS_ACTION_KEY, NOTIFICATIONS_KEY, NOTIFICATION_LIST_KEY, NOTIFICATIO
 
 // The alerts still waiting for the person (`needs_action=true`) and marking one read, for "Precisa de você" of the Início
 // (E11-25), with the dot of each kind, where an alert leads and the action of each pending kind.
-export { useMarkNotificationRead, useNeedsActionNotifications } from './queries';
-export type { Notification, NotificationList } from './queries';
+export { useMarkNotificationRead, useNeedsActionNotifications, useOlderNeedsAction } from './queries';
+export type { Notification, NotificationList, OlderSearchOutcome } from './queries';
 export { KIND_TONE, alertDestination, needsActionLabel } from './presentation';
 export type { AlertDestination } from './presentation';

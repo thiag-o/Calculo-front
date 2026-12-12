@@ -12,6 +12,7 @@ import {
   freezeClock,
   invalidResult,
   json,
+  neverAnswers,
   problem,
   problemBody,
   API,
@@ -378,6 +379,62 @@ describe('Testes › painel compacto, numa versão', () => {
     expect(await screen.findByText('Este workflow não tem essa versão.')).toBeInTheDocument();
     // The saved results stay on screen.
     expect(screen.getByText(/5 passando/)).toBeInTheDocument();
+  });
+});
+
+describe('Testes › painel compacto, prazo da rodada', () => {
+  const DEADLINE_MESSAGE = 'A rodada demorou demais. Rode de novo.';
+
+  it('a rodada do rascunho sem resposta em 60 s é abortada: mostra a mensagem e libera Rodar testes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = simulateApi();
+    api.respond(DRAFT_RUN_ROUTE, neverAnswers());
+    const { user } = renderPanel({ kind: 'draft', revision: 31 });
+    await runTests(user);
+    await waitFor(() => expect(screen.getByRole('button', { name: /Rodar testes/ })).toHaveAttribute('aria-busy', 'true'));
+
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(screen.queryByText(DEADLINE_MESSAGE)).not.toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await screen.findByText(DEADLINE_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText('Não foi possível rodar os testes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rodar testes' })).not.toHaveAttribute('aria-busy');
+    expect(api.callsTo(DRAFT_RUN_ROUTE)[0]!.signal.aborted).toBe(true);
+  });
+
+  it('rodar de novo depois do prazo limpa a mensagem e manda outra chamada', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = simulateApi();
+    api.respond(DRAFT_RUN_ROUTE, neverAnswers(), json(exampleRun()));
+    const { user } = renderPanel({ kind: 'draft', revision: 31 });
+    await runTests(user);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await screen.findByText(DEADLINE_MESSAGE)).toBeInTheDocument();
+
+    await runTests(user);
+
+    expect(await screen.findByText(/4 passando · 1 falhando/)).toBeInTheDocument();
+    expect(screen.queryByText(DEADLINE_MESSAGE)).not.toBeInTheDocument();
+    expect(api.callsTo(DRAFT_RUN_ROUTE)).toHaveLength(2);
+  });
+
+  it('a rodada da versão não tem prazo: depois de 5 minutos segue no ar, sem mensagem e sem abortar', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = simulateApi();
+    api.respond(versionResultsRoute(2), json(runOf([])));
+    api.respond(versionRunRoute(2), neverAnswers());
+    const { user } = renderPanel({ kind: 'version', number: 2 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rodar testes' })).toBeEnabled());
+    await runTests(user);
+    await waitFor(() => expect(screen.getByRole('button', { name: /Rodar testes/ })).toHaveAttribute('aria-busy', 'true'));
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    expect(screen.queryByText(DEADLINE_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível rodar os testes')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Rodar testes/ })).toHaveAttribute('aria-busy', 'true');
+    expect(api.callsTo(versionRunRoute(2))[0]!.signal.aborted).toBe(false);
   });
 });
 

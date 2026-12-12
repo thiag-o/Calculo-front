@@ -328,10 +328,11 @@ export function ExecutionPanel({
         />
       ) : null}
       {/* Mounted while it is open, whatever `canRetry` says now: a permission read again during the send must not drop the dialog
-          (and with it the answer, which opens the new execution). The API refuses a retry without the permission. */}
+          (and with it the answer, which opens the new execution). Without the permission the dialog disables the send and says why. */}
       {retrying ? (
         <FailureRetryDialog
           execution={execution}
+          allowed={session.hasPermission(REPROCESS_PERMISSION)}
           focusOnClose={() => (retrying.opener.isConnected ? retrying.opener : title.current)}
           onClose={() => setRetrying(null)}
           onRetried={(created) => {

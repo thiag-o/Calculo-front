@@ -94,7 +94,7 @@ describe('Seleção de registros: o foco', () => {
 });
 
 describe('Seleção de registros: "N com erro"', () => {
-  it('é uma região de status, para a leitura de tela anunciar a contagem', async () => {
+  it('é uma região de status só, com uma frase para os dois totais, para a leitura de tela anunciar a contagem', async () => {
     api.respond(RECORDS, json({ items: [failed(1), failed(2), record(3)], next_cursor: null }));
     const { user } = renderScreen(<Table />);
     await screen.findAllByRole('button', { name: /Abrir o trace de/ });
@@ -103,7 +103,7 @@ describe('Seleção de registros: "N com erro"', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar nf_id 2 · item_seq 1' }));
 
     const bar = screen.getByRole('group', { name: 'Seleção de registros' });
-    expect(within(bar).getAllByRole('status').map((status) => status.textContent)).toContain('2 com erro');
+    expect(within(bar).getByRole('status')).toHaveTextContent(/^2 selecionados, 2 com erro$/);
   });
 
   it('é recalculado quando a lista muda: o registro que deixou de ter erro sai da conta e do botão', async () => {

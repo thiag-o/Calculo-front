@@ -315,6 +315,13 @@
   min-width: 0;
 }
 
+/* The live region of the counts: the two counts side by side, with the gap the bar puts between its controls. */
+.fc-records-selected-status {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-16);
+}
+
 .fc-records-selected {
   margin: 0;
   font-variant-numeric: tabular-nums;

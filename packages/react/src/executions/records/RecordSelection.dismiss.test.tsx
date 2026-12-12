@@ -50,6 +50,17 @@ describe('Seleção de registros: ignorar com justificativa', () => {
     expect(onDismissSelected).toHaveBeenCalledWith(errors, button);
   });
 
+  it('uma região de status só: uma frase com os dois totais, "2 selecionados, 1 com erro"', () => {
+    const chosen = keys(2);
+    renderScreen(<RecordSelectionBar selection={choice(chosen, chosen.slice(0, 1))} loadedKeys={chosen} onDismissSelected={vi.fn()} onReprocessSelected={vi.fn()} />);
+
+    const region = within(screen.getByRole('group', { name: 'Seleção de registros' })).getByRole('status');
+    expect(region).toHaveTextContent(/^2 selecionados, 1 com erro$/);
+    // What is seen does not change: the two counts stay as two texts.
+    expect(within(region).getByText('2 selecionados')).toBeVisible();
+    expect(within(region).getByText('1 com erro')).toBeVisible();
+  });
+
   it('sem a ação de reprocessar, a barra só tem o ignorar; sem a de ignorar, não o mostra', () => {
     const chosen = keys(2);
     const first = renderScreen(<RecordSelectionBar selection={choice(chosen, chosen)} loadedKeys={chosen} onDismissSelected={vi.fn()} />);

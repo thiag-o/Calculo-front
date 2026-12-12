@@ -1,4 +1,5 @@
-import { type QueryClient, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, skipToken, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { dataOrError, useApiClient, type Schemas } from '../api';
 import { isSameSessionData, sessionDataMark } from '../session';
 
@@ -23,6 +24,13 @@ export const NEEDS_ACTION_KEY = [...NOTIFICATIONS_KEY, 'needs-action'] as const;
 const NEEDS_ACTION_PAGE_SIZE = 20;
 /** The most calls one read of the pending alerts makes while following the cursor (the scan ceiling of the API, D170). */
 export const NEEDS_ACTION_MAX_READS = 5;
+
+/**
+ * What the person found by searching further back than the first read of the pending alerts (**Procurar nos mais antigos**):
+ * the alerts found so far and where the next search goes on. Kept apart from `NEEDS_ACTION_KEY`, so the 30 s refresh of the
+ * first read neither erases it nor reads it all again.
+ */
+export const NEEDS_ACTION_OLDER_KEY = [...NOTIFICATIONS_KEY, 'needs-action-older'] as const;
 
 /** The key of the two "marcar como lido" mutations: while one runs, the 30 s refresh waits. */
 const MARKING_KEY = [...NOTIFICATIONS_KEY, 'marking'] as const;
@@ -69,6 +77,101 @@ export function useNeedsActionNotifications(enabled = true) {
     },
     refetchInterval: (query) => (query.state.status === 'error' ? false : NOTIFICATIONS_REFRESH_MS),
   });
+}
+
+/** The alerts found in older pages and the cursor to go on from (`null`: the history ended). */
+interface OlderNeedsAction {
+  items: Notification[];
+  next_cursor: string | null;
+}
+
+/** What one search for older alerts found: how many alerts, and whether the history still goes on. */
+export interface OlderSearchOutcome {
+  found: number;
+  more: boolean;
+}
+
+/**
+ * **Procurar nos mais antigos** (E11-25): when the first read of the pending alerts found nothing and the API still has a
+ * cursor, each call reads up to 5 more pages from the cursor (it stops earlier with a page of 20 alerts, like the first
+ * read) and adds what it found to the list. `head` is the first read; the answer has:
+ * - `items`: the alerts found by the searches, without the ones the first read already has;
+ * - `nextCursor`: where the next search goes on: the first read's cursor until a search is made, then the cursor of the last
+ *   page read; `null` when the history ended (or the first read itself reached its end);
+ * - `search`, `isSearching`, `error` (the last search failed: nothing was kept, the next one repeats the same pages) and
+ *   `outcome` (what the last search found).
+ * The result lives in the cache under `NEEDS_ACTION_OLDER_KEY` and only while a screen watches it: leaving the Início, a
+ * sign-out, another person or a tenant switch clear it, and an answer that arrives after that is dropped (ADR 0015).
+ */
+export function useOlderNeedsAction(head: NotificationList | undefined) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const stored = useQuery<OlderNeedsAction>({ queryKey: NEEDS_ACTION_OLDER_KEY, queryFn: skipToken, gcTime: 0 });
+  const older = stored.data;
+  const headIds = new Set((head?.items ?? []).map((notification) => notification.id));
+  const items = (older?.items ?? []).filter((notification) => !headIds.has(notification.id));
+  const nextCursor = head === undefined || head.next_cursor === null ? null : older ? older.next_cursor : head.next_cursor;
+
+  // One per mount of the screen: an answer that comes after the screen was left belongs to a visit that is over, even when the
+  // person is back already (the new visit watches the same cache entry).
+  const [ownVisit] = useState({ alive: false });
+  useEffect(() => {
+    ownVisit.alive = true;
+    return () => {
+      ownVisit.alive = false;
+    };
+  }, [ownVisit]);
+
+  const searching = useMutation({
+    mutationKey: [...NOTIFICATIONS_KEY, 'search-older'],
+    mutationFn: async (from: string): Promise<OlderNeedsAction> => {
+      let found: Notification[] = [];
+      let cursor: string | null = from;
+      for (let reads = 0; reads < NEEDS_ACTION_MAX_READS && cursor !== null && found.length < NEEDS_ACTION_PAGE_SIZE; reads += 1) {
+        const page: NotificationList = await dataOrError(client.GET('/v1/notifications', { params: { query: { needs_action: true, cursor } } }));
+        found = [...found, ...page.items];
+        cursor = page.next_cursor;
+      }
+      return { items: found, next_cursor: cursor };
+    },
+    onMutate: () => sessionDataMark(queryClient),
+    onSuccess: (read, _from, mark) => {
+      // The screen was left (even if the person came back) or the session changed: the answer is dropped.
+      if (!ownVisit.alive || !isSameSessionData(queryClient, mark)) return;
+      queryClient.setQueryData<OlderNeedsAction>(NEEDS_ACTION_OLDER_KEY, (previous) => {
+        const kept = new Set((previous?.items ?? []).map((notification) => notification.id));
+        return {
+          items: [...(previous?.items ?? []), ...read.items.filter((notification) => !kept.has(notification.id))],
+          next_cursor: read.next_cursor,
+        };
+      });
+    },
+  });
+
+  // The failure stays while the retry runs, so the "Tentar de novo" that started it keeps its place (and the focus).
+  const [lastFailure, setLastFailure] = useState<unknown>(null);
+  if (searching.isError && searching.error !== lastFailure) setLastFailure(searching.error);
+  if (searching.isSuccess && lastFailure !== null) setLastFailure(null);
+  let error: unknown = null;
+  if (searching.isError) error = searching.error;
+  else if (searching.isPending) error = lastFailure;
+
+  // The same object until the next search ends: the screen moves the focus once per search, not once per render.
+  const { data: searched } = searching;
+  const outcome = useMemo<OlderSearchOutcome | null>(
+    () => (searched ? { found: searched.items.length, more: searched.next_cursor !== null } : null),
+    [searched],
+  );
+  return {
+    items,
+    nextCursor,
+    search: () => {
+      if (nextCursor !== null && !searching.isPending) searching.mutate(nextCursor);
+    },
+    isSearching: searching.isPending,
+    error,
+    outcome,
+  };
 }
 
 /**
@@ -131,6 +234,23 @@ function refetchList(queryClient: QueryClient, mark: number | undefined) {
 }
 
 /**
+ * A `pre_validation_alert` stops waiting for the person once it is read; the other kinds keep waiting (`listing.py` of the
+ * API). Takes the ones just read (`id`, or every one with `null`) out of what the search for older alerts found.
+ */
+function dropReadFromOlder(queryClient: QueryClient, id: string | null) {
+  queryClient.setQueryData<OlderNeedsAction>(NEEDS_ACTION_OLDER_KEY, (older) =>
+    older
+      ? {
+          ...older,
+          items: older.items.filter(
+            (notification) => !(notification.kind === 'pre_validation_alert' && (id === null || notification.id === id)),
+          ),
+        }
+      : older,
+  );
+}
+
+/**
  * Marks one alert as read (`POST /v1/notifications/read` with `{ids: [id]}`), when it is opened. The cache changes at
  * once (the person is already on the way to the execution); the list is fetched again when the answer arrives, so a
  * failure brings the alert back as unread.
@@ -146,6 +266,9 @@ export function useMarkNotificationRead() {
       const mark = await stopRefresh(queryClient);
       if (isSameSessionData(queryClient, mark)) markInCache(queryClient, (notification) => notification.id === id);
       return mark;
+    },
+    onSuccess: (_data, id, mark) => {
+      if (isSameSessionData(queryClient, mark)) dropReadFromOlder(queryClient, id);
     },
     onSettled: (_data, _error, _id, mark) => refetchList(queryClient, mark),
   });
@@ -165,6 +288,7 @@ export function useMarkAllNotificationsRead() {
     onSuccess: (_data, _variables, mark) => {
       if (!isSameSessionData(queryClient, mark)) return;
       markAllInCache(queryClient);
+      dropReadFromOlder(queryClient, null);
     },
     onSettled: (_data, _error, _variables, mark) => refetchList(queryClient, mark),
   });

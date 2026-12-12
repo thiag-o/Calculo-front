@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api';
-import { Button, EmptyState, Notice, Select, Status, Table, Text, type SelectOption, type TableColumn } from '../../design-system';
+import { Button, EmptyState, Notice, Select, Status, Table, Text, useNarrowModule, type SelectOption, type TableColumn } from '../../design-system';
 import { useSession } from '../../session';
 import {
   MODE_CHOICES,
@@ -18,8 +18,10 @@ import { dateTime, executionDuration, executionVersionText, parametersSummary, r
 import { EmptyFilterIcon, PlayIcon } from './icons';
 import { filterError, listErrorMessage, listSummary } from './messages';
 import { useWorkflowOptions } from './queries';
-import { useNarrowModule } from './useNarrowModule';
 import './execution-list.css';
+
+/** Below this module width, the list hides the result column (estilos.md §15). */
+const NARROW_BELOW = 1180;
 
 /** Value of "Todos" in the filters (Radix Select does not accept an empty value). */
 const ALL = 'all';
@@ -82,7 +84,7 @@ export function ExecutionList({ workflowId, onOpenExecution, choices, onChoicesC
   const statusFilter = useRef<HTMLButtonElement>(null);
   const queryClient = useQueryClient();
   const session = useSession();
-  const narrow = useNarrowModule(section);
+  const narrow = useNarrowModule(section, NARROW_BELOW);
   const [ownChoices, setOwnChoices] = useState<ExecutionListChoices>(NO_CHOICES);
   const { status, mode, workflow: chosenWorkflow } = choices ?? ownChoices;
   const choose = (patch: Partial<ExecutionListChoices>) => {

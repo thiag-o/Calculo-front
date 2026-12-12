@@ -14,6 +14,9 @@ export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 /** The file input offers only `.xlsx`. */
 export const XLSX_ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+/** What the dialogs say when the person cannot reprocess (the `403 no_permission` of the API, and the permission lost while the dialog is open). */
+export const NO_PERMISSION_MESSAGE = 'Você não tem permissão para reprocessar execuções neste tenant. Peça acesso a um Admin.';
+
 /** The reason beside the disabled "Cancelar" while the retry is sent (estilos.md §14). */
 export const SENDING_REASON = 'Aguarde o envio do reprocessamento das falhas';
 
@@ -84,7 +87,7 @@ export function retryErrorMessage(error: unknown): FailureRetryErrorMessage {
     case 'dataset_not_excel':
       return { title: 'Este dataset não é de Excel', message: error.message };
     case 'no_permission':
-      return { title, message: 'Você não tem permissão para reprocessar execuções neste tenant. Peça acesso a um Admin.' };
+      return { title, message: NO_PERMISSION_MESSAGE };
     default:
       return { title, message: error.message };
   }

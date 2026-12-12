@@ -22,6 +22,11 @@ interface ActiveRun {
  * `lastRun`. **Rodar testes** on the revision that is already running joins that run. Leaving the editor cancels the run in
  * the air and the one in the pause, and nothing else is sent.
  *
+ * **Rodar testes** pressed in the pause after a save runs at once and cancels the pause, so the revision is sent once. A run
+ * of the draft that does not answer within 60 s ends as an error of the run (the message is the screen's, `lastRun` does
+ * not change) and frees **Rodar testes**; the deadline belongs to the run (`test-cases/runs`), so a cancelled run leaves no
+ * message.
+ *
  * `lastRun` is the last run that came back, of any revision: after a save whose run fails (a draft with problems is not run,
  * `409 draft_has_problems`), the failing tests of the previous run still count in the reason of **Enviar para revisão**.
  */
@@ -67,6 +72,7 @@ export function useDraftTests() {
   );
 
   const ranRevision = useRef<number | null>(null);
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (ranRevision.current === revision) return undefined;
     if (ranRevision.current === null) {
@@ -76,10 +82,23 @@ export function useDraftTests() {
     }
     // The revision counts as run only when the timer fires: a cleanup before it (another save) leaves it to the next one.
     const timer = setTimeout(() => {
+      pause.current = null;
       ranRevision.current = revision;
       void schedule(revision);
     }, TEST_RUN_DELAY_MS);
-    return () => clearTimeout(timer);
+    pause.current = timer;
+    return () => {
+      clearTimeout(timer);
+      pause.current = null;
+    };
+  }, [revision, schedule]);
+
+  // **Rodar testes**: runs now, and the pause that was waiting for this revision has nothing left to do.
+  const runNow = useCallback(() => {
+    if (pause.current !== null) clearTimeout(pause.current);
+    pause.current = null;
+    ranRevision.current = revision;
+    return schedule(revision);
   }, [revision, schedule]);
 
   // Leaving the editor (and the clean-up of StrictMode, which mounts again and must run the tests once more).
@@ -92,5 +111,5 @@ export function useDraftTests() {
     [cancel],
   );
 
-  return { runner: { ...runner, isRunning: runner.isRunning || busy, runTests: () => schedule(revision) }, lastRun };
+  return { runner: { ...runner, isRunning: runner.isRunning || busy, runTests: runNow }, lastRun };
 }

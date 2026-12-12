@@ -190,3 +190,13 @@
   flex-direction: column;
   gap: var(--fc-space-8);
 }
+
+/* The box of "Precisa de você" takes the focus when the button that was there goes away (a search for older alerts ended). */
+.fc-home-needs-focus:focus {
+  outline: none;
+}
+
+.fc-home-needs-focus:focus-visible {
+  outline: 2px solid var(--fc-focus);
+  outline-offset: 2px;
+}

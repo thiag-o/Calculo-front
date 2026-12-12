@@ -3,6 +3,7 @@
 // expired reprocessing and the keyboard.
 import type { Mutation, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import { Button } from '../../design-system';
@@ -126,8 +127,17 @@ async function settle(queryClient: QueryClient, mutations: readonly Mutation[] =
 /** The band fed by the execution in the cache, as the panel mounts it: a change of status reaches it. */
 function LiveBand(props: Omit<AwaitingConfirmationProps, 'execution'>) {
   const query = useExecution(ID);
-  return query.data ? <AwaitingConfirmation execution={query.data} {...props} /> : null;
+  if (!query.data) return null;
+  // Each commit records whether the note "Não foi possível cancelar" is in the document when the commit lands.
+  return (
+    <Profiler id="band" onRender={() => noteInCommits.push(document.querySelector('[role="group"][aria-label="Não foi possível cancelar"]') !== null)}>
+      <AwaitingConfirmation execution={query.data} {...props} />
+    </Profiler>
+  );
 }
+
+/** Whether the note of the failed cancel was in the document, in each commit of the band. */
+const noteInCommits: boolean[] = [];
 
 const BAND_TITLE = () => `Aguardando confirmação · confirme até ${shortDateTime(EXPIRES_AT)}`;
 
@@ -308,6 +318,25 @@ describe('Aguardando confirmação', () => {
     // The delivery went on and ended: the note no longer says anything about the execution.
     act(() => queryClient.setQueryData(executionKey(ID), reprocessing({ status: 'completed', finished_at: '2026-12-11T10:05:00Z' })));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Não foi possível cancelar' })).not.toBeInTheDocument());
+  });
+
+  it('a nota sai no mesmo commit em que o status muda: nunca fica um commit com a nota velha na tela', async () => {
+    noteInCommits.length = 0;
+    const { user, queryClient, note } = await outdatedBand();
+    api.respond(CANCEL, problem(409, 'execution_finished'));
+    api.respond(GET, json(delivering()));
+    await user.click(within(note).getByRole('button', { name: 'Reprocessar' }));
+    await screen.findByRole('group', { name: 'Não foi possível cancelar' });
+    // The fetch that the 409 started has landed: nothing else changes the execution but the line below.
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const before = noteInCommits.length;
+
+    act(() => queryClient.setQueryData(executionKey(ID), reprocessing({ status: 'completed', finished_at: '2026-12-11T10:05:00Z' })));
+
+    await waitFor(() => expect(noteInCommits.length).toBeGreaterThan(before));
+    expect(screen.queryByRole('group', { name: 'Não foi possível cancelar' })).not.toBeInTheDocument();
+    // The first commit with the new status is already without the note, not a second one after an effect.
+    expect(noteInCommits[before]).toBe(false);
   });
 
   it('o Cancelar do painel tira o erro do Reprocessar que falhou', async () => {

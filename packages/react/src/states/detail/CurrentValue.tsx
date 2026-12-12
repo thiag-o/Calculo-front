@@ -27,7 +27,8 @@ export function CurrentValue({
   onOpenCascade?: (cascadeId: string) => void;
   /**
    * The key of the address (`?key=`), read once: the dialog **Simular cascata** opens at once with it filled in, nothing is sent.
-   * It opens only if the person can simulate and the state has a value (the same rules as the button).
+   * It opens only if the person can simulate and the state has a value (the same rules as the button). A new key (another
+   * object) is read again, once more; the end of one (`undefined`) is not a decision.
    */
   initialKey?: StateKey;
 }) {
@@ -42,11 +43,17 @@ export function CurrentValue({
   const [simulating, setSimulating] = useState(false);
   // The key of the address is for the first opening only: a dialog opened later by the button starts empty.
   const [prefill, setPrefill] = useState<StateKey | undefined>(undefined);
-  // The key of the address waits for the session (the permission is not known before), is decided once and is never kept: the dialog
-  // follows the rules of the button at that moment, and without the permission or without a value (the reason is on the button) the
-  // key is dropped, so a permission or a value that comes afterwards does not open the dialog by itself nor fill the one of the button.
+  // The key of the address waits for the session (the permission is not known before: not while it loads, nor after a failed first
+  // load, which a later read may fix), is decided once and is never kept: the dialog follows the rules of the button at that
+  // moment, and without the permission or without a value (the reason is on the button) the key is dropped, so a permission or a
+  // value that comes afterwards does not open the dialog by itself nor fill the one of the button.
   const [undecided, setUndecided] = useState(initialKey);
-  if (undecided !== undefined && !session.isPending) {
+  const [handedKey, setHandedKey] = useState(initialKey);
+  if (initialKey !== handedKey) {
+    setHandedKey(initialKey);
+    if (initialKey !== undefined) setUndecided(initialKey);
+  }
+  if (undecided !== undefined && session.data !== undefined) {
     setUndecided(undefined);
     if (showCascade && cascadeReason(state) === undefined) {
       setPrefill(undecided);

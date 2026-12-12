@@ -2,7 +2,7 @@
 // with error, in a finished execution that is not a simulation), the dialog with the files read, the send that opens the new
 // panel, the "Arquivos lidos" section (the SHA-256 cut with the whole one in the `title`, and "corrigido"), the focus back
 // and the keyboard.
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import {
@@ -104,6 +104,45 @@ describe('Reprocessar falhas no painel', () => {
     release(json(execution({ id: NEW_ID, mode: 'failure_retry' }), 202));
     await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith(NEW_ID));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('com a permissão perdida e o diálogo aberto, o envio fica desabilitado com o motivo e nada é enviado', async () => {
+    api.respond(GET, json(withErrors()));
+    api.respond(RETRY, json(execution({ id: NEW_ID, mode: 'failure_retry' }), 202));
+    const { user, queryClient } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Reprocessar falhas' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    expect(within(dialog).getByRole('button', { name: 'Reprocessar falhas' })).toBeEnabled();
+
+    act(() => queryClient.setQueryData(['session'], session(OPERATOR_PERMISSIONS)));
+
+    const send = () => within(dialog).getByRole('button', { name: 'Reprocessar falhas' });
+    await waitFor(() => expect(send()).toHaveAttribute('aria-disabled', 'true'));
+    const reason = 'Você não tem permissão para reprocessar execuções neste tenant. Peça acesso a um Admin.';
+    expect(within(dialog).getByText(reason)).toBeInTheDocument();
+    expect(send()).toHaveAccessibleDescription(reason);
+    await user.click(send());
+    expect(api.callsTo(RETRY)).toHaveLength(0);
+    expect(screen.getByRole('dialog', { name: 'Reprocessar falhas' })).toBeInTheDocument();
+  });
+
+  it('com a permissão perdida, o envio do formulário (o Enter) também não manda nada', async () => {
+    api.respond(GET, json(withErrors()));
+    api.respond(RETRY, json(execution({ id: NEW_ID, mode: 'failure_retry' }), 202));
+    const { user, queryClient } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Reprocessar falhas' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    act(() => queryClient.setQueryData(['session'], session(OPERATOR_PERMISSIONS)));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Reprocessar falhas' })).toHaveAttribute('aria-disabled', 'true'));
+
+    // The form is sent without the button (the Enter of a field, or a script): the guard of the send is what holds it.
+    fireEvent.submit(dialog.querySelector('form')!);
+
+    // A send that started would be a mutation at this very moment (the request itself leaves a tick later).
+    expect(queryClient.isMutating()).toBe(0);
+    await act(async () => {});
+    expect(api.callsTo(RETRY)).toHaveLength(0);
+    expect(screen.getByRole('dialog', { name: 'Reprocessar falhas' })).toBeInTheDocument();
   });
 
   it('Cancelar devolve o foco ao botão que abriu o diálogo', async () => {

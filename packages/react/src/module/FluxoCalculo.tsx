@@ -121,35 +121,35 @@ function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: M
     <>
       <ForgetExecutionChoices section={EXECUTIONS_PATH} />
       <Routes>
-      <Route element={embedded ? <EmbeddedLayout screens={screens} commandPalette={commandPalette} /> : <ShellLayout session={session} screens={screens} />}>
-        <Route index element={toInitial} />
-        {screens.map((definition) => (
-          <Route
-            key={definition.id}
-            path={definition.nested ? `${definition.path}/*` : definition.path}
-            element={definition.content}
-          />
-        ))}
-        {sections.map((group) => (
-          <Route
-            key={`section-${group.section}`}
-            path={group.path}
-            element={<Navigate to={`/${group.screens[0]?.path ?? initial.path}`} replace />}
-          />
-        ))}
-        <Route path="*" element={toInitial} />
-      </Route>
-      {/* Full-screen routes (the editor): siblings of the layout, so they have neither the sidebar nor the tabs. */}
-      {screens.map((definition) =>
-        definition.fullScreenPath ? (
-          <Route
-            key={`full-${definition.id}`}
-            path={definition.fullScreenPath}
-            element={<FullScreen embedded={embedded}>{definition.content}</FullScreen>}
-          />
-        ) : null,
-      )}
-    </Routes>
+        <Route element={embedded ? <EmbeddedLayout screens={screens} commandPalette={commandPalette} /> : <ShellLayout session={session} screens={screens} />}>
+          <Route index element={toInitial} />
+          {screens.map((definition) => (
+            <Route
+              key={definition.id}
+              path={definition.nested ? `${definition.path}/*` : definition.path}
+              element={definition.content}
+            />
+          ))}
+          {sections.map((group) => (
+            <Route
+              key={`section-${group.section}`}
+              path={group.path}
+              element={<Navigate to={`/${group.screens[0]?.path ?? initial.path}`} replace />}
+            />
+          ))}
+          <Route path="*" element={toInitial} />
+        </Route>
+        {/* Full-screen routes (the editor): siblings of the layout, so they have neither the sidebar nor the tabs. */}
+        {screens.map((definition) =>
+          definition.fullScreenPath ? (
+            <Route
+              key={`full-${definition.id}`}
+              path={definition.fullScreenPath}
+              element={<FullScreen embedded={embedded}>{definition.content}</FullScreen>}
+            />
+          ) : null,
+        )}
+      </Routes>
     </>
   );
 }

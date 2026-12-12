@@ -4,6 +4,7 @@ import { Button, Dialog, DialogClose, FieldMessage, Notice, Text, type DialogPro
 import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
 import {
+  NO_PERMISSION_MESSAGE,
   SENDING_REASON,
   XLSX_ACCEPT,
   chosenAnnouncement,
@@ -27,6 +28,11 @@ export interface FailureRetryDialogProps {
   onRetried: (execution: Execution) => void;
   /** Who gets focus on close (the button that opened the dialog). */
   focusOnClose?: DialogProps['focusOnClose'];
+  /**
+   * Whether the person still has the permission to reprocess (default `true`). The dialog stays open when it goes (a send in
+   * flight must not lose its answer), but the send is disabled with the reason. While the retry is sent nothing changes.
+   */
+  allowed?: boolean;
 }
 
 /** A copy of the record without one key. */
@@ -127,9 +133,9 @@ function FileRow({
  * (`files_read`) shows the dataset, the file and the cut SHA-256, with an optional **Enviar arquivo corrigido** (`.xlsx` up
  * to 20 MB, refused on screen with the reason when it is not one) and **Remover**. **Reprocessar falhas** sends `{}` or, with
  * corrected files, the `multipart/form-data` with `files[<dataset_id>]`; the errors show the text of the API. Locked while it
- * is sent (ADR 0064). Mount it only while open; needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
+ * is sent (ADR 0064). Without the permission (lost while it is open) the send is disabled and says why. Mount it only while open; needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose }: FailureRetryDialogProps) {
+export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose, allowed = true }: FailureRetryDialogProps) {
   const formId = useId();
   const queryClient = useQueryClient();
   const retry = useRetryFailures(execution.id);
@@ -174,7 +180,7 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
 
   function submit(event: { preventDefault: () => void }) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || !allowed) return;
     retry.mutate(corrected, {
       // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
       onSuccess: (created, _files, mark) => {
@@ -199,7 +205,14 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
           <DialogClose>
             <Button disabledReason={sending ? SENDING_REASON : undefined}>Cancelar</Button>
           </DialogClose>
-          <Button type="submit" form={formId} variant="primary" loading={sending}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={sending}
+            disabledReason={allowed || sending ? undefined : NO_PERMISSION_MESSAGE}
+            showReason="beside"
+          >
             Reprocessar falhas
           </Button>
         </>

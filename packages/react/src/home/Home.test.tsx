@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider, createQueryClient, type Schemas } from '../api';
 import { FluxoRoot } from '../design-system';
-import { currentSession } from '../session';
+import { NEEDS_ACTION_KEY } from '../notifications';
+import { currentSession, replaceSessionInCache } from '../session';
 import { Home, type HomeScreenProps } from '.';
 
 // Browser features jsdom lacks and Radix uses (the "Novo workflow" dialog).
@@ -560,12 +561,13 @@ describe('Início, Precisa de você: os alertas pendentes (E11-25)', () => {
     expect(urls[1]!.get('needs_action')).toBe('true');
   });
 
-  it('segue o cursor no máximo 5 vezes: com todas as páginas vazias, para e mostra o vazio', async () => {
+  it('segue o cursor no máximo 5 vezes: com todas as páginas vazias, para e diz que nada recente precisa de você', async () => {
     const api = simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage([], 'mais') });
     open({ onOpenAlerts: vi.fn() });
 
     await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(5));
-    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(await screen.findByText('Nada recente precisa de você.')).toBeInTheDocument();
+    expect(screen.queryByText('Nada precisa de você agora')).not.toBeInTheDocument();
     // Nothing more is asked after the fifth call.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(api.calls('GET /v1/notifications')).toHaveLength(5);
@@ -770,5 +772,257 @@ describe('Início, Precisa de você: os alertas pendentes (E11-25)', () => {
     action.focus();
     await user.keyboard('{Enter}');
     expect(onOpenExecution).toHaveBeenCalledWith(EXECUTION_IDS[0]);
+  });
+});
+
+const PUBLISHER = [...VIEWER, 'versions.publish'];
+const APPROVED_ROUTE = { 'GET /v1/versions': () => json({ items: [APPROVED], next_cursor: null }) };
+
+describe('Início, Precisa de você: Procurar nos mais antigos', () => {
+  const SEARCH = 'Procurar nos mais antigos';
+  const noticeTitle = 'Não foi possível procurar nos alertas mais antigos';
+
+  /** The reads of the alerts, in order: each answer is a function of the cursor the call carries (`null`: the first one). */
+  function pages(answer: (cursor: string | null, read: number) => Response | Promise<Response>) {
+    let read = 0;
+    return {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': (request: Request) => {
+        read += 1;
+        return answer(new URL(request.url).searchParams.get('cursor'), read);
+      },
+    };
+  }
+  const cursors = (api: ReturnType<typeof simulate>) =>
+    api.calls('GET /v1/notifications').map((request) => new URL(request.url).searchParams.get('cursor'));
+  /**
+   * A history of empty pages chained by `cursor-1`, `cursor-2`…: the first read (5 calls) ends with `cursor-5`, where the
+   * search starts; the page of `cursor-5` has `found`.
+   */
+  const chain = (found: Schemas['Notification'][]) => (cursor: string | null) => {
+    const position = cursor === null ? 0 : Number(cursor.slice('cursor-'.length));
+    return pendingPage(position === 5 ? found : [], `cursor-${position + 1}`);
+  };
+
+  it('com a varredura esgotada e ainda com cursor, oferece o botão; sem cursor, a frase de hoje', async () => {
+    simulate(EXECUTIONS_VIEWER, pages((_cursor, read) => pendingPage([], read < 5 ? `cursor-${read}` : 'cursor-5')));
+    open({ onOpenAlerts: vi.fn() });
+
+    expect(await screen.findByText('Nada recente precisa de você.')).toBeInTheDocument();
+    expect(within(needsRegion()).getByRole('button', { name: SEARCH })).toBeEnabled();
+    expect(screen.queryByText('Nada precisa de você agora')).not.toBeInTheDocument();
+  });
+
+  it('o clique lê mais 5 páginas a partir do cursor, e o que achou entra na lista; o foco vai para a caixa e o resultado é anunciado', async () => {
+    const [decision, preValidation] = oneOfEachPending();
+    const api = simulate(
+      EXECUTIONS_VIEWER,
+      pages((cursor, read) => {
+        if (read <= 5) return pendingPage([], read < 5 ? `cursor-${read}` : 'cursor-5');
+        return read === 8 ? pendingPage([decision!, preValidation!], 'cursor-8') : pendingPage([], `cursor-${read}`);
+      }),
+    );
+    const { user } = open({ onOpenExecution: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    expect(screen.getByText('Alerta na pré-validação')).toBeInTheDocument();
+    // The cursor of the 6th call is the one the first read ended with; the search stops when it found a page, or after 5 reads.
+    expect(cursors(api).slice(5)).toEqual(['cursor-5', 'cursor-6', 'cursor-7', 'cursor-8', 'cursor-9']);
+    expect(screen.queryByRole('button', { name: SEARCH })).not.toBeInTheDocument();
+    await waitFor(() => expect(needsRegion().querySelector('.fc-home-needs-focus')).toHaveFocus());
+    expect(within(needsRegion()).getByRole('status')).toHaveTextContent('2 alertas encontrados nos mais antigos.');
+  });
+
+  it('enquanto lê, o botão fica ocupado e não manda outra leitura', async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = simulate(
+      EXECUTIONS_VIEWER,
+      pages(async (_cursor, read) => {
+        if (read > 5) await held;
+        return pendingPage([], read < 5 ? `cursor-${read}` : 'cursor-5');
+      }),
+    );
+    const { user } = open({ onOpenAlerts: vi.fn() });
+    const button = await screen.findByRole('button', { name: SEARCH });
+
+    await user.click(button);
+    await waitFor(() => expect(screen.getByRole('button', { name: SEARCH })).toHaveAttribute('aria-busy', 'true'));
+    await user.click(screen.getByRole('button', { name: SEARCH }));
+    expect(api.calls('GET /v1/notifications')).toHaveLength(6);
+    release();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: SEARCH })).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('nada de novo e ainda com cursor: a mesma frase e o botão, e o botão continua com o foco; nova busca segue do cursor novo', async () => {
+    const api = simulate(EXECUTIONS_VIEWER, pages((_cursor, read) => pendingPage([], `cursor-${read}`)));
+    const { user } = open({ onOpenAlerts: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+
+    await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(10));
+    await waitFor(() => expect(screen.getByRole('button', { name: SEARCH })).not.toHaveAttribute('aria-busy'));
+    expect(screen.getByText('Nada recente precisa de você.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: SEARCH })).toHaveFocus();
+    expect(within(needsRegion()).getByRole('status')).toHaveTextContent('Nenhum alerta pendente nesta busca. Ainda há alertas mais antigos.');
+
+    await user.click(screen.getByRole('button', { name: SEARCH }));
+    await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(15));
+    expect(cursors(api)[10]).toBe('cursor-10');
+  });
+
+  it('chegando ao fim do histórico sem achar nada, volta a dizer "Nada precisa de você agora" e o foco não se perde', async () => {
+    simulate(EXECUTIONS_VIEWER, pages((_cursor, read) => pendingPage([], read < 5 ? `cursor-${read}` : read === 5 ? 'cursor-5' : null)));
+    const { user } = open({ onOpenAlerts: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: SEARCH })).not.toBeInTheDocument();
+    await waitFor(() => expect(needsRegion().querySelector('.fc-home-needs-focus')).toHaveFocus());
+    expect(within(needsRegion()).getByRole('status')).toHaveTextContent('Nenhum alerta mais antigo precisa de você.');
+  });
+
+  it('se uma leitura falha: a nota e o Tentar de novo no lugar do botão; tentar de novo refaz as mesmas páginas', async () => {
+    const [decision] = oneOfEachPending();
+    let failing = true;
+    const api = simulate(
+      EXECUTIONS_VIEWER,
+      pages((_cursor, read) => {
+        if (read <= 5) return pendingPage([], read < 5 ? `cursor-${read}` : 'cursor-5');
+        if (failing && read === 7) return problem(500, 'internal_error');
+        return read === 6 ? pendingPage([], 'cursor-6') : pendingPage([decision!]);
+      }),
+    );
+    const { user } = open({ onOpenExecution: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+
+    expect(await screen.findByText(noticeTitle)).toBeInTheDocument();
+    expect(screen.getByText('A lista não respondeu. Tente de novo.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: SEARCH })).not.toBeInTheDocument();
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    expect(screen.queryByText(noticeTitle)).not.toBeInTheDocument();
+    // The failed search kept nothing: the retry starts at the same cursor.
+    expect(cursors(api).slice(5)).toEqual(['cursor-5', 'cursor-6', 'cursor-5']);
+  });
+
+  it('a atualização do primeiro trecho não apaga o que foi achado nem repete a varredura antiga', async () => {
+    const [decision] = oneOfEachPending();
+    const api = simulate(EXECUTIONS_VIEWER, pages(chain([decision!])));
+    const { user, queryClient } = open({ onOpenExecution: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    const before = api.calls('GET /v1/notifications').length;
+
+    await act(() => queryClient.invalidateQueries({ queryKey: NEEDS_ACTION_KEY, exact: true }));
+
+    // The refresh reads the first scan again (the first cursor-less call and the ones that follow it) and nothing else.
+    await waitFor(() => expect(api.calls('GET /v1/notifications').length).toBe(before + 5));
+    expect(screen.getByText('Execução aguarda decisão')).toBeInTheDocument();
+    expect(cursors(api).slice(before)).toEqual([null, 'cursor-1', 'cursor-2', 'cursor-3', 'cursor-4']);
+    expect(screen.queryByText('Nada recente precisa de você.')).not.toBeInTheDocument();
+  });
+
+  it('depois de uma busca, uma atualização do primeiro trecho não puxa o foco de volta para a caixa; a busca seguinte, ao terminar, ainda o leva', async () => {
+    let state: 'empty' | 'ended' = 'empty';
+    const api = simulate(
+      EXECUTIONS_VIEWER,
+      pages((_cursor, read) => {
+        if (read <= 5) return pendingPage([], 'cursor-5');
+        // The first search finds nothing and the history goes on; the second one reaches the end of it.
+        return state === 'ended' ? pendingPage([], null) : pendingPage([], `cursor-${read}`);
+      }),
+    );
+    const { user, queryClient } = open({ onOpenAlerts: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    await waitFor(() => expect(within(needsRegion()).getByRole('status')).toHaveTextContent('Nenhum alerta pendente nesta busca.'));
+    // The person clicks on an empty area: the focus goes to the body.
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(document.body).toHaveFocus();
+    const before = api.calls('GET /v1/notifications').length;
+
+    await act(() => queryClient.invalidateQueries({ queryKey: NEEDS_ACTION_KEY, exact: true }));
+    await waitFor(() => expect(api.calls('GET /v1/notifications').length).toBeGreaterThan(before));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(document.body).toHaveFocus();
+
+    state = 'ended';
+    await user.click(screen.getByRole('button', { name: SEARCH }));
+    await waitFor(() => expect(needsRegion().querySelector('.fc-home-needs-focus')).toHaveFocus());
+  });
+
+  it('duas buscas seguidas sem achar nada: a região de aviso esvazia enquanto a segunda lê, e a frase volta ao terminar', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    simulate(
+      EXECUTIONS_VIEWER,
+      pages(async (_cursor, read) => {
+        if (read > 10) await gate;
+        return pendingPage([], `cursor-${read}`);
+      }),
+    );
+    const { user } = open({ onOpenAlerts: vi.fn() });
+    const phrase = 'Nenhum alerta pendente nesta busca. Ainda há alertas mais antigos.';
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    await waitFor(() => expect(within(needsRegion()).getByRole('status')).toHaveTextContent(phrase));
+
+    await user.click(screen.getByRole('button', { name: SEARCH }));
+
+    // Same words as before: it is the empty region in between that makes the screen reader say them again.
+    await waitFor(() => expect(within(needsRegion()).getByRole('status')).toBeEmptyDOMElement());
+    release();
+    await waitFor(() => expect(within(needsRegion()).getByRole('status')).toHaveTextContent(phrase));
+  });
+
+  it('sem a permissão de ver execuções, os alertas da primeira leitura saem da tela', async () => {
+    const [decision] = oneOfEachPending();
+    simulate(EXECUTIONS_VIEWER, { ...pages(() => pendingPage([decision!])), ...APPROVED_ROUTE });
+    const { queryClient } = open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+
+    // Still a person who publishes (so the section stays), but who cannot see the executions' alerts anymore.
+    act(() => queryClient.setQueryData(['session'], sessionOf(PUBLISHER)));
+
+    expect(await screen.findByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(screen.queryByText('Execução aguarda decisão')).not.toBeInTheDocument();
+  });
+
+  it('sem a permissão de ver execuções, o que a busca achou e o aviso dela também saem da tela', async () => {
+    const [decision] = oneOfEachPending();
+    simulate(EXECUTIONS_VIEWER, { ...pages(chain([decision!])), ...APPROVED_ROUTE });
+    const { user, queryClient } = open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    expect(within(needsRegion()).getByRole('status')).toHaveTextContent('1 alerta encontrado nos mais antigos.');
+
+    act(() => queryClient.setQueryData(['session'], sessionOf(PUBLISHER)));
+
+    expect(await screen.findByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(screen.queryByText('Execução aguarda decisão')).not.toBeInTheDocument();
+    expect(within(needsRegion()).getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('trocar de tenant zera o que foi achado: a varredura recomeça do primeiro trecho', async () => {
+    const [decision] = oneOfEachPending();
+    const api = simulate(EXECUTIONS_VIEWER, pages(chain([decision!])));
+    const { user, queryClient } = open({ onOpenExecution: vi.fn() });
+    await user.click(await screen.findByRole('button', { name: SEARCH }));
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    const before = api.calls('GET /v1/notifications').length;
+
+    const other = { id: '20000000-0000-0000-0000-000000000002', name: 'Outra Distribuidora' };
+    await act(() => replaceSessionInCache(queryClient, { ...sessionOf(EXECUTIONS_VIEWER), tenants: [TENANT, other], current_tenant: other }));
+
+    expect(await screen.findByText('Nada recente precisa de você.')).toBeInTheDocument();
+    expect(screen.queryByText('Execução aguarda decisão')).not.toBeInTheDocument();
+    expect(api.calls('GET /v1/notifications').length).toBeGreaterThan(before);
   });
 });

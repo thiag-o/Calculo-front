@@ -83,27 +83,24 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
   const cancelError = cancel.isError ? reprocessCancelErrorMessage(cancel.error) : null;
 
   // A failed cancel of **Reprocessar** usually means the execution left the wait (`409 execution_finished`, which fetches it
-  // again): the band goes, the error stays on its own and the focus, which was on **Reprocessar**, goes to it, not to the body.
+  // again): the band goes and the error stays on its own. The note answers to what happened when the person pressed
+  // **Reprocessar**: it is shown while the execution has the status it had when the note first appeared; once the execution
+  // moves on to another status (the delivery ended, say) it no longer says anything about it and goes away. Worked out in the
+  // render (the status is kept the first time), so the note is never on screen for a commit it should not be in.
   const cancelFailedAlone = !awaiting && cancelError !== null;
+  const [noteStatus, setNoteStatus] = useState<Execution['status'] | null>(null);
+  const keptStatus = cancelFailedAlone ? (noteStatus ?? execution.status) : null;
+  if (noteStatus !== keptStatus) setNoteStatus(keptStatus);
+  const aloneError = cancelFailedAlone && keptStatus === execution.status ? cancelError : null;
+
+  // The focus, which was on **Reprocessar** (it went away with the band), goes to the note, not to the body.
+  const noteShown = aloneError !== null;
   useEffect(() => {
     const note = cancelFailedNote.current;
-    if (!cancelFailedAlone || !note) return;
+    if (!noteShown || !note) return;
     const active = note.ownerDocument.activeElement;
     if (active === null || active === note.ownerDocument.body) note.focus();
-  }, [cancelFailedAlone]);
-
-  // The note answers to what happened when the person pressed **Reprocessar**; once the execution moves on to another status
-  // (the delivery ended, say), it no longer says anything about it and goes away.
-  const resetCancel = cancel.reset;
-  const noteStatus = useRef<Execution['status'] | null>(null);
-  useEffect(() => {
-    if (!cancelFailedAlone) {
-      noteStatus.current = null;
-      return;
-    }
-    noteStatus.current ??= execution.status;
-    if (noteStatus.current !== execution.status) resetCancel();
-  }, [cancelFailedAlone, execution.status, resetCancel]);
+  }, [noteShown]);
 
   function close() {
     if (sending) return;
@@ -148,7 +145,7 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
       </Button>
     ) : null;
 
-  if (!awaiting && !open && cancelError === null) return null;
+  if (!awaiting && !open && aloneError === null) return null;
   const panelCancel = cancelAction?.(() => cancel.reset());
   return (
     <>
@@ -166,10 +163,10 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
           cancelling={cancel.isPending}
           cancelError={cancelError}
         />
-      ) : cancelError !== null ? (
+      ) : aloneError !== null ? (
         <div ref={cancelFailedNote} tabIndex={-1} role="group" aria-label={CANCEL_FAILED_TITLE} className="fc-diff-outdated">
           <Notice type="error" title={CANCEL_FAILED_TITLE}>
-            {cancelError}
+            {aloneError}
           </Notice>
         </div>
       ) : null}

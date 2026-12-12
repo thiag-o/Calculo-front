@@ -48,7 +48,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0026](0026-dialogo-recebe-foco-ao-fechar.md) | `Dialogo` recebe `focoAoFechar` (referência ou função) para devolver o foco; substitui a 0022 | aceita, revisar no checkpoint | 2026-11-16 |
 | [0027](0027-telas-de-abas-controladas-e-secoes-do-menu.md) | Telas de abas controláveis pela rota (`aba`/`aoTrocarAba`) e seção do menu como um item só, no casca e no incorporado; componente `Tabs` (complementa 0006) | aceita, revisar no checkpoint (complementada por 0028; atualizada na F40) | 2026-11-16 |
 | [0028](0028-telas-avulsas-com-provedor-interno.md) | Telas avulsas funcionam sozinhas, com provedor interno do módulo (complementa 0027) | aceita, revisar no checkpoint (complementada por 0070) | 2026-11-16 |
-| [0029](0029-e2e-apoio-por-epico-e-contrato-unico.md) | Testes e2e: `apoio/` por épico com fixture estendida e cópia única dos exemplos do contrato | aceita, revisar no checkpoint (complementada por 0030 e 0060) | 2026-11-16 |
+| [0029](0029-e2e-apoio-por-epico-e-contrato-unico.md) | Testes e2e: `apoio/` por épico com fixture estendida e cópia única dos exemplos do contrato | aceita, revisar no checkpoint (complementada por 0030, 0060 e 0101) | 2026-11-16 |
 | [0030](0030-simulacao-e2e-intercepta-por-glob-com-fallback.md) | Simulação e2e intercepta a API por glob `**/v1/**` com `route.fallback()` (complementa 0029) | aceita, revisar no checkpoint (complementada por 0036) | 2026-11-16 |
 | [0031](0031-codigo-em-ingles.md) | Código do front em inglês, textos para pessoas em português (segue a 0047 do back; glossário em `docs/glossario.md`) | aceita, revisar no checkpoint | 2026-11-16 |
 | [0032](0032-segredo-digitado-fora-do-cache-de-mutacao.md) | Segredo digitado pela pessoa: mutação sem variáveis, corpo lido na chamada, `gcTime: 0` (complementa 0021) | aceita, revisar no checkpoint | 2026-11-17 |
@@ -117,8 +117,10 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0095](0095-sub-vertical-executions-dismissals.md) | Sub-vertical `executions/dismissals/`: `records` e `detail` importam o `index.ts`; ela importa só o arquivo folha `records/labels` (complementa 0063 e 0075) | aceita, revisar no checkpoint | 2026-12-11 |
 | [0096](0096-sub-vertical-executions-debug-e-canvas-so-de-leitura.md) | Sub-vertical `executions/debug/` (tela Depurar): canvas só de leitura por `ExternalRunContext`, render prop `renderRecordCanvas` e análise da definição congelada em `['executions', id, 'analysis']` (complementa 0062 e 0066) | aceita, revisar no checkpoint | 2026-12-11 |
 | [0097](0097-endereco-da-tela-do-estado-e-callback-on-open-state-com-alvo.md) | Endereço da tela do estado (`?cascade`, `?key`) e callback `onOpenState(stateId, target?: StateTarget)`, montado pelo `module/` (complementa 0081) | aceita, revisar no checkpoint | 2026-12-11 |
-| [0098](0098-use-narrow-module-copiado-por-vertical-como-divida.md) | `useNarrowModule` copiado por vertical (`home`) como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003) | aceita, revisar no checkpoint | 2026-12-12 |
+| [0098](0098-use-narrow-module-copiado-por-vertical-como-divida.md) | `useNarrowModule` copiado por vertical (`home`) como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003) | dívida paga pela F229 em 2026-12-12 | 2026-12-12 |
 | [0099](0099-audit-importa-executions-so-para-counts-summary.md) | `audit` importa `executions` só para `countsSummary`, pelo `index.ts` (segue a 0003) | aceita, revisar no checkpoint | 2026-12-12 |
+| [0100](0100-busca-acumulada-no-cache-com-gctime-zero-e-marca-da-visita.md) | Resultado de busca acumulada no cache com `gcTime: 0`, escrita protegida pela marca da sessão e pela marca da visita (complementa 0015 e 0049) | aceita, revisar no checkpoint | 2026-12-12 |
+| [0101](0101-simulacao-e2e-das-versoes-em-cadeia-de-classes-por-assunto.md) | Simulação e2e das versões como cadeia de classes, um assunto por arquivo (complementa 0029) | aceita, revisar no checkpoint | 2026-12-12 |
 
 ## Pendentes (sem ADR ainda)
 

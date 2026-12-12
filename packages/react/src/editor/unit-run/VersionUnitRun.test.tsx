@@ -49,6 +49,7 @@ const frozen = (draft: typeof DRAFT) => json({ draft_revision: draft.revision, d
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -139,6 +140,67 @@ describe('Calcular na versão', () => {
 
     expect(screen.queryByText('Não foi possível recarregar o rascunho. Tente de novo em instantes.')).not.toBeInTheDocument();
     expect(screen.getByText(CONFLICT_MESSAGE)).toBeInTheDocument();
+  });
+
+  it('a falha do Recarregar no mesmo instante do clique também aparece: o erro vem da marca do clique, não do horário', async () => {
+    // The clock stands still: the failure has the very millisecond of the click.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T12:00:00Z'));
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, frozen(DRAFT), problem(500, 'internal_error'));
+    api.respond(RUN_ROUTE, problem(409, 'draft_conflict'));
+    const { user } = renderVersionRun();
+
+    await user.type(await screen.findByRole('textbox', { name: 'valor_item' }), '100,00');
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+    await user.click(await screen.findByRole('button', { name: 'Recarregar rascunho' }));
+
+    expect(await screen.findByText('Não foi possível recarregar o rascunho. Tente de novo em instantes.')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('o clique no Recarregar de uma versão não vale para a outra: trocar de versão limpa o erro, e uma falha de fundo na nova não vira erro de recarga', async () => {
+    const api = simulateApi();
+    const definition3 = `GET /v1/workflows/${WORKFLOW_ID}/versions/3/definition`;
+    const run3 = `POST /v1/workflows/${WORKFLOW_ID}/versions/3/unit-runs`;
+    api.respond(DEFINITION_ROUTE, frozen(DRAFT), problem(500, 'internal_error'));
+    api.respond(RUN_ROUTE, problem(409, 'draft_conflict'));
+    api.respond(definition3, frozen(DRAFT), problem(500, 'internal_error'));
+    api.respond(run3, problem(409, 'draft_conflict'));
+    const queryClient = testQueryClient();
+    queryClient.setQueryData(['session'], session());
+    const user = userEvent.setup({ delay: null });
+    const tree = (version: number) => (
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>
+            <VersionUnitRun workflowId={WORKFLOW_ID} version={version} />
+          </QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>
+    );
+    // Only the date is faked, so the click and the failure in the background are far apart for the old "horário" comparison.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T12:00:00Z'));
+    const { rerender } = render(tree(2));
+    await user.type(await screen.findByRole('textbox', { name: 'valor_item' }), '100,00');
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+    await user.click(await screen.findByRole('button', { name: 'Recarregar rascunho' }));
+    await waitFor(() => expect(api.bodiesTo(DEFINITION_ROUTE).length).toBeGreaterThanOrEqual(2));
+
+    rerender(tree(3));
+    await user.type(await screen.findByRole('textbox', { name: 'valor_item' }), '100,00');
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+    expect(await screen.findByText(CONFLICT_MESSAGE)).toBeInTheDocument();
+    vi.setSystemTime(new Date('2026-12-12T12:05:00Z'));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['workflows', WORKFLOW_ID, 'versions', 3, 'definition'] });
+    });
+    await waitFor(() => expect(api.bodiesTo(definition3).length).toBeGreaterThanOrEqual(2));
+
+    expect(screen.queryByText('Não foi possível recarregar o rascunho. Tente de novo em instantes.')).not.toBeInTheDocument();
+    expect(screen.getByText(CONFLICT_MESSAGE)).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('o erro 422 de parâmetro cai no campo do parâmetro, não na área do resultado', async () => {

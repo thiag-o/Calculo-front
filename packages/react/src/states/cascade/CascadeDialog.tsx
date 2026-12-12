@@ -66,6 +66,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
   const [beforeText, setBeforeText] = useState('');
   const [keyValues, setKeyValues] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(false);
+  const [seenInitialKey, setSeenInitialKey] = useState(initialKey);
 
   // Opening the dialog starts the form again.
   if (open !== wasOpen) {
@@ -75,6 +76,13 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
       setBeforeText('');
       setKeyValues(startingKey(state.key, initialKey));
     }
+  }
+
+  // A new key while the dialog is open (another link to the same state) fills the key fields in, unless a request is on its
+  // way: what is being sent is not changed under it, and that key is not applied later either.
+  if (initialKey !== seenInitialKey) {
+    setSeenInitialKey(initialKey);
+    if (open && wasOpen && initialKey !== undefined && !mutation.isPending) setKeyValues(startingKey(state.key, initialKey));
   }
 
   const options = (applications.data ?? []).map((application) => ({

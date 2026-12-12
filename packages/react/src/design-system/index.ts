@@ -1,7 +1,7 @@
 // Vertical "design-system" (ADR 0003).
 // --fc-* tokens (light/dark), typography and base components. Shared vertical: depends on no other.
 // This file is the vertical's public interface; the rest of the folder is private.
-export { FluxoRoot, useFluxoPortal } from './root';
+export { FluxoRoot, useFluxoPortal, useNarrowModule } from './root';
 export type { FluxoRootProps, FluxoTheme } from './root';
 export { Text, textClasses, textStyles } from './typography';
 export type { TextStyle, TextOptions, TextProps, TextTone } from './typography';

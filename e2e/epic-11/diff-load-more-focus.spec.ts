@@ -44,6 +44,8 @@ async function openDiffInTwoPages(page: Page, epic11: Epic11): Promise<Locator> 
   return page.getByRole('region', { name: 'Diferenças', exact: true });
 }
 
+// Keyboard-only guard (F229): this is the case of the person who uses only the keyboard, and it must keep working. It does NOT
+// prove the fix of F200: it also passes without it. What proves the fix is the test of the `focusout` below.
 test('o foco de "Carregar mais" vai para o título "Diferenças" quando a última página chega', async ({ page, epic11 }) => {
   test.setTimeout(epic11.mode === 'real' ? 480_000 : 150_000);
   const section = await openDiffInTwoPages(page, epic11);

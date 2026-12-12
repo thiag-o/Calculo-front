@@ -7,6 +7,7 @@ import {
   exampleRun,
   freezeClock,
   json,
+  neverAnswers,
   problem,
   renderScreen,
   runOf,
@@ -176,5 +177,21 @@ describe('Testes › Rodar testes na tela', () => {
 
     await screen.findByText('Os testes ainda não rodaram.');
     expect(screen.queryByText(/4 passando/)).not.toBeInTheDocument();
+  });
+
+  it('sem resposta da rodada em 60 s, aborta a chamada e mostra "A rodada demorou demais. Rode de novo." com o botão livre', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = respondRun();
+    api.respond(DRAFT_RUN_ROUTE, neverAnswers());
+    const { user } = renderScreen();
+    await screen.findByRole('list', { name: 'Testes do workflow' });
+    await runTests(user);
+    await waitFor(() => expect(api.callsTo(DRAFT_RUN_ROUTE)).toHaveLength(1));
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await screen.findByText('A rodada demorou demais. Rode de novo.')).toBeInTheDocument();
+    expect(api.callsTo(DRAFT_RUN_ROUTE)[0]!.signal.aborted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Rodar testes' })).not.toHaveAttribute('aria-busy');
   });
 });

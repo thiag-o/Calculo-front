@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { dataOrError, useApiClient, type ApiClient, type Schemas } from '../../api';
+import { withRunDeadline } from './deadline';
 
 /** A run of the tests (generated from the contract): the target, when it ran, the summary and the result of each test. */
 export type TestRun = Schemas['TestRun'];
@@ -43,8 +44,15 @@ function savedRevisionKey(workflowId: string) {
 
 function requestRun(client: ApiClient, workflowId: string, target: ConcreteTarget, signal?: AbortSignal): Promise<TestRun> {
   if (target.kind === 'draft') {
-    return dataOrError(
-      client.POST('/v1/workflows/{id}/draft/test-runs', { params: { path: { id: workflowId } }, body: { revision: target.revision }, signal }),
+    // Only the run of the draft has a deadline (the `saved-draft` of the Testes screen ends here too); the run of a version has none.
+    return withRunDeadline(signal, (deadlineSignal) =>
+      dataOrError(
+        client.POST('/v1/workflows/{id}/draft/test-runs', {
+          params: { path: { id: workflowId } },
+          body: { revision: target.revision },
+          signal: deadlineSignal,
+        }),
+      ),
     );
   }
   return dataOrError(

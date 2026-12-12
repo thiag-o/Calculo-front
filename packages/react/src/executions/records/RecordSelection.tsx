@@ -161,14 +161,18 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected,
         disabled={loadedKeys.length === 0}
         onCheckedChange={(checked) => selection.toggleAll(loadedKeys, checked === true)}
       />
-      <span role="status" className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>
-        {selectedText(total)}
-      </span>
-      {onDismissSelected && total > 0 ? (
-        <span role="status" className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>
-          {`${errorKeys.length.toLocaleString('pt-BR')} com erro`}
-        </span>
-      ) : null}
+      {/* One live region for both counts: a click announces one phrase ("3 selecionados, 1 com erro"), not two. */}
+      <div role="status" className="fc-records-selected-status">
+        <span className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>{selectedText(total)}</span>
+        {onDismissSelected && total > 0 ? (
+          <>
+            <span className="fc-visually-hidden">, </span>
+            <span className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>
+              {`${errorKeys.length.toLocaleString('pt-BR')} com erro`}
+            </span>
+          </>
+        ) : null}
+      </div>
       {onReprocessSelected ? (
         <Button
           ref={reprocessButton}

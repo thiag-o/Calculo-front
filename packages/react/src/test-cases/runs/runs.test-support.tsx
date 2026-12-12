@@ -167,3 +167,11 @@ export function renderScreen(renderTrace?: RenderTestTrace) {
   const { rerender } = render(screenOf(WORKFLOW_ID));
   return { user, queryClient, showWorkflow: (workflowId: string) => rerender(screenOf(workflowId)) };
 }
+
+/** A route that never answers: the request only ends when it is aborted (the deadline of the run, a cancellation). */
+export function neverAnswers(): (request: Request) => Promise<Response> {
+  return (request) =>
+    new Promise<Response>((_resolve, reject) => {
+      request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    });
+}

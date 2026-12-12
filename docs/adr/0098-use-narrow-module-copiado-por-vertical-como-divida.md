@@ -1,6 +1,6 @@
 # 0098. `useNarrowModule` copiado por vertical (`home`) como dívida, exceção à regra "nunca copiar" da 0003
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** dívida paga pela F229 em 2026-12-12 (o gancho subiu para `design-system/` e as cópias saíram)
 - **Data:** 2026-12-12
 - **Quem decidiu:** orquestração (tarefa F200)
 - **Relacionadas:** ADRs 0002, 0003, 0018, 0077, 0088; estilos.md §15; `packages/react/src/home/useNarrowModule.ts`, `packages/react/src/executions/list/useNarrowModule.ts`

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, EmptyState, Loading, Notice, Skeleton, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom, type ParameterValue } from '../../executions';
 import { useDefinitionSymbols, useVersionDefinition } from '../../workflows';
@@ -29,8 +29,6 @@ export interface VersionUnitRunProps {
 export function VersionUnitRun({ workflowId, version }: VersionUnitRunProps) {
   const definition = useVersionDefinition(workflowId, version);
   const symbols = useDefinitionSymbols(workflowId, ['version', version], definition.data);
-  // When **Recarregar rascunho** was pressed: only a read that failed after it is the failure of the reload (not a background one).
-  const [reloadAskedAt, setReloadAskedAt] = useState(Number.POSITIVE_INFINITY);
   if (definition.isPending) {
     return (
       <Loading label="Carregando a definição da versão">
@@ -62,11 +60,7 @@ export function VersionUnitRun({ workflowId, version }: VersionUnitRunProps) {
       definition={definition.data}
       symbols={symbols}
       reloading={definition.isFetching}
-      reloadError={definition.isError && definition.errorUpdatedAt > reloadAskedAt}
-      onReload={() => {
-        setReloadAskedAt(Date.now());
-        void definition.refetch();
-      }}
+      onReload={() => definition.refetch().then((result) => result.isError)}
     />
   );
 }
@@ -77,12 +71,11 @@ interface VersionRunFormProps extends VersionUnitRunProps {
   symbols: readonly DraftSymbol[] | undefined;
   /** The definition of the version is being read again: what "Recarregar" does when a run says the screen is out of date. */
   reloading: boolean;
-  /** The read that **Recarregar rascunho** asked for failed (the screen keeps the definition it has). */
-  reloadError: boolean;
-  onReload: () => void;
+  /** Reads the definition again, for **Recarregar rascunho**: resolves with whether that read failed (the screen keeps the definition it has). */
+  onReload: () => Promise<boolean>;
 }
 
-function VersionRunForm({ workflowId, version, definition, symbols, reloading, reloadError, onReload }: VersionRunFormProps) {
+function VersionRunForm({ workflowId, version, definition, symbols, reloading, onReload }: VersionRunFormProps) {
   const inputs = definition.root.inputs;
   const keyed = definition.root.batch_source !== undefined && definition.root.batch_source !== null;
   const fields = useMemo(() => keyFields(definition, []), [definition]);
@@ -96,6 +89,20 @@ function VersionRunForm({ workflowId, version, definition, symbols, reloading, r
   const [submitted, setSubmitted] = useState(false);
   const [request, setRequest] = useState<VersionUnitRunRequest | null>(null);
   const [runs, setRuns] = useState(0);
+
+  // Whether the read that **Recarregar rascunho** asked for failed: it is the answer to that click, so a background read that fails
+  // is not it. The mark of the click tells the answer of the last click from an older one; the form is made again for another
+  // version (`key`), so the failure of one version never reaches another.
+  const [reloadError, setReloadError] = useState(false);
+  const reloadClicks = useRef(0);
+  const reload = () => {
+    reloadClicks.current += 1;
+    const mark = reloadClicks.current;
+    setReloadError(false);
+    void onReload().then((failed) => {
+      if (reloadClicks.current === mark) setReloadError(failed);
+    });
+  };
 
   const run = useVersionUnitRun(workflowId, version, request);
   const serverErrors = invalidInputs(run.error);
@@ -123,6 +130,8 @@ function VersionRunForm({ workflowId, version, definition, symbols, reloading, r
       return;
     }
     setSubmitted(false);
+    reloadClicks.current += 1;
+    setReloadError(false);
     const base: { parameters: Record<string, ParameterValue> } = { parameters: parameterReading.parameters };
     setRuns(runs + 1);
     setRequest(keyed && 'key' in reading ? { id: runs + 1, ...base, recordKey: reading.key } : { id: runs + 1, ...base, inputs: 'inputs' in reading ? reading.inputs : {} });
@@ -212,7 +221,7 @@ function VersionRunForm({ workflowId, version, definition, symbols, reloading, r
             description={keyed ? 'Digite a chave do registro e clique em Calcular para ver as saídas e cada bloco.' : 'Preencha os valores e clique em Calcular para ver as saídas e cada bloco.'}
           />
         ) : showError ? (
-          <RunError error={run.error} reloading={reloading} reloadError={reloadError} onReload={onReload} />
+          <RunError error={run.error} reloading={reloading} reloadError={reloadError} onReload={reload} />
         ) : run.data ? (
           <UnitRunResult run={run.data} definition={definition} symbols={symbols} />
         ) : null}

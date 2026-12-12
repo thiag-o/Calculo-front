@@ -154,7 +154,7 @@ test('Reprocessar selecionados reprocessa só os registros escolhidos', async ({
   for (const record of chosen) {
     await recordsTable(page).getByRole('checkbox', { name: `Selecionar nota_id ${record.key.nota_id} · item_seq ${record.key.item_seq}`, exact: true }).check();
   }
-  await expect(panel.getByRole('group', { name: 'Seleção de registros', exact: true }).getByRole('status').filter({ hasText: 'selecionado' })).toHaveText('2 selecionados');
+  await expect(panel.getByRole('group', { name: 'Seleção de registros', exact: true }).getByRole('status')).toHaveText(/^2 selecionados/);
   await panel.getByRole('button', { name: 'Reprocessar selecionados', exact: true }).click();
 
   const dialog = reprocessDialog(page);

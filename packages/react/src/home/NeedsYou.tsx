@@ -1,18 +1,24 @@
-import { useRef, type ReactNode } from 'react';
-import { Button, Card, EmptyState, Loading, Notice, Skeleton, Status, Text } from '../design-system';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Button, Card, EmptyState, Loading, Notice, Skeleton, Status, Text, useNarrowModule } from '../design-system';
 import {
   KIND_TONE,
   alertDestination,
   needsActionLabel,
   useMarkNotificationRead,
   useNeedsActionNotifications,
+  useOlderNeedsAction,
   type Notification,
+  type OlderSearchOutcome,
 } from '../notifications';
 import { VersionStatusBadge, relativeTime, versionLabel, type WorkflowVersion } from '../workflows';
-import { useNarrowModule } from './useNarrowModule';
 import { useVersionsAwaiting } from './queries';
 
+/** Below this module width, "Precisa de você" shows only the item and the action (estilos.md §15). */
+const NARROW_BELOW = 1180;
+
 const EMPTY_TITLE = 'Nada precisa de você agora';
+/** The first read found nothing but the API still has older pages: it is not "nothing", it is "nothing recent". */
+const EMPTY_RECENT_TITLE = 'Nada recente precisa de você.';
 const EMPTY_DESCRIPTION = 'Aprovações, execuções com erro e alertas aparecem aqui, do mais urgente.';
 
 /** How many pending alerts the Início shows (E11-25); the rest is in the bell (**Ver todos**). */
@@ -45,6 +51,14 @@ function EmptyNeeds() {
   );
 }
 
+/** What the last **Procurar nos mais antigos** found, for the screen readers (the live region of the section). */
+function searchAnnouncement(outcome: OlderSearchOutcome | null): string {
+  if (outcome === null) return '';
+  if (outcome.found === 1) return '1 alerta encontrado nos mais antigos.';
+  if (outcome.found > 1) return `${outcome.found} alertas encontrados nos mais antigos.`;
+  return outcome.more ? 'Nenhum alerta pendente nesta busca. Ainda há alertas mais antigos.' : 'Nenhum alerta mais antigo precisa de você.';
+}
+
 function RetryButton({ loading, onRetry }: { loading: boolean; onRetry: () => void }) {
   return (
     <Button size="small" loading={loading} onClick={onRetry}>
@@ -72,10 +86,26 @@ export function NeedsYou({
   onOpenAlerts,
 }: NeedsYouProps) {
   const alerts = useNeedsActionNotifications(canSeeAlerts);
+  const older = useOlderNeedsAction(canSeeAlerts ? alerts.data : undefined);
+  const focusTarget = useRef<HTMLDivElement>(null);
   const statuses = [...(canApprove ? (['in_review'] as const) : []), ...(canPublish ? (['approved'] as const) : [])];
   const canSeeVersions = statuses.length > 0;
   const versions = useVersionsAwaiting(statuses);
   const markRead = useMarkNotificationRead();
+
+  // The search button goes away when it finds something, fails or reaches the end: the focus it had goes to the box, unless the
+  // person already moved it somewhere else.
+  // Without the permission to see the alerts nothing of them stays on screen: not the first read the cache may still hold, and
+  // not what the search found either.
+  const { outcome: olderOutcome, error: olderError } = older;
+  const outcome = canSeeAlerts ? olderOutcome : null;
+  const searchError = canSeeAlerts ? olderError : null;
+  useEffect(() => {
+    const target = focusTarget.current;
+    if (target === null || (outcome === null && searchError === null)) return;
+    const active = target.ownerDocument.activeElement;
+    if (active === null || active === target.ownerDocument.body) target.focus();
+  }, [outcome, searchError]);
 
   if (!canSeeAlerts && !canSeeVersions) return <EmptyNeeds />;
   if ((canSeeAlerts && alerts.isPending) || (canSeeVersions && versions.isPending)) {
@@ -89,9 +119,9 @@ export function NeedsYou({
     );
   }
 
-  const alertItems = alerts.data?.items ?? [];
+  const alertItems = canSeeAlerts ? [...(alerts.data?.items ?? []), ...older.items] : [];
   const shownAlerts = alertItems.slice(0, NEEDS_YOU_LIMIT);
-  const hasMoreAlerts = alertItems.length > NEEDS_YOU_LIMIT || Boolean(alerts.data?.next_cursor);
+  const hasMoreAlerts = alertItems.length > NEEDS_YOU_LIMIT || older.nextCursor !== null;
   // The API orders by sending, newest first; a state the person cannot act on (a race of permissions) is not an item.
   const inReview = canApprove ? (versions.data ?? []).filter((version) => version.status === 'in_review') : [];
   const approved = canPublish ? (versions.data ?? []).filter((version) => version.status === 'approved') : [];
@@ -122,8 +152,19 @@ export function NeedsYou({
     );
   }
 
-  if (shownAlerts.length === 0 && inReview.length === 0 && approved.length === 0) {
-    return failures.length > 0 ? <div className="fc-home-needs-failures">{failures}</div> : <EmptyNeeds />;
+  const nothingToShow = shownAlerts.length === 0 && inReview.length === 0 && approved.length === 0;
+  if (nothingToShow && failures.length > 0) return <div className="fc-home-needs-failures">{failures}</div>;
+  if (searchError !== null) {
+    failures.push(
+      <Notice
+        key="older"
+        type="error"
+        title="Não foi possível procurar nos alertas mais antigos"
+        actions={<RetryButton loading={older.isSearching} onRetry={older.search} />}
+      >
+        A lista não respondeu. Tente de novo.
+      </Notice>,
+    );
   }
 
   function openAlert(notification: Notification) {
@@ -133,20 +174,52 @@ export function NeedsYou({
     else if (versionNumber !== null) onOpenVersion?.(notification.workflow.id, versionNumber);
   }
 
-  const now = new Date();
-  return (
-    <>
-      {failures.length > 0 ? <div className="fc-home-needs-failures">{failures}</div> : null}
+  let box: ReactNode;
+  if (nothingToShow) {
+    // The first read ended at the ceiling of the API (D170) with a cursor: older alerts may still be waiting. The button is
+    // replaced by the "Tentar de novo" of the failure while the last search failed.
+    const searchable = older.nextCursor !== null;
+    box = searchable ? (
+      <Card as="div">
+        <EmptyState
+          title={EMPTY_RECENT_TITLE}
+          description={EMPTY_DESCRIPTION}
+          action={
+            searchError === null ? (
+              <Button variant="secondary" size="small" loading={older.isSearching} onClick={older.search}>
+                Procurar nos mais antigos
+              </Button>
+            ) : undefined
+          }
+        />
+      </Card>
+    ) : (
+      <EmptyNeeds />
+    );
+  } else {
+    box = (
       <NeedsList
         alerts={shownAlerts}
         versions={[...inReview, ...approved]}
-        now={now}
+        now={new Date()}
         moreAlerts={hasMoreAlerts && onOpenAlerts !== undefined}
         onOpenAlerts={onOpenAlerts}
         onOpenAlert={openAlert}
         onOpenExecution={onOpenExecution}
         onOpenVersion={onOpenVersion}
       />
+    );
+  }
+
+  return (
+    <>
+      {failures.length > 0 ? <div className="fc-home-needs-failures">{failures}</div> : null}
+      <div ref={focusTarget} tabIndex={-1} className="fc-home-needs-focus">
+        {box}
+      </div>
+      <div role="status" aria-live="polite" className="fc-visually-hidden">
+        {searchAnnouncement(outcome)}
+      </div>
     </>
   );
 }
@@ -169,7 +242,7 @@ interface NeedsListProps {
  */
 function NeedsList({ alerts, versions, now, moreAlerts, onOpenAlerts, onOpenAlert, onOpenExecution, onOpenVersion }: NeedsListProps) {
   const box = useRef<HTMLDivElement>(null);
-  const narrow = useNarrowModule(box);
+  const narrow = useNarrowModule(box, NARROW_BELOW);
   return (
     <div ref={box}>
       <Card as="div" padding="none">

@@ -136,13 +136,24 @@ function StateDetailScreen({
   // have) and it leaves the address at once, with `replace`, so the Back of the browser, from the simulation, comes back to the
   // state and does not open the dialog again. The key is kept here for the dialog, which may be open after it left.
   const [addressKey, setAddressKey] = useState(address?.key);
+  // A `?key=` that arrives with the screen already open (another link to this state) is a new key: it opens the dialog again.
+  // The address of the screen leaves it right after (below), so what comes back with a key is always a new one.
+  const addressKeyText = address?.key ? JSON.stringify(address.key) : undefined;
+  const [seenKeyText, setSeenKeyText] = useState(addressKeyText);
+  if (addressKeyText !== seenKeyText) {
+    setSeenKeyText(addressKeyText);
+    if (address?.key) setAddressKey(address.key);
+  }
   const stateLoaded = state !== undefined;
   useEffect(() => {
-    if (!stateLoaded) return;
-    // The box of the value has read it by now (it takes it when it mounts, in the same commit): it is not given again.
-    setAddressKey(undefined);
-    if (keyInAddress) onClearAddress?.(KEY_PARAM);
+    if (stateLoaded && keyInAddress) onClearAddress?.(KEY_PARAM);
   }, [stateLoaded, keyInAddress, onClearAddress]);
+  // The key is kept until the box of the value has read it (it takes it when it mounts, in the same commit): with the screen of a
+  // simulation open there is no box, so the key waits there and the dialog opens with it when the person is back at the state.
+  const boxShown = stateLoaded && !openCascadeId;
+  useEffect(() => {
+    if (boxShown && addressKey !== undefined) setAddressKey(undefined);
+  }, [boxShown, addressKey]);
   // Leaving the simulation, by "Voltar para o estado" or by the host (the route changed), unmounts its screen with the focus on
   // it: the title of the state takes the focus back. Watching the simulation go from open to closed leaves no flag to get stuck.
   const section = useRef<HTMLElement>(null);

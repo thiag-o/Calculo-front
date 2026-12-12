@@ -1,9 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { ApiError } from '../../api';
-import { Button, EmptyState, Menu, Notice, Status, Table, Text, textClasses, type TableColumn } from '../../design-system';
+import { Button, EmptyState, Menu, Notice, Status, Table, Text, textClasses, useNarrowModule, type TableColumn } from '../../design-system';
 import { isSameSessionData, useSession } from '../../session';
-import { useNarrowModule } from '../list/useNarrowModule';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog';
 import { OUTCOME_PRESENTATION, runsPublishedNote, scheduleDateTime, scheduleParametersSummary } from './format';
 import { CalendarClockIcon, MoreActionsIcon } from './icons';
@@ -33,6 +32,9 @@ export interface ScheduleListProps {
   onOpenExecution?: (id: string) => void;
 }
 
+/** Below this module width, the parameters column goes away (estilos.md §15). */
+const NARROW_BELOW = 1180;
+
 /** The permission to read the workflows: the version published today comes from them. */
 const WORKFLOWS_VIEW_PERMISSION = 'workflows.view';
 
@@ -52,7 +54,7 @@ export function ScheduleList({ workflowId, onOpenExecution }: ScheduleListProps 
   const newButton = useRef<HTMLButtonElement>(null);
   const queryClient = useQueryClient();
   const session = useSession();
-  const narrow = useNarrowModule(section);
+  const narrow = useNarrowModule(section, NARROW_BELOW);
   const scoped = workflowId !== undefined;
   const canSchedule = session.hasPermission(SCHEDULE_PERMISSION);
   const list = useScheduleList(workflowId);
