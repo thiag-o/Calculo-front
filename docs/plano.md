@@ -2892,7 +2892,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Fazer (achado da F199: o roteiro 16 do épico 11 não tem cobertura porque falta no produto):
   - `ENTITIES` ganha `execution` ("Execução") e `EVENT_KINDS` ganha `execution_reprocessing_confirmed` ("Reprocessamento confirmado") e `execution_records_dismissed` ("Registros ignorados"), como no contrato; a tela filtra por Execução e por esses tipos e mostra os rótulos, nunca o código cru; a Execução fica igual às outras entidades, sem link próprio (decisão da global: a tela não tem link para nenhuma entidade);
   - a spec do roteiro 16 em `e2e/epic-11/`, no simulado e no modo real;
-  - (F199, baixo) `failures.spec.ts:95` e `reprocess.spec.ts:101` conferem o rótulo que o roteiro diz ("Concluída"), não `Entregue|Com erros`;
+  - (F199, baixo) `failures.spec.ts:95`, `reprocess.spec.ts:101` e `state-reprocessing.spec.ts:54` conferem um rótulo só, o que a tela mostra naquele caso ("Entregue" ou "Com erros", `estilos.md` §7.3), não `Entregue|Com erros`;
   - (F199, baixo) o `deadlineText` usa `hourCycle: "h23"` em vez de `hour12: false`;
   - (F199, baixo) sem `as unknown as ErrorBody` em `states-simulation.ts`: um tipo de corpo de erro próprio;
   - (F199, baixo) o simulado lê o conteúdo do arquivo corrigido do "Reprocessar falhas" e recusa um que não tenha as chaves pedidas;
