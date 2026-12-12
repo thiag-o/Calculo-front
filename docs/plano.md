@@ -2931,6 +2931,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D182 do back) `failure-retry/FailureRetryDialog.tsx` trata os dois `409` novos da B275: `previous_values_unavailable` e `reprocessing_pending` mostram o texto da API (são outros, diferentes dos do **Reprocessar**); o `reprocessing_pending` oferece **Abrir execução** com o `pending_execution`; teste dos dois.
   - (D183 do back) `states/cascade/CascadeRecords.tsx` e `format.ts`: o `CascadeRecord.original` pode vir nulo (registro que só existe no reprocessamento): a linha mostra só o valor novo, com "—" no lado original; teste.
   - (D183 do back) o diálogo **Reprocessar** com registros escolhidos trata o `422 invalid_data` de `fields.result_keys` ("Este cálculo usa Estado. Reprocesse o período inteiro."): mostra o texto da API e oferece reprocessar todos os registros, como no `previous_values_unavailable`; teste.
+  - (D188 do back) a confirmação do reprocessamento também pode responder `409 reprocessing_pending`: mostra o texto da API, continua aguardando confirmação e oferece **Abrir execução** com o `pending_execution`; teste.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
 **F201 · Portão do épico 11**
