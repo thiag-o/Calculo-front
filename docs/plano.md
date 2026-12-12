@@ -2907,7 +2907,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Aceite: um teste por item; o `pnpm e2e` com a spec nova verde; `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o `pnpm e2e:visual` sem capturas mudadas, salvo as da tela de auditoria, se houver.
 
 **F227 · Estado: cascata e ajuste a partir do reprocessamento (D187 do back)**
-- dep: F200, B315
+- dep: F200, F228, B275, B315
 - modelo: sonnet
 - arquivos: `packages/react/src/executions/detail/StateSection.tsx`, `packages/react/src/states/cascade/`, `packages/react/src/states/detail/` (só abrir pela chave vinda do reprocessamento e o ajuste da chave sem valor), `packages/react/src/api/generated/` (os tipos regenerados), `e2e/support/states-simulation.ts`, `e2e/epic-11/state-reprocessing.spec.ts` e os testes desses arquivos
 - Fazer (partir da execução de origem refaria a conta com a versão antiga, sem mostrar a correção):
@@ -2916,6 +2916,8 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - a chave que ainda não tem valor mostra a proposta e o **Ajustar valor** funciona, com `expected_version` 0 e o `cascade_simulation_id`; depois do ajuste, a chave aparece na lista do estado;
   - o `409 execution_not_applied` e o `409 cascade_needs_trace` mostram o texto da API, sem oferecer tentar de novo;
   - a simulação dos e2e cobre a chave com valor, a chave sem valor e o "Simular de novo".
+  - (D188 do back) com `kept_records` acima de zero, a seção de Estado e a simulação da cascata avisam, antes do **Ajustar valor**: "N registros continuam entregues, mas não consomem do Estado nesta conta." No `failed`: "Reprocesse as falhas para consumirem de novo."; no `not_in_result`: "Eles não aparecem mais na origem. Confira antes de ajustar.";
+  - (D188 do back) o `409 execution_not_applied` de um reprocessamento antigo, na cascata e no ajuste, mostra o texto da API;
 - Aceite: um teste por item, que falha antes e passa depois; um e2e do teto por cliente: reprocessar, simular a cascata de uma chave e ajustar; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
 **F228 · Épico 11: os erros e os campos novos do contrato da B275**
