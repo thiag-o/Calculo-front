@@ -2859,7 +2859,6 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D183 do back) `states/cascade/CascadeRecords.tsx` e `format.ts`: o `CascadeRecord.original` pode vir nulo (registro que só existe no reprocessamento): a linha mostra só o valor novo, com "—" no lado original; teste.
   - (D183 do back) o diálogo **Reprocessar** com registros escolhidos trata o `422 invalid_data` de `fields.result_keys` ("Este cálculo usa Estado. Reprocesse o período inteiro."): mostra o texto da API e oferece reprocessar todos os registros, como no `previous_values_unavailable`; teste.
   - (D183 do back) `executions/detail/StateSection.tsx`: a cascata do reprocessamento que termina sem `proposed_adjustment` diz que o valor do estado já está certo, sem **Ver proposta**; teste.
-  - (D184 do back) a **Simular cascata** de uma chave aberta pelo `state_reprocessing` pode responder `409 execution_not_applied` (a execução de origem não tinha usado o estado dessa chave): o diálogo mostra "Esta execução não tinha usado o estado desta chave. Confira o valor e ajuste direto no estado.", sem oferecer tentar de novo; teste.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F206 · Correção: testes da Home que dependem da hora do dia**
@@ -2910,9 +2909,21 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D71) os três testes exigem "Com erros", no simulado e no modo real: a nota 5 item 3 e a nota 14 item 1 (`no_match` no nó `produto`) falham em toda execução de fevereiro. A simulação do orçamento passa a ter esses 2 erros (totais, grupo de erro e `failed` = 2 no diff), com o status `completed_with_errors`.
 - Aceite: um teste por item; o `pnpm e2e` com a spec nova verde; `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o `pnpm e2e:visual` sem capturas mudadas, salvo as da tela de auditoria, se houver.
 
+**F227 · Estado: cascata e ajuste a partir do reprocessamento (D187 do back)**
+- dep: F200, B315
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/detail/StateSection.tsx`, `packages/react/src/states/cascade/`, `packages/react/src/states/detail/` (só abrir pela chave vinda do reprocessamento e o ajuste da chave sem valor), `packages/react/src/api/generated/` (os tipos regenerados), `e2e/support/states-simulation.ts`, `e2e/epic-11/state-reprocessing.spec.ts` e os testes desses arquivos
+- Fazer (partir da execução de origem refaria a conta com a versão antiga, sem mostrar a correção):
+  - na seção de Estado do reprocessamento, a **Simular cascata** de cada chave dispara a cascata com `from_execution_id` = o reprocessamento, sem pedir o valor de antes (vem do extrato), e abre a simulação;
+  - numa cascata com `origin` `reprocessing`, o "Simular de novo" parte do `origin.execution_id`, sem `before_value` (hoje parte da execução de origem, com a versão antiga);
+  - a chave que ainda não tem valor mostra a proposta e o **Ajustar valor** funciona, com `expected_version` 0 e o `cascade_simulation_id`; depois do ajuste, a chave aparece na lista do estado;
+  - o `409 execution_not_applied` e o `409 cascade_needs_trace` mostram o texto da API, sem oferecer tentar de novo;
+  - a simulação dos e2e cobre a chave com valor, a chave sem valor e o "Simular de novo".
+- Aceite: um teste por item, que falha antes e passa depois; um e2e do teto por cliente: reprocessar, simular a cascata de uma chave e ajustar; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
+
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227
 - modelo: sonnet
 - Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
