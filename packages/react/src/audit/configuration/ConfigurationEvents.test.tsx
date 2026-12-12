@@ -80,7 +80,7 @@ describe('Auditoria › Configuração: lista', () => {
   it('cada tipo do contrato tem uma palavra própria, nunca o código', () => {
     const labels = EVENT_KINDS.map((kind) => kind.label);
     expect(new Set(labels).size).toBe(EVENT_KINDS.length);
-    expect(EVENT_KINDS).toHaveLength(34);
+    expect(EVENT_KINDS).toHaveLength(36);
     for (const kind of EVENT_KINDS) expect(kind.label).not.toMatch(/_/);
   });
 
@@ -223,6 +223,40 @@ describe('Auditoria › Configuração: filtros', () => {
     await user.click(await screen.findByRole('option', { name: 'Conexão' }));
     await waitFor(() => expect(fetches()).toHaveLength(2));
     expect(lastFetch().getAll('entity')).toEqual(['connection']);
+  });
+
+  it('filtra pela entidade Execução e pelos tipos do reprocessamento, com os rótulos e sem o código', async () => {
+    api.respond(CONFIGURATION_ROUTE, pageResponse([PUBLISHED]));
+    const { user } = renderConfigurationEvents();
+    await screen.findByText('Versão publicada');
+
+    await user.click(screen.getByRole('combobox', { name: 'Entidade' }));
+    await user.click(await screen.findByRole('option', { name: 'Execução' }));
+    await waitFor(() => expect(fetches()).toHaveLength(2));
+    expect(lastFetch().getAll('entity')).toEqual(['execution']);
+
+    await user.click(screen.getByRole('combobox', { name: 'Evento' }));
+    expect(await screen.findByRole('option', { name: 'Reprocessamento confirmado' })).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Registros ignorados' }));
+    await waitFor(() => expect(lastFetch().getAll('type')).toEqual(['execution_records_dismissed']));
+  });
+
+  it('mostra os rótulos dos eventos da Execução, sem link e sem o código', async () => {
+    const executionId = '7b8c9d0e-1111-4222-8333-444455556666';
+    api.respond(
+      CONFIGURATION_ROUTE,
+      pageResponse([
+        event({ type: 'execution_reprocessing_confirmed', entity: 'execution', entity_label: null, entity_id: executionId }),
+        event({ type: 'execution_records_dismissed', entity: 'execution', entity_label: null, entity_id: executionId }),
+      ]),
+    );
+    renderConfigurationEvents();
+
+    await screen.findByText('Reprocessamento confirmado');
+    expect(screen.getByText('Registros ignorados')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Execução/)).toHaveLength(2);
+    expect(screen.queryByText(/execution_/)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('o período envia since no início do De e until no início do dia seguinte ao Até', async () => {

@@ -54,7 +54,9 @@ test('o Aprovador roda a prévia e o Calcular e não edita', async ({ page, epic
   const form = unitRunForm(page);
   await sampleRecord(form, FIRST_RECORD.key).click();
   expect((await calculate(page, form)).status(), 'calcular').toBe(200);
-  await expect(form.getByRole('status')).toHaveText('Resultado do cálculo: ok');
+  // While it calculates, the form has two `status` (the "Calculando" of the Loading and the announcement of the result); the
+  // result is the one that starts with "Resultado do cálculo", so the check waits for it instead of tripping on the other.
+  await expect(form.getByRole('status').filter({ hasText: /^Resultado do cálculo/ })).toHaveText('Resultado do cálculo: ok');
   await expect(shownValue(form.getByRole('region', { name: 'Saídas', exact: true }), 'pontos')).toHaveText(FIRST_RECORD.outputs!.pontos);
   await expect(canvasValues(page, BLOCKS.points)).toContainText(FIRST_RECORD.outputs!.pontos);
   await expect(canvasNode(page, BLOCKS.points, 'Cálculo')).toHaveAccessibleName(`${BLOCKS.points}, Cálculo, ok no último cálculo`);

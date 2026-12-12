@@ -43,6 +43,7 @@ import {
   FAILURES_WORKFLOW,
   FAILURES_WORKFLOW_ID,
   REPEATED_EXCEL_FILE_ID,
+  CORRECTED_FACTORS_COLUMNS,
   REPEATED_FACTORS,
   REPEATED_FILE_NAME,
   asCampaignFactors,
@@ -59,6 +60,7 @@ import {
   isDiffClass,
   outputsOf,
   readCorrectedFiles,
+  readCorrectedSheet,
   type Deliveries,
   type Delivery,
   type Dismissals,
@@ -1159,26 +1161,34 @@ export class VersionsSimulation {
   }
 
   private event(workflow: StoredWorkflow, type: ConfigurationEvent['type'], caller: Caller, before: Record<string, unknown> | null, after: Record<string, unknown> | null): void {
+    this.writeEvent({ type, entity: 'workflow', entity_id: workflow.id, entity_label: null }, caller, { before, after });
+  }
+
+  /** The event of an execution (E11-4, E11-7): entity `execution`, the id of the execution, only the `after` of the contract. */
+  private executionEvent(execution: StoredExecution, type: ConfigurationEvent['type'], caller: Caller, after: Record<string, unknown>): void {
+    this.writeEvent({ type, entity: 'execution', entity_id: execution.body.id, entity_label: null }, caller, { before: null, after });
+  }
+
+  private writeEvent(target: Pick<ConfigurationEvent, 'type' | 'entity' | 'entity_id' | 'entity_label'>, caller: Caller, detail: { before: Record<string, unknown> | null; after: Record<string, unknown> | null }): void {
     // Newest first, even within the same millisecond: the list of the audit is ordered by the instant.
     const last = this.events[0]?.occurred_at;
     this.events.unshift({
       id: randomUUID(),
       occurred_at: iso(Math.max(this.now(), last ? Date.parse(last) + 1 : 0)),
-      type,
-      entity: 'workflow',
-      entity_id: workflow.id,
-      entity_label: null,
+      ...target,
       user: caller.user,
-      detail: { before, after },
+      detail,
     } as ConfigurationEvent);
   }
 
   private auditEvents(url: URL): RouteResponse {
     const types = url.searchParams.getAll('type');
+    const entities = url.searchParams.getAll('entity');
     const entityId = url.searchParams.get('entity_id');
     const seeded = structuredClone(EXAMPLES.ConfigurationEventList.items) as unknown as ConfigurationEvent[];
     const items = [...this.events, ...seeded]
       .filter((event) => (types.length === 0 ? event.type !== 'workflow_draft_saved' : types.includes(event.type)))
+      .filter((event) => entities.length === 0 || entities.includes(event.entity))
       .filter((event) => entityId === null || event.entity_id === entityId);
     return json(200, { items, next_cursor: null } satisfies Schemas['ConfigurationEventList']);
   }
@@ -1650,6 +1660,7 @@ export class VersionsSimulation {
     }
     body.status = 'delivering';
     body.confirmation = { ...body.confirmation!, confirmed_by: caller.user, confirmed_at: iso(this.now()) };
+    this.executionEvent(stored, 'execution_reprocessing_confirmed', caller, { origin_execution_id: body.origin_execution?.id ?? null, workflow_version: body.workflow_version, counts: diff.counts });
     stored.settling = true;
     this.syncDerived(stored);
     return json(200, body);
@@ -1665,8 +1676,14 @@ export class VersionsSimulation {
     const failed = origin.records.filter((record) => record.status === 'error' && record.resultKey !== null && !origin.dismissals.has(record.resultKey));
     if (failed.length === 0) return problem(EXAMPLES.NoFailedRecords);
     const files = isMultipart(request) ? readCorrectedFiles(request.headers()['content-type'] ?? '', request.postDataBuffer()) : [];
-    // Any corrected file for the repeated sheet is read as `fatores.xlsx`, which has the category in one row (failures-campaign.ts).
-    const corrected = files.some((file) => file.datasetId === REPEATED_FACTORS.id);
+    // The corrected sheet is read: without the columns the Fonte block asks for it is refused as unreadable; with them, the run
+    // reads the category in one row only if no key repeats in it (failures-campaign.ts).
+    let corrected = false;
+    for (const file of files.filter((each) => each.datasetId === REPEATED_FACTORS.id)) {
+      const sheet = readCorrectedSheet(file.content, CORRECTED_FACTORS_COLUMNS, 'categoria');
+      if ('missing' in sheet) return problem({ ...EXAMPLES.ExcelFileUnreadable, fields: { [`files[${file.datasetId}]`]: `Falta a coluna ${sheet.missing.join(', ')}.` } });
+      corrected ||= sheet.corrected;
+    }
 
     const execution = this.run(workflow, origin.definition, originBody.parameters as ParameterValues, caller, {
       mode: 'failure_retry',
@@ -1734,6 +1751,7 @@ export class VersionsSimulation {
       .map((each) => ({ ...each, count: each.count - targets.filter((record) => record.errorCode === each.code && record.errorNodeId === each.node_id).length }))
       .filter((each) => each.count > 0);
     if (body.totals.error === 0 && body.status === 'completed_with_errors') body.status = 'completed';
+    this.executionEvent(stored, 'execution_records_dismissed', caller, { count: targets.length, justification, error_group: isObject(group) && !Array.isArray(input?.result_keys) ? { node_id: group.node_id ?? null, code: group.code } : null });
     return json(200, { dismissed: targets.length, totals: body.totals } satisfies Schemas['DismissalResult']);
   }
 
@@ -1984,8 +2002,8 @@ function readCursor(cursor: string | null): number | null {
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** "18/12 às 06:02": the deadline of a reprocessing, as the alert of the backend writes it (the time of Brasília). */
-function deadlineText(instant: string): string {
-  const parts = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(instant));
+export function deadlineText(instant: string): string {
+  const parts = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(instant));
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((each) => each.type === type)?.value ?? '';
   return `${part('day')}/${part('month')} às ${part('hour')}:${part('minute')}`;
 }

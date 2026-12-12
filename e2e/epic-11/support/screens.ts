@@ -16,7 +16,7 @@ import { DATA_MONTH } from '../../epic-7/support/campaign';
 import { REAL_RUN_TIMEOUT } from '../../epic-7/support/screens';
 import { decideVersion, prepareVersionsCopy, setMultiplier, submitVersion, updateT1, useApiAs, type VersionsCopy } from '../../epic-10/support/screens';
 import type { Schemas } from '../../support/contract';
-import { CORRECTED_FILE_NAME, FAILURES_WORKFLOW } from '../../support/failures-campaign';
+import { CORRECTED_FILE_NAME, FAILURES_WORKFLOW, correctedFactorsSheet } from '../../support/failures-campaign';
 import { BUDGET_WORKFLOW, fixedBudgetState, pointingTo } from '../../epic-9/support/campaign';
 import { publishFirstVersion } from '../../support/published-version';
 import { T1_JUSTIFICATION, T1_V2_POINTS, V2_MESSAGE, V2_MULTIPLIER } from '../../support/versions-campaign';
@@ -191,13 +191,16 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  * simulation reads the sheet of the campaign, failures-campaign.ts).
  */
 export function correctedFactorsFile(mode: Epic11['mode']): ChosenFile {
-  if (mode === 'simulated') return { name: CORRECTED_FILE_NAME, mimeType: XLSX, buffer: Buffer.from('PK simulado: fatores.xlsx', 'utf8') };
+  if (mode === 'simulated') return { name: CORRECTED_FILE_NAME, mimeType: XLSX, buffer: Buffer.from(correctedFactorsSheet(), 'utf8') };
   const path = resolve(backendDir(), 'tests', 'fixtures', 'reference_campaign', CORRECTED_FILE_NAME);
   if (!existsSync(path)) throw new Error(`Modo real: o arquivo corrigido não existe em ${path}. Defina FLUXO_BACKEND_DIR com a pasta do back.`);
   return { name: CORRECTED_FILE_NAME, mimeType: XLSX, buffer: readFileSync(path) };
 }
 
-/** The `expected_reprocessing.csv` of the backend (real mode): the CSV of the period after the confirmation, by hand (B277). */
+/**
+ * The `expected_reprocessing.csv` of the backend (real mode, B277): the diff expected by key, one line per key in the order of the
+ * batch (`nota_id`, `item_seq`, `class`, `pontos_antes`, `pontos_depois`), counted by hand. It is not the CSV of the period.
+ */
 export function expectedReprocessingCsv(): string {
   const path = resolve(backendDir(), 'tests', 'fixtures', 'reference_campaign', 'expected_reprocessing.csv');
   if (!existsSync(path)) throw new Error(`Modo real: o resultado esperado do reprocessamento não existe em ${path}. Defina FLUXO_BACKEND_DIR com a pasta do back.`);

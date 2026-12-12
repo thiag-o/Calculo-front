@@ -6,12 +6,13 @@
 // the others with the 1. "Executar lote" of the same period offers **Reprocessar** in the overlap note, and **Reprocessar
 // selecionados** takes only the records chosen. Each flow on its own copy (e2e/epic-11/support/screens.ts).
 import { mainNavigation, suffix } from '../epic-2/support/screens';
-import { csvRows, fixPeriod, triggerDialog } from '../epic-6/support/screens';
+import { fixPeriod, triggerDialog } from '../epic-6/support/screens';
 import { DATA_MONTH } from '../epic-7/support/campaign';
 import { openWorkflow } from '../epic-7/support/screens';
 import { csvByColumn, csvLine } from '../epic-9/support/screens';
 import { signInAfterApi } from '../epic-10/support/screens';
 import { V2_MULTIPLIER, recordsChangedBy } from '../support/versions-campaign';
+import { compareWithExpectedReprocessing } from './support/reprocessing-expected';
 import { expect, test } from './support/fixtures';
 import {
   alertsPopover,
@@ -98,7 +99,7 @@ test('o Operador reprocessa a execução da v1 com a v2: o diff da regra 4, o pr
   await test.step('Confirmar entrega entrega o que mudou: o CSV traz a revisão 2 nos mudados e a 1 nos outros', async () => {
     await confirmDelivery(page);
     const panel = executionPanel(page, copy.name);
-    await expect(panelStatus(panel)).toHaveText(/^(Entregue|Com erros)$/, { timeout: epic11.mode === 'real' ? 120_000 : 20_000 });
+    await expect(panelStatus(panel)).toHaveText('Com erros', { timeout: epic11.mode === 'real' ? 120_000 : 20_000 });
     const rows = await csvByColumn(page, panel);
     for (const record of changed) {
       const line = csvLine(rows, record.key);
@@ -109,26 +110,12 @@ test('o Operador reprocessa a execução da v1 com a v2: o diff da regra 4, o pr
     const untouched = rows.filter((row) => !changed.some((record) => record.key.nota_id === row.nota_id && record.key.item_seq === row.item_seq));
     expect(untouched.length, 'os registros iguais seguem no CSV do período').toBeGreaterThan(0);
     expect(new Set(untouched.map((row) => row.revision)), 'os iguais seguem com a revisão 1').toEqual(new Set(['1']));
-    if (epic11.mode === 'real') expectSameAsBackend(rows);
+    if (epic11.mode === 'real') {
+      // The diff expected by key (B277) against the CSV of the period: the classes, the values and the revisions.
+      expect(compareWithExpectedReprocessing(rows, expectedReprocessingCsv(), changed), 'o CSV do período contra o esperado do back').toEqual([]);
+    }
   });
 });
-
-/**
- * Real mode: the CSV of the period against the backend's `expected_reprocessing.csv` (B277, counted by hand), in the columns
- * both have (the key, `pontos`, `revision`, `workflow_version`, `status`).
- */
-function expectSameAsBackend(rows: readonly Record<string, string>[]): void {
-  const [header = [], ...lines] = csvRows(expectedReprocessingCsv());
-  const columns = ['pontos', 'revision', 'workflow_version', 'status'].filter((column) => header.includes(column));
-  expect(columns.length, 'o arquivo esperado do back tem colunas para comparar').toBeGreaterThan(0);
-  const expected = lines.map((line) => Object.fromEntries(header.map((name, index) => [name, line[index] ?? ''])));
-  expect(rows.length, 'o CSV do período tem as linhas do esperado').toBe(expected.length);
-  for (const line of expected) {
-    const got = csvLine(rows, { nota_id: line.nota_id ?? '', item_seq: line.item_seq ?? '' });
-    expect(got, `a linha ${line.nota_id ?? ''}/${line.item_seq ?? ''} do esperado`).toBeDefined();
-    for (const column of columns) expect(got?.[column], `${column} de ${line.nota_id ?? ''}/${line.item_seq ?? ''}`).toBe(line[column]);
-  }
-}
 
 test('Executar lote do período já entregue oferece Reprocessar na nota de sobreposição', async ({ page, epic11 }) => {
   test.setTimeout(epic11.mode === 'real' ? 360_000 : 120_000);

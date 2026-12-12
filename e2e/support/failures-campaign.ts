@@ -32,6 +32,15 @@ export const FACTOR_BLOCK = 'Fator da categoria';
 export const REPEATED_FILE_NAME = 'campanha-fatores-repetido.xlsx';
 export const CORRECTED_FILE_NAME = 'fatores.xlsx';
 
+/** The columns the Fonte block `fator` asks of the corrected sheet: the key it links by and the value it reads. */
+export const CORRECTED_FACTORS_COLUMNS = ['categoria', 'fator'] as const;
+
+/** The corrected `fatores.xlsx` of the simulated mode, as the text the simulation reads: the sheet of the campaign, one row per category. */
+export function correctedFactorsSheet(): string {
+  const columns = FACTORS.columns.map((column) => column.name);
+  return [columns.join(','), ...FACTORS.rows.map((row) => columns.map((name) => String(row[name] ?? '')).join(','))].join('\n');
+}
+
 /** "Campanha: fatores (com linha repetida)": the sheet `Fatores` of `fatores_repetido.xlsx`. */
 export const REPEATED_FACTORS: CatalogDataset = {
   ...FACTORS,

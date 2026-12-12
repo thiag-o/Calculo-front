@@ -52,6 +52,8 @@ export const EVENT_KINDS: readonly ConfigurationEventKind[] = [
   { type: 'workflow_test_case_updated', label: 'Teste alterado', tone: 'gray' },
   { type: 'workflow_test_case_deleted', label: 'Teste excluído', tone: 'gray' },
   { type: 'workflow_test_cases_imported', label: 'Testes importados', tone: 'gray' },
+  { type: 'execution_records_dismissed', label: 'Registros ignorados', tone: 'gray' },
+  { type: 'execution_reprocessing_confirmed', label: 'Reprocessamento confirmado', tone: 'gray' },
 ];
 
 const BY_TYPE = new Map<string, ConfigurationEventKind>(EVENT_KINDS.map((kind) => [kind.type, kind]));
@@ -71,6 +73,7 @@ export const ENTITIES: readonly { entity: ConfigurationEntity; label: string }[]
   { entity: 'schedule', label: 'Agendamento' },
   { entity: 'reference_file', label: 'Arquivo de referência' },
   { entity: 'state', label: 'Estado' },
+  { entity: 'execution', label: 'Execução' },
 ];
 
 const ENTITY_LABELS = new Map<string, string>(ENTITIES.map((item) => [item.entity, item.label]));

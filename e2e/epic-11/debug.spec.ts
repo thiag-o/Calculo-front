@@ -3,6 +3,7 @@
 // group, **Salvar como teste** with the reason for a record with error and the proposal for one without), the minimal trace
 // (no values to debug) and the values of the trace drawer in the Brazilian pattern by the types of the catalog frozen in the
 // execution. Each flow on its own copy (e2e/epic-11/support/screens.ts).
+import type { Locator } from '@playwright/test';
 import { suffix } from '../epic-2/support/screens';
 import { keyText, traceDrawer } from '../epic-7/support/screens';
 import { signInAfterApi } from '../epic-10/support/screens';
@@ -40,22 +41,22 @@ test('o Operador depura o primeiro registro do erro: o canvas, o bloco que falho
 
   await test.step('Anterior e Próximo passam pelos registros do grupo', async () => {
     const navigation = debugNavigation(page);
-    await expect(navigation).toContainText(`1 de ${String(total)}`);
+    await expect(navigation).toContainText(position(1, total));
     await expect(navigation.getByRole('button', { name: 'Anterior', exact: true })).toBeDisabled();
     const first = page.url();
     await navigation.getByRole('button', { name: 'Próximo', exact: true }).click();
-    await expect(navigation).toContainText(`2 de ${String(total)}`);
+    await expect(navigation).toContainText(position(2, total));
     await expect(debugHeading(page)).toHaveText(`Depurar o registro ${keyText(failed[1]!)}`);
     await expect(page).not.toHaveURL(first);
     await navigation.getByRole('button', { name: 'Anterior', exact: true }).click();
-    await expect(navigation).toContainText(`1 de ${String(total)}`);
+    await expect(navigation).toContainText(position(1, total));
     await expect(page).toHaveURL(first);
   });
 
   await test.step('o Operador não cria teste: sem Salvar como teste', async () => {
     // The screen loaded: the record, its block and the position in the group.
     await expect(debugBlockPanel(page).getByRole('heading', { level: 2, name: FACTOR_BLOCK, exact: true })).toBeVisible();
-    await expect(debugNavigation(page)).toContainText(`1 de ${String(total)}`);
+    await expect(debugNavigation(page)).toContainText(position(1, total));
     await expect(page.getByRole('button', { name: 'Salvar como teste', exact: true })).toHaveCount(0);
   });
 
@@ -115,11 +116,29 @@ test('a gaveta do trace mostra os valores no padrão brasileiro pelos tipos do c
   const drawer = traceDrawer(page);
   await expect(drawer).toBeVisible();
   // The decimal with the comma, the boolean in words: the types of the catalog frozen in the execution.
-  await expect(drawer).toContainText(`valor_item${value.replace('.', ',')}`);
-  await expect(drawer).not.toContainText(`valor_item${value}`);
-  await expect(drawer).toContainText('canceladofalso');
-  await expect(drawer).toContainText(`elegivel${record.trace.outputs.elegivel === true ? 'verdadeiro' : 'falso'}`);
+  await expect(inputValue(drawer, 'valor_item')).toHaveText(value.replace('.', ','));
+  await expect(inputValue(drawer, 'cancelado')).toHaveText('falso');
+  await expect(outputValue(drawer, 'elegivel')).toHaveText(record.trace.outputs.elegivel === true ? 'verdadeiro' : 'falso');
 });
+
+/** "1 de 4" as the position in the group, not the end of a larger number ("11 de 4") nor the start of one ("1 de 40"). */
+const position = (index: number, total: number) => new RegExp(`(?<!\\d)${String(index)} de ${String(total)}(?!\\d)`);
+
+/** The value of an input in "Entradas" of the trace drawer: its own element, apart from the name and the origin. */
+const inputValue = (drawer: Locator, name: string) =>
+  drawer
+    .getByRole('region', { name: 'Entradas', exact: true })
+    .getByRole('listitem')
+    .filter({ has: drawer.page().locator('.fc-unit-run-trace-input-name', { hasText: new RegExp(`^${name}$`) }) })
+    .locator('.fc-unit-run-trace-input-value');
+
+/** The value of an output in "Saídas" (a term and its definition), apart from the name. */
+const outputValue = (drawer: Locator, name: string) =>
+  drawer
+    .getByRole('region', { name: 'Saídas', exact: true })
+    .getByRole('term')
+    .filter({ hasText: new RegExp(`^${name}$`) })
+    .locator('xpath=following-sibling::*[1]');
 
 /** The key of a record of the engine as the panel names it. */
 function keyOf(key: Readonly<Record<string, string | null>>): { nota_id: string; item_seq: string } {

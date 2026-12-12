@@ -26,6 +26,9 @@ import {
 
 test.use({ world: 'states' });
 
+/** A number of the API ("548.10") as the screen writes it ("548,10"). */
+const brazilian = (value: string) => Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const STATE_NOTICE = 'O estado não muda. Depois de confirmar, o Fluxo propõe um ajuste.';
 
 test('reprocessar com Estado: a nota, o estado intacto, a proposta da cascata e o Ajustar valor', async ({ page, epic11 }) => {
@@ -51,7 +54,7 @@ test('reprocessar com Estado: a nota, o estado intacto, a proposta da cascata e 
 
   await test.step('Confirmar entrega: o painel mostra o que mudou no estado e a proposta da cascata', async () => {
     await confirmDelivery(page);
-    await expect(panelStatus(executionPanel(page, workflow))).toHaveText(/^(Entregue|Com erros)$/, { timeout: real ? 120_000 : 20_000 });
+    await expect(panelStatus(executionPanel(page, workflow))).toHaveText('Com erros', { timeout: real ? 120_000 : 20_000 });
     const changes = page.getByRole('list', { name: 'O que o reprocessamento mudou no estado', exact: true });
     await expect(changes).toContainText(stateName);
   });
@@ -68,6 +71,9 @@ test('reprocessar com Estado: a nota, o estado intacto, a proposta da cascata e 
   await test.step('Ver proposta abre a cascata com o valor proposto; Ajustar valor escreve o Ajuste pela cascata', async () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Simulação de cascata', exact: true })).toBeVisible();
     await expect(cascadeResult(page)).toContainText('pela simulação', { timeout: real ? 120_000 : 15_000 });
+    // Simulated mode: the screen writes "pela simulação" with the final simulated value, read here from the contract's example
+    // (the real value is the back's to calculate).
+    if (!real) await expect(cascadeResult(page)).toContainText(`pela simulação ${brazilian(EXAMPLES.CascadeSimulationReprocessing.simulated_final)}`);
     await cascadeResult(page).getByRole('button', { name: 'Ajustar valor', exact: true }).click();
     await expect(adjustDialog(page).getByRole('textbox', { name: 'Motivo', exact: true })).toHaveValue(/^Correção pela simulação de cascata de \d{2}\/\d{2}\/\d{4}\.$/);
     const response = await submitAdjustment(page);

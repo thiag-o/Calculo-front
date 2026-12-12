@@ -132,18 +132,35 @@ function readOffset(cursor: string | null): number | null {
 export type Dismissals = Map<string, Dismissal>;
 
 /** The parts of a `multipart/form-data` body that are files `files[<dataset_id>]`: the dataset id and the file name. */
-export function readCorrectedFiles(contentType: string, body: Buffer | null): { datasetId: string; fileName: string; bytes: number }[] {
+export function readCorrectedFiles(contentType: string, body: Buffer | null): { datasetId: string; fileName: string; bytes: number; content: string }[] {
   const boundary = /boundary=(?:"([^"]+)"|([^;\s]+))/.exec(contentType);
   const mark = boundary?.[1] ?? boundary?.[2];
   if (!mark || !body) return [];
-  const files: { datasetId: string; fileName: string; bytes: number }[] = [];
+  const files: { datasetId: string; fileName: string; bytes: number; content: string }[] = [];
   for (const part of body.toString('latin1').split(`--${mark}`)) {
     const split = part.indexOf('\r\n\r\n');
     if (split < 0) continue;
     const headers = part.slice(0, split);
     const datasetId = /name="files\[([^\]]+)\]"/.exec(headers)?.[1];
     if (!datasetId) continue;
-    files.push({ datasetId, fileName: /filename="([^"]*)"/.exec(headers)?.[1] ?? '', bytes: Math.max(0, part.length - split - 6) });
+    // The part ends with the CRLF before the next boundary; the body was read as latin1, so each character is one byte.
+    const content = Buffer.from(part.slice(split + 4, Math.max(split + 4, part.length - 2)), 'latin1').toString('utf8');
+    files.push({ datasetId, fileName: /filename="([^"]*)"/.exec(headers)?.[1] ?? '', bytes: Math.max(0, part.length - split - 6), content });
   }
   return files;
+}
+
+/**
+ * What the simulation reads of a corrected sheet (text with the header in the first line, comma separated; the real backend reads
+ * an .xlsx): it refuses one that lacks a column the workflow asks for (`missing`), and it is `corrected` when no key repeats in
+ * the `key` column, which is what makes the category of the retry find one row.
+ */
+export function readCorrectedSheet(content: string, required: readonly string[], key: string): { missing: string[] } | { corrected: boolean } {
+  const [header = '', ...lines] = content.split(/\r?\n/).filter((line) => line.trim() !== '');
+  const columns = header.split(',').map((name) => name.trim().toLowerCase());
+  const missing = required.filter((name) => !columns.includes(name));
+  if (missing.length > 0) return { missing };
+  const at = columns.indexOf(key);
+  const keys = lines.map((line) => (line.split(',')[at] ?? '').trim());
+  return { corrected: new Set(keys).size === keys.length };
 }

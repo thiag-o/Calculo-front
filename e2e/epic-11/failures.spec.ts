@@ -93,7 +93,9 @@ test('Reprocessar falhas com o fatores.xlsx corrigido relê só os registros com
   // The retry opens in its panel: a new execution, with only the records that had an error.
   await expect(page).not.toHaveURL(new RegExp(`/executions/${origin.id}$`));
   const retry = executionPanel(page, copy.name);
-  await expect(panelStatus(retry)).toHaveText(/^(Entregue|Com erros)$/, { timeout: epic11.mode === 'real' ? 120_000 : 20_000 });
+  await expect(panelStatus(retry)).toHaveText('Com erros', { timeout: epic11.mode === 'real' ? 120_000 : 20_000 });
+  // Something positive of the new execution before the absence: its CSV is there (the origin one is not on this address).
+  await expect(retry.getByRole('button', { name: 'Baixar CSV', exact: true })).toBeVisible();
   await expect(errorGroupsBox(page).getByRole('listitem').filter({ hasText: FACTOR_BLOCK })).toHaveCount(0);
   const retryId = /\/executions\/([0-9a-f-]{36})$/.exec(page.url())?.[1] ?? '';
   const delivered = await recordKeys(page, copy.apiOrigin, retryId, 'ok');

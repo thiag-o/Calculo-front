@@ -13,7 +13,7 @@
 // `states.adjust`, `workflows.edit`, `simulations.run`, `traces.view`, `executions.view`, `connections.view`).
 import { createHash, randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Response, Route } from '@playwright/test';
-import { EXAMPLES, type ErrorBody, type Schemas, type Session } from './contract';
+import { EXAMPLES, type Schemas, type Session } from './contract';
 import { notificationPage } from './needs-action';
 import { datasetBody } from './history-campaign';
 import { API_ROUTES, isApiCall } from './simulated-api';
@@ -307,7 +307,7 @@ export class StatesSimulation {
       case 'GET /v1/executions/{id}/diff':
         return denied('executions.view') ?? this.withExecution(id, (e) => this.diff(e));
       case 'GET /v1/executions/{id}/diff/records':
-        return denied('simulations.run', 'traces.view') ?? this.withExecution(id, (e) => (this.reprocessings.has(e.id) ? json(200, EXAMPLES.DiffRecordList) : problem(EXAMPLES.DiffNotFound)));
+        return denied('simulations.run', 'traces.view') ?? this.withExecution(id, (e) => (this.reprocessings.has(e.id) ? this.diffRecords(e, url) : problem(EXAMPLES.DiffNotFound)));
       case 'POST /v1/executions/{id}/confirmation':
         return denied('executions.reprocess') ?? this.withExecution(id, (e) => this.confirm(e, caller));
       case 'GET /v1/executions/{id}/dismissals':
@@ -475,7 +475,7 @@ export class StatesSimulation {
   private updateState(state: StoredState, request: Request): RouteResponse {
     const body = readJson(request);
     if (!body) return problem(EXAMPLES.InvalidData);
-    if (state.body.lock) return problem(EXAMPLES.StateLockedByExecution as unknown as ErrorBody);
+    if (state.body.lock) return problem(stateLocked(state.body.lock.execution_id));
     state.body = {
       ...state.body,
       ...(typeof body.name === 'string' ? { name: body.name.trim() } : {}),
@@ -512,13 +512,13 @@ export class StatesSimulation {
     const fraction = body.value.split('.')[1] ?? '';
     if (fraction.length > scale) return problem({ ...EXAMPLES.InvalidDataAdjustment, fields: { value: `Use no máximo ${String(scale)} casas.` } });
     const current = state.body.current;
-    if (state.body.lock) return problem({ ...EXAMPLES.StateLocked, execution: { id: state.body.lock.execution_id } } as unknown as ErrorBody);
+    if (state.body.lock) return problem(stateLocked(state.body.lock.execution_id));
     const key = isObject(body.key) ? (body.key as Record<string, string>) : null;
     const row = state.values.find((value) => keyText(value.key) === keyText(key));
     if (!row && current === null) return problem(EXAMPLES.StateNotInitialized);
     if (!row) return problem(EXAMPLES.StateKeyNotFound);
     if (body.expected_version !== row.version) {
-      return problem({ ...EXAMPLES.StateVersionConflict, current: { value: row.value, version: row.version } } as unknown as ErrorBody);
+      return problem({ ...EXAMPLES.StateVersionConflict, current: { value: row.value, version: row.version } });
     }
     const at = iso(this.now());
     const line: StatementLine = {
@@ -602,7 +602,7 @@ export class StatesSimulation {
     const body = readJson(request) ?? {};
     if (body.version !== undefined && body.version !== published.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.number });
     const pending = [...this.reprocessings.values()].find((each) => each.workflow_id === workflow.id && this.settled(each).status === 'awaiting_confirmation');
-    if (pending) return problem({ ...EXAMPLES.ReprocessingPending, pending_execution: { id: pending.id, created_at: pending.created_at } } as unknown as ErrorBody);
+    if (pending) return problem({ ...EXAMPLES.ReprocessingPending, pending_execution: { id: pending.id, created_at: pending.created_at } });
     const at = iso(this.now());
     const example = structuredClone(EXAMPLES.ExecutionReprocessingState) as unknown as Execution;
     const created: Execution = {
@@ -620,6 +620,16 @@ export class StatesSimulation {
       started_at: at,
       data_read_at: at,
       finished_at: null,
+      // The same period read again: the same records, with the same two that fail (5/3 and 14/1, `no_match` in `produto`),
+      // so the numbers of the origin carry over and close among themselves (ok + warnings are the 48 keys the diff compares).
+      total_records: origin.totals.read,
+      progress: { chunks_done: 1, records_done: origin.totals.read },
+      totals: { ...origin.totals },
+      error_groups: structuredClone(origin.error_groups),
+      error_limit_percent: origin.error_limit_percent,
+      pre_validation: example.pre_validation && { ...example.pre_validation, records: origin.totals.read },
+      source_counts: structuredClone(origin.source_counts),
+      diff_summary: example.diff_summary && diffCounts(origin.totals, example.diff_summary),
       output: { available: false, expires_at: null, rows: null },
       state_application: null,
       origin_execution: { id: origin.id, mode: origin.mode, created_at: origin.created_at },
@@ -631,9 +641,33 @@ export class StatesSimulation {
     return json(202, created);
   }
 
+  /**
+   * The page of the diff list, by `class`. Not every key is listed: the contract's two samples (one `equal`, one `changed`) stand for
+   * the 42 equal and the 6 that change, which the counts of the diff carry; the `failed` ones are all there (the records that fail
+   * again, `no_match` in `produto`), as many as `counts.failed`.
+   */
+  private diffRecords(execution: Execution, url: URL): RouteResponse {
+    const classes = url.searchParams.getAll('class');
+    const failed = FAILED_KEYS.slice(0, execution.totals.error).map((key): Schemas['DiffRecord'] => ({
+      result_key: createHash('sha256').update(`${execution.id}:${key.nota_id}/${key.item_seq}`).digest('hex'),
+      record_key: { ...key },
+      class: 'failed',
+      delivered_revision: null,
+      old: null,
+      new: { outputs: {}, status: 'error', warnings: [], error: { node_id: 'produto', code: 'no_match', message: 'Produto não achou linha para o produto do item.', values: {} } },
+      changed_fields: [],
+      old_unavailable: null,
+    }));
+    const samples = EXAMPLES.DiffRecordList.items as unknown as Schemas['DiffRecord'][];
+    const items = [...samples, ...failed].filter((record) => classes.length === 0 || classes.includes(record.class));
+    return json(200, { items, next_cursor: null } satisfies Schemas['DiffRecordList']);
+  }
+
   private diff(execution: Execution): RouteResponse {
     if (!this.reprocessings.has(execution.id)) return problem(EXAMPLES.DiffNotFound);
-    const body: Schemas['ExecutionDiff'] = { ...(EXAMPLES.ExecutionDiffState as unknown as Schemas['ExecutionDiff']), execution_id: execution.id, status: execution.status };
+    const model = EXAMPLES.ExecutionDiffState as unknown as Schemas['ExecutionDiff'];
+    const counts = diffCounts(execution.totals, model.counts);
+    const body: Schemas['ExecutionDiff'] = { ...model, execution_id: execution.id, status: execution.status, counts, against: { ...model.against, delivered_keys: counts.changed + counts.equal } };
     return json(200, body);
   }
 
@@ -659,7 +693,9 @@ export class StatesSimulation {
     const at = iso(this.now());
     const model = structuredClone(EXAMPLES.CascadeSimulationReprocessing) as unknown as Cascade;
     const current = String(row.value);
-    const proposed = String(model.proposed_adjustment?.value ?? current);
+    // The proposal is the contract example's own: an example without it is a defect of the test data, not "no change".
+    if (!model.proposed_adjustment) throw new Error('O exemplo CascadeSimulationReprocessing do contrato não traz proposed_adjustment.');
+    const proposed = String(model.proposed_adjustment.value);
     const delta = cents(proposed) - cents(current);
     const cascade: Cascade = {
       ...model,
@@ -681,9 +717,12 @@ export class StatesSimulation {
     };
     this.cascades.set(cascade.id, { done: cascade, polls: 0 });
     const example = structuredClone(EXAMPLES.ExecutionReprocessingState) as unknown as Execution;
-    execution.status = 'completed';
+    // The final state follows the rule: errors within the limit end `completed_with_errors`, none end `completed`, above it `aborted`.
+    const { error, read } = execution.totals;
+    const rate = read === 0 ? 0 : (error / read) * 100;
+    execution.status = rate > Number(execution.error_limit_percent) ? 'aborted' : error > 0 ? 'completed_with_errors' : 'completed';
     execution.finished_at = at;
-    execution.output = { available: true, expires_at: iso(this.now() + CONFIRMATION_DAYS * DAY_MS), rows: execution.totals.ok };
+    execution.output = { available: true, expires_at: iso(this.now() + CONFIRMATION_DAYS * DAY_MS), rows: execution.totals.ok + execution.totals.ok_with_warnings };
     execution.state_application = example.state_application && {
       ...example.state_application,
       states: example.state_application.states.map((applied) => ({ ...applied, state_id: state.body.id, state_name: state.body.name, before: current, after: current, version_before: row.version })),
@@ -800,11 +839,34 @@ const iso = (instant: number) => new Date(instant).toISOString();
 const cents = (value: string) => Math.round(Number(value) * 100);
 const centsText = (value: number) => (value / 100).toFixed(2);
 
+/**
+ * The counts of the diff of a reprocessing of the budget: the keys delivered before (ok and ok with warnings of the origin)
+ * are `changed` or `equal` (the example's `changed`, the rest equal), and the records that fail again are `failed`.
+ */
+function diffCounts(totals: Schemas['ExecutionTotals'], model: Schemas['DiffCounts']): Schemas['DiffCounts'] {
+  const delivered = totals.ok + totals.ok_with_warnings;
+  return { ...model, equal: delivered - model.changed, failed: totals.error };
+}
+
+/** `409 state_locked`: the example's body, naming the execution that holds the lock (not the example's fixed id). */
+function stateLocked(executionId: string): ProblemExample {
+  return { ...EXAMPLES.StateLocked, detail: `A execução ${executionId} está aplicando este estado. Ajuste depois que ela terminar.`, execution: { id: executionId } };
+}
+
+/** The two records of the campaign that fail in the budget (nota 5 item 3 and nota 14 item 1: product P14 has no match). */
+const FAILED_KEYS = [
+  { nota_id: '5', item_seq: '3' },
+  { nota_id: '14', item_seq: '1' },
+] as const;
+
 function json(status: number, body: unknown): RouteResponse {
   return { status, contentType: 'application/json', body };
 }
 
-function problem(example: ErrorBody | Schemas['DraftConflictProblem'] | Schemas['DraftRunConflictProblem'] | Schemas['UnitRunRejectedProblem']): RouteResponse {
+/** A problem+json body: the contract's example, whatever its own members (`execution`, `current`, `pending_execution`…). */
+type ProblemExample = { type: string; title: string; status: number; detail: string; code: string; [member: string]: unknown };
+
+function problem(example: ProblemExample | Schemas['DraftConflictProblem'] | Schemas['DraftRunConflictProblem'] | Schemas['UnitRunRejectedProblem']): RouteResponse {
   return { status: example.status, contentType: 'application/problem+json', body: example };
 }
 

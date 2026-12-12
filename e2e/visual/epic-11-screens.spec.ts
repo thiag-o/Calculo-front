@@ -11,7 +11,7 @@ import { signInAfterApi } from '../epic-10/support/screens';
 import { test as epic11Test, expect } from '../epic-11/support/fixtures';
 import {
   awaitingBand,
-  correctedFactorsFile,
+  debugBlockPanel,
   debugHeading,
   diffSummary,
   dismissDialog,
@@ -28,11 +28,21 @@ import {
   searchField,
   versionsCopyWithBatch,
 } from '../epic-11/support/screens';
-import { FACTOR_BLOCK, FAILURES_WORKFLOW, REPEATED_FACTORS } from '../support/failures-campaign';
+import { CORRECTED_FILE_NAME, FACTOR_BLOCK, FAILURES_WORKFLOW, REPEATED_FACTORS } from '../support/failures-campaign';
 import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
 
 /** The epic 11 fixture with the fixed time zone and clock of the captures (ADR 0094): the relative times do not move with the hour. */
 const test = epic11Test.extend(FIXED_CLOCK_FIXTURES);
+
+/**
+ * The file chosen in **Reprocessar falhas** in the capture: only chosen, never sent (the dialog is cancelled), so a fixed content keeps
+ * the size the dialog writes beside the name, which is part of the baselines.
+ */
+const CHOSEN_FILE = {
+  name: CORRECTED_FILE_NAME,
+  mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  buffer: Buffer.from('PK simulado: fatores.xlsx', 'utf8'),
+};
 
 /** The texts that vary at each run: dates and hours of the simulated server, the relative times and the ids. */
 function clockAreas(page: Page): Locator[] {
@@ -44,8 +54,9 @@ function clockAreas(page: Page): Locator[] {
     page.getByText(/há (instantes|\d)/),
     page.getByText(/ontem \d{2}:\d{2}/),
     page.locator('time'),
-    // The short id of the execution the simulation makes at each run, beside the status.
-    page.getByText(/^(Execução )?[0-9a-f]{8}$/),
+    // The short id of the execution the simulation makes at each run, beside the status: it is the element titled with the full
+    // id, so a number of 8 digits elsewhere (a value of the diff) is not taken for it.
+    page.locator('[title]').filter({ hasText: /^(Execução )?[0-9a-f]{8}$/ }),
   ];
 }
 
@@ -114,8 +125,8 @@ for (const theme of THEMES) {
         const panel = await openExecution(page, origin.id, copy.name);
         await panel.getByRole('button', { name: 'Reprocessar falhas', exact: true }).click();
         const retry = failureRetryDialog(page);
-        await retry.getByLabel(`Arquivo corrigido de ${REPEATED_FACTORS.name} (.xlsx)`, { exact: true }).setInputFiles(correctedFactorsFile(epic11.mode));
-        await expect(retry.getByRole('region', { name: 'Arquivos lidos', exact: true })).toContainText(correctedFactorsFile(epic11.mode).name);
+        await retry.getByLabel(`Arquivo corrigido de ${REPEATED_FACTORS.name} (.xlsx)`, { exact: true }).setInputFiles(CHOSEN_FILE);
+        await expect(retry.getByRole('region', { name: 'Arquivos lidos', exact: true })).toContainText(CHOSEN_FILE.name);
         await inspect(page, 'epic11-failure-retry', theme, width, await outside(page, retry));
         await retry.getByRole('button', { name: 'Cancelar', exact: true }).click();
         await expect(retry).toHaveCount(0);
@@ -132,7 +143,9 @@ for (const theme of THEMES) {
         // Depurar, on the first record of the error.
         await errorGroupsBox(page).getByRole('button', { name: `Depurar o primeiro registro de ${FACTOR_BLOCK}, multiple_rows`, exact: true }).click();
         await expect(debugHeading(page)).toBeVisible();
-        await expect(page.getByRole('complementary', { name: 'Bloco selecionado', exact: true })).toContainText('multiple_rows');
+        await expect(debugBlockPanel(page)).toContainText('multiple_rows');
+        // The canvas of the record drawn (its values loaded) before the capture.
+        await expect(page.getByRole('region', { name: 'Canvas do registro', exact: true })).toBeVisible();
         await inspect(page, 'epic11-debug', theme, width, mask());
 
         // Ctrl K, with "falhas" typed, over the panel of the execution: the panel back on screen and the final list of the
