@@ -2920,8 +2920,28 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D188 do back) o `409 execution_not_applied` de um reprocessamento antigo, na cascata e no ajuste, mostra o texto da API;
 - Aceite: um teste por item, que falha antes e passa depois; um e2e do teto por cliente: reprocessar, simular a cascata de uma chave e ajustar; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
+**F229 · Manutenção: achados da F200 e as simulações dos testes divididas**
+- dep: F200
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/layout/useDraftTests.ts`, `packages/react/src/editor/layout/EditorTestRuns.test.tsx`, `packages/react/src/editor/test-cases/` (só a mensagem da rodada que demorou), `packages/react/src/home/`, `packages/react/src/design-system/` (só o gancho da largura e a exportação), `packages/react/src/executions/list/` e `packages/react/src/executions/schedules/` (só o uso do gancho), `packages/react/src/executions/detail/ExecutionPanel.tsx`, `packages/react/src/executions/failure-retry/FailureRetryDialog.tsx`, `packages/react/src/executions/records/RecordSelection.tsx`, `packages/react/src/executions/diff/ConfirmDelivery.tsx`, `packages/react/src/states/detail/CurrentValue.tsx`, `packages/react/src/states/detail/StateDetail.tsx`, `packages/react/src/editor/unit-run/VersionUnitRun.tsx`, `packages/react/src/module/FluxoCalculo.tsx` (só a indentação), `e2e/support/versions-simulation.ts` e os módulos novos que saírem dele em `e2e/support/`, `e2e/support/states-simulation.ts` (só os tipos), `e2e/epic-11/diff-load-more-focus.spec.ts`, `docs/adr/0098-*.md` (só a situação: dívida paga), e os testes de todos eles
+- Fazer, nesta ordem:
+  1. `e2e/support/versions-simulation.ts` (2.068 linhas): dividir por assunto em módulos menores que 800 linhas, sem mudar comportamento; o `pnpm e2e` continua com as mesmas contagens. Primeiro, porque a F228 e a F227 mexem nele (veio da F222);
+  2. `e2e/support/states-simulation.ts`: o `ProblemExample` deixa de aceitar qualquer campo extra, e sai o `as unknown as Schemas['ExecutionDiff']` (veio da F222);
+  3. (ADR 0098) o gancho da largura do módulo sobe para o `design-system`, com o corte por parâmetro, e saem as cópias de `home` e `executions/list`;
+  4. (médio, teste) `useDraftTests.ts`: um teste com outro observador na chave antiga, que falha sem o `cancelQueries` explícito; se não der para provar que ele faz diferença, tirar as linhas;
+  5. **Rodar testes** clicado na pausa de 400 ms não manda a mesma revisão duas vezes: o clique dispara na hora e cancela a pausa;
+  6. uma rodada sem resposta por 60 s é cancelada, e o painel mostra "A rodada demorou demais. Rode de novo.", com **Rodar testes** liberado;
+  7. `NeedsYou.tsx`: com a varredura esgotada (5 leituras vazias e ainda com cursor), a tela diz "Nada recente precisa de você." e oferece **Procurar nos mais antigos**, que lê mais 5 páginas; a frase de hoje fica só quando não há mais cursor;
+  8. o diálogo de reprocessar falhas, com a permissão perdida enquanto está aberto, desabilita o envio e diz o motivo, como os outros diálogos;
+  9. `RecordSelection.tsx`: uma região de status só, com uma frase por clique;
+  10. `ConfirmDelivery.tsx`: a nota sai do cálculo do render, sem efeito;
+  11. `StateDetail.tsx` e `CurrentValue.tsx`: um segundo `?key` com a mesma tela aberta abre a chave nova, e a falha na primeira carga da sessão não descarta a chave;
+  12. `VersionUnitRun.tsx`: o erro do Recarregar não depende do relógio (marca do clique, e não horário) e é limpo ao trocar de versão;
+  13. `FluxoCalculo.tsx`: reindentar o bloco `<Routes>`; e o teste só com teclado de `diff-load-more-focus.spec.ts` passa a falhar sem a mudança que ele prova.
+- Aceite: um teste por item de 4 a 12, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e`, `pnpm e2e:visual` (54 de 54, sem regravar) e `pnpm build` verdes.
+
 **F228 · Épico 11: os erros e os campos novos do contrato da B275**
-- dep: F200, B275
+- dep: F200, F229, B275
 - modelo: sonnet
 - arquivos: `packages/react/src/api/generated/` e `e2e/support/contract-schema.ts` (só a regeneração com o contrato da B275), `packages/react/src/executions/diff/` (`labels.ts`, `messages.ts`, `queries.ts`, `DeliveryDiff.tsx`, `ConfirmDelivery.tsx`), `packages/react/src/executions/reprocessing/` (`ReprocessDialog.tsx`, `messages.ts`, `queries.ts`), `packages/react/src/executions/failure-retry/`, `packages/react/src/states/cascade/CascadeRecords.tsx` e `format.ts`, `e2e/support/versions-simulation.ts` e `e2e/support/states-simulation.ts` (só os erros novos e o cast do evento de auditoria, se o tipo regenerado o dispensar) e os testes deles
 - Fazer (itens que saíram da F200 em 2026-12-12, porque dependem do contrato da B275):
@@ -2936,7 +2956,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227, F228
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227, F228, F229
 - modelo: sonnet
 - Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Também, no modo real (F226): a comparação com o `expected_reprocessing.csv` da B277; o "Com erros" na spec da auditoria depois de ignorar 1 dos 2 registros com erro; e vigiar a captura `epic10-version-diff-light-1440`, que falhou uma vez por pixels com a máquina carregada.
@@ -3264,10 +3284,8 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F222 · Manutenção: acabamentos agrupados do épico 12 (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando); (F199) `e2e/support/versions-simulation.ts` e os módulos novos que saírem dele em `e2e/support/`, (F226) `e2e/support/states-simulation.ts` (só os tipos)
+- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
-  - (F199, baixo) `e2e/support/versions-simulation.ts` passa de 2.000 linhas: dividir por assunto em módulos menores de `e2e/support/`, sem mudar comportamento; o `pnpm e2e` continua com as mesmas contagens.
-  - (F226, baixo) `e2e/support/states-simulation.ts`: o `ProblemExample` deixa de aceitar qualquer campo extra, e sai o `as unknown as Schemas['ExecutionDiff']`.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
