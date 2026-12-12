@@ -665,9 +665,9 @@ export class StatesSimulation {
 
   private diff(execution: Execution): RouteResponse {
     if (!this.reprocessings.has(execution.id)) return problem(EXAMPLES.DiffNotFound);
-    const model = EXAMPLES.ExecutionDiffState as unknown as Schemas['ExecutionDiff'];
+    const model = EXAMPLES.ExecutionDiffState;
     const counts = diffCounts(execution.totals, model.counts);
-    const body: Schemas['ExecutionDiff'] = { ...model, execution_id: execution.id, status: execution.status, counts, against: { ...model.against, delivered_keys: counts.changed + counts.equal } };
+    const body: Schemas['ExecutionDiff'] = { ...model, execution_id: execution.id, mode: 'reprocessing', status: execution.status, old_values: 'available', counts, against: { ...model.against, delivered_keys: counts.changed + counts.equal } };
     return json(200, body);
   }
 
@@ -849,7 +849,7 @@ function diffCounts(totals: Schemas['ExecutionTotals'], model: Schemas['DiffCoun
 }
 
 /** `409 state_locked`: the example's body, naming the execution that holds the lock (not the example's fixed id). */
-function stateLocked(executionId: string): ProblemExample {
+function stateLocked(executionId: string): Schemas['StateConflictProblem'] {
   return { ...EXAMPLES.StateLocked, detail: `A execução ${executionId} está aplicando este estado. Ajuste depois que ela terminar.`, execution: { id: executionId } };
 }
 
@@ -863,10 +863,10 @@ function json(status: number, body: unknown): RouteResponse {
   return { status, contentType: 'application/json', body };
 }
 
-/** A problem+json body: the contract's example, whatever its own members (`execution`, `current`, `pending_execution`…). */
-type ProblemExample = { type: string; title: string; status: number; detail: string; code: string; [member: string]: unknown };
+/** A problem+json body that is only the five members every problem has; the ones with members of their own are the contract's `*Problem` types. */
+type ProblemExample = { type: string; title: string; status: number; detail: string; code: string };
 
-function problem(example: ProblemExample | Schemas['DraftConflictProblem'] | Schemas['DraftRunConflictProblem'] | Schemas['UnitRunRejectedProblem']): RouteResponse {
+function problem(example: ProblemExample | Schemas['DraftConflictProblem'] | Schemas['DraftRunConflictProblem'] | Schemas['UnitRunRejectedProblem'] | Schemas['StateConflictProblem'] | Schemas['TriggerConflictProblem'] | Schemas['ReprocessingConflictProblem']): RouteResponse {
   return { status: example.status, contentType: 'application/problem+json', body: example };
 }
 
