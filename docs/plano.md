@@ -2854,6 +2854,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D179 do back) o diálogo **Reprocessar** com registros escolhidos trata o `409 previous_values_unavailable` (da B275): mostra "Os valores anteriores dos outros registros deste período não estão mais disponíveis. Reprocesse o período inteiro." e oferece reprocessar todos os registros; os tipos regenerados trazem o código.
   - (D180 do back) a execução `cancelled` também pode ser reprocessada, como a `aborted`: o **Reprocessar** aparece nela.
   - (F199, contraste) o botão de perigo usa o fundo `--fc-danger-solid` (`#C62A2F` no claro, `#d93036` no escuro) e o hover `--fc-danger-hover` (`#B42328` no claro, `#C62A2F` no escuro), como no `estilos.md` §7.1: o branco nele passa de 4,5:1 nos dois temas (hoje 3,91:1 sobre o `red-700`); o `red-700` continua nos ícones, bordas e estados; teste que mede o contraste das duas cores nos dois temas; a captura do modal da justificativa com o botão habilitado.
+  - (D181 do back) a confirmação do reprocessamento também pode responder `409 previous_values_unavailable`: mostra a mesma frase, a execução continua aguardando confirmação e a tela oferece **Cancelar**.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F206 · Correção: testes da Home que dependem da hora do dia**
