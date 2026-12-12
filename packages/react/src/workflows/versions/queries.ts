@@ -40,12 +40,13 @@ export function useVersionDefinition(workflowId: string, number: number, enabled
  * The symbols of a definition (the types of the variables read from the catalog, which a trace needs to format their values):
  * the analysis of the definition (`POST /v1/workflows/{id}/draft/analysis`), nothing saved. Best effort: it is a help for the
  * look of the values, so a refusal (the person may not analyze) leaves the symbols out instead of breaking the trace. Read
- * once for each `scope` and not kept (`gcTime: 0`).
+ * once for each `scope` and definition (the definition is in the key: a draft that changed is analyzed again, so the trace never
+ * formats values with the types of an older one) and not kept (`gcTime: 0`).
  */
 export function useDefinitionSymbols(workflowId: string, scope: readonly unknown[], definition: Schemas['WorkflowDefinition'] | undefined) {
   const client = useApiClient();
   const analysis = useQuery({
-    queryKey: [...workflowKey(workflowId), 'symbols', ...scope],
+    queryKey: [...workflowKey(workflowId), 'symbols', ...scope, definition],
     queryFn: ({ signal }) => dataOrError(client.POST('/v1/workflows/{id}/draft/analysis', { params: { path: { id: workflowId } }, body: { definition: definition! }, signal })),
     enabled: definition !== undefined,
     staleTime: Infinity,

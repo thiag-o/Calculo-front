@@ -174,21 +174,32 @@ describe('Reprocessar no painel', () => {
     expect(screen.queryByRole('button', { name: 'Selecionar registros' })).not.toBeInTheDocument();
   });
 
-  it('não aparece numa execução em andamento, cancelada ou numa simulação', async () => {
+  it('não aparece numa execução em andamento ou numa simulação', async () => {
     api.respond(GET, json(execution({ id: ID, status: 'calculating' })));
     const first = renderPanel();
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('button', { name: 'Reprocessar' })).not.toBeInTheDocument();
     first.queryClient.clear();
 
-    for (const partial of [{ status: 'cancelled' as const }, { mode: 'simulation' as const }]) {
+    for (const partial of [{ mode: 'simulation' as const }]) {
       start();
       api.respond(GET, json(finishedBatch(partial)));
       const { queryClient } = renderPanel();
       await screen.findAllByRole('heading', { level: 1 });
+      // The execution is read before the absence is checked: its status is on screen.
+      await screen.findAllByText('Com erros');
       expect(screen.queryByRole('button', { name: 'Reprocessar' })).not.toBeInTheDocument();
       queryClient.clear();
     }
+  });
+
+  it('aparece numa execução cancelada, como numa abortada (D180), e o diálogo parte dela', async () => {
+    api.respond(GET, json(finishedBatch({ status: 'cancelled', finished_at: '2026-12-11T10:00:00Z' })));
+    const { user } = renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: 'Reprocessar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    expect(await within(dialog).findByText('Versão 1 (publicada)')).toBeInTheDocument();
   });
 
   it('pelo teclado: Enter abre o diálogo, Esc fecha sem enviar e o foco volta ao Reprocessar', async () => {

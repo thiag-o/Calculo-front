@@ -1,0 +1,184 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EditorScreen } from '.';
+import type { Schemas } from '../../api';
+import { DRAFT, DraftProbe, SAVE_ROUTE, WORKFLOW_ID, draftWith, json, renderScreen, simulateApi } from '../draft/editor.test-support';
+import { TEST_RUN_DELAY_MS } from './useDraftTests';
+
+const RUN_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/draft/test-runs`;
+const SUBMITTER = ['workflows.view', 'workflows.edit', 'versions.submit'];
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** A run of the draft at `revision` with every test passing. */
+function passingRun(revision: number): Schemas['TestRun'] {
+  return {
+    target: { kind: 'draft', revision, version: null },
+    ran_at: new Date().toISOString(),
+    summary: { total: 1, passed: 1, failed: 0, invalid: 0 },
+    results: [
+      {
+        test_case_id: '00000001-aaaa-4bbb-8ccc-dddddddddddd',
+        name: 'PE com 2 unidades',
+        origin: 'client',
+        outcome: 'passed',
+        problems: [],
+        fields: [{ name: 'pontos', expected: '16.50', obtained: '16.50', equal: true }],
+        record_status: 'ok',
+        error: null,
+        warnings: [],
+        trace: null,
+      },
+    ],
+  };
+}
+
+/**
+ * The runs of the tests of a screen: each request is logged with the revision of its body and its signal. A revision in
+ * `never` never answers (it only ends when the request is aborted); the others answer at once with their own revision.
+ */
+function trackedRuns(never: readonly number[]) {
+  const requests: { revision: number; signal: AbortSignal }[] = [];
+  const respond = async (request: Request) => {
+    const { revision } = (await request.clone().json()) as { revision: number };
+    requests.push({ revision, signal: request.signal });
+    if (!never.includes(revision)) return json(passingRun(revision));
+    return new Promise<Response>((_resolve, reject) => {
+      request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    });
+  };
+  return { requests, respond, aborted: () => requests.map((request) => request.signal.aborted) };
+}
+
+const formula = () => screen.getByRole('textbox', { name: 'Fórmula de Pontos' }) as HTMLTextAreaElement;
+const pastThePause = () => vi.advanceTimersByTimeAsync(TEST_RUN_DELAY_MS + 50);
+
+async function save(api: ReturnType<typeof simulateApi>, count: number, expression: string) {
+  fireEvent.change(formula(), { target: { value: expression } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar agora' }));
+  await waitFor(() => expect(api.callCount(SAVE_ROUTE)).toBe(count));
+}
+
+const saves = (...revisions: number[]) => revisions.map((revision) => json(draftWith({ revision, expression: String(revision) })));
+
+function open(api: ReturnType<typeof simulateApi>, strict = false) {
+  const screenElement = <EditorScreen workflowId={WORKFLOW_ID} onBack={() => {}} canvas={<DraftProbe />} />;
+  const rendered = renderScreen(strict ? <StrictMode>{screenElement}</StrictMode> : screenElement);
+  return { ...rendered, api };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+
+describe('Editor › as rodadas de testes do rascunho', () => {
+  it('uma rodada que nunca responde não prende a seguinte: o salvamento cancela a rodada e o resultado novo aparece', async () => {
+    const api = simulateApi(SUBMITTER);
+    const runs = trackedRuns([DRAFT.revision]);
+    api.respond(RUN_ROUTE, runs.respond);
+    api.respond(SAVE_ROUTE, ...saves(4));
+    open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(api.callCount(RUN_ROUTE)).toBe(1));
+    const bar = screen.getByRole('banner');
+    expect(within(bar).getByRole('button', { name: /Rodar testes/ })).toHaveAttribute('aria-busy', 'true');
+
+    await save(api, 1, 'valor_item * 2');
+    await pastThePause();
+
+    await waitFor(() => expect(runs.requests.map((request) => request.revision)).toEqual([DRAFT.revision, 4]));
+    expect(runs.aborted()).toEqual([true, false]);
+    await waitFor(() => expect(within(bar).getByRole('button', { name: 'Rodar testes' })).not.toHaveAttribute('aria-busy'));
+    expect(screen.queryByText(/Não foi possível/)).toBeNull();
+  });
+
+  it('com três salvamentos seguidos, só a última rodada fica no ar; as outras têm o sinal abortado e nada aparece como erro', async () => {
+    const api = simulateApi(SUBMITTER);
+    const runs = trackedRuns([DRAFT.revision, 4, 5, 6]);
+    api.respond(RUN_ROUTE, runs.respond);
+    api.respond(SAVE_ROUTE, ...saves(4, 5, 6));
+    open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(api.callCount(RUN_ROUTE)).toBe(1));
+
+    for (const [count, expression] of [[1, 'a'], [2, 'b'], [3, 'c']] as const) {
+      await save(api, count, expression);
+      await pastThePause();
+      await waitFor(() => expect(runs.requests).toHaveLength(count + 1));
+    }
+
+    expect(runs.requests.map((request) => request.revision)).toEqual([DRAFT.revision, 4, 5, 6]);
+    expect(runs.aborted()).toEqual([true, true, true, false]);
+    expect(screen.queryByText(/Não foi possível/)).toBeNull();
+  });
+
+  it('sair do editor com uma rodada no ar e outra na pausa cancela as duas e não envia mais nada', async () => {
+    const api = simulateApi(SUBMITTER);
+    const runs = trackedRuns([DRAFT.revision]);
+    api.respond(RUN_ROUTE, runs.respond);
+    api.respond(SAVE_ROUTE, ...saves(4));
+    const { unmount } = open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(api.callCount(RUN_ROUTE)).toBe(1));
+    await save(api, 1, 'valor_item * 2');
+
+    unmount();
+    await pastThePause();
+
+    expect(runs.requests).toHaveLength(1);
+    expect(runs.aborted()).toEqual([true]);
+    expect(api.callCount(RUN_ROUTE)).toBe(1);
+  });
+
+  it('no StrictMode a rodada cancelada na primeira limpeza roda na segunda montagem, uma vez', async () => {
+    const api = simulateApi(SUBMITTER);
+    const runs = trackedRuns([]);
+    api.respond(RUN_ROUTE, runs.respond);
+    open(api, true);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+
+    await waitFor(() => expect(runs.requests.length).toBeGreaterThan(0));
+    await pastThePause();
+    expect(runs.requests.at(-1)).toMatchObject({ revision: DRAFT.revision });
+    expect(runs.requests.at(-1)!.signal.aborted).toBe(false);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rodar testes' })).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('o diálogo Enviar para revisão, aberto na troca de revisão, acaba com o resultado da rodada da revisão nova', async () => {
+    const api = simulateApi(SUBMITTER);
+    const runs = trackedRuns([DRAFT.revision]);
+    api.respond(RUN_ROUTE, runs.respond);
+    api.respond(SAVE_ROUTE, ...saves(4));
+    const { user } = open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(api.callCount(RUN_ROUTE)).toBe(1));
+
+    await save(api, 1, 'valor_item * 2');
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Enviar para revisão' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Enviar para revisão' });
+    expect(within(dialog).getByText(/Os testes rodam de novo no envio/)).toBeInTheDocument();
+    await pastThePause();
+
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('1 passando');
+    expect(runs.aborted()).toEqual([true, false]);
+  });
+
+  it('Rodar testes enquanto a rodada da revisão está no ar não manda outra: o botão está ocupado e a rodada em andamento segue', async () => {
+    const api = simulateApi(SUBMITTER);
+    const runs = trackedRuns([DRAFT.revision]);
+    api.respond(RUN_ROUTE, runs.respond);
+    const { user } = open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(api.callCount(RUN_ROUTE)).toBe(1));
+
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: /Rodar testes/ }));
+
+    expect(api.callCount(RUN_ROUTE)).toBe(1);
+    expect(runs.aborted()).toEqual([false]);
+  });
+});

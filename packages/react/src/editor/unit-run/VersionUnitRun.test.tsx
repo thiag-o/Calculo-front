@@ -1,9 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '../../api';
 import { FluxoRoot } from '../../design-system';
+import { CONFLICT_MESSAGE } from './messages';
 import { VersionUnitRun } from './VersionUnitRun';
 import {
   API,
@@ -106,6 +107,38 @@ describe('Calcular na versão', () => {
     expect(await screen.findByText('Não foi possível carregar a versão para calcular')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByRole('textbox', { name: 'valor_item' })).toBeInTheDocument();
+  });
+
+  it('o "Recarregar rascunho" que falha mostra o erro da recarga no lugar do aviso de conflito', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, frozen(DRAFT), problem(500, 'internal_error'));
+    api.respond(RUN_ROUTE, problem(409, 'draft_conflict'));
+    const { user } = renderVersionRun();
+
+    await user.type(await screen.findByRole('textbox', { name: 'valor_item' }), '100,00');
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+    await user.click(await screen.findByRole('button', { name: 'Recarregar rascunho' }));
+
+    expect(await screen.findByText('Não foi possível recarregar o rascunho. Tente de novo em instantes.')).toBeInTheDocument();
+  });
+
+  it('uma releitura de fundo que falha não mostra o erro da recarga: só o clique em "Recarregar rascunho" que falha', async () => {
+    const api = simulateApi();
+    api.respond(DEFINITION_ROUTE, frozen(DRAFT), problem(500, 'internal_error'), frozen(DRAFT), problem(500, 'internal_error'));
+    api.respond(RUN_ROUTE, problem(409, 'draft_conflict'));
+    const queryClient = testQueryClient();
+    const { user } = renderVersionRun(queryClient);
+
+    await user.type(await screen.findByRole('textbox', { name: 'valor_item' }), '100,00');
+    await user.click(screen.getByRole('button', { name: 'Calcular' }));
+    await screen.findByRole('button', { name: 'Recarregar rascunho' });
+    await act(async () => {
+      await queryClient.refetchQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+    });
+    await waitFor(() => expect(api.bodiesTo(DEFINITION_ROUTE).length).toBeGreaterThanOrEqual(2));
+
+    expect(screen.queryByText('Não foi possível recarregar o rascunho. Tente de novo em instantes.')).not.toBeInTheDocument();
+    expect(screen.getByText(CONFLICT_MESSAGE)).toBeInTheDocument();
   });
 
   it('o erro 422 de parâmetro cai no campo do parâmetro, não na área do resultado', async () => {

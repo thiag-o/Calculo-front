@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { EXECUTION_LISTS_KEY, executionKey, type Execution } from '../api';
 
@@ -58,9 +58,10 @@ export function useDismissRecords(executionId: string) {
       void queryClient.invalidateQueries({ queryKey: executionKey(executionId) });
       void queryClient.invalidateQueries({ queryKey: EXECUTION_LISTS_KEY });
     },
-    onError: (_error, _body, mark) => {
-      // The records changed under the person (reprocessed, dismissed by someone else): the screen reads them again.
-      if (!isSameSessionData(queryClient, mark)) return;
+    onError: (error, _body, mark) => {
+      // A `409` says the records changed under the person (reprocessed, dismissed by someone else): the screen reads them again.
+      // Another failure (a `422` of the field, a network error) says nothing about the execution.
+      if (!isSameSessionData(queryClient, mark) || !(error instanceof ApiError) || error.status !== 409) return;
       void queryClient.invalidateQueries({ queryKey: executionKey(executionId) });
     },
   });

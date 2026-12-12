@@ -1427,10 +1427,13 @@ export class VersionsSimulation {
       this.deliveries.set(id, delivery);
       return { resultKey: record.resultKey ?? '', delivery };
     });
-    return csvOf(execution.definition, rows);
+    return csvOf(execution.definition, execution.body, rows);
   }
 
-  /** The whole CSV of the scope of a confirmed reprocessing: every key delivered in it, with its revision now. */
+  /**
+   * The whole CSV of the scope of a confirmed reprocessing: every key delivered in it, with its revision now. The version and the
+   * run are the reprocessing's in every line, the equal ones too; only the revision is per key (OutputLayout.row of the back).
+   */
   private scopeCsv(execution: StoredExecution): string {
     const rows = execution.scope
       .flatMap((record) => {
@@ -1445,7 +1448,7 @@ export class VersionsSimulation {
             return delivery ? [{ resultKey: row.result_key, delivery }] : [];
           }),
       );
-    return csvOf(execution.definition, rows);
+    return csvOf(execution.definition, execution.body, rows);
   }
 
   /** The records, the trace and the frozen definition: `traces.view`; in a simulation, also `simulations.run`. */
@@ -1742,6 +1745,9 @@ export class VersionsSimulation {
     } else {
       return problem(EXAMPLES.InvalidData);
     }
+    // A group with no record left to dismiss: `409 record_not_failed` with no key, and nothing is written, not even the event
+    // (dismissals.py, `_keys_of_group`).
+    if (isObject(group) && !Array.isArray(input?.result_keys) && targets.length === 0) return problem({ ...EXAMPLES.RecordNotFailed, result_keys: [] });
     const at = iso(this.now());
     for (const record of targets) {
       stored.dismissals.set(record.resultKey!, { result_key: record.resultKey!, record_key: Object.fromEntries(Object.entries(record.recordKey).map(([name, value]) => [name, value ?? ''])), justification, dismissed_by: caller.user, dismissed_at: at });
@@ -1963,8 +1969,8 @@ function csvValue(value: Schemas['Value']): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-/** The CSV of the contract: RFC 4180, `\r\n`, with the `workflow_version` that delivered each line. */
-function csvOf(definition: Definition, rows: readonly { resultKey: string; delivery: Delivery }[]): string {
+/** The CSV of the contract: RFC 4180, `\r\n`, with the `run_id` and the `workflow_version` of the execution in every line. */
+function csvOf(definition: Definition, run: Pick<Execution, 'id' | 'workflow_version'>, rows: readonly { resultKey: string; delivery: Delivery }[]): string {
   const keys = definition.root.batch_source?.key ?? [];
   const fields = definition.root.output.fields.map((field) => field.name);
   const lines = [['result_key', 'revision', 'run_id', 'workflow_version', 'status', ...keys, ...fields, '_warnings']];
@@ -1972,8 +1978,8 @@ function csvOf(definition: Definition, rows: readonly { resultKey: string; deliv
     lines.push([
       resultKey,
       String(delivery.revision),
-      delivery.executionId,
-      String(delivery.workflowVersion ?? ''),
+      run.id,
+      String(run.workflow_version ?? ''),
       delivery.status,
       ...keys.map((name) => delivery.recordKey[name] ?? ''),
       ...fields.map((name) => csvValue(delivery.outputs[name] ?? null)),

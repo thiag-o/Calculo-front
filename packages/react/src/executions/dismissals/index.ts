@@ -9,6 +9,7 @@ export {
   DISMISS_KEYS_LIMIT,
   DISMISS_PERMISSION,
   canDismiss,
+  currentTarget,
   selectionDismissReason,
 } from './messages';
 export type { DismissTarget } from './messages';

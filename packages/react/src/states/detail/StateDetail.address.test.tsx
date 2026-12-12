@@ -1,9 +1,9 @@
 // The screen of a state opened by the address of the module (E11-24): `?cascade=<id>` opens the cascade simulation a reprocessing
 // started, and leaving it takes the parameter out of the address.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BUDGET_ID, CAP_ID, CAP_VALUES, budget, cap, firstExecutionStatement, json, page, renderScreen, simulateApi } from '../api/states.test-support';
+import { AUDITOR_PERMISSIONS, OPERATOR_PERMISSIONS, session, BUDGET_ID, CAP_ID, CAP_VALUES, budget, cap, firstExecutionStatement, json, page, renderScreen, simulateApi } from '../api/states.test-support';
 import { SECOND_SIMULATION_ID, budgetApplications, secondSimulation } from '../cascade/cascade.test-support';
 import { States, statesLocation, statesPath } from '..';
 import { pendingSimulation } from '../cascade/cascade.test-support';
@@ -94,7 +94,7 @@ function keyAddress(key: unknown) {
 }
 
 describe('a chave pelo endereço', () => {
-  it('?key= abre o Simular cascata com a chave preenchida, e ao fechar tira a chave do endereço', async () => {
+  it('?key= abre o Simular cascata com a chave preenchida, e a chave sai do endereço (replace) assim que o diálogo abre', async () => {
     startCap();
     const { user } = renderScreen(
       <MemoryRouter initialEntries={[{ pathname: `/states/${CAP_ID}`, search: `?key=${encodeURIComponent('{"cliente_id":"11"}')}`, state: { from: 'execucao' } }]}>
@@ -105,11 +105,18 @@ describe('a chave pelo endereço', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' }, { timeout: 4000 });
     expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('11');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    // Read once: the key is already out of the address while the dialog is open.
+    await waitFor(() => expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key='));
     expect(screen.getByLabelText('Endereço')).toHaveTextContent(`/states/${CAP_ID}`);
-    expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
     // The entry keeps where the person came from ("Voltar para a execução").
     expect(screen.getByLabelText('Origem')).toHaveTextContent('{"from":"execucao"}');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // A dialog opened later by the button starts empty: the key of the address was for the first opening only.
+    await user.click(screen.getByRole('button', { name: 'Simular cascata' }));
+    const again = await screen.findByRole('dialog', { name: 'Simular cascata' });
+    expect(within(within(again).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('');
   });
 
   it.each([
@@ -127,6 +134,110 @@ describe('a chave pelo endereço', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['JSON malformado', '{cliente_id'],
+    ['parte que não é do estado', '{"cliente_id":"11","outra":"x"}'],
+  ])('?key= ignorado (%s) também sai do endereço, com replace', async (_name, key) => {
+    startCap();
+    renderScreen(
+      <MemoryRouter initialEntries={[{ pathname: `/states/${CAP_ID}`, search: `?key=${encodeURIComponent(key)}`, state: { from: 'execucao' } }]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key='));
+    expect(screen.getByLabelText('Origem')).toHaveTextContent('{"from":"execucao"}');
+  });
+
+  it('?key= sem permissão de simular (o Auditor) é ignorado e sai do endereço', async () => {
+    const api = simulateApi(AUDITOR_PERMISSIONS);
+    api.respond(`GET /v1/states/${CAP_ID}`, json(cap()));
+    api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+    api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
+    renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key='));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Simular cascata' })).not.toBeInTheDocument();
+  });
+
+  it('?key= num estado sem valor não abre o diálogo: o botão mostra o motivo, e a chave sai do endereço', async () => {
+    const api = simulateApi();
+    api.respond(`GET /v1/states/${CAP_ID}`, json(cap({ keys_count: 0 })));
+    api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+    api.respond(`GET /v1/states/${CAP_ID}/values`, page([]));
+    renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Simular cascata' })).toHaveAccessibleDescription('O estado ainda não tem valor: ele nasce na primeira execução.');
+    await waitFor(() => expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key='));
+  });
+
+  it('a chave ignorada por um estado sem valor não fica guardada: quando o estado ganha valor, o diálogo do botão começa vazio', async () => {
+    const api = simulateApi();
+    api.respond(`GET /v1/states/${CAP_ID}`, json(cap({ keys_count: 0 })), json(cap()));
+    api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+    api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
+    const { user, queryClient } = renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key='));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simular cascata' })).not.toHaveAccessibleDescription(/ainda não tem valor/), { timeout: 4000 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Simular cascata' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' });
+    expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('');
+  });
+
+  it('a chave ignorada por falta de permissão não fica guardada: a permissão que chega depois não abre o diálogo sozinha, e o do botão começa vazio', async () => {
+    const api = simulateApi(AUDITOR_PERMISSIONS);
+    api.respond(`GET /v1/states/${CAP_ID}`, json(cap()));
+    api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+    api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
+    const { user, queryClient } = renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key='));
+
+    act(() => {
+      queryClient.setQueryData(['session'], session(OPERATOR_PERMISSIONS));
+    });
+    const button = await screen.findByRole('button', { name: 'Simular cascata' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(button);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' });
+    expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('');
   });
 
   it('?key= num estado global é ignorado', async () => {
@@ -177,6 +288,79 @@ describe('simular a cascata aberta pelo ?key=', () => {
       expect(screen.getByLabelText('Endereço')).toHaveTextContent(`/states/${CAP_ID}/cascades/${pendingSimulation().id}`),
     );
     expect(await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
+  });
+});
+
+function BackButton() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      Voltar do navegador
+    </button>
+  );
+}
+
+function pendingCascadeApi() {
+  const api = simulateApi();
+  api.respond(`GET /v1/states/${CAP_ID}`, json(cap()));
+  api.respond(`GET /v1/states/${CAP_ID}/statement`, page([]));
+  api.respond(`GET /v1/states/${CAP_ID}/values`, page(CAP_VALUES));
+  api.respond(`GET /v1/states/${CAP_ID}/applications`, page(budgetApplications()));
+  api.respond(`POST /v1/states/${CAP_ID}/cascade-simulations`, json({ ...pendingSimulation(), state_id: CAP_ID, key: { cliente_id: '11' } }, 202));
+  api.respond(`GET /v1/cascade-simulations/${pendingSimulation().id}`, json({ ...pendingSimulation(), state_id: CAP_ID }));
+}
+
+async function sendSimulation(user: ReturnType<typeof renderScreen>['user']) {
+  const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' }, { timeout: 4000 });
+  await user.click(await within(dialog).findByRole('combobox', { name: 'Execução de partida' }));
+  await user.click((await screen.findAllByRole('option'))[0]!);
+  await user.click(within(dialog).getByLabelText('Valor antes desta execução'));
+  await user.paste('200,00');
+  await user.click(within(dialog).getByRole('button', { name: 'Simular cascata' }));
+}
+
+describe('o Voltar do navegador depois do ?key=', () => {
+  it('da simulação volta ao estado, sem abrir o diálogo de novo', async () => {
+    pendingCascadeApi();
+    const { user } = renderScreen(
+      <MemoryRouter initialEntries={[`/states/${CAP_ID}`, keyAddress({ cliente_id: '11' })]} initialIndex={1}>
+        <RoutedStates />
+        <BackButton />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    await sendSimulation(user);
+    await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, { timeout: 4000 });
+
+    await user.click(screen.getByRole('button', { name: 'Voltar do navegador' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent(`/states/${CAP_ID}`);
+    expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('a simulação sem rota que a guarde (sem onOpenCascade)', () => {
+  it('a tela abre a simulação sozinha, e "Voltar para o estado" volta ao estado, sem o diálogo', async () => {
+    pendingCascadeApi();
+    const { user } = renderScreen(
+      <MemoryRouter initialEntries={[keyAddress({ cliente_id: '11' })]}>
+        <StateDetail stateId={CAP_ID} />
+        <Address />
+      </MemoryRouter>,
+    );
+
+    await sendSimulation(user);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simulação de cascata' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
+
+    await user.click(screen.getByRole('button', { name: 'Voltar para o estado' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Teto por cliente' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('key=');
   });
 });

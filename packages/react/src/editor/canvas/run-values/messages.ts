@@ -24,9 +24,18 @@ export function runStatusText(status: NodeRunStatus): string {
   return `${NODE_RUN_STATUS[status].word} no último cálculo`;
 }
 
-/** The accessible name of a node with the status of the last run appended. */
-export function withRunStatus(label: string, status: NodeRunStatus | undefined): string {
-  return status ? `${label}, ${runStatusText(status)}` : label;
+/** What the accessible name of a node adds on the read-only canvas of a stored record: "erro neste registro". */
+export function recordStatusText(status: NodeRunStatus): string {
+  return `${NODE_RUN_STATUS[status].word} neste registro`;
+}
+
+/**
+ * The accessible name of a node with the status of the run appended: "no último cálculo" in the editor and, with `ofRecord`
+ * (the canvas of the "Depurar" screen, where the values are of a stored record), "neste registro".
+ */
+export function withRunStatus(label: string, status: NodeRunStatus | undefined, ofRecord = false): string {
+  if (!status) return label;
+  return `${label}, ${ofRecord ? recordStatusText(status) : runStatusText(status)}`;
 }
 
 /** "Regra 2": the rule of the Decision Table that matched. */

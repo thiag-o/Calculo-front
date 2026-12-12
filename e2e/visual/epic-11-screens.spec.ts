@@ -131,11 +131,11 @@ for (const theme of THEMES) {
         await retry.getByRole('button', { name: 'Cancelar', exact: true }).click();
         await expect(retry).toHaveCount(0);
 
-        // The modal of the justification, of the error group, as it opens: the field empty and the button disabled with its
-        // reason. Filled, the enabled danger button (white on red-700, estilos §7.1) is 3,91:1 and fails the check of §11 —
-        // a defect of the design system reported by F199, out of this capture until it is decided.
+        // The modal of the justification, of the error group, with the justification written and the danger button enabled:
+        // white on `--fc-danger-solid` passes 4,5:1 in both themes (estilos §7.1, F200), so the check of §11 holds on it.
         await errorGroupsBox(page).getByRole('button', { name: new RegExp(`^Ignorar com justificativa os \\d+ registros de ${FACTOR_BLOCK}, multiple_rows$`) }).click();
-        await expect(dismissDialog(page).getByLabel('Justificativa')).toBeVisible();
+        await dismissDialog(page).getByLabel('Justificativa').fill('Categoria repetida na planilha; o cliente corrige no próximo ciclo.');
+        await expect(dismissDialog(page).getByRole('button', { name: 'Ignorar com justificativa', exact: true })).toBeEnabled();
         await inspect(page, 'epic11-dismiss', theme, width, await outside(page, dismissDialog(page)));
         await dismissDialog(page).getByRole('button', { name: 'Cancelar', exact: true }).click();
         await expect(dismissDialog(page)).toHaveCount(0);

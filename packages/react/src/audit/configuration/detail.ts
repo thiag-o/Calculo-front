@@ -1,5 +1,6 @@
 // The detail of an event as label/value pairs: the `before` and the `after` as the API recorded them, side by side,
 // with what changed marked. The justification and the reason go out of the pairs, to be shown highlighted.
+import { countsSummary } from '../../executions';
 import type { ConfigurationEvent } from './queries';
 
 type Snapshot = Record<string, unknown> | null;
@@ -39,6 +40,11 @@ const KEY_LABELS: Record<string, string> = {
   expected_changed: 'Saída esperada mudou',
   description: 'Descrição',
   enabled: 'Ativo',
+  count: 'Registros',
+  error_group: 'Grupo de erro',
+  origin_execution_id: 'Execução de origem',
+  workflow_version: 'Versão do workflow',
+  counts: 'Diferenças',
 };
 
 const HIGHLIGHTS: readonly { key: Highlight['key']; label: string }[] = [
@@ -70,6 +76,24 @@ export function scalarText(key: string, value: unknown): string | undefined {
   if (typeof value === 'number') return value.toLocaleString('pt-BR');
   if (typeof value === 'string') return key === 'status' && Object.hasOwn(STATUS_LABELS, value) ? STATUS_LABELS[value] : value;
   return undefined;
+}
+
+/** The error group of an event of the Execution (`{ node_id, code }`); `undefined` for any other shape (it shows as JSON). */
+export function errorGroupOf(value: unknown): { nodeId: string | null; code: string } | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { node_id: nodeId, code } = value as Record<string, unknown>;
+  if (typeof code !== 'string' || (nodeId !== null && nodeId !== undefined && typeof nodeId !== 'string')) return undefined;
+  return { nodeId: nodeId ?? null, code };
+}
+
+const COUNT_KEYS = ['changed', 'equal', 'new', 'failed', 'not_in_result'] as const;
+
+/** The diff counts of a confirmation event in the words of the diff summary; `undefined` for any other shape. */
+export function countsText(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const counts = value as Record<string, unknown>;
+  if (!COUNT_KEYS.every((key) => typeof counts[key] === 'number' && Number.isFinite(counts[key]))) return undefined;
+  return countsSummary(counts as Record<(typeof COUNT_KEYS)[number], number>);
 }
 
 export function nestedJson(value: unknown): string {

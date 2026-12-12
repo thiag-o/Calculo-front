@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Dialog, DialogClose, FieldMessage, Notice, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
 import {
   SENDING_REASON,
   XLSX_ACCEPT,
+  chosenAnnouncement,
   fileProblem,
   fileSize,
   retryErrorMessage,
@@ -52,6 +53,9 @@ function FileRow({
   buttonRef: (element: HTMLButtonElement | null) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const problemId = useId();
+  // The refusal is read with the button of the dataset, which is where the focus is when it shows.
+  const describedBy = problem ? problemId : undefined;
   return (
     <li className="fc-failure-retry-file">
       <div className="fc-failure-retry-file-what">
@@ -89,6 +93,7 @@ function FileRow({
               size="small"
               ref={buttonRef}
               aria-label={`Remover o arquivo corrigido de ${file.dataset_name}`}
+              aria-describedby={describedBy}
               disabledReason={disabled ? SENDING_REASON : undefined}
               onClick={onRemove}
             >
@@ -99,6 +104,7 @@ function FileRow({
           <Button
             ref={buttonRef}
             aria-label={`Enviar arquivo corrigido de ${file.dataset_name}`}
+            aria-describedby={describedBy}
             disabledReason={disabled ? SENDING_REASON : undefined}
             onClick={() => input.current?.click()}
           >
@@ -107,7 +113,7 @@ function FileRow({
         )}
       </div>
       {problem ? (
-        <FieldMessage type="error" role="alert" className="fc-failure-retry-problem">
+        <FieldMessage id={problemId} type="error" role="alert" className="fc-failure-retry-problem">
           {problem}
         </FieldMessage>
       ) : null}
@@ -131,22 +137,39 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
   const [corrected, setCorrected] = useState<CorrectedFiles>({});
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // The dataset whose button gets the focus once the render that swaps its two buttons is on screen.
+  const [focusDataset, setFocusDataset] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const failure = retry.error ? retryErrorMessage(retry.error) : null;
 
-  function choose(datasetId: string, file: File | undefined) {
+  // The button that was pressed is gone after choosing or removing a file: the focus goes to the one that replaces it.
+  useEffect(() => {
+    if (focusDataset === null) return;
+    buttons.current.get(focusDataset)?.focus();
+    setFocusDataset(null);
+  }, [focusDataset]);
+
+  function choose(datasetId: string, datasetName: string, file: File | undefined) {
     if (file === undefined) return;
+    // The error of the API answered what was sent before this choice.
+    retry.reset();
     const problem = fileProblem(file);
     setProblems((current) => {
       const rest = without(current, datasetId);
       return problem === undefined ? rest : { ...rest, [datasetId]: problem };
     });
-    if (problem === undefined) setCorrected((current) => ({ ...current, [datasetId]: file }));
+    if (problem !== undefined) return;
+    setCorrected((current) => ({ ...current, [datasetId]: file }));
+    setAnnouncement(chosenAnnouncement(datasetName, file));
+    setFocusDataset(datasetId);
   }
 
   function remove(datasetId: string) {
+    retry.reset();
+    setProblems((current) => without(current, datasetId));
     setCorrected((current) => without(current, datasetId));
-    // The button that was here is gone: the focus goes to the one that replaces it.
-    queueMicrotask(() => buttons.current.get(datasetId)?.focus());
+    setAnnouncement('');
+    setFocusDataset(datasetId);
   }
 
   function submit(event: { preventDefault: () => void }) {
@@ -196,7 +219,7 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
                   corrected={corrected[file.dataset_id]}
                   problem={problems[file.dataset_id]}
                   disabled={sending}
-                  onChoose={(chosen) => choose(file.dataset_id, chosen)}
+                  onChoose={(chosen) => choose(file.dataset_id, file.dataset_name, chosen)}
                   onRemove={() => remove(file.dataset_id)}
                   buttonRef={(element) => {
                     if (element) buttons.current.set(file.dataset_id, element);
@@ -211,6 +234,9 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
             Esta execução não leu arquivos Excel: a leitura é refeita nas mesmas fontes.
           </Text>
         )}
+        <p role="status" className="fc-visually-hidden">
+          {announcement}
+        </p>
         {failure ? (
           <Notice type="error" title={failure.title}>
             {failure.message}

@@ -74,7 +74,7 @@ export type { DismissDialogProps, DismissTarget } from './dismissals';
 
 // The diff against the deliveries (E11-17) of a simulation without a file or of a reprocessing, shown in the panel, and its
 // cache keys (`['executions', id, 'diff']` and `['executions', id, 'diff', 'records', classes]`).
-export { DeliveryDiff, diffKey, diffRecordListsKey, diffRecordsKey } from './diff';
+export { DeliveryDiff, countsSummary, diffKey, diffRecordListsKey, diffRecordsKey } from './diff';
 export type { DeliveryDiffProps, DiffClass, DiffCounts, DiffRecord, ExecutionDiff } from './diff';
 
 // The schedules (E7-24), for the Agendamentos tab of the two Execuções screens and the workflow Overview (F131): the list

@@ -1,6 +1,7 @@
 // The confirmation of a reprocessing (E11-19): the band with the deadline, **Confirmar entrega** with the dialog and the
 // counts, the panel going to delivering, the `409 reprocessing_outdated` with its two actions, the other errors, the
 // expired reprocessing and the keyboard.
+import type { Mutation, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
@@ -102,10 +103,23 @@ function held() {
   return { route, release: (response: Response) => release(response) };
 }
 
-/** Lets the answers already released settle (the callbacks of the mutations and the cache writes). */
-async function settle() {
+/** The mutations in flight now: they go on after `clearSessionData` removes them from the cache. */
+function pendingMutations(queryClient: QueryClient): Mutation[] {
+  return queryClient.getMutationCache().getAll().filter((mutation) => mutation.state.status === 'pending');
+}
+
+/**
+ * Waits for the answers already released to be taken in, without guessing a time: the mutations given (taken before the
+ * cache is cleared) leave `pending`, no query is fetching, and the callbacks of the mutations, which TanStack Query
+ * notifies on the next turn of the event loop, run.
+ */
+async function settle(queryClient: QueryClient, mutations: readonly Mutation[] = pendingMutations(queryClient)) {
+  await waitFor(() => {
+    expect(mutations.filter((mutation) => mutation.state.status === 'pending')).toHaveLength(0);
+    expect(queryClient.isFetching()).toBe(0);
+  });
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 
@@ -280,6 +294,22 @@ describe('Aguardando confirmação', () => {
     await waitFor(() => expect(failed).toHaveFocus());
   });
 
+  it('a nota "Não foi possível cancelar" fora da espera sai quando o status muda de novo', async () => {
+    const { user, queryClient, note } = await outdatedBand();
+    api.respond(CANCEL, problem(409, 'execution_finished'));
+    api.respond(GET, json(delivering()));
+
+    await user.click(within(note).getByRole('button', { name: 'Reprocessar' }));
+    const failed = await screen.findByRole('group', { name: 'Não foi possível cancelar' });
+    // The same status again (a refresh) keeps the note: it is still the answer to what the person did.
+    act(() => queryClient.setQueryData(executionKey(ID), delivering()));
+    expect(failed).toBeInTheDocument();
+
+    // The delivery went on and ended: the note no longer says anything about the execution.
+    act(() => queryClient.setQueryData(executionKey(ID), reprocessing({ status: 'completed', finished_at: '2026-12-11T10:05:00Z' })));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Não foi possível cancelar' })).not.toBeInTheDocument());
+  });
+
   it('o Cancelar do painel tira o erro do Reprocessar que falhou', async () => {
     const { user, note, cancel } = await outdatedBand();
     api.respond(CANCEL, problem(403, 'no_permission'));
@@ -298,9 +328,11 @@ describe('Aguardando confirmação', () => {
 
     await user.click(within(note).getByRole('button', { name: 'Reprocessar' }));
     await waitFor(() => expect(api.callsTo(CANCEL)).toHaveLength(1));
+    const inFlight = pendingMutations(queryClient);
+    expect(inFlight).toHaveLength(1);
     act(() => clearSessionData(queryClient));
     answer.release(json(reprocessing({ status: 'cancelled', finished_at: '2026-12-11T10:00:00Z' })));
-    await settle();
+    await settle(queryClient, inFlight);
     expect(reprocessAgain).not.toHaveBeenCalled();
   });
 
@@ -342,10 +374,14 @@ describe('Aguardando confirmação', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirmar entrega' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmar entrega' }));
     await waitFor(() => expect(api.callsTo(CONFIRM)).toHaveLength(1));
+    const inFlight = pendingMutations(queryClient);
+    expect(inFlight).toHaveLength(1);
     act(() => clearSessionData(queryClient));
     answer.release(json(delivering()));
-    await settle();
+    await settle(queryClient, inFlight);
+    // The cache was cleared: the answer that came late is in neither the cache nor the panel.
     expect(queryClient.getQueryData<Execution>(executionKey(ID))?.status).not.toBe('delivering');
+    expect(screen.queryByText('Calculando')).not.toBeInTheDocument();
   });
 
   it('um GET de atualização em voo durante a confirmação não sobrescreve o entregando', async () => {
@@ -366,7 +402,7 @@ describe('Aguardando confirmação', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Calculando')).toBeInTheDocument();
     late.release(json(reprocessing()));
-    await settle();
+    await settle(queryClient);
     expect(queryClient.getQueryData<Execution>(executionKey(ID))?.status).toBe('delivering');
     expect(screen.getByText('Calculando')).toBeInTheDocument();
     expect(screen.queryByText(BAND_TITLE())).not.toBeInTheDocument();

@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { Dialog, Status, Table, Text, textClasses } from '../../design-system';
 import type { TableColumn } from '../../design-system';
 import { dateTime } from '../access';
-import { detailPairs, highlights, nestedJson, scalarText, isKnownKey } from './detail';
+import { countsText, detailPairs, errorGroupOf, highlights, nestedJson, scalarText, isKnownKey } from './detail';
 import type { Change, DetailPair } from './detail';
 import { entityName, kindPresentation, shortId } from './eventTypes';
 import type { ConfigurationEvent } from './queries';
@@ -15,7 +15,16 @@ const CHANGE_WORDS: Record<Exclude<Change, null>, string> = {
 
 /** A value: the text for a scalar, the JSON in mono-12 for an object or a list. */
 function Value({ name, value }: { name: string; value: unknown }) {
-  const text = scalarText(name, value);
+  const text = name === 'counts' ? countsText(value) : scalarText(name, value);
+  const group = name === 'error_group' ? errorGroupOf(value) : undefined;
+  if (group !== undefined) {
+    return (
+      <Text variant="label-14" className="fc-config-wrap">
+        {group.nodeId !== null ? `${group.nodeId} · ` : ''}
+        <span className={textClasses({ variant: 'mono-12' })}>{group.code}</span>
+      </Text>
+    );
+  }
   if (text !== undefined) {
     return (
       <Text variant="label-14" className="fc-config-wrap">

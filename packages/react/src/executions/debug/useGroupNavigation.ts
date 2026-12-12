@@ -58,9 +58,13 @@ export function useGroupNavigation(
   const searching = !found && !failed && (list.isPending || isFetchingNextPage || (hasNextPage && searched < MAX_SEARCH_PAGES));
   const unknown = !found && !searching;
   const atEnd = found && index === keys.length - 1 && !hasNextPage;
-  const blocked = failed ? GROUP_FAILED_REASON : searching ? LOADING_REASON : unknown ? UNKNOWN_POSITION_REASON : undefined;
+  // The list failed before the record was found: nothing is known, nothing opens. A page that failed after it was found (the
+  // next page, at the last record read) leaves the position known: **Anterior** still goes, and only **Próximo**, at the end of
+  // what was read, waits for "Tentar de novo".
+  const blocked = failed && !found ? GROUP_FAILED_REASON : searching ? LOADING_REASON : unknown ? UNKNOWN_POSITION_REASON : undefined;
+  const lastRead = found && index === keys.length - 1;
   const previousReason = blocked ?? (index === 0 ? FIRST_OF_GROUP_REASON : undefined);
-  const nextReason = blocked ?? (atEnd ? LAST_OF_GROUP_REASON : isFetchingNextPage ? LOADING_REASON : undefined);
+  const nextReason = blocked ?? (failed && lastRead ? GROUP_FAILED_REASON : atEnd ? LAST_OF_GROUP_REASON : isFetchingNextPage ? LOADING_REASON : undefined);
 
   return {
     position: found ? index + 1 : null,

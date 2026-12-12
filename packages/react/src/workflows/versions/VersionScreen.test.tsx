@@ -319,6 +319,16 @@ describe('Versão: Publicar versão', () => {
     await vi.waitFor(() => expect(api.callsTo(`GET ${versionRoute(2)}`)).toHaveLength(2));
   });
 
+  it('o 409 workflow_busy mostra a mensagem de workflow ocupado, e não a genérica', async () => {
+    const { api, user } = setup(PUBLISHER, V2_APPROVED);
+    api.respond(`POST ${versionRoute(2, '/publication')}`, conflict('workflow_busy', 'texto cru do servidor'));
+    await user.click(await screen.findByRole('button', { name: 'Publicar versão' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Publicar versão' });
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar versão' }));
+    expect(await within(dialog).findByText('O workflow está ocupado com outra mudança. Tente de novo em instantes.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('texto cru do servidor')).not.toBeInTheDocument();
+  });
+
   it('depois de publicar, a lista mostra a v2 "Publicada" e a v1 "Substituída"', async () => {
     const api = simulateApi(PUBLISHER);
     respondVersion(api, V2_APPROVED);

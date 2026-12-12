@@ -42,6 +42,18 @@ describe('Painel da execução: a versão', () => {
     expect(screen.queryByText(/do rascunho/)).not.toBeInTheDocument();
   });
 
+  it('o "v2" tem o tooltip "Versão 2"; o "rascunho", nenhum', async () => {
+    api.respond(GET, json(withId({ status: 'completed', workflow_version: 2 })));
+    const first = renderScreen(<ExecutionPanel executionId={ID} />);
+    expect(await screen.findByText('v2')).toHaveAttribute('title', 'Versão 2');
+    first.queryClient.clear();
+
+    api.respond(GET, json(withId({ mode: 'simulation', workflow_version: null, status: 'completed' })));
+    renderScreen(<ExecutionPanel executionId={ID} />);
+    expect(await screen.findAllByText('rascunho')).not.toHaveLength(0);
+    expect(screen.getAllByText('rascunho').every((element) => !element.hasAttribute('title'))).toBe(true);
+  });
+
   it('a simulação do rascunho mostra "rascunho" e a revisão', async () => {
     api.respond(GET, json(withId({ mode: 'simulation', workflow_version: null, status: 'completed' })));
     renderScreen(<ExecutionPanel executionId={ID} />);

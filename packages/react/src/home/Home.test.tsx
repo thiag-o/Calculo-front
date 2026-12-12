@@ -39,6 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -111,6 +112,13 @@ function open(props: HomeScreenProps = {}) {
     </FluxoRoot>,
   );
   return { user, queryClient };
+}
+
+/** The module is `width` px wide (the root `.fc-root`): below 1180 the screen is narrow. */
+function moduleWidth(width: number) {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { width: this.classList.contains('fc-root') ? width : 0, height: 0, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} };
+  });
 }
 
 const recent = () => screen.findByRole('region', { name: 'Workflows recentes' });
@@ -299,6 +307,17 @@ describe('Início, Precisa de você: as versões aprovadas (E10-33)', () => {
 
     await user.click(within(row).getByRole('button', { name: 'Publicar versão' }));
     expect(onOpenVersion).toHaveBeenCalledWith(CAMPAIGN.id, 2);
+  });
+
+  it('abaixo de 1180 px de largura do módulo, a versão mostra só o item e a ação, sem quem e quando', async () => {
+    simulate([...VIEWER, 'versions.publish'], { ...WORKFLOWS_ROUTE, 'GET /v1/versions': () => json({ items: [APPROVED], next_cursor: null }) });
+    moduleWidth(900);
+    open({ onOpenVersion: vi.fn() });
+
+    const row = (await screen.findByText('Campanha de referência — versões', { exact: false })).closest('li')!;
+    expect(within(row).getByText('Aprovada')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+    expect(within(row).queryByText('aprovada por Bruno Lima há 30 min')).not.toBeInTheDocument();
   });
 
   it('o Operador (sem versions.publish nem executions.view) vê o vazio e nenhuma lista é consultada', async () => {
@@ -519,6 +538,110 @@ describe('Início, Precisa de você: os alertas pendentes (E11-25)', () => {
     await user.click(within(rows[4]!).getByRole('button', { name: 'Ver execução' }));
     expect(onOpenExecution).toHaveBeenLastCalledWith(alerts[4]!.execution!.id);
     expect(onOpenExecution).toHaveBeenCalledTimes(4);
+  });
+
+  it('uma página vazia com cursor (teto de varredura do back) não esconde os alertas: lê a seguinte, com o cursor', async () => {
+    const [decision] = oneOfEachPending();
+    let reads = 0;
+    const api = simulate(EXECUTIONS_VIEWER, {
+      ...WORKFLOWS_ROUTE,
+      'GET /v1/notifications': () => {
+        reads += 1;
+        return reads === 1 ? pendingPage([], 'cursor-1') : pendingPage([decision!]);
+      },
+    });
+    open({ onOpenExecution: vi.fn() });
+
+    expect(await screen.findByText('Execução aguarda decisão')).toBeInTheDocument();
+    const urls = api.calls('GET /v1/notifications').map((request) => new URL(request.url).searchParams);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]!.get('cursor')).toBeNull();
+    expect(urls[1]!.get('cursor')).toBe('cursor-1');
+    expect(urls[1]!.get('needs_action')).toBe('true');
+  });
+
+  it('segue o cursor no máximo 5 vezes: com todas as páginas vazias, para e mostra o vazio', async () => {
+    const api = simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage([], 'mais') });
+    open({ onOpenAlerts: vi.fn() });
+
+    await waitFor(() => expect(api.calls('GET /v1/notifications')).toHaveLength(5));
+    expect(await screen.findByText('Nada precisa de você agora')).toBeInTheDocument();
+    // Nothing more is asked after the fifth call.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(api.calls('GET /v1/notifications')).toHaveLength(5);
+  });
+
+  it('abaixo de 1180 px de largura do módulo, cada alerta mostra só o item e a ação, sem o detalhe nem o horário', async () => {
+    const alerts = oneOfEachPending();
+    simulate([...EXECUTIONS_VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(alerts) });
+    moduleWidth(900);
+    open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+
+    await screen.findByText('Execução aguarda decisão');
+    const rows = within(needsRegion()).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    expect(within(rows[0]!).getByText('Execução aguarda decisão')).toBeInTheDocument();
+    expect(within(rows[0]!).getByRole('button', { name: 'Decidir' })).toBeInTheDocument();
+    expect(within(needsRegion()).queryByText(alerts[0]!.detail)).not.toBeInTheDocument();
+    expect(within(needsRegion()).queryByText('há 5 min')).not.toBeInTheDocument();
+    expect(within(needsRegion()).queryByText('há 2 h')).not.toBeInTheDocument();
+  });
+
+  it('abaixo de 1180 px, a linha do alerta diz de qual workflow é, e com a versão quando o alerta traz uma', async () => {
+    const alerts = oneOfEachPending();
+    simulate([...EXECUTIONS_VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(alerts) });
+    moduleWidth(900);
+    open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+
+    await screen.findByText('Execução aguarda decisão');
+    const rows = within(needsRegion()).getAllByRole('listitem');
+    // An alert of an execution: title, workflow and action; no version.
+    expect(within(rows[0]!).getByText(CAMPAIGN.name)).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText('v2')).not.toBeInTheDocument();
+    // An alert with a version number (the version submitted): the number goes with the name.
+    expect(within(rows[2]!).getByText(CAMPAIGN.name)).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('v2')).toBeInTheDocument();
+    expect(within(rows[0]!).getByRole('button', { name: 'Decidir' })).toHaveAccessibleDescription(`Execução aguarda decisão ${CAMPAIGN.name}`);
+    expect(within(rows[2]!).getByRole('button', { name: 'Revisar versão' })).toHaveAccessibleDescription(`Versão para revisão ${CAMPAIGN.name} v2`);
+  });
+
+  it('abaixo de 1180 px, dois alertas do mesmo tipo se distinguem pelo workflow no nome acessível da ação', async () => {
+    const alerts = [
+      pendingAlert({ workflow: { id: CAMPAIGN.id, name: 'Campanha de referência — orçamento' }, execution: { id: EXECUTION_IDS[0]! } }),
+      pendingAlert({ workflow: { id: CAMPAIGN.id, name: 'Campanha de referência — falhas' }, execution: { id: EXECUTION_IDS[1]! } }),
+    ];
+    simulate(EXECUTIONS_VIEWER, { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(alerts) });
+    moduleWidth(900);
+    open({ onOpenExecution: vi.fn() });
+
+    await screen.findAllByText('Execução aguarda decisão');
+    const [first, second] = within(needsRegion()).getAllByRole('button', { name: 'Decidir' });
+    expect(first).toHaveAccessibleDescription('Execução aguarda decisão Campanha de referência — orçamento');
+    expect(second).toHaveAccessibleDescription('Execução aguarda decisão Campanha de referência — falhas');
+  });
+
+  it('a partir de 1180 px o alerta não mostra o workflow à parte e a ação só tem o título como descrição', async () => {
+    const alerts = oneOfEachPending();
+    simulate([...EXECUTIONS_VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(alerts) });
+    moduleWidth(1180);
+    open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+
+    await screen.findByText('Execução aguarda decisão');
+    const rows = within(needsRegion()).getAllByRole('listitem');
+    expect(within(rows[0]!).queryByText(CAMPAIGN.name)).not.toBeInTheDocument();
+    expect(within(rows[2]!).queryByText('v2')).not.toBeInTheDocument();
+    expect(within(rows[0]!).getByRole('button', { name: 'Decidir' })).toHaveAccessibleDescription('Execução aguarda decisão');
+  });
+
+  it('a partir de 1180 px o alerta continua com o detalhe e o horário', async () => {
+    const alerts = oneOfEachPending();
+    simulate([...EXECUTIONS_VIEWER, 'versions.approve'], { ...WORKFLOWS_ROUTE, 'GET /v1/notifications': () => pendingPage(alerts) });
+    moduleWidth(1180);
+    open({ onOpenExecution: vi.fn(), onOpenVersion: vi.fn() });
+
+    await screen.findByText('Execução aguarda decisão');
+    expect(within(needsRegion()).getByText(alerts[0]!.detail)).toBeInTheDocument();
+    expect(within(needsRegion()).getAllByText('há 5 min').length).toBeGreaterThan(0);
   });
 
   it('abrir um alerta pela ação marca como lido, como no sino, e pede de novo os pendentes', async () => {

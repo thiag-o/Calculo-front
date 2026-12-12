@@ -152,6 +152,54 @@ describe('Reprocessar falhas: o diálogo', () => {
     expect(JSON.parse(await api.callsTo(RETRY)[0]!.text())).toEqual({});
   });
 
+  it('recusa na tela o arquivo de 0 byte, com o motivo, e não o envia', async () => {
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+
+    await user.upload(within(dialog).getByLabelText('Arquivo corrigido de Vendas (.xlsx)'), new File([], 'vazio.xlsx'));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('O arquivo está vazio (0 B). Escolha a planilha .xlsx corrigida e envie de novo.');
+    expect(within(dialog).queryByText(/vazio\.xlsx · /)).not.toBeInTheDocument();
+  });
+
+  it('ao escolher o arquivo, o foco vai para o Remover do mesmo dataset e o arquivo escolhido é anunciado', async () => {
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    within(dialog).getByRole('button', { name: 'Enviar arquivo corrigido de Metas' }).focus();
+
+    await user.upload(within(dialog).getByLabelText('Arquivo corrigido de Metas (.xlsx)'), xlsx('metas-corrigido.xlsx'));
+
+    const remove = within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Metas' });
+    await waitFor(() => expect(remove).toHaveFocus());
+    expect(within(dialog).getByRole('status')).toHaveTextContent(/^Arquivo corrigido de Metas escolhido: metas-corrigido\.xlsx, /);
+  });
+
+  it('escolher ou remover um arquivo limpa o erro da API e remover limpa também o problema do arquivo', async () => {
+    api.respond(RETRY, problem(409, 'no_failed_records', { detail: 'Não há registros com erro para reler.' }));
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    const failure = () => within(dialog).queryByText('Não há registros com erro para reler.');
+
+    // The error of the API goes away when a file is chosen: it was the answer to what was sent before.
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+    expect(await within(dialog).findByText('Não há registros com erro para reler.')).toBeInTheDocument();
+    await user.upload(within(dialog).getByLabelText('Arquivo corrigido de Vendas (.xlsx)'), xlsx());
+    expect(failure()).not.toBeInTheDocument();
+
+    // A refused file beside the chosen one shows its reason; Remover takes it away with the file.
+    fireEvent.change(within(dialog).getByLabelText('Arquivo corrigido de Vendas (.xlsx)'), {
+      target: { files: [new File(['a,b'], 'vendas.csv', { type: 'text/csv' })] },
+    });
+    const refusal = await within(dialog).findByRole('alert');
+    const remove = within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Vendas' });
+    expect(remove).toHaveAccessibleDescription(refusal.textContent ?? '');
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+    expect(await within(dialog).findByText('Não há registros com erro para reler.')).toBeInTheDocument();
+    await user.click(remove);
+    expect(failure()).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Só dá para enviar planilhas/)).not.toBeInTheDocument();
+  });
+
   it('recusa na tela o arquivo acima de 20 MB, com o limite no motivo', async () => {
     const { user } = renderDialog();
     const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });

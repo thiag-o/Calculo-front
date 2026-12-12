@@ -129,8 +129,8 @@ describe('cores resolvidas pelos tokens nos dois temas', () => {
     ['primary', 'dark', '#ededed', '#0a0a0a'],
     ['secondary', 'light', '#ffffff', '#171717'],
     ['secondary', 'dark', '#0a0a0a', '#ededed'],
-    ['danger', 'light', '#e5484d', '#ffffff'],
-    ['danger', 'dark', '#e5484d', '#ffffff'],
+    ['danger', 'light', '#c62a2f', '#ffffff'],
+    ['danger', 'dark', '#d93036', '#ffffff'],
   ] as const)('botão %s no tema %s', (variant, theme, background, text) => {
     render(inTheme(theme, <Button variant={variant}>Executar lote</Button>));
     const style = getComputedStyle(screen.getByRole('button'));

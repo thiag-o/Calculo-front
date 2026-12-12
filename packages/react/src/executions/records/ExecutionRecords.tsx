@@ -329,6 +329,7 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
           loadedKeys={loadedKeys}
           onReprocessSelected={onReprocessSelected}
           onDismissSelected={canDismiss ? (resultKeys, opener) => setDismissing({ resultKeys, opener }) : undefined}
+          fallbackFocus={() => heading.current}
         />
       ) : null}
       {dismissing ? (

@@ -2,7 +2,7 @@
 // the choice of records (the body `{result_keys}` with only the records with error), the short justification, the `409
 // record_not_failed`, the badge in the list and in the drawer, the totals, the section **Ignorados**, the permission and
 // the keyboard.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import {
@@ -11,9 +11,11 @@ import {
   json,
   problem,
   renderScreen,
+  session,
   simulateApi,
   type SimulatedApi,
 } from '../api/executions.test-support';
+import { executionKey } from '../api';
 import { dateTime } from '../list/format';
 import { ExecutionPanel } from '.';
 
@@ -145,6 +147,36 @@ describe('Ignorar o grupo de erro', () => {
     expect(within(section).getByText(dateTime('2026-12-10T10:30:00Z'))).toBeInTheDocument();
   });
 
+  it('o título do modal do grupo acompanha a contagem atual, não a do momento em que abriu', async () => {
+    api.respond(GET, json(withErrors()));
+    const { user, queryClient } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /^Ignorar com justificativa os 9 registros/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ignorar 9 registros com erro?' });
+
+    // Someone else dismissed one record of the group: the execution read again counts 8.
+    act(() => queryClient.setQueryData(executionKey(ID), afterDismissal()));
+
+    expect(await screen.findByRole('dialog', { name: 'Ignorar 8 registros com erro?' })).toBe(dialog);
+    expect(within(dialog).getByText('Os 8 registros do grupo Fator da categoria · multiple_rows.')).toBeInTheDocument();
+  });
+
+  it('se a permissão de ignorar some com o modal aberto, ele fecha e o foco volta ao título do painel', async () => {
+    api.respond(GET, json(withErrors()));
+    const { user, queryClient } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /^Ignorar com justificativa os 9 registros/ }));
+    await screen.findByRole('dialog', { name: 'Ignorar 9 registros com erro?' });
+
+    act(() => queryClient.setQueryData(['session'], session([...OPERATOR_PERMISSIONS, 'traces.view'])));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // The button that opened the modal went with the permission: the focus goes to the title of the panel.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveFocus());
+    // And it does not come back with the permission: the modal was closed, not hidden.
+    act(() => queryClient.setQueryData(['session'], session(IGNORER_PERMISSIONS)));
+    await screen.findByRole('button', { name: /^Ignorar com justificativa os 9 registros/ });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('o grupo sem nó (fonte do lote) vai com node_id null', async () => {
     api.respond(GET, json(withErrors({ error_groups: [OTHER_GROUP] })));
     api.respond(DISMISS, json({ dismissed: 2, totals: { ...TOTALS, error: 7, dismissed: 2 } }));
@@ -187,8 +219,8 @@ describe('Ignorar o grupo de erro', () => {
     await user.clear(screen.getByRole('textbox', { name: 'Justificativa' }));
     await user.paste('Dez letras');
     expect(confirmButton()).not.toHaveAttribute('aria-disabled');
-    // The field stops at 500 characters.
-    expect(screen.getByRole('textbox', { name: 'Justificativa' })).toHaveAttribute('maxlength', '500');
+    // The limit is counted in code points of the trimmed text, not by a `maxlength` on the raw text.
+    expect(screen.getByRole('textbox', { name: 'Justificativa' })).not.toHaveAttribute('maxlength');
   });
 
   it('o 409 record_not_failed mostra o texto da API, mantém o modal e lê a execução de novo', async () => {
@@ -227,11 +259,14 @@ describe('Ignorar o grupo de erro', () => {
     await user.click(await screen.findByRole('button', { name: /^Ignorar com justificativa os 9 registros/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Ignorar 9 registros com erro?' });
     await write(user, JUSTIFICATION);
+    const reads = api.callsTo(GET).length;
 
     await user.click(within(dialog).getByRole('button', { name: 'Ignorar com justificativa' }));
 
     const field = within(dialog).getByRole('textbox', { name: 'Justificativa' });
     expect(await within(dialog).findByText('A justificativa não pode ficar em branco.')).toBeInTheDocument();
+    // Only a `409` says the records changed: a `422` of the field leaves the execution alone.
+    expect(api.callsTo(GET)).toHaveLength(reads);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAccessibleDescription(/A justificativa não pode ficar em branco\./);
   });

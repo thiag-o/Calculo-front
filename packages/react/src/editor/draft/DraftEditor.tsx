@@ -164,6 +164,12 @@ export interface DraftEditorProviderProps {
   draft: Draft;
   readOnly: boolean;
   /**
+   * Only with `readOnly`, the canvas of a frozen definition (the "Depurar" screen): the analysis (`problems`, `symbols`,
+   * `dependencies`, `order` and `groups` of `draft`) may come after the first render, and the provider takes it when it comes,
+   * without being mounted again. Without it (the editor), `draft` is read once.
+   */
+  followAnalysis?: boolean;
+  /**
    * Who is editing (`draftOwner`: user and tenant). If the save on close fails, the change is kept in memory under this
    * owner, for the next screen to offer "Voltar ao editor".
    */
@@ -181,7 +187,7 @@ export interface DraftEditorProviderProps {
  * the analysis 400 ms after the last change (problems and symbols, nothing saved), the save 2 s after the last change and
  * when the editor closes, and the `409 draft_conflict`, which stops the saving until "Recarregar rascunho".
  */
-export function DraftEditorProvider({ draft, readOnly, owner = '', unsaved = null, children }: DraftEditorProviderProps) {
+export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, owner = '', unsaved = null, children }: DraftEditorProviderProps) {
   const { client, queryClient } = useDraftClients();
   const workflowId = draft.workflow_id;
   // The change left unsaved by the previous editor, taken once (read-only cannot save it: it stays for later).
@@ -249,6 +255,20 @@ export function DraftEditorProvider({ draft, readOnly, owner = '', unsaved = nul
   const applyResult = useCallback((next: AnalysisResult) => {
     setResult((current) => (next.version >= current.version ? next : current));
   }, []);
+
+  const { problems: draftProblems, symbols: draftSymbols, dependencies: draftDependencies, order: draftOrder, groups: draftGroups } = draft;
+  useEffect(() => {
+    if (!followAnalysis || !live.current.readOnly) return;
+    setResult((current) =>
+      current.problems === draftProblems &&
+      current.symbols === draftSymbols &&
+      current.dependencies === draftDependencies &&
+      current.order === draftOrder &&
+      current.groups === draftGroups
+        ? current
+        : { ...current, problems: draftProblems, symbols: draftSymbols, dependencies: draftDependencies, order: draftOrder, groups: draftGroups },
+    );
+  }, [followAnalysis, draftProblems, draftSymbols, draftDependencies, draftOrder, draftGroups]);
 
   const clearTimers = useCallback(() => {
     if (saveTimer.current !== null) clearTimeout(saveTimer.current);

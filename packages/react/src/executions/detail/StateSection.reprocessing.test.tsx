@@ -1,10 +1,11 @@
 // The "Estado" section of a confirmed reprocessing (E11-24): the proposal of the global state with **Ver proposta**, the
 // cascade running and the failed one, and the changed keys of the per-key state with **Simular cascata** on each.
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
-import { OPERATOR_PERMISSIONS, completed, json, renderScreen, simulateApi, type SimulatedApi } from '../api/executions.test-support';
+import { OPERATOR_PERMISSIONS, completed, json, problem, renderScreen, simulateApi, type SimulatedApi } from '../api/executions.test-support';
 import { ExecutionPanel } from '.';
+import { CASCADE_REFRESH_MS } from './StateSection';
 
 const ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d';
 const STATE_ID = '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a04';
@@ -138,7 +139,12 @@ describe('Seção Estado depois de um reprocessamento confirmado', () => {
     renderPanel({ onOpenState: vi.fn() });
 
     const section = await screen.findByRole('region', { name: 'Estado' });
-    expect(await within(section).findByText('A cascata a partir deste reprocessamento não propõe ajuste.')).toBeInTheDocument();
+    expect(
+      await within(section).findByText('O valor do estado já está certo: a cascata a partir deste reprocessamento não propõe ajuste.'),
+    ).toBeInTheDocument();
+    // Nothing to see in the state screen: no **Ver proposta**, and no proposal.
+    expect(within(section).queryByRole('button', { name: /Ver proposta/ })).not.toBeInTheDocument();
+    expect(within(section).queryByText(/Proposta de ajuste/)).not.toBeInTheDocument();
   });
 
   it('estado por chave: "3 chaves mudaram" com a lista e Simular cascata por chave, que abre o estado com a chave', async () => {
@@ -177,5 +183,128 @@ describe('Seção Estado depois de um reprocessamento confirmado', () => {
 
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('region', { name: 'Estado' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Seção Estado: a cascata que roda e a leitura que falha', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const running = () => cascade({ status: 'running', proposed_adjustment: null, simulated_final: null, finished_at: null });
+
+  /** Lets the 2 s poll of the cascade go by. */
+  async function poll() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CASCADE_REFRESH_MS);
+    });
+  }
+
+  it('a cascata que passa de running para completed troca o "Simulando a cascata…" pela proposta', async () => {
+    api.respond(GET, json(reprocessed([global()])));
+    api.respond(CASCADE, json(running()), json(cascade()));
+    renderPanel({ onOpenState: vi.fn() });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(await within(section).findByRole('status')).toHaveTextContent('Simulando a cascata…');
+
+    await poll();
+
+    expect(await within(section).findByText(/Proposta de ajuste: 412,30/)).toBeInTheDocument();
+    expect(within(section).queryByText('Simulando a cascata…')).not.toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'Ver proposta de Orçamento da campanha' })).toBeInTheDocument();
+  });
+
+  it('com o último dado running e um 403 na releitura, sai do "Simulando…" para um aviso com Tentar de novo', async () => {
+    api.respond(GET, json(reprocessed([global()])));
+    api.respond(CASCADE, json(running()), problem(403, 'no_permission'), json(cascade()));
+    const { user } = renderPanel({ onOpenState: vi.fn() });
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(await within(section).findByRole('status')).toHaveTextContent('Simulando a cascata…');
+
+    await poll();
+
+    expect(await within(section).findByText('Não foi possível acompanhar a simulação da cascata.')).toBeInTheDocument();
+    expect(within(section).queryByText('Simulando a cascata…')).not.toBeInTheDocument();
+    // A 403 will not pass by itself: the poll stops.
+    const reads = api.callsTo(CASCADE).length;
+    await poll();
+    expect(api.callsTo(CASCADE)).toHaveLength(reads);
+
+    await user.click(within(section).getByRole('button', { name: 'Tentar de novo' }));
+    expect(await within(section).findByText(/Proposta de ajuste: 412,30/)).toBeInTheDocument();
+  });
+
+  it('com falhas seguidas na releitura (500), o aviso vem na terceira; uma só ainda diz "Simulando"', async () => {
+    api.respond(GET, json(reprocessed([global()])));
+    api.respond(CASCADE, json(running()), problem(500, 'internal_error'), problem(500, 'internal_error'), problem(500, 'internal_error'));
+    renderPanel({ onOpenState: vi.fn() });
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await within(section).findByText('Simulando a cascata…');
+
+    await poll();
+    await waitFor(() => expect(api.callsTo(CASCADE)).toHaveLength(2));
+    expect(within(section).getByText('Simulando a cascata…')).toBeInTheDocument();
+    await poll();
+    await waitFor(() => expect(api.callsTo(CASCADE)).toHaveLength(3));
+    expect(within(section).getByText('Simulando a cascata…')).toBeInTheDocument();
+
+    await poll();
+    expect(await within(section).findByText('Não foi possível acompanhar a simulação da cascata.')).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+  });
+
+  it('com a simulação concluída, uma releitura que falha (403, 404 ou três 500) não troca a proposta pelo aviso', async () => {
+    api.respond(GET, json(reprocessed([global()])));
+    api.respond(
+      CASCADE,
+      json(cascade()),
+      problem(403, 'no_permission'),
+      problem(404, 'not_found'),
+      problem(500, 'internal_error'),
+      problem(500, 'internal_error'),
+      problem(500, 'internal_error'),
+    );
+    const { queryClient } = renderPanel({ onOpenState: vi.fn() });
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(await within(section).findByText(/Proposta de ajuste: 412,30/)).toBeInTheDocument();
+
+    for (let reads = 2; reads <= 6; reads += 1) {
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: ['executions', 'state-cascade', CASCADE_ID] });
+      });
+      await waitFor(() => expect(api.callsTo(CASCADE)).toHaveLength(reads));
+      expect(within(section).getByRole('button', { name: 'Ver proposta de Orçamento da campanha' })).toBeInTheDocument();
+      expect(within(section).queryByText('Não foi possível acompanhar a simulação da cascata.')).not.toBeInTheDocument();
+    }
+    expect(within(section).getByText(/Proposta de ajuste: 412,30/)).toBeInTheDocument();
+  });
+
+  it('uma falha no meio e a leitura que volta zeram a conta das falhas seguidas', async () => {
+    api.respond(GET, json(reprocessed([global()])));
+    api.respond(
+      CASCADE,
+      json(running()),
+      problem(500, 'internal_error'),
+      json(running()),
+      problem(500, 'internal_error'),
+      problem(500, 'internal_error'),
+      json(cascade()),
+    );
+    renderPanel({ onOpenState: vi.fn() });
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await within(section).findByText('Simulando a cascata…');
+
+    for (let reads = 2; reads <= 5; reads += 1) {
+      await poll();
+      await waitFor(() => expect(api.callsTo(CASCADE)).toHaveLength(reads));
+    }
+
+    expect(within(section).getByText('Simulando a cascata…')).toBeInTheDocument();
+    expect(within(section).queryByText('Não foi possível acompanhar a simulação da cascata.')).not.toBeInTheDocument();
   });
 });

@@ -8,7 +8,8 @@ import { FullScreen } from './FullScreen';
 import type { FluxoEvent } from './events';
 import { ModuleProvider } from './ModuleProvider';
 import { ModuleRouter, type FluxoNavigation } from './router/ModuleRouter';
-import { groupBySection, initialScreen, SCREENS, allowedScreens, type ScreenDefinition, type FluxoScreen } from './screens';
+import { ForgetExecutionChoices } from './executionChoices';
+import { EXECUTIONS_PATH, groupBySection, initialScreen, SCREENS, allowedScreens, type ScreenDefinition, type FluxoScreen } from './screens';
 
 export type { FluxoEvent };
 
@@ -117,7 +118,9 @@ function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: M
   const toInitial = <Navigate to={`/${initial.path}`} replace />;
   const { sections } = groupBySection(screens);
   return (
-    <Routes>
+    <>
+      <ForgetExecutionChoices section={EXECUTIONS_PATH} />
+      <Routes>
       <Route element={embedded ? <EmbeddedLayout screens={screens} commandPalette={commandPalette} /> : <ShellLayout session={session} screens={screens} />}>
         <Route index element={toInitial} />
         {screens.map((definition) => (
@@ -147,5 +150,6 @@ function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: M
         ) : null,
       )}
     </Routes>
+    </>
   );
 }

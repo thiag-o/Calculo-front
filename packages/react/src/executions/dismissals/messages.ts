@@ -22,6 +22,20 @@ export const SENDING_REASON = 'Aguarde o envio da justificativa';
 /** Why the main button is disabled while the justification is empty, blank or short (estilos.md §14). */
 export const SHORT_JUSTIFICATION_REASON = `Escreva ao menos ${JUSTIFICATION_MIN_LENGTH} caracteres na justificativa.`;
 
+/** Why the main button is disabled while the justification is above the limit (estilos.md §14). */
+export const LONG_JUSTIFICATION_REASON = `A justificativa passa de ${JUSTIFICATION_MAX_LENGTH} caracteres. Encurte o texto.`;
+
+/** Why the main button is disabled when the group has no record with error left (estilos.md §14). */
+export const EMPTY_GROUP_REASON = 'Não há registros com erro neste grupo para ignorar.';
+
+/**
+ * The length the API counts: code points of the text without the blanks of the ends (Python `len(text.strip())`,
+ * backend/src/fluxo/executions/domain/dismissal.py:57-62). `String.length` counts UTF-16 units, which doubles an emoji.
+ */
+export function justificationLength(text: string): number {
+  return [...text.trim()].length;
+}
+
 /**
  * Whether **Ignorar com justificativa** applies to the execution: one that is not a simulation and has finished (`409
  * execution_not_reprocessable` and `409 execution_not_finished` otherwise).
@@ -35,8 +49,12 @@ function count(value: number): string {
   return value.toLocaleString('pt-BR');
 }
 
-/** "Ignorar 12 registros com erro?" (E11-21). */
+/** The title when every record of the target was refused or left the group: nothing is left to ignore. */
+export const NOTHING_TO_DISMISS_TITLE = 'Não há registros com erro para ignorar';
+
+/** "Ignorar 12 registros com erro?" (E11-21); with no record left, the phrase that says so. */
 export function dismissTitle(total: number): string {
+  if (total === 0) return NOTHING_TO_DISMISS_TITLE;
   return total === 1 ? 'Ignorar 1 registro com erro?' : `Ignorar ${count(total)} registros com erro?`;
 }
 
@@ -58,6 +76,16 @@ export type DismissTarget =
       resultKeys: readonly string[];
     };
 
+/**
+ * The target with what the execution says now: a group counts the records it has at this moment (it may have lost some to
+ * another person), not the ones it had when the modal opened; a group that is gone counts none. A choice by keys is kept.
+ */
+export function currentTarget(target: DismissTarget, execution: Pick<Execution, 'error_groups'>): DismissTarget {
+  if (target.kind !== 'group') return target;
+  const group = execution.error_groups?.find((candidate) => candidate.node_id === target.nodeId && candidate.code === target.code);
+  return { ...target, count: group?.count ?? 0 };
+}
+
 /** How many records the target ignores, as far as the screen knows. */
 export function targetCount(target: DismissTarget): number {
   return target.kind === 'group' ? target.count : target.resultKeys.length;
@@ -66,6 +94,11 @@ export function targetCount(target: DismissTarget): number {
 /** "Os 12 registros do grupo Fator da categoria · multiple_rows." or "Os 3 registros com erro selecionados." */
 export function scopeText(target: DismissTarget): string {
   const total = targetCount(target);
+  if (total === 0) {
+    return target.kind === 'group'
+      ? `O grupo ${target.label} · ${target.code} não tem mais registros com erro.`
+      : 'Os registros escolhidos foram recusados ou já não estão com erro. Escolha outros registros.';
+  }
   if (target.kind === 'group') {
     const what = total === 1 ? 'O registro' : `Os ${count(total)} registros`;
     return `${what} do grupo ${target.label} · ${target.code}.`;
@@ -99,9 +132,20 @@ export function refusedKeys(error: unknown): readonly string[] {
   return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : [];
 }
 
-/** "1 registro foi recusado." / "3 registros foram recusados e saíram da seleção." */
+/** The most keys the API lists in a `409 record_not_failed` (`ResultKeysProblem.result_keys`, "até 100"). */
+export const REFUSED_KEYS_LISTED = 100;
+
+/**
+ * "1 registro foi recusado." / "3 registros foram recusados e saíram da seleção." The API lists at most 100 keys, so with 100
+ * the real total is not known: "Pelo menos 100 registros foram recusados".
+ */
 export function refusedText(refused: number, leftSelection: boolean): string {
-  const what = refused === 1 ? '1 registro foi recusado' : `${count(refused)} registros foram recusados`;
+  const what =
+    refused === 1
+      ? '1 registro foi recusado'
+      : refused >= REFUSED_KEYS_LISTED
+        ? `Pelo menos ${count(refused)} registros foram recusados`
+        : `${count(refused)} registros foram recusados`;
   if (!leftSelection) return `${what}.`;
   return `${what} e ${refused === 1 ? 'saiu' : 'saíram'} da seleção.`;
 }

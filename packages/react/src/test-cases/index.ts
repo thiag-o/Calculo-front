@@ -14,7 +14,7 @@ export { SimulateDialog, VERSION_NOT_FOUND_MESSAGE, useReferenceFiles } from './
 export type { SimulateDialogProps, Simulation } from './reference-files';
 // Running the tests (E10-28), for the Testes tab of the editor and the screen of a version: the compact panel, the summary
 // ("4 passando · 1 falhando · rodados há 1 min") and the hook of the run, with the type of the render prop of **Ver trace**.
-export { TestRunPanel, RunSummary, useTestRun } from './runs';
+export { TestRunPanel, RunSummary, testRunKey, useTestRun } from './runs';
 export type { RenderTestTrace, TestResult, TestRun, TestRunPanelProps, TestRunTarget, TestTraceArgs } from './runs';
 // **Salvar como teste** (E10-29): the action that proposes the line of a test from a real record (the "Calcular" by the key
 // or a record of an execution) and the dialog that saves it.

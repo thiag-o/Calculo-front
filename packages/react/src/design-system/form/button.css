@@ -121,7 +121,7 @@
 }
 
 .fc-button-danger {
-  background-color: var(--fc-red-700);
+  background-color: var(--fc-danger-solid);
   color: var(--fc-on-danger);
   box-shadow: none;
 }

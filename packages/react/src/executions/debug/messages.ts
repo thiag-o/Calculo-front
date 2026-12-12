@@ -61,3 +61,14 @@ export function debugErrorMessage(error: unknown): string {
 
 /** The "Depurar o primeiro" of a group with no record to debug (the key errors are never calculated). */
 export const NO_RECORD_TO_DEBUG = 'Nenhum registro deste grupo tem trace para depurar.';
+
+/**
+ * Why "Depurar o primeiro" could not open a record, by `code` (ADR 0008): a refusal for lack of permission does not ask to
+ * try again, since trying again changes nothing.
+ */
+export function firstRecordErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'no_permission') {
+    return 'Você não tem permissão para ver os registros desta execução neste tenant. Peça acesso a um Admin.';
+  }
+  return 'Não foi possível abrir o primeiro registro deste grupo. Tente de novo em instantes.';
+}

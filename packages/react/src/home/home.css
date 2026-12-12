@@ -151,6 +151,36 @@
   font-weight: 500;
 }
 
+/* Narrow (< 1180px): the title, then the workflow on the same line; only the name gives way, with an ellipsis. */
+.fc-home-needs-alert-narrow {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--fc-space-8);
+}
+
+.fc-home-needs-alert-narrow .fc-home-needs-title {
+  flex: none;
+}
+
+.fc-home-needs-workflow {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-home-needs-workflow-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-home-needs-workflow .fc-home-needs-number {
+  flex: none;
+}
+
 .fc-home-needs-when {
   flex: none;
 }

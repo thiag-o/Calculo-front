@@ -76,6 +76,7 @@ import { NodeMenu, NodeMenuContext, type NodeMenuState } from './NodeMenu';
 import { CanvasToolbar } from './CanvasToolbar';
 import { RUN_CLEARED_TEXT, RUN_SHOWN_TEXT, withRunStatus } from './run-values/messages';
 import { RunBanner, groupRuns } from './run-values/RunValues';
+import { useExternalRun } from './run-values/externalRun';
 import { useRunValues } from './run-values/useRunValues';
 import './canvas.css';
 
@@ -246,6 +247,8 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   // The values of the last "Calcular", while the definition on screen is the one that ran (E5-21).
   const runValues = useRunValues();
   const runViews = runValues.views;
+  // On the "Depurar" screen the values are of a stored record, not of the last "Calcular": the names say so.
+  const ofRecord = useExternalRun() !== null;
   const runsOfGroups = useMemo(() => groupRuns(runViews), [runViews]);
   const selectedId = flowId(selection.item);
   // A picked block removed since (Ctrl Z, Delete) is no longer picked; read-only picks nothing.
@@ -339,7 +342,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
           measured: size,
           draggable,
           deletable: false,
-          ariaLabel: withRunStatus(groupLabel(group.group.name || id, group.blockCount, group.group.collapsed, problems), runViews?.nodes.get(id)?.status),
+          ariaLabel: withRunStatus(groupLabel(group.group.name || id, group.blockCount, group.group.collapsed, problems), runViews?.nodes.get(id)?.status, ofRecord),
           domAttributes: { 'aria-current': own ? 'true' : undefined },
         }));
       }
@@ -358,7 +361,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         measured: measured.get(id),
         draggable,
         deletable: false,
-        ariaLabel: withRunStatus(blockLabel(view.block.name, view.block, problems), run?.status),
+        ariaLabel: withRunStatus(blockLabel(view.block.name, view.block, problems), run?.status, ofRecord),
         domAttributes: { 'aria-current': own ? 'true' : undefined },
       }));
     });
@@ -376,7 +379,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       domAttributes: { 'aria-current': selectedId === OUTPUT_ID ? 'true' : undefined },
     }));
     return [inputs, ...nodes, output];
-  }, [graph, counts, definition.root.batch_source, problems, symbols, selectedId, picked, measured, dragged, readOnly, sizes, toggleCollapsed, runViews, runsOfGroups]);
+  }, [graph, counts, definition.root.batch_source, problems, symbols, selectedId, picked, measured, dragged, readOnly, sizes, toggleCollapsed, runViews, runsOfGroups, ofRecord]);
   const nodes = useStableList(nodeCache.current, builtNodes);
 
   const builtEdges = useMemo<Edge[]>(() => {

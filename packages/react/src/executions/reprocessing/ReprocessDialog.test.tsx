@@ -111,6 +111,19 @@ describe('Reprocessar: o diálogo', () => {
     expect(await bodyOf(api.callsTo(REPROCESS)[0]!)).toEqual({ version: 3 });
   });
 
+  it('com a origem cancelada (D180), o diálogo abre pronto e envia {}', async () => {
+    api.respond(GET_ORIGIN, json(completed({ id: ORIGIN_ID, status: 'cancelled', workflow_version: 1, parameters: {} })));
+    const created = execution({ mode: 'reprocessing' });
+    api.respond(REPROCESS, json(created, 202));
+    const { user, onReprocessed } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+
+    expect(await within(dialog).findByText('Versão 1 (publicada)')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+    await waitFor(() => expect(onReprocessed).toHaveBeenCalledWith(created));
+    expect(await bodyOf(api.callsTo(REPROCESS)[0]!)).toEqual({});
+  });
+
   it('enquanto envia, Cancelar e Esc não fecham; a resposta chama onReprocessed', async () => {
     const answer = held();
     api.respond(REPROCESS, answer.route);

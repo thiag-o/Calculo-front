@@ -104,9 +104,46 @@ test('o Admin reprocessa a execução da v1 com a v2, vê o diff, confirma a ent
     expect(line?.pontos, 'o registro que mudou, com o valor da v2').toBe(record!.after);
     expect(line?.revision, 'a revisão seguinte').toBe('2');
     expect(line?.workflow_version).toBe('2');
+    // As in the CSV of the back (OutputLayout.row): every line carries the version and the run of this reprocessing; only the
+    // revision is per key (the equal ones keep the 1 of their first delivery).
+    const reprocessingId = new URL(page.url()).pathname.split('/').pop();
+    expect(reprocessingId, 'o id do reprocessamento na tela').toMatch(/^[0-9a-f-]{36}$/);
+    expect(reprocessingId, 'o reprocessamento tem outro id que a origem').not.toBe(origin.id);
+    expect(new Set(rows.map((row) => row.workflow_version)), 'a versão 2 em toda linha, também nas iguais').toEqual(new Set(['2']));
+    expect(new Set(rows.map((row) => row.run_id)), 'o run_id do reprocessamento em toda linha').toEqual(new Set([reprocessingId]));
     const untouched = rows.find((row) => row.revision === '1');
-    expect(untouched?.workflow_version, 'um registro igual segue como a v1 o entregou').toBe('1');
+    expect(untouched, 'há um registro igual, com a revisão 1').toBeDefined();
   });
+});
+
+test('ignorar um grupo de erro sem registros responde 409 record_not_failed e não grava evento', async ({ page, epic10 }) => {
+  test.skip(epic10.mode === 'real', 'Só no simulado: o fluxo real do épico 11 é o do CK11.');
+  test.setTimeout(120_000);
+  const { copy, origin } = await copyWithBatch(page, epic10);
+  const dismissals = `/v1/executions/${origin.id}/dismissals`;
+  const events = async () => {
+    const read = await callApi(page, copy.apiOrigin, 'GET', `/v1/audit/configuration-events?type=execution_records_dismissed&entity_id=${origin.id}`);
+    expect(read.status, 'ler a auditoria').toBe(200);
+    return (read.body as Schemas['ConfigurationEventList']).items;
+  };
+  const read = await callApi(page, copy.apiOrigin, 'GET', `/v1/executions/${origin.id}`);
+  const [group] = (read.body as Execution).error_groups;
+  expect(group, 'a v1 tem um grupo de erro').toBeDefined();
+  const justification = 'Item de teste, sem pontuação nesta campanha.';
+
+  const first = await callApi(page, copy.apiOrigin, 'POST', dismissals, { error_group: { node_id: group!.node_id, code: group!.code }, justification } satisfies Schemas['DismissalRequest']);
+  expect(first.status, `ignorar o grupo com registros (${String(first.code)})`).toBe(200);
+  expect(await events(), 'o evento do grupo ignorado').toHaveLength(1);
+
+  // The group is empty now: the back answers `409 record_not_failed` with no key and writes nothing (dismissals.py, _keys_of_group).
+  const again = await callApi(page, copy.apiOrigin, 'POST', dismissals, { error_group: { node_id: group!.node_id, code: group!.code }, justification } satisfies Schemas['DismissalRequest']);
+  expect(again.status, 'ignorar o grupo sem registros').toBe(409);
+  expect(again.code).toBe('record_not_failed');
+  expect((again.body as { result_keys?: string[] }).result_keys).toEqual([]);
+  const unknown = await callApi(page, copy.apiOrigin, 'POST', dismissals, { error_group: { node_id: group!.node_id, code: 'division_by_zero' }, justification } satisfies Schemas['DismissalRequest']);
+  expect(unknown.status, 'ignorar um grupo sem nenhum registro (código que a execução não tem)').toBe(409);
+  expect(unknown.code).toBe('record_not_failed');
+  expect(await events(), 'nenhum evento novo').toHaveLength(1);
 });
 
 test('o Admin depura um registro com erro: tela cheia com o canvas da definição congelada, e volta para a execução', async ({ page, epic10 }) => {

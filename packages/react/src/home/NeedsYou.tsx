@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Button, Card, EmptyState, Loading, Notice, Skeleton, Status, Text } from '../design-system';
 import {
   KIND_TONE,
@@ -9,6 +9,7 @@ import {
   type Notification,
 } from '../notifications';
 import { VersionStatusBadge, relativeTime, versionLabel, type WorkflowVersion } from '../workflows';
+import { useNarrowModule } from './useNarrowModule';
 import { useVersionsAwaiting } from './queries';
 
 const EMPTY_TITLE = 'Nada precisa de você agora';
@@ -136,22 +137,58 @@ export function NeedsYou({
   return (
     <>
       {failures.length > 0 ? <div className="fc-home-needs-failures">{failures}</div> : null}
+      <NeedsList
+        alerts={shownAlerts}
+        versions={[...inReview, ...approved]}
+        now={now}
+        moreAlerts={hasMoreAlerts && onOpenAlerts !== undefined}
+        onOpenAlerts={onOpenAlerts}
+        onOpenAlert={openAlert}
+        onOpenExecution={onOpenExecution}
+        onOpenVersion={onOpenVersion}
+      />
+    </>
+  );
+}
+
+interface NeedsListProps {
+  alerts: readonly Notification[];
+  versions: readonly WorkflowVersion[];
+  now: Date;
+  /** More alerts than the list shows, and a way to the bell: **Ver todos**. */
+  moreAlerts: boolean;
+  onOpenAlerts: NeedsYouProps['onOpenAlerts'];
+  onOpenAlert: (notification: Notification) => void;
+  onOpenExecution: NeedsYouProps['onOpenExecution'];
+  onOpenVersion: NeedsYouProps['onOpenVersion'];
+}
+
+/**
+ * The box of the rows. Below 1180px of module width (estilos.md §15) a row is only the item and the action: no detail, no
+ * who and when. The width is measured here, where the box exists (the hook reads it once, when it mounts).
+ */
+function NeedsList({ alerts, versions, now, moreAlerts, onOpenAlerts, onOpenAlert, onOpenExecution, onOpenVersion }: NeedsListProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const narrow = useNarrowModule(box);
+  return (
+    <div ref={box}>
       <Card as="div" padding="none">
         <ul className="fc-home-needs">
-          {shownAlerts.map((notification) => (
+          {alerts.map((notification) => (
             <AlertRow
               key={notification.id}
               notification={notification}
               now={now}
+              narrow={narrow}
               canOpen={canOpenAlert(notification, onOpenExecution, onOpenVersion)}
-              onOpen={openAlert}
+              onOpen={onOpenAlert}
             />
           ))}
-          {[...inReview, ...approved].map((version) => (
-            <VersionRow key={`${version.workflow_id}-${version.number}`} version={version} now={now} onOpen={onOpenVersion} />
+          {versions.map((version) => (
+            <VersionRow key={`${version.workflow_id}-${version.number}`} version={version} now={now} narrow={narrow} onOpen={onOpenVersion} />
           ))}
         </ul>
-        {hasMoreAlerts && onOpenAlerts ? (
+        {moreAlerts ? (
           <div className="fc-home-recent-all">
             <Button variant="ghost" size="small" onClick={onOpenAlerts}>
               Ver todos
@@ -159,7 +196,7 @@ export function NeedsYou({
           </div>
         ) : null}
       </Card>
-    </>
+    </div>
   );
 }
 
@@ -178,28 +215,46 @@ function canOpenAlert(
 interface AlertRowProps {
   notification: Notification;
   now: Date;
+  /** The module is narrower than 1180px: only the title and the action. */
+  narrow: boolean;
   canOpen: boolean;
   onOpen: (notification: Notification) => void;
 }
 
-/** A pending alert: dot + title (from the API), the detail, when, and the action of its kind. */
-function AlertRow({ notification, now, canOpen, onOpen }: AlertRowProps) {
+/**
+ * A pending alert: dot + title (from the API), the detail, when, and the action of its kind. Narrow, the detail and the time
+ * give way to the workflow (and its version, when the alert has one): "Title · Workflow v2 · action". The name is cut with an
+ * ellipsis, never the title or the action; the whole name stays in what the action is described by.
+ */
+function AlertRow({ notification, now, narrow, canOpen, onOpen }: AlertRowProps) {
   const titleId = `fc-home-needs-${notification.id}`;
+  const workflowId = `${titleId}-workflow`;
+  const { version_number: versionNumber } = notification;
   return (
     <li className="fc-home-needs-row">
-      <div className="fc-home-needs-alert">
+      <div className={narrow ? 'fc-home-needs-alert fc-home-needs-alert-narrow' : 'fc-home-needs-alert'}>
         <Status tone={KIND_TONE[notification.kind]} id={titleId} className="fc-home-needs-title">
           {notification.title}
         </Status>
-        <Text as="span" variant="label-13" emphasis="secondary">
-          {notification.detail}
-        </Text>
+        {narrow ? (
+          <Text as="span" variant="label-13" emphasis="secondary" id={workflowId} className="fc-home-needs-workflow">
+            <span aria-hidden="true">·</span>
+            <span className="fc-home-needs-workflow-name">{notification.workflow.name}</span>{' '}
+            {versionNumber === null ? null : <span className="fc-home-needs-number">{versionLabel(versionNumber)}</span>}
+          </Text>
+        ) : (
+          <Text as="span" variant="label-13" emphasis="secondary">
+            {notification.detail}
+          </Text>
+        )}
       </div>
-      <Text as="span" variant="label-12" emphasis="secondary" className="fc-home-needs-when">
-        <time dateTime={notification.created_at}>{relativeTime(notification.created_at, now)}</time>
-      </Text>
+      {narrow ? null : (
+        <Text as="span" variant="label-12" emphasis="secondary" className="fc-home-needs-when">
+          <time dateTime={notification.created_at}>{relativeTime(notification.created_at, now)}</time>
+        </Text>
+      )}
       {canOpen ? (
-        <Button size="small" variant="secondary" aria-describedby={titleId} onClick={() => onOpen(notification)}>
+        <Button size="small" variant="secondary" aria-describedby={narrow ? `${titleId} ${workflowId}` : titleId} onClick={() => onOpen(notification)}>
           {needsActionLabel(notification)}
         </Button>
       ) : null}
@@ -218,6 +273,7 @@ function versionText(version: WorkflowVersion, now: Date): string {
 interface VersionRowProps {
   version: WorkflowVersion;
   now: Date;
+  narrow: boolean;
   onOpen: NeedsYouProps['onOpenVersion'];
 }
 
@@ -226,7 +282,7 @@ interface VersionRowProps {
  * enviada por Carla há 2 h · **Revisar versão**"), or approved, for who publishes ("● Aprovada · … · aprovada por Bruno há
  * 30 min · **Publicar versão**").
  */
-function VersionRow({ version, now, onOpen }: VersionRowProps) {
+function VersionRow({ version, now, narrow, onOpen }: VersionRowProps) {
   return (
     <li className="fc-home-needs-row">
       <div className="fc-home-needs-main">
@@ -234,9 +290,11 @@ function VersionRow({ version, now, onOpen }: VersionRowProps) {
         <Text as="span" variant="heading-14">
           {version.workflow.name} <span className="fc-home-needs-number">{versionLabel(version.number)}</span>
         </Text>
-        <Text as="span" variant="label-13" emphasis="secondary">
-          {versionText(version, now)}
-        </Text>
+        {narrow ? null : (
+          <Text as="span" variant="label-13" emphasis="secondary">
+            {versionText(version, now)}
+          </Text>
+        )}
       </div>
       {onOpen ? (
         <Button size="small" variant="secondary" onClick={() => onOpen(version.workflow_id, version.number)}>

@@ -15,10 +15,10 @@ import {
 import { TRIGGER_PERMISSION } from '../trigger';
 import { ReferenceComparison } from '../comparison';
 import { AwaitingConfirmation, DeliveryDiff, EXPIRED_TEXT, hasDeliveryDiff } from '../diff';
-import { DISMISS_PERMISSION, DismissDialog, DismissedSection, canDismiss, type DismissTarget } from '../dismissals';
+import { DISMISS_PERMISSION, DismissDialog, DismissedSection, canDismiss, currentTarget, type DismissTarget } from '../dismissals';
 import { FailureRetryDialog, canRetryFailures } from '../failure-retry';
 import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
-import { NO_RECORD_TO_DEBUG, useFirstRecordOfGroup } from '../debug';
+import { NO_RECORD_TO_DEBUG, firstRecordErrorMessage, useFirstRecordOfGroup } from '../debug';
 import { CancelDialog, CancelExecution } from './CancelExecution';
 import { DownloadOutput } from './DownloadOutput';
 import {
@@ -186,7 +186,7 @@ export function ExecutionPanel({
   const canReadDefinition = canViewTraces || (execution.mode === 'simulation' && session.hasPermission(SIMULATIONS_PERMISSION));
 
   async function debugFirst(group: ErrorGroupFilter) {
-    // One search at a time: the clicks while one runs are ignored.
+    // One search at a time: while one runs every "Depurar o primeiro" shows it is busy (the click does nothing, visibly).
     if (!onDebugRecord || debugSearch.current !== null) return;
     const id = `${group.nodeId ?? ''}:${group.code}`;
     const controller = new AbortController();
@@ -198,8 +198,8 @@ export function ExecutionPanel({
       if (controller.signal.aborted) return;
       if (resultKey) onDebugRecord(resultKey);
       else setDebugFailure(NO_RECORD_TO_DEBUG);
-    } catch {
-      if (!controller.signal.aborted) setDebugFailure('Não foi possível abrir o primeiro registro deste grupo. Tente de novo em instantes.');
+    } catch (error) {
+      if (!controller.signal.aborted) setDebugFailure(firstRecordErrorMessage(error));
     } finally {
       if (debugSearch.current === controller) debugSearch.current = null;
       if (!controller.signal.aborted) setDebuggingGroup(null);
@@ -229,7 +229,7 @@ export function ExecutionPanel({
               {shortId(execution.id)}
             </Text>
             {version ? (
-              <Text variant="mono-13">
+              <Text variant="mono-13" title={execution.workflow_version === null ? undefined : `Versão ${execution.workflow_version}`}>
                 {version}
               </Text>
             ) : null}
@@ -327,7 +327,9 @@ export function ExecutionPanel({
           }}
         />
       ) : null}
-      {retrying && canRetry ? (
+      {/* Mounted while it is open, whatever `canRetry` says now: a permission read again during the send must not drop the dialog
+          (and with it the answer, which opens the new execution). The API refuses a retry without the permission. */}
+      {retrying ? (
         <FailureRetryDialog
           execution={execution}
           focusOnClose={() => (retrying.opener.isConnected ? retrying.opener : title.current)}
@@ -338,10 +340,12 @@ export function ExecutionPanel({
           }}
         />
       ) : null}
-      {dismissing && canIgnore ? (
+      {/* Mounted while open, with the permission as a prop: it closes by itself (through `onClose`) when the permission goes. */}
+      {dismissing ? (
         <DismissDialog
           executionId={execution.id}
-          target={dismissing.target}
+          target={currentTarget(dismissing.target, execution)}
+          allowed={canIgnore}
           focusOnClose={() => (dismissing.opener.isConnected ? dismissing.opener : title.current)}
           onClose={() => setDismissing(null)}
           onDismissed={() => setDismissing(null)}
@@ -730,7 +734,7 @@ function ErrorGroups({ execution, selected, onChoose, onDismiss, onDebugFirst, d
                 {debuggable ? (
                   <Button
                     size="small"
-                    loading={debugging === groupId}
+                    loading={debugging !== null}
                     aria-label={`Depurar o primeiro registro de ${label}, ${group.code}`}
                     onClick={() => onDebugFirst?.(filter)}
                   >

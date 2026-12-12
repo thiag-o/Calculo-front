@@ -56,6 +56,8 @@ export function stateSearch(target: { cascadeId?: string; key?: Record<string, s
 /** The address of the screen and the way to take the simulation out of it (the parameter, keeping the others). */
 export interface StateAddressBinding {
   address: StateAddress;
+  /** Whether the address has a `key` parameter at all (even one that is no valid key): it is taken out once it was read. */
+  keyInAddress: boolean;
   /** Takes a parameter (`cascade` or `key`) out of the address, keeping the others. */
   clearParam: (name: string) => void;
 }
@@ -66,6 +68,7 @@ export function useRouterAddress(): StateAddressBinding {
   const { state } = useLocation();
   return {
     address: readStateAddress(params.toString()),
+    keyInAddress: params.has(KEY_PARAM),
     clearParam: (name) =>
       setParams(
         (previous) => {

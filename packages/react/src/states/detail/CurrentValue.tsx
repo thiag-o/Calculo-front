@@ -19,30 +19,40 @@ export function CurrentValue({
   onAdjusted,
   onOpenCascade,
   initialKey,
-  onInitialKeyUsed,
 }: {
   state: State;
   now: Date;
   onAdjusted?: (line: StatementLine) => void;
   /** Opens the screen of a simulation the dialog started. */
   onOpenCascade?: (cascadeId: string) => void;
-  /** The key of the address (`?key=`): the dialog **Simular cascata** opens at once with it filled in; nothing is sent. */
+  /**
+   * The key of the address (`?key=`), read once: the dialog **Simular cascata** opens at once with it filled in, nothing is sent.
+   * It opens only if the person can simulate and the state has a value (the same rules as the button).
+   */
   initialKey?: StateKey;
-  /** Called when that dialog closes, so the key leaves the address and does not open it again. */
-  onInitialKeyUsed?: () => void;
 }) {
   const titleId = useId();
   const adjustButton = useRef<HTMLButtonElement>(null);
   const cascadeButton = useRef<HTMLButtonElement>(null);
   const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null);
-  const [simulating, setSimulating] = useState(initialKey !== undefined);
-  // A simulation the dialog started goes to its own address (the screen of the cascade), which already leaves the `key` behind:
-  // clearing it afterwards would replace that entry and bring the screen of the state back.
-  const simulated = useRef(false);
   const session = useSession();
   const global = state.key.length === 0;
   const showAdjust = global && canAdjust(session.hasPermission);
   const showCascade = canSimulateCascade(session.hasPermission);
+  const [simulating, setSimulating] = useState(false);
+  // The key of the address is for the first opening only: a dialog opened later by the button starts empty.
+  const [prefill, setPrefill] = useState<StateKey | undefined>(undefined);
+  // The key of the address waits for the session (the permission is not known before), is decided once and is never kept: the dialog
+  // follows the rules of the button at that moment, and without the permission or without a value (the reason is on the button) the
+  // key is dropped, so a permission or a value that comes afterwards does not open the dialog by itself nor fill the one of the button.
+  const [undecided, setUndecided] = useState(initialKey);
+  if (undecided !== undefined && !session.isPending) {
+    setUndecided(undefined);
+    if (showCascade && cascadeReason(state) === undefined) {
+      setPrefill(undecided);
+      setSimulating(true);
+    }
+  }
 
   let value;
   if (!hasValue(state)) {
@@ -113,16 +123,12 @@ export function CurrentValue({
         <CascadeDialog
           state={state}
           open={simulating}
-          initialKey={initialKey}
+          initialKey={prefill}
           onClose={() => {
             setSimulating(false);
-            if (initialKey && !simulated.current) onInitialKeyUsed?.();
-            simulated.current = false;
+            setPrefill(undefined);
           }}
-          onSimulated={(simulation) => {
-            simulated.current = true;
-            onOpenCascade?.(simulation.id);
-          }}
+          onSimulated={(simulation) => onOpenCascade?.(simulation.id)}
           focusOnClose={cascadeButton}
         />
       ) : null}

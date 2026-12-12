@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailPairs, isKnownKey, keyLabel, scalarText } from './detail';
+import { countsText, detailPairs, errorGroupOf, isKnownKey, keyLabel, scalarText } from './detail';
 import type { ConfigurationEvent } from './queries';
 
 function event(before: Record<string, unknown> | null, after: Record<string, unknown> | null): ConfigurationEvent {
@@ -40,5 +40,32 @@ describe('detalhe de um evento de configuração', () => {
   it('uma lista em outra ordem é uma mudança', () => {
     const [pair] = detailPairs(event({ tests: [1, 2] }, { tests: [2, 1] }));
     expect(pair?.change).toBe('changed');
+  });
+
+  it('os campos dos eventos da Execução têm rótulo', () => {
+    expect(['count', 'error_group', 'origin_execution_id', 'workflow_version', 'counts'].map(keyLabel)).toEqual([
+      'Registros',
+      'Grupo de erro',
+      'Execução de origem',
+      'Versão do workflow',
+      'Diferenças',
+    ]);
+  });
+
+  it('as diferenças vêm nas palavras do resumo, sem as classes zeradas', () => {
+    expect(countsText({ changed: 6, new: 0, equal: 42, not_in_result: 0, failed: 2 })).toBe('6 mudam · 42 iguais · 2 falharam');
+    expect(countsText({ changed: 1, new: 0, equal: 0, not_in_result: 0, failed: 0 })).toBe('1 muda');
+    expect(countsText({ changed: 0, new: 0, equal: 0, not_in_result: 0, failed: 0 })).toBe('Nenhuma diferença');
+    expect(countsText({ changed: 'x' })).toBeUndefined();
+    expect(countsText([1])).toBeUndefined();
+    expect(countsText(null)).toBeUndefined();
+  });
+
+  it('o grupo de erro aceita só { node_id, code }', () => {
+    expect(errorGroupOf({ node_id: 'produto', code: 'no_match' })).toEqual({ nodeId: 'produto', code: 'no_match' });
+    expect(errorGroupOf({ node_id: null, code: 'no_match' })).toEqual({ nodeId: null, code: 'no_match' });
+    expect(errorGroupOf({ node_id: 3, code: 'x' })).toBeUndefined();
+    expect(errorGroupOf('x')).toBeUndefined();
+    expect(errorGroupOf(null)).toBeUndefined();
   });
 });

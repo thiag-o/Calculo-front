@@ -108,3 +108,37 @@ describe('o trace de um teste', () => {
     expect(await screen.findByText(/pontos/)).toBeInTheDocument();
   });
 });
+
+describe('as leituras do trace de um teste', () => {
+  /** The queries in the cache whose key has the part `part`. */
+  const queriesWith = (queryClient: QueryClient, part: string) => queryClient.getQueryCache().findAll().filter((query) => query.queryKey.includes(part));
+
+  function showIn(queryClient: QueryClient, target: Parameters<typeof renderTestTraceFor>[1]) {
+    const trace = renderTestTraceFor(WORKFLOW_ID, target);
+    render(
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>{trace({ trace: TRACE, result: RESULT })}</QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>,
+    );
+  }
+
+  it('o trace de uma versão não deixa no cache a leitura do rascunho, parada e sem uso', async () => {
+    reply({ [`GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`]: [ok({ draft_revision: 3, definition: DEFINITION })] });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    showIn(queryClient, { kind: 'version', number: 2 });
+
+    expect(await screen.findByText(/pontos/)).toBeInTheDocument();
+    expect(queriesWith(queryClient, 'test-trace')).toHaveLength(0);
+  });
+
+  it('o trace do rascunho não deixa no cache a leitura da definição da "versão 0"', async () => {
+    reply({ [`GET /v1/workflows/${WORKFLOW_ID}/draft`]: [ok({ workflow_id: WORKFLOW_ID, revision: 3, definition: DEFINITION })] });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    showIn(queryClient, { kind: 'draft' });
+
+    expect(await screen.findByText(/pontos/)).toBeInTheDocument();
+    expect(queriesWith(queryClient, 'definition')).toHaveLength(0);
+  });
+});

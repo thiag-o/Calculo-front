@@ -101,6 +101,42 @@ describe('Painel: Depurar o primeiro no grupo de erro', () => {
     await waitFor(() => expect(onDebugRecord).toHaveBeenCalledTimes(1));
   });
 
+  it('enquanto procura, os botões dos grupos mostram o estado ocupado e o clique em outro grupo não passa em silêncio', async () => {
+    const other = { node_id: 'calc_bonus', node_name: 'Bônus', code: 'numeric_overflow' as const, count: 1 };
+    const api = simulateApi(TRACES);
+    api.respond(GET, json({ ...RUN, error_groups: [GROUP, other] }));
+    api.respond(RECORDS, json({ items: [summary(FIRST, '10')], next_cursor: null }));
+    const onDebugRecord = vi.fn();
+    const { user } = renderScreen(<ExecutionPanel executionId={ID} onDebugRecord={onDebugRecord} />);
+    const first = await screen.findByRole('button', { name: /Depurar o primeiro registro de Pontos/ });
+    const second = screen.getByRole('button', { name: /Depurar o primeiro registro de Bônus/ });
+    let release: () => void = () => {};
+    api.respond(RECORDS, () => new Promise<Response>((resolve) => (release = () => resolve(json({ items: [summary(FIRST, '10')], next_cursor: null })))));
+    const before = api.callsTo(RECORDS).length;
+
+    await user.click(first);
+    // The other group's button says it is busy: the click that does nothing is announced as such, not swallowed.
+    expect(second).toHaveAttribute('aria-busy', 'true');
+    await user.click(second);
+    expect(api.callsTo(RECORDS).length - before).toBe(1);
+
+    release();
+    await waitFor(() => expect(onDebugRecord).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(second).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('sem permissão para ler os registros, a mensagem diz isso e não manda tentar de novo', async () => {
+    const { user, api } = setUp();
+    await screen.findByRole('button', { name: /Depurar o primeiro registro de Pontos/ });
+    api.respond(RECORDS, problem(403, 'no_permission'));
+
+    await user.click(screen.getByRole('button', { name: /Depurar o primeiro registro de Pontos/ }));
+
+    const note = await screen.findByText(/Você não tem permissão para ver os registros desta execução/);
+    expect(note).toHaveTextContent('Peça acesso a um Admin.');
+    expect(note).not.toHaveTextContent(/tente de novo/i);
+  });
+
   it('a busca é abandonada quando o painel sai da tela', async () => {
     const { user, api, onDebugRecord } = setUp();
     const button = await screen.findByRole('button', { name: /Depurar o primeiro registro de Pontos/ });

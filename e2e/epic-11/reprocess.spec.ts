@@ -110,6 +110,8 @@ test('o Operador reprocessa a execução da v1 com a v2: o diff da regra 4, o pr
     const untouched = rows.filter((row) => !changed.some((record) => record.key.nota_id === row.nota_id && record.key.item_seq === row.item_seq));
     expect(untouched.length, 'os registros iguais seguem no CSV do período').toBeGreaterThan(0);
     expect(new Set(untouched.map((row) => row.revision)), 'os iguais seguem com a revisão 1').toEqual(new Set(['1']));
+    // The back writes the version of the execution in every line (OutputLayout.row): the equal ones too, in both modes.
+    expect(new Set(rows.map((row) => row.workflow_version)), 'a versão 2 em toda linha, também nas iguais').toEqual(new Set(['2']));
     if (epic11.mode === 'real') {
       // The diff expected by key (B277) against the CSV of the period: the classes, the values and the revisions.
       expect(compareWithExpectedReprocessing(rows, expectedReprocessingCsv(), changed), 'o CSV do período contra o esperado do back').toEqual([]);
@@ -152,7 +154,7 @@ test('Reprocessar selecionados reprocessa só os registros escolhidos', async ({
   for (const record of chosen) {
     await recordsTable(page).getByRole('checkbox', { name: `Selecionar nota_id ${record.key.nota_id} · item_seq ${record.key.item_seq}`, exact: true }).check();
   }
-  await expect(panel.getByRole('group', { name: 'Seleção de registros', exact: true }).getByRole('status')).toHaveText('2 selecionados');
+  await expect(panel.getByRole('group', { name: 'Seleção de registros', exact: true }).getByRole('status').filter({ hasText: 'selecionado' })).toHaveText('2 selecionados');
   await panel.getByRole('button', { name: 'Reprocessar selecionados', exact: true }).click();
 
   const dialog = reprocessDialog(page);

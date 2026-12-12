@@ -163,6 +163,16 @@ describe('Enviar para revisão: o diálogo', () => {
     expect(await within(scope).findByText('A versão 3 ainda está em revisão (ou aprovada sem publicar). Decida-a antes de enviar outra.')).toBeInTheDocument();
   });
 
+  it('o 409 workflow_busy mostra a mensagem de workflow ocupado, e não a genérica', async () => {
+    const { api, user } = setup();
+    api.respond(SUBMIT_ROUTE, conflict('workflow_busy', 'texto cru do servidor'));
+    const scope = await dialog();
+    await typeMessage(user, scope, 'Atualiza o objetivo');
+    await user.click(sendButton(scope));
+    expect(await within(scope).findByText('O workflow está ocupado com outra mudança. Tente de novo em instantes.')).toBeInTheDocument();
+    expect(within(scope).queryByText('texto cru do servidor')).not.toBeInTheDocument();
+  });
+
   it('o 409 draft_has_problems mostra o texto da API e os problemas', async () => {
     const { api, user } = setup();
     api.respond(

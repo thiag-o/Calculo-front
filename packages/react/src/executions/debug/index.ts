@@ -5,4 +5,4 @@ export { RecordDebug } from './RecordDebug';
 export type { RecordCanvasRenderProps, RecordDebugProps, RenderRecordCanvas } from './RecordDebug';
 export { debugAnalysisKey, useFirstRecordOfGroup } from './queries';
 export type { DebugGroup } from './queries';
-export { NO_RECORD_TO_DEBUG } from './messages';
+export { NO_RECORD_TO_DEBUG, firstRecordErrorMessage } from './messages';

@@ -1,16 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Button, Dialog, DialogClose, FieldMessage, Label, Notice, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import {
   DISMISS_NOTE,
+  EMPTY_GROUP_REASON,
   JUSTIFICATION_MAX_LENGTH,
   JUSTIFICATION_MIN_LENGTH,
+  LONG_JUSTIFICATION_REASON,
   SENDING_REASON,
   SHORT_JUSTIFICATION_REASON,
   dismissErrorMessage,
   dismissTitle,
   dismissalBody,
+  justificationLength,
   refusedKeys,
   refusedText,
   scopeText,
@@ -36,17 +39,22 @@ export interface DismissDialogProps {
   onRefused?: (resultKeys: readonly string[]) => void;
   /** Who gets focus on close (the button that opened the dialog). */
   focusOnClose?: DialogProps['focusOnClose'];
+  /**
+   * Whether the person may still ignore (the permission or the state of the execution can change while the modal is open).
+   * When it turns `false` the modal closes through `onClose`, unless a request is on its way: its answer still lands.
+   */
+  allowed?: boolean;
 }
 
 /**
  * The modal **Ignorar com justificativa** (E11-21; estilos §7.7, "Modal de confirmação com motivo"): "Ignorar 12 registros com
- * erro?", the scope (the error group or the chosen records), the **Justificativa** (required, 10 to 500 characters, with the
+ * erro?", the scope (the error group or the chosen records), the **Justificativa** (required, 10 to 500 code points of the trimmed text, with the
  * counter) and the note "Não dá para desfazer. Fica registrado quem, quando e por quê.". The main button, in red, says why it
  * is disabled, beside it. Sends `{error_group, justification}` or `{result_keys, justification}`; the `409 record_not_failed`
  * shows the text of the API. Locked while the request is sent (ADR 0064). Mount it only while open; needs `ApiProvider`,
  * `QueryClientProvider` and `FluxoRoot`.
  */
-export function DismissDialog({ executionId, target, onClose, onDismissed, onRefused, focusOnClose }: DismissDialogProps) {
+export function DismissDialog({ executionId, target, onClose, onDismissed, onRefused, focusOnClose, allowed = true }: DismissDialogProps) {
   const formId = useId();
   const reasonId = useId();
   const countId = useId();
@@ -56,10 +64,18 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
   const sending = dismiss.isPending;
   const [justification, setJustification] = useState('');
   const trimmed = justification.trim();
+  const length = justificationLength(justification);
+
+  useEffect(() => {
+    if (!allowed && !sending) onClose();
+  }, [allowed, sending, onClose]);
 
   const total = targetCount(target);
   const keysReason = target.kind === 'keys' ? selectionDismissReason(target.resultKeys.length) : undefined;
-  const reason = keysReason ?? (trimmed.length < JUSTIFICATION_MIN_LENGTH ? SHORT_JUSTIFICATION_REASON : undefined);
+  const emptyReason = target.kind === 'group' && total === 0 ? EMPTY_GROUP_REASON : undefined;
+  const lengthReason =
+    length < JUSTIFICATION_MIN_LENGTH ? SHORT_JUSTIFICATION_REASON : length > JUSTIFICATION_MAX_LENGTH ? LONG_JUSTIFICATION_REASON : undefined;
+  const reason = keysReason ?? emptyReason ?? lengthReason;
 
   const failure = dismiss.error ? dismissErrorMessage(dismiss.error) : null;
   const fieldError = failure?.justification;
@@ -111,7 +127,6 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
             id={reasonId}
             className="fc-dismiss-reason"
             rows={3}
-            maxLength={JUSTIFICATION_MAX_LENGTH}
             value={justification}
             aria-required="true"
             aria-invalid={fieldError ? true : undefined}
@@ -127,7 +142,7 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
               {fieldError}
             </FieldMessage>
           ) : null}
-          <FieldMessage id={countId}>{`${trimmed.length}/${JUSTIFICATION_MAX_LENGTH} caracteres`}</FieldMessage>
+          <FieldMessage id={countId}>{`${length}/${JUSTIFICATION_MAX_LENGTH} caracteres`}</FieldMessage>
         </div>
         {failure && !fieldError ? (
           <Notice type="error" title={failure.title}>

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api';
 import { FluxoCalculo } from '.';
@@ -179,6 +180,86 @@ describe('Depurar no módulo', () => {
     expect(window.location.pathname).toBe(`/executions/${EXECUTION_ID}`);
   });
 
+  it('o Voltar para a execução volta no histórico: o painel é a entrada de antes, e nenhuma entrada nova é empilhada', async () => {
+    simulate(OPERATOR);
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+    const idx = () => (window.history.state as { idx: number }).idx;
+
+    await user.click(await screen.findByRole('button', { name: 'Depurar nota_id 22 · item_seq 2' }, SLOW));
+    await debugHeading();
+    const onDebug = idx();
+    await user.click(screen.getByRole('button', { name: 'Voltar para a execução' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Campanha de referência' }, SLOW)).toBeInTheDocument();
+    expect(window.location.pathname).toBe(`/executions/${EXECUTION_ID}`);
+    expect(idx()).toBe(onDebug - 1);
+  });
+
+  it('o Voltar da Depurar aberta direto pelo endereço (sem painel antes) troca a entrada, sem empilhar outra', async () => {
+    window.history.replaceState(null, '', `/executions/${EXECUTION_ID}/records/${RESULT_KEY}/debug`);
+    simulate(OPERATOR);
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+    await debugHeading();
+    const before = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+
+    await user.click(screen.getByRole('button', { name: 'Voltar para a execução' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Campanha de referência' }, SLOW)).toBeInTheDocument();
+    expect(window.location.pathname).toBe(`/executions/${EXECUTION_ID}`);
+    expect((window.history.state as { idx?: number } | null)?.idx ?? 0).toBe(before);
+  });
+
+  it('os filtros da lista de execuções sobrevivem à ida e volta da Depurar', async () => {
+    window.history.replaceState(null, '', '/executions');
+    const api = simulate(OPERATOR);
+    api.set({ 'GET /v1/executions': json({ items: [EXECUTION], next_cursor: null }), 'GET /v1/workflows': json({ items: [], next_cursor: null }) });
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    await user.click(await screen.findByRole('combobox', { name: 'Status' }, SLOW));
+    await user.click(await screen.findByRole('option', { name: 'Calculando' }));
+    await user.click(await screen.findByRole('button', { name: /Campanha de referência, execução 6a7b8c9d/ }, SLOW));
+    await user.click(await screen.findByRole('button', { name: 'Depurar nota_id 22 · item_seq 2' }, SLOW));
+    await debugHeading();
+    await user.click(screen.getByRole('button', { name: 'Voltar para a execução' }));
+    await user.click(await screen.findByRole('button', { name: 'Voltar para execuções' }, SLOW));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Execuções' }, SLOW)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Calculando');
+    const lists = api.simulatedFetch.mock.calls.map(([request]) => request).filter((request) => new URL(request.url).pathname === '/v1/executions');
+    expect(new URL(lists.at(-1)!.url).searchParams.getAll('status')).toContain('calculating');
+  });
+
+  it('os filtros da lista voltam a zerar quando a pessoa vai a outra seção do módulo (e a ida e volta da Depurar, no StrictMode, os mantém)', async () => {
+    window.history.replaceState(null, '', '/executions');
+    const api = simulate(OPERATOR);
+    api.set({ 'GET /v1/executions': json({ items: [EXECUTION], next_cursor: null }), 'GET /v1/workflows': json({ items: [], next_cursor: null }) });
+    const user = userEvent.setup({ delay: null });
+    render(
+      <StrictMode>
+        <FluxoCalculo apiUrl={API} navigation="url" />
+      </StrictMode>,
+    );
+    const nav = () => screen.getByRole('navigation', { name: 'Navegação principal' });
+
+    await user.click(await screen.findByRole('combobox', { name: 'Status' }, SLOW));
+    await user.click(await screen.findByRole('option', { name: 'Calculando' }));
+    await user.click(await screen.findByRole('button', { name: /Campanha de referência, execução 6a7b8c9d/ }, SLOW));
+    await user.click(await screen.findByRole('button', { name: 'Depurar nota_id 22 · item_seq 2' }, SLOW));
+    await debugHeading();
+    await user.click(screen.getByRole('button', { name: 'Voltar para a execução' }));
+    await user.click(await screen.findByRole('button', { name: 'Voltar para execuções' }, SLOW));
+    expect(await screen.findByRole('combobox', { name: 'Status' }, SLOW)).toHaveTextContent('Calculando');
+
+    await user.click(within(nav()).getByRole('link', { name: 'Workflows' }));
+    await screen.findByRole('heading', { level: 1, name: 'Workflows' }, SLOW);
+    await user.click(within(nav()).getByRole('link', { name: 'Execuções' }));
+
+    expect(await screen.findByRole('combobox', { name: 'Status' }, SLOW)).not.toHaveTextContent('Calculando');
+  });
+
   it('o Auditor abre o endereço da Depurar só para ler: sem Salvar como teste e sem nenhuma escrita', async () => {
     window.history.replaceState(null, '', `/executions/${EXECUTION_ID}/records/${RESULT_KEY}/debug`);
     const api = simulate(AUDITOR);
@@ -264,12 +345,18 @@ describe('O endereço da tela do estado aberto pelo painel', () => {
     expect(new URLSearchParams(window.location.search).get('cascade')).toBe(CASCADE_ID);
   });
 
-  it('Simular cascata de uma chave que mudou abre /states/:id com ?key= em JSON', async () => {
+  it('Simular cascata de uma chave que mudou abre /states/:id com o diálogo e a chave (?key= em JSON, lido uma vez)', async () => {
     const api = simulate(
-      states,
+      [...states, 'simulations.run'],
       reprocessed([{ state_id: STATE_ID, state_name: 'Teto por cliente', keyed: true, cascade_simulation_id: null, keys_changed: [{ key: { cliente_id: '11' } }], keys_changed_count: 1 }]),
     );
-    api.set({ [`GET /v1/states/${STATE_ID}`]: json(stateBody('Teto por cliente', [{ name: 'cliente_id', type: 'text', scale: null }])) });
+    const page = json({ items: [], next_cursor: null });
+    api.set({
+      [`GET /v1/states/${STATE_ID}`]: json({ ...stateBody('Teto por cliente', [{ name: 'cliente_id', type: 'text', scale: null }]), keys_count: 3 }),
+      [`GET /v1/states/${STATE_ID}/statement`]: page,
+      [`GET /v1/states/${STATE_ID}/values`]: page,
+      [`GET /v1/states/${STATE_ID}/applications`]: page,
+    });
     const user = userEvent.setup({ delay: null });
     render(<FluxoCalculo apiUrl={API} navigation="url" />);
 
@@ -277,7 +364,10 @@ describe('O endereço da tela do estado aberto pelo painel', () => {
     await user.click(within(list).getByRole('button', { name: /^Simular cascata da chave/ }));
 
     await waitFor(() => expect(window.location.pathname).toBe(`/states/${STATE_ID}`));
-    expect(JSON.parse(new URLSearchParams(window.location.search).get('key') ?? 'null')).toEqual({ cliente_id: '11' });
+    // The screen of the state reads the key once, opens the dialog with it and takes it out of the address.
+    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' }, SLOW);
+    expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('11');
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('key')).toBeNull());
   });
 
   it('Abrir estado, sem destino, abre /states/:id sem parâmetros', async () => {

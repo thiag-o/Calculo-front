@@ -92,6 +92,19 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
     if (active === null || active === note.ownerDocument.body) note.focus();
   }, [cancelFailedAlone]);
 
+  // The note answers to what happened when the person pressed **Reprocessar**; once the execution moves on to another status
+  // (the delivery ended, say), it no longer says anything about it and goes away.
+  const resetCancel = cancel.reset;
+  const noteStatus = useRef<Execution['status'] | null>(null);
+  useEffect(() => {
+    if (!cancelFailedAlone) {
+      noteStatus.current = null;
+      return;
+    }
+    noteStatus.current ??= execution.status;
+    if (noteStatus.current !== execution.status) resetCancel();
+  }, [cancelFailedAlone, execution.status, resetCancel]);
+
   function close() {
     if (sending) return;
     setOpen(false);

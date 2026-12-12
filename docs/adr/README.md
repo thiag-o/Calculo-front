@@ -22,7 +22,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 |---|---|---|---|
 | [0001](0001-registrar-decisoes-em-adrs.md) | Registrar decisões de arquitetura em ADRs | aceita | 2026-11-15 |
 | [0002](0002-pacote-react-sem-iframe.md) | Front como pacote `@fluxo/react` sem iframe; app casca como hospedeiro zero | aceita | 2026-11-15 |
-| [0003](0003-codigo-por-verticais.md) | Código organizado por verticais, com fronteiras verificadas | aceita | 2026-11-15 |
+| [0003](0003-codigo-por-verticais.md) | Código organizado por verticais, com fronteiras verificadas | aceita (exceção pontual em 0098) | 2026-11-15 |
 | [0004](0004-monorepo-pnpm-vite-changesets.md) | Monorepo pnpm, Vite em modo biblioteca, Changesets e GitHub Packages | aceita | 2026-11-15 |
 | [0005](0005-tipos-da-api-pelo-openapi.md) | Tipos da API gerados do contrato OpenAPI do backend (openapi-typescript + openapi-fetch) | aceita | 2026-11-15 |
 | [0006](0006-roteamento-interno-e-configuracao-do-modulo.md) | Roteamento interno com react-router e `apiUrl` no `<FluxoCalculo>` | aceita | 2026-11-15 |
@@ -117,6 +117,8 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0095](0095-sub-vertical-executions-dismissals.md) | Sub-vertical `executions/dismissals/`: `records` e `detail` importam o `index.ts`; ela importa só o arquivo folha `records/labels` (complementa 0063 e 0075) | aceita, revisar no checkpoint | 2026-12-11 |
 | [0096](0096-sub-vertical-executions-debug-e-canvas-so-de-leitura.md) | Sub-vertical `executions/debug/` (tela Depurar): canvas só de leitura por `ExternalRunContext`, render prop `renderRecordCanvas` e análise da definição congelada em `['executions', id, 'analysis']` (complementa 0062 e 0066) | aceita, revisar no checkpoint | 2026-12-11 |
 | [0097](0097-endereco-da-tela-do-estado-e-callback-on-open-state-com-alvo.md) | Endereço da tela do estado (`?cascade`, `?key`) e callback `onOpenState(stateId, target?: StateTarget)`, montado pelo `module/` (complementa 0081) | aceita, revisar no checkpoint | 2026-12-11 |
+| [0098](0098-use-narrow-module-copiado-por-vertical-como-divida.md) | `useNarrowModule` copiado por vertical (`home`) como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003) | aceita, revisar no checkpoint | 2026-12-12 |
+| [0099](0099-audit-importa-executions-so-para-counts-summary.md) | `audit` importa `executions` só para `countsSummary`, pelo `index.ts` (segue a 0003) | aceita, revisar no checkpoint | 2026-12-12 |
 
 ## Pendentes (sem ADR ainda)
 

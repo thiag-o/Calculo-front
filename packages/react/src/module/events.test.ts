@@ -80,6 +80,21 @@ describe('watchModuleEvents', () => {
     expect(queryClient.getQueryData(key)).toEqual(PUBLISHED);
     expect(reported).toHaveBeenCalledWith(boom);
   });
+
+  it('sem o reportError do ambiente, o erro do onEvent vai para o console.error e a escrita no cache termina', () => {
+    vi.stubGlobal('reportError', undefined);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const queryClient = new QueryClient();
+    const boom = new Error('hospedeiro');
+    watchModuleEvents(queryClient, () => {
+      throw boom;
+    });
+    const key = workflowVersionKey(WORKFLOW_ID, 2);
+    expect(() => queryClient.setQueryData(key, PUBLISHED)).not.toThrow();
+    expect(queryClient.getQueryData(key)).toEqual(PUBLISHED);
+    expect(logged).toHaveBeenCalledWith(boom);
+    logged.mockRestore();
+  });
 });
 
 const EXECUTION_ID = '60000000-0000-0000-0000-000000000002';

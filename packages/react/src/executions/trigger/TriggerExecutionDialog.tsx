@@ -5,7 +5,7 @@ import { ApiError } from '../../api';
 import { isSameSessionData, useSession } from '../../session';
 import { useTriggerExecution, type Execution } from '../api';
 import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../parameter-form';
-import { REPROCESS_PERMISSION, ReprocessDialog } from '../reprocessing';
+import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
 import {
   NO_PUBLISHED_REASON,
   VERSION_NOTE,
@@ -89,8 +89,13 @@ export function TriggerExecutionDialog({
   const [overlap, setOverlap] = useState<OverlappingExecution[] | null>(null);
   const overlapNote = overlap;
   // The newest execution of the scope comes first (`overlapping`, newest first).
-  const newestOverlapping = overlapNote?.[0]?.id ?? null;
-  const offersReprocess = newestOverlapping !== null && session.hasPermission(REPROCESS_PERMISSION);
+  const newestOverlapping = overlapNote?.[0] ?? null;
+  // Only a finished execution is reprocessed (`409 execution_not_finished` otherwise). The overlap lists batches only
+  // (`counts_for_overlap`, backend/src/fluxo/executions/domain/scope.py:49), so the mode is always `batch`.
+  const offersReprocess =
+    newestOverlapping !== null &&
+    session.hasPermission(REPROCESS_PERMISSION) &&
+    isReprocessable({ mode: 'batch', status: newestOverlapping.status });
   // The form says explicitly that a parameter changed: that is what takes the note away, not the identity of its values.
   const formProps = {
     ...form.formProps,
@@ -186,7 +191,7 @@ export function TriggerExecutionDialog({
           <OverlapNote
             executions={overlapNote}
             onOpenExecution={onOpenExecution ? openExecution : undefined}
-            onReprocess={offersReprocess ? () => setReprocessFrom(newestOverlapping) : undefined}
+            onReprocess={offersReprocess ? () => setReprocessFrom(newestOverlapping.id) : undefined}
             reprocessRef={reprocessButton}
             formId={formId}
             sending={sending}

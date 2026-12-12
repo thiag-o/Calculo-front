@@ -140,6 +140,59 @@ describe('Auditoria › Configuração: detalhe', () => {
     expect(within(dialog).getByText('Versão')).toBeInTheDocument();
   });
 
+  it('o detalhe dos eventos da Execução usa rótulos em português, sem chaves cruas', async () => {
+    api.respond(
+      CONFIGURATION_ROUTE,
+      pageResponse([
+        event({
+          type: 'execution_records_dismissed',
+          detail: { before: null, after: { count: 3, justification: 'Dado de teste', error_group: { node_id: 'produto', code: 'no_match' } } },
+        }),
+        event({
+          type: 'execution_reprocessing_confirmed',
+          detail: {
+            before: null,
+            after: {
+              origin_execution_id: '6a7b8c9d-0000-4000-8000-000000000001',
+              workflow_version: 4,
+              counts: { changed: 6, new: 0, equal: 42, not_in_result: 0, failed: 2 },
+            },
+          },
+        }),
+      ]),
+    );
+    const { user } = renderConfigurationEvents();
+    const buttons = await screen.findAllByRole('button', { name: /Ver detalhe/ });
+
+    await user.click(buttons[0]!);
+    const dismissed = await screen.findByRole('dialog');
+    const group = within(within(dismissed).getByText('Grupo de erro').closest('tr')!);
+    expect(group.getByText('no_match')).toHaveClass('fc-mono-12');
+    expect(group.getByText(/produto ·/)).toBeInTheDocument();
+    expect(within(dismissed).getByText('Registros')).toBeInTheDocument();
+    expect(within(dismissed).queryByText(/node_id/)).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(buttons[1]!);
+    const confirmed = await screen.findByRole('dialog');
+    for (const label of ['Execução de origem', 'Versão do workflow', 'Diferenças']) expect(within(confirmed).getByText(label)).toBeInTheDocument();
+    expect(within(confirmed).getByText('6 mudam · 42 iguais · 2 falharam')).toBeInTheDocument();
+    expect(within(confirmed).queryByText(/"changed"/)).toBeNull();
+  });
+
+  it('um valor de forma inesperada nesses campos cai no JSON de hoje, sem quebrar a tela', async () => {
+    api.respond(
+      CONFIGURATION_ROUTE,
+      pageResponse([event({ type: 'execution_reprocessing_confirmed', detail: { before: null, after: { counts: { changed: 'muitos' }, error_group: [1, 2] } } })]),
+    );
+    const { user } = renderConfigurationEvents();
+    await user.click(await screen.findByRole('button', { name: /Ver detalhe/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/"changed": "muitos"/)).toHaveClass('fc-mono-12');
+  });
+
   it('com o detalhe vazio, diz que o evento não guardou detalhes', async () => {
     api.respond(CONFIGURATION_ROUTE, pageResponse([event()]));
     const { user } = renderConfigurationEvents();

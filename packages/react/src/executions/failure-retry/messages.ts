@@ -41,10 +41,19 @@ export function fileSize(bytes: number): string {
   return `${format.format(bytes / (1024 * 1024))} MB`;
 }
 
+/** What the screen reader hears when a corrected file is chosen: "Arquivo corrigido de Vendas escolhido: vendas.xlsx, 12 KB". */
+export function chosenAnnouncement(datasetName: string, file: Pick<File, 'name' | 'size'>): string {
+  return `Arquivo corrigido de ${datasetName} escolhido: ${file.name}, ${fileSize(file.size)}`;
+}
+
 /** Why a chosen file is refused in the browser; `undefined` when it can be sent. */
 export function fileProblem(file: Pick<File, 'name' | 'size'>): string | undefined {
   if (!file.name.toLowerCase().endsWith('.xlsx')) {
     return 'Só dá para enviar planilhas .xlsx. Abra o arquivo no Excel, salve como .xlsx e envie de novo.';
+  }
+  // An empty file is not a readable spreadsheet: the API would answer `422 excel_file_unreadable`, so it is refused before.
+  if (file.size === 0) {
+    return `O arquivo está vazio (${fileSize(0)}). Escolha a planilha .xlsx corrigida e envie de novo.`;
   }
   if (file.size > MAX_FILE_BYTES) {
     return `O arquivo tem ${fileSize(file.size)} e o limite é de ${MAX_FILE_MB} MB. Divida a planilha ou tire as abas que não são lidas e envie de novo.`;

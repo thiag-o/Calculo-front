@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Admin, ADMIN_TAB_PERMISSIONS, type AdminTab } from '../admin';
 import { Audit, type AuditTab, type EntityFilter } from '../audit';
@@ -8,10 +8,8 @@ import { Editor, RecordCanvas, UnitRunResult, UnsavedChangesNotice, VersionUnitR
 import {
   ExecutionList,
   ExecutionPanel,
-  NO_EXECUTION_LIST_CHOICES,
   RecordDebug,
   ScheduleList,
-  type ExecutionListChoices,
   type RenderRecordAction,
   type RenderRecordCanvas,
   type RenderRecordTrace,
@@ -23,6 +21,7 @@ import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, stateSearch, statesLocation, statesPath, type StatesLocation } from '../states';
 import { SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
+import { useKeptExecutionChoices } from './executionChoices';
 import { renderTestTraceFor } from './TestTraceView';
 import { ExecutionsTabs } from './ExecutionsTabs';
 import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, ReviewsIcon, StatesIcon, WorkflowsIcon } from './icons';
@@ -140,7 +139,7 @@ export const WORKFLOW_EDITOR_PATH = `${WORKFLOWS_PATH}/:id/${EDITOR_SEGMENT}`;
 
 const STATES_PATH = 'states';
 const EXECUTIONS_SEGMENT = 'executions';
-const EXECUTIONS_PATH = 'executions';
+export const EXECUTIONS_PATH = 'executions';
 const RECORDS_SEGMENT = 'records';
 const DEBUG_SEGMENT = 'debug';
 const SCHEDULES_SEGMENT = 'schedules';
@@ -386,6 +385,18 @@ function saveAsTestReason(record: { status: string; trace_level: string; trace: 
   return undefined;
 }
 
+/** The key of the navigation `state` that says **Depurar** was opened from the panel of the execution (the entry before it). */
+const FROM_PANEL = 'debugFromPanel';
+
+/** The `state` of **Depurar**: the one of the panel, with the mark that the panel is the entry before it. */
+function openedDebug(state: unknown): object {
+  return { ...(typeof state === 'object' && state !== null ? state : {}), [FROM_PANEL]: true };
+}
+
+function cameFromPanel(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[FROM_PANEL] === true;
+}
+
 /** The first segment of an address of the module (`/states/1/cascades/2` is `states`): what the origin is compared by. */
 function firstSegment(path: string): string {
   return path.split('/')[1] ?? '';
@@ -446,8 +457,9 @@ export function RoutedExecutions({
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const id = executionId(pathname);
-  // The filters of the list stay here, not in the list: the list leaves the screen with the Agendamentos tab (and with the panel).
-  const [choices, setChoices] = useState<ExecutionListChoices>(NO_EXECUTION_LIST_CHOICES);
+  // The filters of the list are kept by the module, not by the list: it leaves the screen with the Agendamentos tab, with the panel
+  // and with **Depurar** (another route, full screen: this component is mounted again when the person comes back).
+  const [choices, setChoices] = useKeptExecutionChoices();
   const session = useSession();
   const canViewTraces = session.hasPermission(TRACES_VIEW_PERMISSION);
   const canOpenCatalog = catalog && session.hasPermission(CATALOG_PERMISSION);
@@ -474,8 +486,9 @@ export function RoutedExecutions({
           resultKey={debugKey}
           renderRecordCanvas={renderRecordCanvas}
           renderRecordAction={renderRecordAction}
-          // Back in the panel, it keeps the origin it had (where it was opened from).
-          onBack={() => void navigate(executionPath(id), { state })}
+          // Back in the panel, it keeps the origin it had (where it was opened from). Opened from the panel, **Voltar** goes back in the
+          // history (the panel is the entry before), so it does not stack a new one and the Back of the browser does not return here.
+          onBack={() => void (cameFromPanel(state) ? navigate(-1) : navigate(executionPath(id), { replace: true, state }))}
           // Anterior and Próximo walk the error group: each record replaces the last one, so Voltar leaves the screen at once.
           onOpenRecord={(next) => void navigate(debugPath(id, next), { replace: true, state })}
         />
@@ -511,7 +524,7 @@ export function RoutedExecutions({
         renderRecordAction={renderRecordAction}
         onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
         onOpenState={states ? (stateId, target) => void navigate(stateAddress(stateId, target), { state: openedFrom(pathname, state) }) : undefined}
-        onDebugRecord={canViewTraces ? (resultKey) => void navigate(debugPath(id, resultKey), { state }) : undefined}
+        onDebugRecord={canViewTraces ? (resultKey) => void navigate(debugPath(id, resultKey), { state: openedDebug(state) }) : undefined}
         onOpenCatalog={canOpenCatalog ? () => void navigate(catalogPath({ tab: 'connections', id: null })) : undefined}
       />
     </div>

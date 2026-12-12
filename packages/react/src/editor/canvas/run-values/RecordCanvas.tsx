@@ -84,8 +84,8 @@ export function RecordCanvas({ workflowId, definition, analysis, trace, symbols,
 
   return (
     <ExternalRunContext.Provider value={external}>
-      {/* The draft is read once: another analysis (it came after a failure) draws the canvas again. */}
-      <DraftEditorProvider key={analysis ? 'analyzed' : 'alone'} draft={draft} readOnly>
+      {/* The analysis may come after the canvas (or after a failure): the provider takes it, and the canvas stays mounted. */}
+      <DraftEditorProvider draft={draft} readOnly followAnalysis>
         <SelectionBridge selectedNodeId={selectedNodeId} onSelectNode={onSelectNode} />
         <WorkflowCanvas onOpenProperties={() => onOpenNode?.()} />
       </DraftEditorProvider>

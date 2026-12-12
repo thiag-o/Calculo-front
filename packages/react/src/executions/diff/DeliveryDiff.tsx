@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ApiError } from '../../api';
 import { Badge, Button, EmptyState, Notice, Skeleton, Tabs, Text, textClasses, type TabItem, type TableColumn, Table } from '../../design-system';
 import { useSession } from '../../session';
@@ -169,23 +169,6 @@ function DiffList({ execution, counts, heading }: DiffListProps) {
   const invalidCursor = list.error instanceof ApiError && list.error.code === 'invalid_cursor';
   const nothingDiffers = DIFFERENT_CLASSES.every((diffClass) => counts[diffClass] === 0);
 
-  // "Carregar mais" goes away on the last page (or gives way to the error), with the focus on it: the focus goes to the title
-  // of the section instead of falling to the body. Only when the focus was on it: a change of class does not move the focus.
-  const showsMore = !list.isError && list.hasNextPage;
-  const showedMore = useRef(showsMore);
-  const moreFocused = useRef(false);
-  useEffect(() => {
-    const lost = showedMore.current && !showsMore;
-    showedMore.current = showsMore;
-    if (!lost) return;
-    const hadFocus = moreFocused.current;
-    moreFocused.current = false;
-    const title = heading.current;
-    if (!hadFocus || !title) return;
-    const active = title.ownerDocument.activeElement;
-    if (active === null || active === title.ownerDocument.body) title.focus();
-  }, [showsMore, heading]);
-
   const columns: readonly TableColumn<DiffRecord>[] = [
     {
       key: 'key',
@@ -304,14 +287,44 @@ function DiffList({ execution, counts, heading }: DiffListProps) {
             {diffErrorMessage(list.error)}
           </Notice>
         ) : list.hasNextPage ? (
-          <div className="fc-diff-more" onFocus={() => (moreFocused.current = true)} onBlur={() => (moreFocused.current = false)}>
-            <Button loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-              Carregar mais
-            </Button>
-          </div>
+          <LoadMore heading={heading} loading={list.isFetchingNextPage} onLoad={() => void list.fetchNextPage()} />
         ) : null}
       </div>
     </Tabs>
+  );
+}
+
+interface LoadMoreProps {
+  /** The title of the section, where the focus goes when "Carregar mais" goes away with it. */
+  heading: RefObject<HTMLHeadingElement | null>;
+  loading: boolean;
+  onLoad: () => void;
+}
+
+/**
+ * "Carregar mais". When it goes away (the last page, or the error takes its place) with the focus on it, the focus goes to the
+ * title of the section instead of the body. The decision reads `document.activeElement` in the cleanup of a layout effect,
+ * which runs before the node leaves the document, and not the pair `onFocus`/`onBlur`: a `blur` the browser fires for another
+ * reason (or on the removal itself) would make it lose the focus. A change of class that moved the focus elsewhere does not
+ * move it back.
+ */
+function LoadMore({ heading, loading, onLoad }: LoadMoreProps) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    return () => {
+      const active = element?.ownerDocument.activeElement;
+      // The title outlives this button (it is the section's own): the node read now is the one that gets the focus.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (element && active && element.contains(active)) heading.current?.focus();
+    };
+  }, [heading]);
+  return (
+    <div ref={box} className="fc-diff-more">
+      <Button loading={loading} onClick={onLoad}>
+        Carregar mais
+      </Button>
+    </div>
   );
 }
 

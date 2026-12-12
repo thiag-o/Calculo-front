@@ -92,30 +92,41 @@ function renderCanvas(analysis: Schemas['Analysis'] | null = ANALYSIS, queryClie
   vi.stubGlobal('fetch', fetch);
   const onSelect = vi.fn();
   const onOpen = vi.fn();
-  render(
+  const tree = (next: Schemas['Analysis'] | null) => (
     <FluxoRoot theme="light">
       <ApiProvider apiUrl={API}>
         <QueryClientProvider client={queryClient}>
           <section className="fc-debug-canvas">
-            <Screen analysis={analysis} onSelect={onSelect} onOpen={onOpen} />
+            <Screen analysis={next} onSelect={onSelect} onOpen={onOpen} />
           </section>
         </QueryClientProvider>
       </ApiProvider>
-    </FluxoRoot>,
+    </FluxoRoot>
   );
-  return { onSelect, onOpen, fetch, queryClient };
+  const view = render(tree(analysis));
+  return { onSelect, onOpen, fetch, queryClient, rerenderWith: (next: Schemas['Analysis'] | null) => view.rerender(tree(next)) };
 }
 
 describe('RecordCanvas: o canvas da depuração', () => {
   it('mostra os valores do registro em cada bloco, com o bloco que falhou selecionado e o grupo dele aberto', async () => {
     renderCanvas();
 
-    const points = await screen.findByRole('group', { name: 'Pontos, Cálculo, erro no último cálculo' });
+    const points = await screen.findByRole('group', { name: 'Pontos, Cálculo, erro neste registro' });
     expect(points).toHaveAttribute('aria-current', 'true');
     expect(within(points).getByText('O resultado passou do limite.')).toBeInTheDocument();
-    expect(within(node('Elegibilidade, Tabela de Decisão, ok no último cálculo')).getByText('Regra 2')).toBeInTheDocument();
-    expect(within(node('Elegibilidade, Tabela de Decisão, ok no último cálculo')).getByRole('list', { name: 'Valores de Elegibilidade' })).toHaveTextContent('fator0,1500');
-    expect(node('Bônus, Cálculo, não rodado no último cálculo').querySelector('.fc-canvas-block')).toHaveAttribute('data-run-status', 'not_run');
+    expect(within(node('Elegibilidade, Tabela de Decisão, ok neste registro')).getByText('Regra 2')).toBeInTheDocument();
+    expect(within(node('Elegibilidade, Tabela de Decisão, ok neste registro')).getByRole('list', { name: 'Valores de Elegibilidade' })).toHaveTextContent('fator0,1500');
+    expect(node('Bônus, Cálculo, não rodado neste registro').querySelector('.fc-canvas-block')).toHaveAttribute('data-run-status', 'not_run');
+  });
+
+  it('o nome de cada bloco e grupo diz o status "neste registro", e nunca "no último cálculo"', async () => {
+    renderCanvas();
+
+    await screen.findByRole('group', { name: 'Pontos, Cálculo, erro neste registro' });
+    expect(node('Elegibilidade, Tabela de Decisão, ok neste registro')).toBeInTheDocument();
+    expect(node('Bônus, Cálculo, não rodado neste registro')).toBeInTheDocument();
+    expect(node(/^Pontuação, Grupo/)).toHaveAccessibleName(/, erro neste registro$/);
+    expect(screen.queryByRole('group', { name: /no último cálculo/ })).not.toBeInTheDocument();
   });
 
   it('só leitura: sem barra de ferramentas, e a faixa diz que os valores são do registro, sem Limpar', async () => {
@@ -143,6 +154,33 @@ describe('RecordCanvas: o canvas da depuração', () => {
     await screen.findByRole('group', { name: /^Pontos, Cálculo/ });
     expect(links()).toHaveLength(0);
     expect(node(/^Bônus, Cálculo/)).toBeInTheDocument();
+  });
+
+  it('a análise que chega depois não remonta o canvas: os mesmos blocos, o foco e a seleção ficam, e as ligações aparecem', async () => {
+    const { rerenderWith } = renderCanvas(null);
+    const bonus = node(/^Bônus, Cálculo/);
+    bonus.focus();
+    expect(links()).toHaveLength(0);
+    const points = node(/^Pontos, Cálculo/);
+
+    rerenderWith(ANALYSIS);
+
+    await waitFor(() => expect(links().length).toBeGreaterThan(0));
+    expect(node(/^Bônus, Cálculo/)).toBe(bonus);
+    expect(node(/^Pontos, Cálculo/)).toBe(points);
+    expect(bonus).toHaveFocus();
+    expect(points).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('a análise que sai (uma nova leitura sem ela) também não remonta o canvas', async () => {
+    const { rerenderWith } = renderCanvas();
+    await waitFor(() => expect(links().length).toBeGreaterThan(0));
+    const points = node(/^Pontos, Cálculo/);
+
+    rerenderWith(null);
+
+    await waitFor(() => expect(links()).toHaveLength(0));
+    expect(node(/^Pontos, Cálculo/)).toBe(points);
   });
 
   it('um clique noutro bloco troca a seleção e avisa a tela', async () => {

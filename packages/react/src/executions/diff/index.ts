@@ -7,5 +7,6 @@ export type { DeliveryDiffProps } from './DeliveryDiff';
 export { AwaitingConfirmation } from './ConfirmDelivery';
 export type { AwaitingConfirmationProps, ReprocessAgain } from './ConfirmDelivery';
 export { EXPIRED_TEXT } from './messages';
+export { countsSummary } from './labels';
 export { diffKey, diffRecordListsKey, diffRecordsKey, useConfirmDelivery, useDiffRecords, useExecutionDiff } from './queries';
 export type { DiffClass, DiffCounts, DiffRecord, ExecutionDiff } from './queries';

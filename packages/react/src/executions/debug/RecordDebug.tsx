@@ -285,6 +285,7 @@ function Debugger({ execution, trace, renderRecordCanvas }: { execution: Executi
   const analysis = useDefinitionAnalysis(execution.id, execution.workflow_id, definition.data?.definition);
   const stateTypes = useStateValueTypes(stateNodes(trace.nodes).map((node) => node.state!.state_id));
   const panel = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLElement>(null);
   // The block that failed starts selected; without one, no block.
   const [selected, setSelected] = useState<string | null>(trace.error?.node_id ?? null);
   const frozen = definition.data;
@@ -322,7 +323,18 @@ function Debugger({ execution, trace, renderRecordCanvas }: { execution: Executi
           type="warning"
           className="fc-debug-note"
           actions={
-            <Button size="small" loading={analysis.isFetching} onClick={() => void analysis.refetch()}>
+            <Button
+              size="small"
+              loading={analysis.isFetching}
+              onClick={(event) => {
+                const button = event.currentTarget;
+                void analysis.refetch().then((result) => {
+                  // The note goes away with the button: the focus goes to the canvas it was about, which stays on screen.
+                  const active = document.activeElement;
+                  if (result.isSuccess && (active === button || active === document.body || active === null)) canvas.current?.focus();
+                });
+              }}
+            >
               {RETRY_LABEL}
             </Button>
           }
@@ -331,7 +343,7 @@ function Debugger({ execution, trace, renderRecordCanvas }: { execution: Executi
         </Notice>
       ) : null}
       <div className="fc-debug-body">
-        <section className="fc-debug-canvas" aria-label="Canvas do registro">
+        <section ref={canvas} className="fc-debug-canvas" aria-label="Canvas do registro" tabIndex={-1}>
           {renderRecordCanvas({
             workflowId: execution.workflow_id,
             definition: frozen.definition,

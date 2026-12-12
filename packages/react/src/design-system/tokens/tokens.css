@@ -72,7 +72,8 @@
   /* Form controls and dialogs (estilos.md §4 and §7.1) */
   --fc-primary-hover: #737373;
   --fc-on-danger: #ffffff;
-  --fc-danger-hover: var(--fc-red-900);
+  --fc-danger-solid: #c62a2f;
+  --fc-danger-hover: #b42328;
   --fc-shadow-menu: 0 0 0 1px var(--fc-border), 0 4px 12px rgba(0, 0, 0, 0.06);
   --fc-shadow-modal: 0 0 0 1px var(--fc-border), 0 16px 40px rgba(0, 0, 0, 0.12);
   --fc-overlay: rgba(0, 0, 0, 0.32);
@@ -141,7 +142,8 @@
   --fc-cat-output: #a1a1a1;
 
   --fc-primary-hover: var(--fc-gray-900);
-  --fc-danger-hover: #d93036;
+  --fc-danger-solid: #d93036;
+  --fc-danger-hover: #c62a2f;
   --fc-shadow-menu: 0 0 0 1px var(--fc-border);
   --fc-shadow-modal: 0 0 0 1px var(--fc-border);
   --fc-overlay: rgba(0, 0, 0, 0.64);
@@ -188,7 +190,8 @@
     --fc-cat-output: #a1a1a1;
 
     --fc-primary-hover: var(--fc-gray-900);
-    --fc-danger-hover: #d93036;
+    --fc-danger-solid: #d93036;
+    --fc-danger-hover: #c62a2f;
     --fc-shadow-menu: 0 0 0 1px var(--fc-border);
     --fc-shadow-modal: 0 0 0 1px var(--fc-border);
     --fc-overlay: rgba(0, 0, 0, 0.64);

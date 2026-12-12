@@ -42,6 +42,12 @@ export function summaryPart(diffClass: DiffClass, counts: DiffCounts): string {
   return `${countText(count)} ${count === 1 ? words.one : words.many}`;
 }
 
+/** The counts in one line, in the words of the summary and without the classes at zero: "6 mudam · 42 iguais · 2 falharam"; none: "Nenhuma diferença". */
+export function countsSummary(counts: DiffCounts): string {
+  const parts = CLASS_ORDER.filter((diffClass) => counts[diffClass] > 0).map((diffClass) => summaryPart(diffClass, counts));
+  return parts.length > 0 ? parts.join(' · ') : 'Nenhuma diferença';
+}
+
 /** The records the confirmation delivers: the changed and the new ones. */
 export function deliveredCount(counts: DiffCounts): number {
   return counts.changed + counts.new;

@@ -47,10 +47,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function overlapping(id: string, day: number): OverlappingExecution {
+function overlapping(id: string, day: number, status: OverlappingExecution['status'] = 'completed'): OverlappingExecution {
   return {
     id,
-    status: 'completed',
+    status,
     created_at: `2026-11-0${day}T05:00:00Z`,
     finished_at: `2026-11-0${day}T05:09:30Z`,
     triggered_by: { id: 'b1b2c3d4-0000-4000-8000-000000000002', name: 'Maria Souza' },
@@ -66,8 +66,8 @@ async function bodyOf(request: Request): Promise<unknown> {
 }
 
 /** Opens "Executar lote" and sends it once: the scope was already delivered. Returns the dialog with the note. */
-async function overlapDialog(onTriggered = vi.fn(), onOpenExecution?: (id: string) => void) {
-  api.respond(TRIGGER, problem(409, 'scope_already_delivered', { overlapping: SCOPE }), json(execution(), 202));
+async function overlapDialog(onTriggered = vi.fn(), onOpenExecution?: (id: string) => void, scope: readonly OverlappingExecution[] = SCOPE) {
+  api.respond(TRIGGER, problem(409, 'scope_already_delivered', { overlapping: scope }), json(execution(), 202));
   const screenResult = renderScreen(<TriggerExecution workflowId={WORKFLOW_ID} onTriggered={onTriggered} onOpenExecution={onOpenExecution} />);
   const { user } = screenResult;
   await user.click(await screen.findByRole('button', { name: 'Executar lote' }));
@@ -89,6 +89,22 @@ describe('Sobreposição: Reprocessar e Executar mesmo assim', () => {
     // One main action in the dialog: "Executar lote" steps back while the note offers Reprocessar.
     expect(within(dialog).getByRole('button', { name: 'Executar lote' })).toHaveClass('fc-button-secondary');
     expect(within(dialog).getByText(/simula primeiro e entrega só o que mudou/)).toBeInTheDocument();
+  });
+
+  it('com a execução mais recente ainda rodando, Reprocessar não é oferecido e Executar lote volta a ser a ação principal', async () => {
+    // The newest execution of the scope has not finished: the API would answer `409 execution_not_finished`.
+    const { dialog } = await overlapDialog(vi.fn(), undefined, [overlapping(NEWEST_ID, 2, 'calculating'), overlapping(OLDER_ID, 1)]);
+
+    expect(within(dialog).queryByRole('button', { name: 'Reprocessar' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/simula primeiro e entrega só o que mudou/)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Executar mesmo assim' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Executar lote' })).toHaveClass('fc-button-primary');
+  });
+
+  it('com a execução mais recente cancelada, Reprocessar continua oferecido (D180)', async () => {
+    const { dialog } = await overlapDialog(vi.fn(), undefined, [overlapping(NEWEST_ID, 2, 'cancelled'), overlapping(OLDER_ID, 1)]);
+
+    expect(within(dialog).getByRole('button', { name: 'Reprocessar' })).toBeInTheDocument();
   });
 
   it('Reprocessar abre o diálogo a partir da execução mais recente do escopo e o reprocessamento vai para onTriggered', async () => {

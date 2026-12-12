@@ -12,8 +12,11 @@ export const RESULT_KEYS_LIMIT = 10_000;
 /** The modes that a reprocessing starts from: a simulation never does (`409 execution_not_reprocessable`). */
 const REPROCESSABLE_MODES: ReadonlySet<ExecutionMode> = new Set(['batch', 'reprocessing', 'failure_retry']);
 
-/** The final states a reprocessing starts from: a cancelled execution delivered nothing to redo. */
-const REPROCESSABLE_STATUSES: ReadonlySet<ExecutionStatus> = new Set(['completed', 'completed_with_errors', 'aborted']);
+/**
+ * The final states a reprocessing starts from: any end (D180: a cancelled execution too, as an aborted one;
+ * backend/src/fluxo/executions/application/reprocessing.py:122-133, `_check_origin`).
+ */
+const REPROCESSABLE_STATUSES: ReadonlySet<ExecutionStatus> = new Set(['completed', 'completed_with_errors', 'aborted', 'cancelled']);
 
 /** Whether **Reprocessar** applies to the execution: a batch, reprocessing or failure retry that finished (E11-18). */
 export function isReprocessable(execution: Pick<Execution, 'mode' | 'status'>): boolean {

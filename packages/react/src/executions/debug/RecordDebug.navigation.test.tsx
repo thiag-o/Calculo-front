@@ -98,6 +98,31 @@ describe('Depurar: a análise da definição', () => {
   });
 });
 
+describe('Depurar: o foco do Tentar de novo da análise', () => {
+  it('quando a análise volta e o aviso sai, o foco vai para o canvas, e não para a página', async () => {
+    const { user, api } = setUpDebug({ analysis: problem(403, 'no_permission') });
+    await screen.findByText(/Não foi possível ler as ligações/);
+    api.respond(ANALYSIS, json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] }));
+
+    const retry = screen.getByRole('button', { name: 'Tentar de novo' });
+    await user.click(retry);
+
+    await waitFor(() => expect(screen.queryByText(/Não foi possível ler as ligações/)).not.toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'Canvas do registro' })).toHaveFocus();
+  });
+
+  it('se a análise falha de novo, o foco fica no botão', async () => {
+    const { user } = setUpDebug({ analysis: problem(403, 'no_permission') });
+    await screen.findByText(/Não foi possível ler as ligações/);
+
+    const retry = screen.getByRole('button', { name: 'Tentar de novo' });
+    await user.click(retry);
+
+    await waitFor(() => expect(retry).not.toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus();
+  });
+});
+
 describe('Depurar: a lista do grupo', () => {
   it('se falhar, Anterior e Próximo dizem por quê e Tentar de novo a lê outra vez', async () => {
     const { user, api } = setUpDebug();
@@ -110,6 +135,22 @@ describe('Depurar: a lista do grupo', () => {
 
     await user.click(within(nav).getByRole('button', { name: 'Tentar de novo' }));
     expect(await within(nav).findByText('2 de 3')).toBeInTheDocument();
+  });
+
+  it('a falha da página seguinte não desabilita o Anterior: a posição é conhecida; só o Próximo espera, com o motivo', async () => {
+    const { user, api } = setUpDebug({ resultKey: KEYS[2] });
+    const items = KEYS.map((key) => ({ result_key: key, record_key: failedRecord(key).record_key, status: 'error', error_node_id: 'calc_pontos', error_code: 'numeric_overflow' }));
+    api.respond(RECORDS, json({ items, next_cursor: 'mais' }), problem(500, 'internal_error'));
+    await screen.findByRole('button', { name: 'Bloco Pontos' });
+    const nav = screen.getByRole('group', { name: 'Registros do mesmo erro' });
+    await within(nav).findByText('3 de 3');
+
+    await user.click(within(nav).getByRole('button', { name: 'Próximo' }));
+
+    await within(nav).findByRole('button', { name: 'Tentar de novo' });
+    expect(within(nav).getByText('3 de 3')).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Anterior' })).not.toHaveAttribute('aria-disabled');
+    expect(within(nav).getByRole('button', { name: 'Próximo' })).toHaveAccessibleDescription('Não foi possível carregar os registros do grupo.');
   });
 
   it(`procura o registro por até ${MAX_SEARCH_PAGES} páginas e depois diz que a posição é desconhecida`, async () => {

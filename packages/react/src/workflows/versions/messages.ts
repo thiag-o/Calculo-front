@@ -4,6 +4,8 @@ import type { VersionStatus, WorkflowVersion } from './queries';
 
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
 const VIEW_NO_PERMISSION_MESSAGE = 'Você não tem permissão para ver os workflows deste tenant. Peça acesso a um Admin.';
+/** `409 workflow_busy` (another operation holds the workflow for more than 5 s): the same words as the schedules. */
+const WORKFLOW_BUSY_MESSAGE = 'O workflow está ocupado com outra mudança. Tente de novo em instantes.';
 const WORKFLOW_NOT_FOUND_MESSAGE = 'Este workflow não existe neste tenant ou foi removido. Volte para a lista de workflows.';
 
 /** The limits of the contract: the message of a version (1 to 200) and the reason of a return (1 to 500). */
@@ -83,6 +85,7 @@ export function versionErrorMessage(error: unknown): string {
 export function decisionErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return UNKNOWN_MESSAGE;
   if (error.code === 'no_permission') return 'Você não tem permissão para decidir esta versão. Peça acesso a um Admin.';
+  if (error.code === 'workflow_busy') return WORKFLOW_BUSY_MESSAGE;
   return error.message || UNKNOWN_MESSAGE;
 }
 
@@ -96,8 +99,8 @@ export interface SubmitError {
 
 /**
  * Error of **Enviar para revisão**, by `code` (ADR 0008): `test_cases_failing`, `version_open`, `draft_conflict` and
- * `draft_has_problems` with the API text (the last one with the problems of the draft); `invalid_data` of the message at the
- * field.
+ * `draft_has_problems` with the API text (the last one with the problems of the draft); `workflow_busy` with the text of a busy
+ * workflow; `invalid_data` of the message at the field.
  */
 export function submitErrorMessage(error: unknown): SubmitError {
   const title = 'Não foi possível enviar para revisão';
@@ -116,6 +119,8 @@ export function submitErrorMessage(error: unknown): SubmitError {
       );
       return { title: 'O rascunho tem problemas', message: error.message, problems: texts };
     }
+    case 'workflow_busy':
+      return { title, message: WORKFLOW_BUSY_MESSAGE, problems: [] };
     case 'invalid_data':
       return error.fields.message !== undefined
         ? { title, message: 'Confira a mensagem e tente de novo.', problems: [], field: error.fields.message }

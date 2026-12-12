@@ -2,7 +2,8 @@
 // confirmed reprocessing, what it changed (E11-24, `state_reprocessing`): the proposal of the global state and the changed keys.
 // The values come from the API, only formatted (E4-24); the type of the state is read from the shape of the value.
 import { useQuery } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { useState } from 'react';
+import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { Badge, Button, Notice, Text } from '../../design-system';
 import { useSession } from '../../session';
 import { stateScalarText, useStateValueTypes, type Execution } from '../api';
@@ -17,6 +18,9 @@ type ReprocessingItem = NonNullable<Execution['state_reprocessing']>['states'][n
 
 /** How often the cascade a confirmation opened is read again while it runs (ms). */
 export const CASCADE_REFRESH_MS = 2000;
+
+/** How many reads in a row must fail, while the cascade runs, before the section says it cannot follow it. */
+export const CASCADE_POLL_FAILURES = 3;
 
 /**
  * Where the screen of the state opens (E11-24): on the cascade simulation the confirmation started (**Ver proposta**) or on a
@@ -40,9 +44,13 @@ export const STATE_SECTION_TEXT = {
   version: (version: number) => `versão ${countText(version)}`,
   simulating: 'Simulando a cascata…',
   proposal: (value: string) => `Proposta de ajuste: ${value} (a cascata a partir deste reprocessamento)`,
-  noProposal: 'A cascata a partir deste reprocessamento não propõe ajuste.',
+  noProposal: 'O valor do estado já está certo: a cascata a partir deste reprocessamento não propõe ajuste.',
   viewProposal: 'Ver proposta',
   proposalUnavailable: 'Não foi possível ler a proposta de ajuste.',
+  pollFailed: 'Não foi possível acompanhar a simulação da cascata.',
+  retry: 'Tentar de novo',
+  reprocessedList: 'O que o reprocessamento mudou no estado',
+  changedKeysList: (stateName: string) => `Chaves que mudaram em ${stateName}`,
   cascadeFailed: 'A simulação da cascata falhou',
   keysChanged: (count: number) => (count === 1 ? '1 chave mudou' : `${countText(count)} chaves mudaram`),
   moreKeys: (count: number) => (count === 1 ? 'e mais 1 chave' : `e mais ${countText(count)} chaves`),
@@ -120,7 +128,7 @@ export function StateSection({ execution, onOpenState }: StateSectionProps) {
         </ul>
       ) : null}
       {reprocessing !== null ? (
-        <ul className="fc-execution-states" aria-label="O que o reprocessamento mudou no estado">
+        <ul className="fc-execution-states" aria-label={STATE_SECTION_TEXT.reprocessedList}>
           {reprocessing.states.map((item) => (
             <li key={item.state_id} className="fc-execution-state">
               <Text as="span" variant="label-14" className="fc-execution-number">
@@ -144,21 +152,42 @@ export function StateSection({ execution, onOpenState }: StateSectionProps) {
   );
 }
 
-/** The cascade a confirmation opened, read by executions itself (`executions` never imports `states`, ADR 0081). */
+/** A refusal or a loss that will not pass by itself: reading again changes nothing until the person asks. */
+function isFinalReadError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 403 || error.status === 404);
+}
+
+/**
+ * The cascade a confirmation opened, read by executions itself (`executions` never imports `states`, ADR 0081), and whether
+ * the wait for it cannot go on: the last answer says it still runs but the reads fail for good (a `403` or `404`, or
+ * `CASCADE_POLL_FAILURES` failures in a row; one that comes back counts again from zero).
+ */
 function useReprocessingCascade(cascadeId: string | null) {
   const client = useApiClient();
-  return useQuery({
+  const query = useQuery({
     queryKey: ['executions', 'state-cascade', cascadeId] as const,
     enabled: cascadeId !== null,
     retry: false,
     queryFn: ({ signal }) =>
       dataOrError(client.GET('/v1/cascade-simulations/{id}', { params: { path: { id: cascadeId ?? '' } }, signal })),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      // A failed read while it runs does not stop the wait: the last answer says it is still running.
+    refetchInterval: (current) => {
+      const status = current.state.data?.status;
+      // A refusal is not read again by itself ("Tentar de novo" does). A failed read while it runs does not stop the wait: the
+      // last answer says it is still running.
+      if (isFinalReadError(current.state.error)) return false;
       return status === 'pending' || status === 'running' ? CASCADE_REFRESH_MS : false;
     },
   });
+  // The failures in a row, counted as the answers come: a new error adds one, a new answer starts over.
+  const [streak, setStreak] = useState({ errorAt: 0, dataAt: 0, failures: 0 });
+  if (streak.errorAt !== query.errorUpdatedAt || streak.dataAt !== query.dataUpdatedAt) {
+    const failures = streak.dataAt !== query.dataUpdatedAt ? 0 : streak.failures + 1;
+    setStreak({ errorAt: query.errorUpdatedAt, dataAt: query.dataUpdatedAt, failures });
+  }
+  // Only while the last answer says it still runs: a finished simulation (proposal or failure) stays on screen when a read fails.
+  const running = query.data?.status === 'pending' || query.data?.status === 'running';
+  const stalled = running && query.isError && (isFinalReadError(query.error) || streak.failures >= CASCADE_POLL_FAILURES);
+  return { query, stalled };
 }
 
 interface ReprocessedStateProps {
@@ -170,18 +199,18 @@ interface ReprocessedStateProps {
 /** The global state: "Simulando a cascata…", the proposal with **Ver proposta**, or the message of the failed cascade. */
 function Proposal({ item, onOpenState }: ReprocessedStateProps) {
   const cascadeId = item.cascade_simulation_id;
-  const cascade = useReprocessingCascade(cascadeId);
+  const { query: cascade, stalled } = useReprocessingCascade(cascadeId);
   const types = useStateValueTypes(cascadeId === null ? [] : [item.state_id]);
   if (cascadeId === null) return null;
   const simulation = cascade.data;
-  if (cascade.isError && simulation === undefined) {
+  if ((cascade.isError && simulation === undefined) || stalled) {
     return (
       <>
         <Text as="span" variant="label-13" emphasis="secondary">
-          {STATE_SECTION_TEXT.proposalUnavailable}
+          {simulation === undefined ? STATE_SECTION_TEXT.proposalUnavailable : STATE_SECTION_TEXT.pollFailed}
         </Text>
         <Button size="small" loading={cascade.isFetching} onClick={() => void cascade.refetch()}>
-          Tentar de novo
+          {STATE_SECTION_TEXT.retry}
         </Button>
       </>
     );
@@ -237,7 +266,7 @@ function ChangedKeys({ item, onOpenState }: ReprocessedStateProps) {
       <Text as="span" variant="label-14" className="fc-execution-number">
         {STATE_SECTION_TEXT.keysChanged(item.keys_changed_count)}
       </Text>
-      <ul className="fc-execution-states" aria-label={`Chaves que mudaram em ${item.state_name}`}>
+      <ul className="fc-execution-states" aria-label={STATE_SECTION_TEXT.changedKeysList(item.state_name)}>
         {keys.map((entry) => {
           const text = recordKeyText(entry.key);
           return (

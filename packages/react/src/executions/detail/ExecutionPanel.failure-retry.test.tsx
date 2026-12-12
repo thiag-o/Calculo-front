@@ -2,7 +2,7 @@
 // with error, in a finished execution that is not a simulation), the dialog with the files read, the send that opens the new
 // panel, the "Arquivos lidos" section (the SHA-256 cut with the whole one in the `title`, and "corrigido"), the focus back
 // and the keyboard.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import {
@@ -11,6 +11,7 @@ import {
   execution,
   json,
   renderScreen,
+  session,
   simulateApi,
   type SimulatedApi,
 } from '../api/executions.test-support';
@@ -80,6 +81,28 @@ describe('Reprocessar falhas no painel', () => {
 
     await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith(NEW_ID));
     expect(JSON.parse(await api.callsTo(RETRY)[0]!.text())).toEqual({});
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('uma mudança de permissão durante o envio não desmonta o diálogo nem perde a abertura da execução nova', async () => {
+    api.respond(GET, json(withErrors()));
+    let release: (response: Response) => void = () => undefined;
+    api.respond(RETRY, () => new Promise<Response>((resolve) => (release = resolve)));
+    const { user, queryClient, onOpenExecution } = renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: 'Reprocessar falhas' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+    await waitFor(() => expect(api.callsTo(RETRY)).toHaveLength(1));
+
+    // The session is read again while the retry is on its way, and the person no longer reprocesses.
+    act(() => queryClient.setQueryData(['session'], session(OPERATOR_PERMISSIONS)));
+    // Only the button of the dialog is left: the one of the header is gone (it is hidden from the tree while the dialog is open).
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Reprocessar falhas', hidden: true })).toHaveLength(1));
+    expect(screen.getByRole('dialog', { name: 'Reprocessar falhas' })).toBeInTheDocument();
+
+    release(json(execution({ id: NEW_ID, mode: 'failure_retry' }), 202));
+    await waitFor(() => expect(onOpenExecution).toHaveBeenCalledWith(NEW_ID));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

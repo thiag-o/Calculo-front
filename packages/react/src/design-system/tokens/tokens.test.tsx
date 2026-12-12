@@ -156,6 +156,46 @@ describe.each([
   });
 });
 
+/** WCAG relative luminance of a `#rrggbb` color. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+function contrast(foreground: string, background: string): number {
+  const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+// estilos.md §3 and §7.1: the danger button background and hover, [light, dark], with white text.
+const dangerButton: Record<string, [string, string]> = {
+  '--fc-danger-solid': ['#c62a2f', '#d93036'],
+  '--fc-danger-hover': ['#b42328', '#c62a2f'],
+};
+
+describe.each([
+  ['light', 0],
+  ['dark', 1],
+] as const)('botão de perigo, tema %s', (theme, index) => {
+  it('usa o fundo e o hover do estilos.md §7.1', () => {
+    const { inside } = renderWithTheme(theme);
+    for (const [variable, values] of Object.entries(dangerButton)) {
+      expect(value(inside, variable), variable).toBe(values[index]);
+    }
+  });
+
+  it('o branco sobre o fundo e sobre o hover passa de 4,5:1', () => {
+    const { inside } = renderWithTheme(theme);
+    const onDanger = value(inside, '--fc-on-danger');
+    for (const variable of Object.keys(dangerButton)) {
+      expect(contrast(onDanger, value(inside, variable)), variable).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe('tema sistema', () => {
   it('não fixa data-theme e, sem preferência escura, usa o claro', () => {
     const { inside } = renderWithTheme('system');

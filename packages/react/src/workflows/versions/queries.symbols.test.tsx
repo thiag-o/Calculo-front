@@ -1,0 +1,54 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiProvider, type Schemas } from '../../api';
+import { useDefinitionSymbols } from './queries';
+
+const API = 'https://api.teste';
+const WORKFLOW_ID = '30000000-0000-0000-0000-000000000001';
+
+type Definition = Schemas['WorkflowDefinition'];
+const definitionWith = (scale: number): Definition =>
+  ({
+    schema_version: 1,
+    kind: 'batch',
+    settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
+    parameters: [],
+    root: { batch_source: null, inputs: [{ name: 'valor', cardinality: 'linear', type: 'decimal', scale }], nodes: [], output: { fields: [] } },
+  }) as unknown as Definition;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('useDefinitionSymbols', () => {
+  it('uma definição nova (o rascunho mudou) pede a análise de novo, e os símbolos são os da definição nova', async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) => {
+        const body = (await request.clone().json()) as { definition: Definition };
+        bodies.push(body);
+        const scale = (body.definition.root.inputs[0] as { scale: number }).scale;
+        return new Response(JSON.stringify({ problems: [], symbols: [{ name: `valor_${String(scale)}` }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ApiProvider apiUrl={API}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </ApiProvider>
+    );
+    const { result, rerender } = renderHook(({ definition }) => useDefinitionSymbols(WORKFLOW_ID, ['test-trace'], definition), {
+      wrapper,
+      initialProps: { definition: definitionWith(2) },
+    });
+    await waitFor(() => expect(result.current).toEqual([{ name: 'valor_2' }]));
+
+    rerender({ definition: definitionWith(4) });
+
+    await waitFor(() => expect(result.current).toEqual([{ name: 'valor_4' }]));
+    expect(bodies).toHaveLength(2);
+  });
+});

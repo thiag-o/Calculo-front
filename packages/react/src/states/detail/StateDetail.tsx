@@ -78,8 +78,10 @@ function useRefreshAfterLock(state: State | undefined) {
 interface StateDetailScreenProps extends StateDetailProps {
   /** What the module address asks to open (`?cascade=<id>`, E11-24); the simulation of the route comes by `cascadeId`. */
   address?: StateAddress;
-  /** Takes the simulation of the address out of it, when the screen closes it by itself. */
+  /** Takes a parameter (`cascade` or `key`) out of the address, with `replace`. */
   onClearAddress?: (param: string) => void;
+  /** The address has a `key` parameter: it is read once, when the screen opens, and then taken out. */
+  keyInAddress?: boolean;
 }
 
 /**
@@ -94,8 +96,8 @@ export function StateDetail(props: StateDetailProps) {
 }
 
 function RoutedStateDetail(props: StateDetailProps) {
-  const { address, clearParam } = useRouterAddress();
-  return <StateDetailScreen {...props} address={address} onClearAddress={clearParam} />;
+  const { address, keyInAddress, clearParam } = useRouterAddress();
+  return <StateDetailScreen {...props} address={address} keyInAddress={keyInAddress} onClearAddress={clearParam} />;
 }
 
 function StateDetailScreen({
@@ -106,6 +108,7 @@ function StateDetailScreen({
   onOpenCascade,
   onCloseCascade,
   address,
+  keyInAddress = false,
   onClearAddress,
 }: StateDetailScreenProps) {
   const titleId = useId();
@@ -126,10 +129,20 @@ function StateDetailScreen({
   const openCascadeId = cascadeId ?? ownCascadeId ?? address?.cascadeId;
   const openCascade = (id: string) => {
     if (onOpenCascade) return onOpenCascade(id);
-    // No route keeps the simulation: the screen opens it itself and the `key` of the address, now used, goes.
+    // No route keeps the simulation: the screen opens it itself.
     setOwnCascadeId(id);
-    onClearAddress?.(KEY_PARAM);
   };
+  // The `?key=` is read once: the dialog opens with it (or the key is ignored: no permission, no value, a key the state does not
+  // have) and it leaves the address at once, with `replace`, so the Back of the browser, from the simulation, comes back to the
+  // state and does not open the dialog again. The key is kept here for the dialog, which may be open after it left.
+  const [addressKey, setAddressKey] = useState(address?.key);
+  const stateLoaded = state !== undefined;
+  useEffect(() => {
+    if (!stateLoaded) return;
+    // The box of the value has read it by now (it takes it when it mounts, in the same commit): it is not given again.
+    setAddressKey(undefined);
+    if (keyInAddress) onClearAddress?.(KEY_PARAM);
+  }, [stateLoaded, keyInAddress, onClearAddress]);
   // Leaving the simulation, by "Voltar para o estado" or by the host (the route changed), unmounts its screen with the focus on
   // it: the title of the state takes the focus back. Watching the simulation go from open to closed leaves no flag to get stuck.
   const section = useRef<HTMLElement>(null);
@@ -245,8 +258,7 @@ function StateDetailScreen({
           now={now}
           onAdjusted={onAdjusted}
           onOpenCascade={openCascade}
-          initialKey={keyOfState(address?.key, state.key)}
-          onInitialKeyUsed={() => onClearAddress?.(KEY_PARAM)}
+          initialKey={keyOfState(addressKey, state.key)}
         />
         <InitialValue state={state} />
       </div>

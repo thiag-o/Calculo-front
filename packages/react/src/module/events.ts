@@ -14,6 +14,12 @@ export type FluxoEvent =
   | { type: 'version_published'; workflowId: string; number: number }
   | { type: 'reprocessing_confirmed'; executionId: string; originExecutionId: string; workflowId: string };
 
+/** Reports an error the way the browser reports an uncaught one; where `reportError` does not exist, to the console. */
+function report(error: unknown): void {
+  if (typeof reportError === 'function') reportError(error);
+  else console.error(error);
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 /** Whether `key` is `expected` entirely (the same length and the same parts): a deeper key is another query. */
@@ -69,7 +75,7 @@ export function watchModuleEvents(queryClient: QueryClient, emit: (event: FluxoE
       emit(found.event);
     } catch (error) {
       // The host app's callback is not ours to break: the write to the cache that triggered it must finish.
-      reportError(error);
+      report(error);
     }
   });
   return () => {

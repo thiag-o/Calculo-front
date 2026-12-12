@@ -19,6 +19,11 @@ export const NOTIFICATION_LIST_KEY = [...NOTIFICATIONS_KEY, 'list'] as const;
  */
 export const NEEDS_ACTION_KEY = [...NOTIFICATIONS_KEY, 'needs-action'] as const;
 
+/** The size of a page of the API: the first page of the pending alerts is read until it has this many. */
+const NEEDS_ACTION_PAGE_SIZE = 20;
+/** The most calls one read of the pending alerts makes while following the cursor (the scan ceiling of the API, D170). */
+export const NEEDS_ACTION_MAX_READS = 5;
+
 /** The key of the two "marcar como lido" mutations: while one runs, the 30 s refresh waits. */
 const MARKING_KEY = [...NOTIFICATIONS_KEY, 'marking'] as const;
 
@@ -41,16 +46,27 @@ export function useNotifications() {
 
 /**
  * The alerts that still wait for the person (`GET /v1/notifications?needs_action=true`, the first page: up to 20, newest
- * first), for the "Precisa de você" of the Início (E11-25). Fetched again every 30 s, like the bell, and stops after a
- * failure (ADR 0067): the Início offers "Tentar de novo". `enabled` false (no `executions.view`): no request.
+ * first), for the "Precisa de você" of the Início (E11-25). The API looks at a limited number of alerts in each call, so a page
+ * may come with fewer items than the limit, even none, and a `next_cursor` (D170): the read follows the cursor until it has
+ * a page of 20, or the cursor ends, or it made 5 calls; the answer has all the items found and the last `next_cursor`.
+ * Fetched again every 30 s, like the bell, and stops after a failure (ADR 0067): the Início offers "Tentar de novo".
+ * `enabled` false (no `executions.view`): no request.
  */
 export function useNeedsActionNotifications(enabled = true) {
   const client = useApiClient();
   return useQuery({
     queryKey: NEEDS_ACTION_KEY,
     enabled,
-    queryFn: ({ signal }) =>
-      dataOrError(client.GET('/v1/notifications', { params: { query: { needs_action: true } }, signal })),
+    queryFn: async ({ signal }) => {
+      let page = await dataOrError(client.GET('/v1/notifications', { params: { query: { needs_action: true } }, signal }));
+      let items = page.items;
+      for (let reads = 1; reads < NEEDS_ACTION_MAX_READS && page.next_cursor !== null && items.length < NEEDS_ACTION_PAGE_SIZE; reads += 1) {
+        const cursor = page.next_cursor;
+        page = await dataOrError(client.GET('/v1/notifications', { params: { query: { needs_action: true, cursor } }, signal }));
+        items = [...items, ...page.items];
+      }
+      return { ...page, items };
+    },
     refetchInterval: (query) => (query.state.status === 'error' ? false : NOTIFICATIONS_REFRESH_MS),
   });
 }
