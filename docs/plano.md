@@ -2966,6 +2966,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D183 do back) o diálogo **Reprocessar** com registros escolhidos trata o `422 invalid_data` de `fields.result_keys` ("Este cálculo usa Estado. Reprocesse o período inteiro."): mostra o texto da API e oferece reprocessar todos os registros, como no `previous_values_unavailable`; teste.
   - (D188 do back) a confirmação do reprocessamento também pode responder `409 reprocessing_pending`: mostra o texto da API, continua aguardando confirmação e oferece **Abrir execução** com o `pending_execution`; teste.
   - (D190 do back) o `old.status` e o `record_key` do diff, e o `record_key` da dispensa, podem vir nulos quando o trace de quem entregou não existe mais: no lugar da chave, a linha mostra "Chave indisponível" e os 8 primeiros caracteres do `result_key`, para as linhas não ficarem iguais; nada quebra com o status nulo; testes do diff e dos **Ignorados**.
+  - (B275) o reprocessar falhas aceita até 20 arquivos por pedido: o `422` com o erro em `files` ("Envie até 20 arquivos.") aparece no diálogo com o texto da API, e os arquivos escolhidos continuam lá; teste.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
 **F201 · Portão do épico 11**
