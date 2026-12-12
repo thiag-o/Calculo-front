@@ -2909,7 +2909,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F227 · Estado: cascata e ajuste a partir do reprocessamento (D187 do back)**
 - dep: F200, F228, B275, B315
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/detail/StateSection.tsx`, `packages/react/src/states/cascade/`, `packages/react/src/states/detail/` (só abrir pela chave vinda do reprocessamento e o ajuste da chave sem valor), `packages/react/src/api/generated/` (os tipos regenerados), `e2e/support/states-simulation.ts`, `e2e/epic-11/state-reprocessing.spec.ts` e os testes desses arquivos
+- arquivos: `packages/react/src/executions/detail/StateSection.tsx`, `packages/react/src/states/cascade/`, `packages/react/src/states/detail/` (só abrir pela chave vinda do reprocessamento e o ajuste da chave sem valor), `packages/react/src/api/generated/` (os tipos regenerados), `e2e/support/states-simulation.ts`, os módulos `e2e/support/versions-simulation-*.ts` (só o Estado do reprocessamento), `e2e/epic-11/state-reprocessing.spec.ts` e os testes desses arquivos
 - Fazer (partir da execução de origem refaria a conta com a versão antiga, sem mostrar a correção):
   - na seção de Estado do reprocessamento, a **Simular cascata** de cada chave dispara a cascata com `from_execution_id` = o reprocessamento, sem pedir o valor de antes (vem do extrato), e abre a simulação;
   - numa cascata com `origin` `reprocessing`, o "Simular de novo" parte do `origin.execution_id`, sem `before_value` (hoje parte da execução de origem, com a versão antiga);
