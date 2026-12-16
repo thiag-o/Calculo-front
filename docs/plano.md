@@ -3314,6 +3314,9 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (F228, revisão de React) o título "só alguns registros" do 409 em `executions/reprocessing/messages.ts` não aparece quando o pedido já era do período inteiro; o título "Arquivos demais" só para o erro de quantidade em `files`. Teste em cada caso;
   - (F228) o `e2e/epic-6/preview-and-calculate.spec.ts:15` falhou uma vez por tempo, sob carga, e passou sozinho: tornar a espera dele estável, sem aumentar o tempo-limite geral.
   - (F227, D75) depois de um `409 execution_not_applied` no ajuste, o botão **Ajustar valor** fica desabilitado enquanto a condição durar, com o texto da API visível. Teste do caso.
+  - (F227) os três médios da revisão de React (`relatorios/F227-verificacao.md`): o **Simular cascata** não leva de volta ao Estado depois que a pessoa saiu da página; dois cliques seguidos abrem a simulação da última chave clicada, e não a da última resposta; o foco não cai no começo da página quando o botão some depois de um 409. Cada um com teste que falha antes;
+  - (F227) a falha de rede mostra a mensagem em pt-BR, nunca "Failed to fetch"; `aria-busy` no botão enquanto simula; o aviso de `kept_records` escrito num lugar só;
+  - (F227) os testes instáveis sob carga listados em `relatorios/F227-verificacao.md`: tornar a espera de cada um estável, sem aumentar o tempo-limite geral.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
