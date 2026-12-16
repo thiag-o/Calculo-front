@@ -28,6 +28,17 @@ export function adjustReason(state: State): string | undefined {
 }
 
 /**
+ * Why **Ajustar valor** of a cascade simulation is disabled: the lock; a global state still without a value. A key with no value
+ * is not a reason here: the cascade of a reprocessing proposes the first value of the key (the adjustment goes with version 0 and
+ * the id of the simulation), even when the state has no key at all yet.
+ */
+export function cascadeAdjustReason(state: State): string | undefined {
+  if (state.lock) return lockReason(state.lock);
+  if (state.key.length === 0 && !hasValue(state)) return NO_VALUE_REASON;
+  return undefined;
+}
+
+/**
  * Why "Simular cascata" is disabled: the state has no value yet, so no execution applied it to start from; `undefined` when it
  * is enabled. The lock does not stop it: the simulation writes nothing in the state.
  */

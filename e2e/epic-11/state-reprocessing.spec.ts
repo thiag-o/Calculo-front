@@ -5,14 +5,20 @@
 // statement. Simulated mode: the budget of the states simulation (e2e/support/states-simulation.ts) and its batch of February
 // 2026; real mode: a copy of the "— orçamento" with a new state fixed at 2.500,00, its batch on the v1 and the v2 published
 // (e2e/epic-11/support/screens.ts).
+//
+// The cap per client (F227, the keyed state): reprocess a batch of the cap, **Simular cascata** of a changed key starts the cascade
+// from the reprocessing itself (no `before_value`, it comes from the statement) and opens it; **Ajustar valor** adjusts the key
+// with its version, and the key that had no value yet is born with version 0 and the id of the simulation. **Simular de novo**
+// starts from the reprocessing too. Simulated mode only: a key born by a reprocessing needs data the real batches do not give.
 import type { Page } from '@playwright/test';
 import { suffix } from '../epic-2/support/screens';
 import { BUDGET_STATE } from '../epic-9/support/campaign';
-import { adjustDialog, cascadeResult, currentValueBox, openState, statementTable, submitAdjustment } from '../epic-9/support/screens';
+import { adjustDialog, cascadeResult, currentValueBox, openState, sendAdjustment, statementTable, submitAdjustment, valueRow } from '../epic-9/support/screens';
 import { signInAfterApi } from '../epic-10/support/screens';
-import { EXAMPLES } from '../support/contract';
+import { EXAMPLES, type Schemas } from '../support/contract';
 import { signIn } from '../support/screens';
-import { expect, test } from './support/fixtures';
+import { CAP_EXECUTION_ID } from '../support/states-simulation';
+import { expect, test, type Epic11 } from './support/fixtures';
 import {
   awaitingBand,
   budgetCopyWithReprocessableBatch,
@@ -28,6 +34,9 @@ test.use({ world: 'states' });
 
 /** A number of the API ("548.10") as the screen writes it ("548,10"). */
 const brazilian = (value: string) => Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const CAP_WORKFLOW = 'Campanha de referência — teto por cliente';
+const CAP_STATE = EXAMPLES.StateCap.name;
 
 const STATE_NOTICE = 'O estado não muda. Depois de confirmar, o Fluxo propõe um ajuste.';
 
@@ -90,3 +99,101 @@ async function currentValue(page: Page): Promise<string> {
   await expect(box).toBeVisible();
   return (await box.innerText()).replace(/\s+/g, ' ').trim();
 }
+
+/** The cascades the section **Estado** starts: `POST /v1/states/{id}/cascade-simulations`. */
+const isCascadeStart = (request: { method(): string; url(): string }) => request.method() === 'POST' && /\/v1\/states\/[^/]+\/cascade-simulations$/.test(new URL(request.url()).pathname);
+
+/**
+ * Simulated mode: the Operador reprocesses the batch of the cap per client and confirms; ends on the panel of the reprocessing,
+ * with the list of the keys that changed. Returns the id of the reprocessing.
+ */
+async function reprocessTheCap(page: Page, epic11: Epic11): Promise<string> {
+  await signIn(page, epic11.account('operator'));
+  const panel = await openExecution(page, CAP_EXECUTION_ID, CAP_WORKFLOW);
+  await reprocessButton(panel).click();
+  await reprocessButton(reprocessDialog(page)).click();
+  await expect(awaitingBand(page)).toBeVisible();
+  const reprocessingId = /\/executions\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+  expect(reprocessingId, 'o painel do reprocessamento tem o id na URL').toBeDefined();
+  await confirmDelivery(page);
+  await expect(panelStatus(executionPanel(page, CAP_WORKFLOW))).toHaveText('Com erros');
+  const keys = page.getByRole('list', { name: `Chaves que mudaram em ${CAP_STATE}`, exact: true });
+  await expect(keys).toBeVisible();
+  return reprocessingId!;
+}
+
+/** **Simular cascata** of a key in the section **Estado**; returns the body the screen sent and waits for the simulation. */
+async function simulateKey(page: Page, client: string): Promise<{ id: string; body: unknown }> {
+  const keys = page.getByRole('list', { name: `Chaves que mudaram em ${CAP_STATE}`, exact: true });
+  const [request] = await Promise.all([
+    page.waitForRequest(isCascadeStart),
+    keys.getByRole('button', { name: `Simular cascata da chave cliente_id ${client}`, exact: true }).click(),
+  ]);
+  const response = await request.response();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulação de cascata', exact: true })).toBeVisible();
+  return { id: ((await response!.json()) as Schemas['CascadeSimulation']).id, body: request.postDataJSON() };
+}
+
+test('teto por cliente: a chave com valor simula a cascata do reprocessamento e ajusta com a versão dela', async ({ page, epic11 }) => {
+  test.skip(epic11.mode === 'real', 'Só no simulado: o reprocessamento do teto por cliente com a chave nova depende dos dados do back (CK11).');
+  const reprocessingId = await reprocessTheCap(page, epic11);
+
+  const started = await simulateKey(page, '2');
+  // From the reprocessing itself, with no value before: it comes from the statement.
+  expect(started.body).toEqual({ from_execution_id: reprocessingId, key: { cliente_id: '2' } });
+  await expect(cascadeResult(page)).toContainText('Valor atual 30,74 · pela simulação 18,24 · diferença -12,50');
+
+  await cascadeResult(page).getByRole('button', { name: 'Ajustar valor', exact: true }).click();
+  await expect(adjustDialog(page)).toContainText('Chave 2 · Valor atual 30,74 · versão 7');
+  const response = await submitAdjustment(page);
+  expect(response.status(), 'ajustar a chave 2 pela proposta').toBe(201);
+  expect(response.request().postDataJSON()).toMatchObject({ key: { cliente_id: '2' }, expected_version: 7, value: '18.24', cascade_simulation_id: started.id });
+  await expect(page.getByRole('heading', { level: 1, name: CAP_STATE, exact: true })).toBeVisible();
+  await expect(valueRow(page, '2')).toContainText('18,24');
+});
+
+test('teto por cliente: a chave que ainda não tem valor mostra a proposta e o Ajustar valor a faz nascer, com versão 0', async ({ page, epic11 }) => {
+  test.skip(epic11.mode === 'real', 'Só no simulado: o reprocessamento do teto por cliente com a chave nova depende dos dados do back (CK11).');
+  const reprocessingId = await reprocessTheCap(page, epic11);
+
+  const started = await simulateKey(page, '9');
+  expect(started.body).toEqual({ from_execution_id: reprocessingId, key: { cliente_id: '9' } });
+  // The base is the initial value of the state (200,00), version 0: the key has no value yet.
+  await expect(cascadeResult(page)).toContainText('Valor atual 200,00 · pela simulação 187,50 · diferença -12,50');
+
+  await cascadeResult(page).getByRole('button', { name: 'Ajustar valor', exact: true }).click();
+  await expect(adjustDialog(page)).toContainText('Chave 9 · Valor atual 200,00 · versão 0');
+  const response = await submitAdjustment(page);
+  expect(response.status(), 'ajustar a chave que ainda não tem valor').toBe(201);
+  expect(response.request().postDataJSON()).toMatchObject({ key: { cliente_id: '9' }, expected_version: 0, value: '187.50', cascade_simulation_id: started.id });
+
+  // The key is born (versions 1 and 2) and shows in the list of the state.
+  await expect(page.getByRole('heading', { level: 1, name: CAP_STATE, exact: true })).toBeVisible();
+  await expect(currentValueBox(page)).toContainText('9 chaves');
+  await expect(valueRow(page, '9')).toContainText('187,50');
+});
+
+test('teto por cliente: depois que o estado muda, Simular de novo parte do reprocessamento, sem o valor de antes', async ({ page, epic11 }) => {
+  test.skip(epic11.mode === 'real', 'Só no simulado: o reprocessamento do teto por cliente com a chave nova depende dos dados do back (CK11).');
+  const reprocessingId = await reprocessTheCap(page, epic11);
+  await simulateKey(page, '2');
+  const cascadeUrl = page.url();
+
+  // Someone adjusts the key by hand: the version of the key is no longer the one the simulation started from.
+  await page.getByRole('button', { name: 'Voltar para o estado', exact: true }).click();
+  await valueRow(page, '2').getByRole('button', { name: 'Ajustar valor da chave 2', exact: true }).click();
+  expect((await sendAdjustment(page, '50,00', 'Bônus de atendimento ao cliente 2')).status()).toBe(201);
+  await expect(valueRow(page, '2')).toContainText('50,00');
+
+  await page.goto(cascadeUrl);
+  // The reloaded simulation answers "pending" once, then done on the next poll (2 s).
+  await expect(cascadeResult(page)).toContainText('O estado mudou depois desta simulação. Simule de novo para ajustar.', { timeout: 15_000 });
+  const [request] = await Promise.all([
+    page.waitForRequest(isCascadeStart),
+    cascadeResult(page).getByRole('button', { name: 'Simular de novo', exact: true }).click(),
+  ]);
+  // From the reprocessing, not from the batch it came from (that would redo the account with the old version), and with no value before.
+  expect(request.postDataJSON()).toEqual({ from_execution_id: reprocessingId, key: { cliente_id: '2' } });
+  await expect(page).not.toHaveURL(cascadeUrl);
+  await expect(cascadeResult(page)).toContainText('Valor atual 50,00 · pela simulação 37,50 · diferença -12,50');
+});

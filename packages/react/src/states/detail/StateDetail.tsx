@@ -5,7 +5,7 @@ import { Button, Card, Loading, Notice, Skeleton, Text } from '../../design-syst
 import { isFinalError, readErrorMessage, shapeAndTypeText, stateKey, useStateDetail, type State, type StatementLine } from '../api';
 import { CascadeSimulationView } from '../cascade';
 import { Statement } from '../statement';
-import { adjustReason } from './actions';
+import { cascadeAdjustReason } from './actions';
 import { CASCADE_PARAM, KEY_PARAM, keyOfState, useRouterAddress, type StateAddress } from './address';
 import { CurrentValue } from './CurrentValue';
 import { InitialValue } from './InitialValue';
@@ -223,7 +223,7 @@ function StateDetailScreen({
           key={openCascadeId}
           state={state}
           cascadeId={openCascadeId}
-          adjustDisabledReason={adjustReason(state)}
+          adjustDisabledReason={cascadeAdjustReason(state)}
           onAdjusted={(line) => {
             // After the adjustment the simulation proposed, the screen of the state shows it, with the new line highlighted.
             onAdjusted(line);

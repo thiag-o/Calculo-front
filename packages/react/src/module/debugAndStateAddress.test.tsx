@@ -345,17 +345,20 @@ describe('O endereço da tela do estado aberto pelo painel', () => {
     expect(new URLSearchParams(window.location.search).get('cascade')).toBe(CASCADE_ID);
   });
 
-  it('Simular cascata de uma chave que mudou abre /states/:id com o diálogo e a chave (?key= em JSON, lido uma vez)', async () => {
+  it('Simular cascata de uma chave que mudou dispara a cascata do reprocessamento e abre /states/:id com ?cascade= da nova simulação', async () => {
     const api = simulate(
       [...states, 'simulations.run'],
       reprocessed([{ state_id: STATE_ID, state_name: 'Teto por cliente', keyed: true, cascade_simulation_id: null, keys_changed: [{ key: { cliente_id: '11' } }], keys_changed_count: 1 }]),
     );
     const page = json({ items: [], next_cursor: null });
+    const started: Schemas['CascadeSimulation'] = { ...CASCADE, id: '9f0a1b2c-3d4e-4f5a-9b6c-7d8e9f0a1b99', key: { cliente_id: '11' }, status: 'pending' };
     api.set({
       [`GET /v1/states/${STATE_ID}`]: json({ ...stateBody('Teto por cliente', [{ name: 'cliente_id', type: 'text', scale: null }]), keys_count: 3 }),
       [`GET /v1/states/${STATE_ID}/statement`]: page,
       [`GET /v1/states/${STATE_ID}/values`]: page,
       [`GET /v1/states/${STATE_ID}/applications`]: page,
+      [`POST /v1/states/${STATE_ID}/cascade-simulations`]: json(started, 202),
+      [`GET /v1/cascade-simulations/${started.id}`]: json({ ...started, status: 'completed' }),
     });
     const user = userEvent.setup({ delay: null });
     render(<FluxoCalculo apiUrl={API} navigation="url" />);
@@ -364,10 +367,11 @@ describe('O endereço da tela do estado aberto pelo painel', () => {
     await user.click(within(list).getByRole('button', { name: /^Simular cascata da chave/ }));
 
     await waitFor(() => expect(window.location.pathname).toBe(`/states/${STATE_ID}`));
-    // The screen of the state reads the key once, opens the dialog with it and takes it out of the address.
-    const dialog = await screen.findByRole('dialog', { name: 'Simular cascata' }, SLOW);
-    expect(within(within(dialog).getByRole('group', { name: 'Chave' })).getByLabelText('cliente_id')).toHaveValue('11');
-    await waitFor(() => expect(new URLSearchParams(window.location.search).get('key')).toBeNull());
+    expect(new URLSearchParams(window.location.search).get('cascade')).toBe(started.id);
+    // The key goes in the body, from the reprocessing, with no value before; the dialog of the state is not opened.
+    const start = api.simulatedFetch.mock.calls.map(([request]) => request).find((request) => request.method === 'POST' && new URL(request.url).pathname === `/v1/states/${STATE_ID}/cascade-simulations`);
+    expect(await start!.json()).toEqual({ from_execution_id: EXECUTION_ID, key: { cliente_id: '11' } });
+    expect(screen.queryByRole('dialog', { name: 'Simular cascata' })).not.toBeInTheDocument();
   });
 
   it('Abrir estado, sem destino, abre /states/:id sem parâmetros', async () => {

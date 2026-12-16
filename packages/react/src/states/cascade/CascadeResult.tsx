@@ -3,7 +3,7 @@ import { Button, Notice, Text } from '../../design-system';
 import { AdjustValueDialog, initialValueText, type AdjustTarget } from '../adjustment';
 import { scalarText, type CascadeSimulation, type State, type StatementLine } from '../api';
 import { proposedReason, signedNumberText } from './format';
-import { simulateErrorMessage } from './messages';
+import { isFinalSimulateError, keptRecordsNotes, simulateErrorMessage } from './messages';
 import { useSimulateCascade } from './queries';
 
 export const STALE_MESSAGE = 'O estado mudou depois desta simulação. Simule de novo para ajustar.';
@@ -55,11 +55,18 @@ export function CascadeResult({
   const type = state.value_type;
   const proposal = simulation.proposed_adjustment;
 
+  // A reprocessing starts from itself: the origin execution would redo the account with the old version and hide the correction,
+  // and the value before comes from the statement (the API refuses `before_value` there).
+  const reprocessingId = simulation.origin.kind === 'reprocessing' ? simulation.origin.execution_id : null;
+  // What trying again would not change: the text of the API stays and the button goes away.
+  const finalRefusal = isFinalSimulateError(again.error);
+
   function simulateAgain() {
-    again.mutate(
-      { from_execution_id: simulation.from_execution.id, key: simulation.key, before_value: simulation.before_value },
-      { onSuccess: (next) => onSimulated(next) },
-    );
+    const start =
+      reprocessingId === null
+        ? { from_execution_id: simulation.from_execution.id, key: simulation.key, before_value: simulation.before_value }
+        : { from_execution_id: reprocessingId, key: simulation.key };
+    again.mutate(start, { onSuccess: (next) => onSimulated(next) });
   }
 
   if (simulation.status === 'failed') {
@@ -69,7 +76,7 @@ export function CascadeResult({
           type="error"
           title="A simulação falhou"
           actions={
-            canSimulate ? (
+            canSimulate && !finalRefusal ? (
               <Button size="small" loading={again.isPending} onClick={simulateAgain}>
                 Simular cascata
               </Button>
@@ -89,7 +96,7 @@ export function CascadeResult({
       <Notice
         type="warning"
         actions={
-          canSimulate ? (
+          canSimulate && !finalRefusal ? (
             <Button size="small" loading={again.isPending} onClick={simulateAgain}>
               Simular de novo
             </Button>
@@ -121,11 +128,19 @@ export function CascadeResult({
     );
   }
 
+  const keptNotes = keptRecordsNotes(simulation.kept_records);
   return (
     <>
       <Text as="p" variant="mono-13" className="fc-cascade-summary">
         {summaryText(simulation, type)}
       </Text>
+      {keptNotes.length > 0 ? (
+        <Notice type="warning">
+          {keptNotes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </Notice>
+      ) : null}
       {action}
       {again.isError ? <Notice type="error">{simulateErrorMessage(again.error)}</Notice> : null}
       {canAdjust && proposal !== null ? (

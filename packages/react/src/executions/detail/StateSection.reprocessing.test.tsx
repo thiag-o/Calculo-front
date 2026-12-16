@@ -13,6 +13,7 @@ const CEILING_ID = '9f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b05';
 const CASCADE_ID = '9f0a1b2c-3d4e-4f5a-9b6c-7d8e9f0a1b77';
 const GET = `GET /v1/executions/${ID}`;
 const CASCADE = `GET /v1/cascade-simulations/${CASCADE_ID}`;
+const START = `POST /v1/states/${CEILING_ID}/cascade-simulations`;
 
 type Execution = Schemas['Execution'];
 type CascadeSimulation = Schemas['CascadeSimulation'];
@@ -20,7 +21,7 @@ type CascadeSimulation = Schemas['CascadeSimulation'];
 let api: SimulatedApi;
 
 beforeEach(() => {
-  api = simulateApi([...OPERATOR_PERMISSIONS, 'states.view']);
+  api = simulateApi([...OPERATOR_PERMISSIONS, 'states.view', 'simulations.run']);
   api.respond(`GET /v1/states/${STATE_ID}`, json({ id: STATE_ID, name: 'Orçamento da campanha', value_type: 'decimal', scale: 2, key: [] }));
 });
 
@@ -33,8 +34,11 @@ function renderPanel(props: Partial<Parameters<typeof ExecutionPanel>[0]> = {}) 
   return renderScreen(<ExecutionPanel executionId={ID} {...props} />);
 }
 
-function reprocessed(states: NonNullable<Execution['state_reprocessing']>['states']): Execution {
-  return completed({ id: ID, mode: 'reprocessing', state_application: null, state_reprocessing: { states, kept_records: { failed: 0, not_in_result: 0 } } });
+function reprocessed(
+  states: NonNullable<Execution['state_reprocessing']>['states'],
+  kept: NonNullable<Execution['state_reprocessing']>['kept_records'] = { failed: 0, not_in_result: 0 },
+): Execution {
+  return completed({ id: ID, mode: 'reprocessing', state_application: null, state_reprocessing: { states, kept_records: kept } });
 }
 
 function global(partial: Partial<NonNullable<Execution['state_reprocessing']>['states'][number]> = {}) {
@@ -47,6 +51,10 @@ function global(partial: Partial<NonNullable<Execution['state_reprocessing']>['s
     keys_changed_count: 0,
     ...partial,
   };
+}
+
+function ceiling(keys: { key: Record<string, string> }[], count: number): NonNullable<Execution['state_reprocessing']>['states'][number] {
+  return { state_id: CEILING_ID, state_name: 'Teto por cliente', keyed: true, cascade_simulation_id: null, keys_changed: keys, keys_changed_count: count };
 }
 
 function cascade(partial: Partial<CascadeSimulation> = {}): CascadeSimulation {
@@ -147,21 +155,85 @@ describe('Seção Estado depois de um reprocessamento confirmado', () => {
     expect(within(section).queryByText(/Proposta de ajuste/)).not.toBeInTheDocument();
   });
 
-  it('estado por chave: "3 chaves mudaram" com a lista e Simular cascata por chave, que abre o estado com a chave', async () => {
+  it('estado por chave: "3 chaves mudaram" com a lista e Simular cascata por chave', async () => {
     const keys = [{ key: { cliente_id: '10' } }, { key: { cliente_id: '11' } }, { key: { cliente_id: '12' } }];
-    api.respond(
-      GET,
-      json(reprocessed([{ state_id: CEILING_ID, state_name: 'Teto por cliente', keyed: true, cascade_simulation_id: null, keys_changed: keys, keys_changed_count: 3 }])),
-    );
-    const onOpenState = vi.fn();
-    const { user } = renderPanel({ onOpenState });
+    api.respond(GET, json(reprocessed([ceiling(keys, 3)])));
+    renderPanel({ onOpenState: vi.fn() });
 
     const section = await screen.findByRole('region', { name: 'Estado' });
     expect(within(section).getByText('3 chaves mudaram')).toBeInTheDocument();
     const list = within(section).getByRole('list', { name: 'Chaves que mudaram em Teto por cliente' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    await user.click(within(list).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
-    expect(onOpenState).toHaveBeenCalledWith(CEILING_ID, { key: { cliente_id: '11' } });
+    expect(within(list).getAllByRole('button', { name: /Simular cascata da chave/ })).toHaveLength(3);
+  });
+
+  it('Simular cascata da chave dispara a cascata a partir do reprocessamento, sem o valor de antes, e abre a simulação', async () => {
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '10' } }, { key: { cliente_id: '11' } }], 2)])));
+    api.respond(START, json(cascade({ id: CASCADE_ID, state_id: CEILING_ID, key: { cliente_id: '11' }, status: 'pending' }), 202));
+    const onOpenState = vi.fn();
+    const { user } = renderPanel({ onOpenState });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+
+    await waitFor(() => expect(onOpenState).toHaveBeenCalledWith(CEILING_ID, { cascadeId: CASCADE_ID }));
+    const calls = api.callsTo(START);
+    expect(calls).toHaveLength(1);
+    // The value before comes from the statement: the body has no `before_value` at all.
+    expect(await calls[0]!.json()).toEqual({ from_execution_id: ID, key: { cliente_id: '11' } });
+  });
+
+  it('sem states.adjust nem simulations.run a chave aparece, mas sem o botão Simular cascata', async () => {
+    api = simulateApi([...OPERATOR_PERMISSIONS, 'states.view']);
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '10' } }], 1)])));
+    renderPanel({ onOpenState: vi.fn() });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(within(section).getByText('1 chave mudou')).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: /Simular cascata/ })).not.toBeInTheDocument();
+  });
+
+  it('com states.adjust e sem simulations.run o botão Simular cascata aparece', async () => {
+    api = simulateApi([...OPERATOR_PERMISSIONS, 'states.view', 'states.adjust']);
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '10' } }], 1)])));
+    renderPanel({ onOpenState: vi.fn() });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(await within(section).findByRole('button', { name: 'Simular cascata da chave cliente_id 10' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['execution_not_applied', 'Este reprocessamento já foi refeito por outro.'],
+    ['cascade_needs_trace', 'Os dados deste reprocessamento não estão mais disponíveis.'],
+  ])('o 409 %s mostra o texto da API na chave e não oferece tentar de novo', async (code, detail) => {
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '10' } }, { key: { cliente_id: '11' } }], 2)])));
+    api.respond(START, json({ type: 'about:blank', title: 'Conflito', status: 409, detail, code }, 409));
+    const onOpenState = vi.fn();
+    const { user } = renderPanel({ onOpenState });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+
+    expect(await within(section).findByText(detail)).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Simular cascata da chave cliente_id 11' })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: /Tentar de novo/ })).not.toBeInTheDocument();
+    // The other key is not touched by it.
+    expect(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 10' })).toBeInTheDocument();
+    expect(onOpenState).not.toHaveBeenCalled();
+  });
+
+  it('uma falha que passa (500) mostra o texto da API e deixa tentar a mesma chave de novo', async () => {
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '11' } }], 1)])));
+    api.respond(START, problem(500, 'internal_error'), json(cascade({ id: CASCADE_ID, state_id: CEILING_ID, key: { cliente_id: '11' }, status: 'pending' }), 202));
+    const onOpenState = vi.fn();
+    const { user } = renderPanel({ onOpenState });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+    expect(await within(section).findByText('Texto do servidor para internal_error.')).toBeInTheDocument();
+
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+    await waitFor(() => expect(onOpenState).toHaveBeenCalledWith(CEILING_ID, { cascadeId: CASCADE_ID }));
   });
 
   it('mais de 100 chaves: a lista traz as 100 e diz quantas ficaram de fora', async () => {
@@ -175,6 +247,60 @@ describe('Seção Estado depois de um reprocessamento confirmado', () => {
     const section = await screen.findByRole('region', { name: 'Estado' });
     expect(within(section).getByText('130 chaves mudaram')).toBeInTheDocument();
     expect(within(section).getByText('e mais 30 chaves')).toBeInTheDocument();
+  });
+
+  describe('registros que continuam entregues sem consumir do Estado (D188)', () => {
+    it('com falhas: avisa quantos e manda reprocessar as falhas, antes da proposta', async () => {
+      api.respond(GET, json(reprocessed([global()], { failed: 3, not_in_result: 0 })));
+      api.respond(CASCADE, json(cascade()));
+      renderPanel({ onOpenState: vi.fn() });
+
+      const section = await screen.findByRole('region', { name: 'Estado' });
+      const warning = within(section).getByText('3 registros continuam entregues, mas não consomem do Estado nesta conta. Reprocesse as falhas para consumirem de novo.');
+      expect(within(section).queryByText(/Eles não aparecem mais na origem/)).not.toBeInTheDocument();
+      // The warning comes before the proposal and its **Ver proposta**.
+      const proposal = await within(section).findByRole('button', { name: 'Ver proposta de Orçamento da campanha' });
+      expect(warning.compareDocumentPosition(proposal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('os que sumiram da origem: avisa para conferir antes de ajustar', async () => {
+      api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '10' } }], 1)], { failed: 0, not_in_result: 2 })));
+      renderPanel({ onOpenState: vi.fn() });
+
+      const section = await screen.findByRole('region', { name: 'Estado' });
+      expect(
+        within(section).getByText('2 registros continuam entregues, mas não consomem do Estado nesta conta. Eles não aparecem mais na origem. Confira antes de ajustar.'),
+      ).toBeInTheDocument();
+    });
+
+    it('um só registro: o texto vai para o singular', async () => {
+      api.respond(GET, json(reprocessed([global()], { failed: 1, not_in_result: 0 })));
+      api.respond(CASCADE, json(cascade()));
+      renderPanel({ onOpenState: vi.fn() });
+
+      const section = await screen.findByRole('region', { name: 'Estado' });
+      expect(within(section).getByText('1 registro continua entregue, mas não consome do Estado nesta conta. Reprocesse a falha para consumir de novo.')).toBeInTheDocument();
+    });
+
+    it('as duas contas juntas dão duas frases', async () => {
+      api.respond(GET, json(reprocessed([global()], { failed: 3, not_in_result: 2 })));
+      api.respond(CASCADE, json(cascade()));
+      renderPanel({ onOpenState: vi.fn() });
+
+      const section = await screen.findByRole('region', { name: 'Estado' });
+      expect(within(section).getByText(/^3 registros continuam entregues.*Reprocesse as falhas/)).toBeInTheDocument();
+      expect(within(section).getByText(/^2 registros continuam entregues.*Confira antes de ajustar\./)).toBeInTheDocument();
+    });
+
+    it('com zero nas duas, não avisa nada', async () => {
+      api.respond(GET, json(reprocessed([global()])));
+      api.respond(CASCADE, json(cascade()));
+      renderPanel({ onOpenState: vi.fn() });
+
+      const section = await screen.findByRole('region', { name: 'Estado' });
+      await within(section).findByText(/Proposta de ajuste/);
+      expect(within(section).queryByText(/continuam entregues/)).not.toBeInTheDocument();
+    });
   });
 
   it('execução sem reprocessamento de estado continua como no épico 9 (sem a lista nova)', async () => {

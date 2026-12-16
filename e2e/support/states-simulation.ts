@@ -21,6 +21,7 @@ import {
   BASE_WORKFLOW,
   BUDGET_STATE_ID,
   BUDGET_WORKFLOW,
+  CAP_STATE_ID,
   CAP_WORKFLOW,
   STATES_CATALOG,
   analyzeWithStates,
@@ -62,6 +63,17 @@ const CAP_WORKFLOW_ID = EXAMPLES.StateCap.workflow.id;
 /** The executions the statement and the cascade point to, in the contract's examples. */
 const FIRST_EXECUTION_ID = EXAMPLES.ExecutionBudgetCampaign.id;
 const SECOND_EXECUTION_ID = EXAMPLES.StateApplicationList.items[0]?.execution_id ?? FIRST_EXECUTION_ID;
+/** The batch of the cap per client the epic 11 reprocesses (the keyed state, F227). */
+export const CAP_EXECUTION_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c61';
+/** The keys the reprocessing of the cap changed: the client 2 has a value; the client 9 is new and has none yet. */
+const CAP_KEYS_CHANGED = [{ key: { cliente_id: '2' } }, { key: { cliente_id: '9' } }];
+/** What the cascade of a reprocessing proposes for a key: its value less this much (in cents). */
+const KEY_PROPOSAL_CUT = 1250;
+const CASCADE_FIELD_ERRORS = {
+  before_value: 'O valor de antes de um reprocessamento vem do extrato: não envie.',
+  key_missing: 'Informe a chave do estado.',
+  key_in_global: 'Este estado não tem chave.',
+} as const;
 
 interface StoredWorkflow {
   id: string;
@@ -83,6 +95,8 @@ interface StoredState {
 interface StoredCascade {
   done: Cascade;
   polls: number;
+  /** A cascade of a reprocessing: `stale` is worked out at each read, from the version the key has by then. */
+  live?: { stateId: string; key: Record<string, string> | null };
 }
 
 interface Caller {
@@ -516,7 +530,10 @@ export class StatesSimulation {
     if (state.body.lock) return problem(stateLocked(state.body.lock.execution_id));
     const key = isObject(body.key) ? (body.key as Record<string, string>) : null;
     const row = state.values.find((value) => keyText(value.key) === keyText(key));
-    if (!row && current === null) return problem(EXAMPLES.StateNotInitialized);
+    const born = row ? undefined : this.bornKeyOf(state, key, body);
+    if (!row && !born && current === null) return problem(EXAMPLES.StateNotInitialized);
+    if (!row && !born) return problem(EXAMPLES.StateKeyNotFound);
+    if (born) return json(201, this.bearKey(state, key!, born, body, caller));
     if (!row) return problem(EXAMPLES.StateKeyNotFound);
     if (body.expected_version !== row.version) {
       return problem({ ...EXAMPLES.StateVersionConflict, current: { value: row.value, version: row.version } });
@@ -548,11 +565,58 @@ export class StatesSimulation {
     return json(201, line);
   }
 
+  /**
+   * The adjustment that makes a key: `expected_version` 0 with the `cascade_simulation_id` of the cascade of a reprocessing on that
+   * key, made while the key had no value (the contract: `404 state_key_not_found` for any other adjustment of a key that is not there).
+   */
+  private bornKeyOf(state: StoredState, key: Record<string, string> | null, body: Record<string, unknown>): Cascade | undefined {
+    if (key === null || body.expected_version !== 0 || typeof body.cascade_simulation_id !== 'string') return undefined;
+    const cascade = this.cascades.get(body.cascade_simulation_id)?.done;
+    const fits = cascade?.state_id === state.body.id && keyText(cascade.key) === keyText(key) && cascade.base.version === 0 && cascade.origin.kind === 'reprocessing';
+    return fits ? cascade : undefined;
+  }
+
+  /** The key is born with two lines, the `initial` (version 1, the base of the simulation) and the adjustment (version 2), which answers. */
+  private bearKey(state: StoredState, key: Record<string, string>, cascade: Cascade, body: Record<string, unknown>, caller: Caller): StatementLine {
+    const at = iso(this.now());
+    const initial: StatementLine = {
+      id: randomUUID(),
+      state_id: state.body.id,
+      key,
+      version: 1,
+      origin: { kind: 'initial', execution_id: cascade.origin.execution_id, result_key: null, record_key: null, cascade_simulation_id: null },
+      before: null,
+      after: cascade.base.value,
+      at,
+      by: caller.user,
+      reason: null,
+    };
+    const adjustment: StatementLine = {
+      id: randomUUID(),
+      state_id: state.body.id,
+      key,
+      version: 2,
+      origin: { kind: 'adjustment', execution_id: null, result_key: null, record_key: null, cascade_simulation_id: cascade.id },
+      before: cascade.base.value,
+      after: body.value as string,
+      at,
+      by: caller.user,
+      reason: body.reason as string,
+    };
+    state.lines.unshift(adjustment, initial);
+    state.values.push({ key, value: adjustment.after, version: 2, updated_at: at });
+    state.body.keys_count = state.values.length;
+    return adjustment;
+  }
+
   // --- Cascade ---------------------------------------------------------------------------------------------------------
 
   private startCascade(state: StoredState, request: Request): RouteResponse {
     const body = readJson(request);
-    if (typeof body?.from_execution_id !== 'string' || typeof body.before_value !== 'string') return problem(EXAMPLES.InvalidData);
+    if (typeof body?.from_execution_id !== 'string') return problem(EXAMPLES.InvalidData);
+    const reprocessing = this.reprocessings.get(body.from_execution_id);
+    if (reprocessing) return this.startReprocessingCascade(state, this.settled(reprocessing), body);
+    if (typeof body.before_value !== 'string') return problem(EXAMPLES.InvalidData);
     if (state.body.id !== BUDGET_STATE_ID) return problem(EXAMPLES.CascadeNeedsTrace);
     const done = (body.from_execution_id === FIRST_EXECUTION_ID ? EXAMPLES.CascadeSimulationFirst : EXAMPLES.CascadeSimulationSecond) as unknown as Cascade;
     const id = randomUUID();
@@ -565,8 +629,82 @@ export class StatesSimulation {
     const found = this.cascades.get(id) ?? (id === EXAMPLES.CascadeSimulationSecond.id ? { done: EXAMPLES.CascadeSimulationSecond as unknown as Cascade, polls: 1 } : undefined);
     if (!found) return problem(EXAMPLES.CascadeSimulationNotFound);
     found.polls += 1;
+    const done = found.live ? { ...found.done, stale: this.versionOf(found.live.stateId, found.live.key) !== found.done.base.version } : found.done;
     // The first read finds it still running; the next one finds it done (the front asks again every 2 s).
-    return json(200, found.polls === 1 ? pendingOf(found.done) : found.done);
+    return json(200, found.polls === 1 ? pendingOf(done) : done);
+  }
+
+  /** The version the state (or one of its keys) has now: 0 for a key that is not there. */
+  private versionOf(stateId: string, key: Record<string, string> | null): number {
+    const state = this.states.find((each) => each.body.id === stateId);
+    return state?.values.find((value) => keyText(value.key) === keyText(key))?.version ?? 0;
+  }
+
+  /**
+   * `POST …/cascade-simulations` from a confirmed reprocessing (E11-8): the value before comes from the statement, so it must not
+   * be sent; a global state takes no key and a keyed one the key the reprocessing changed, even without a value yet (base version 0).
+   * One that did not apply the state, or was not confirmed, is `409 execution_not_applied`.
+   */
+  private startReprocessingCascade(state: StoredState, reprocessing: Execution, body: Record<string, unknown>): RouteResponse {
+    const confirmed = reprocessing.confirmation?.confirmed_at != null && reprocessing.status !== 'awaiting_confirmation' && reprocessing.status !== 'cancelled';
+    const touched = reprocessing.state_reprocessing?.states.find((item) => item.state_id === state.body.id);
+    if (!confirmed || !touched) return problem(EXAMPLES.ExecutionNotApplied);
+    if (body.before_value !== undefined) return problem({ ...EXAMPLES.InvalidData, fields: { before_value: CASCADE_FIELD_ERRORS.before_value } });
+    const keyed = state.body.key.length > 0;
+    const key = isObject(body.key) ? (body.key as Record<string, string>) : null;
+    if (keyed && key === null) return problem({ ...EXAMPLES.InvalidData, fields: { key: CASCADE_FIELD_ERRORS.key_missing } });
+    if (!keyed && key !== null) return problem({ ...EXAMPLES.InvalidData, fields: { key: CASCADE_FIELD_ERRORS.key_in_global } });
+    if (keyed && !touched.keys_changed?.some((entry) => keyText(entry.key) === keyText(key))) return problem(EXAMPLES.ExecutionNotApplied);
+    const cascade = this.reprocessingCascade(state, reprocessing, key);
+    return json(202, pendingOf(cascade));
+  }
+
+  /**
+   * The cascade of a reprocessing on the state (or one key of it): the base is what the state has now (version 0 and the initial
+   * value for a key with no value yet), the first step is the reprocessing, the origin says so and the value before is the base's.
+   * The global budget proposes the contract example's value; a key proposes its value less `KEY_PROPOSAL_CUT`.
+   */
+  private reprocessingCascade(state: StoredState, reprocessing: Execution, key: Record<string, string> | null, createdBy?: UserRef): Cascade {
+    const row = state.values.find((value) => keyText(value.key) === keyText(key));
+    const initial = state.body.initial_value.kind === 'fixed' ? String(state.body.initial_value.value) : '0.00';
+    const base = row ? { value: String(row.value), version: row.version } : { value: key === null ? '0.00' : initial, version: 0 };
+    const model = structuredClone(EXAMPLES.CascadeSimulationReprocessing) as unknown as Cascade;
+    // The proposal is the contract example's own: an example without it is a defect of the test data, not "no change".
+    if (!model.proposed_adjustment) throw new Error('O exemplo CascadeSimulationReprocessing do contrato não traz proposed_adjustment.');
+    const proposed = key === null ? String(model.proposed_adjustment.value) : centsText(cents(base.value) - KEY_PROPOSAL_CUT);
+    const at = iso(this.now());
+    const origin = reprocessing.origin_execution!;
+    const cascade: Cascade = {
+      ...model,
+      id: randomUUID(),
+      state_id: state.body.id,
+      state_name: state.body.name,
+      key,
+      from_execution: { id: origin.id, created_at: origin.created_at },
+      before_value: base.value,
+      created_by: createdBy ?? reprocessing.confirmation?.confirmed_by ?? PREPARE_LOCAL,
+      created_at: at,
+      finished_at: at,
+      base,
+      steps: model.steps.map((step) => ({
+        ...step,
+        execution: step.execution ? { ...step.execution, id: reprocessing.id, workflow_name: reprocessing.workflow_name, created_at: reprocessing.created_at } : null,
+        ...(key === null
+          ? {}
+          : {
+              original: { before: base.value, after: base.value },
+              simulated: { before: base.value, after: proposed },
+              records: { applied: 3, changed: 3, equal: 0, failed: 0 },
+            }),
+      })),
+      simulated_final: proposed,
+      proposed_adjustment: { value: proposed, delta: centsText(cents(proposed) - cents(base.value)) },
+      stale: false,
+      origin: { kind: 'reprocessing', execution_id: reprocessing.id },
+      kept_records: { failed: 0, not_in_result: 0 },
+    };
+    this.cascades.set(cascade.id, { done: cascade, polls: 0, live: { stateId: state.body.id, key } });
+    return cascade;
   }
 
   private cascadeRecords(id: string, index: string): RouteResponse {
@@ -689,34 +827,11 @@ export class StatesSimulation {
    */
   private settled(execution: Execution): Execution {
     if (!this.settling.delete(execution.id)) return execution;
-    const state = this.states.find((each) => each.body.id === BUDGET_STATE_ID)!;
-    const row = state.values.find((value) => value.key === null) ?? { value: '0.00', version: 0 };
+    const origin = executionExamples().find((each) => each.id === execution.origin_execution?.id);
+    const applied = origin?.state_application?.states[0];
+    const state = this.states.find((each) => each.body.id === (applied?.state_id ?? BUDGET_STATE_ID))!;
+    const keyed = state.body.key.length > 0;
     const at = iso(this.now());
-    const model = structuredClone(EXAMPLES.CascadeSimulationReprocessing) as unknown as Cascade;
-    const current = String(row.value);
-    // The proposal is the contract example's own: an example without it is a defect of the test data, not "no change".
-    if (!model.proposed_adjustment) throw new Error('O exemplo CascadeSimulationReprocessing do contrato não traz proposed_adjustment.');
-    const proposed = String(model.proposed_adjustment.value);
-    const delta = cents(proposed) - cents(current);
-    const cascade: Cascade = {
-      ...model,
-      id: randomUUID(),
-      state_id: state.body.id,
-      state_name: state.body.name,
-      from_execution: { id: execution.origin_execution!.id, created_at: execution.origin_execution!.created_at },
-      before_value: current,
-      created_by: execution.confirmation?.confirmed_by ?? PREPARE_LOCAL,
-      created_at: at,
-      finished_at: at,
-      base: { value: row.value, version: row.version },
-      steps: model.steps.map((step) => ({
-        ...step,
-        execution: step.execution ? { ...step.execution, id: execution.id, workflow_name: execution.workflow_name, created_at: execution.created_at } : null,
-      })),
-      proposed_adjustment: { value: proposed, delta: centsText(delta) },
-      origin: { kind: 'reprocessing', execution_id: execution.id },
-    };
-    this.cascades.set(cascade.id, { done: cascade, polls: 0 });
     const example = structuredClone(EXAMPLES.ExecutionReprocessingState) as unknown as Execution;
     // The final state follows the rule: errors within the limit end `completed_with_errors`, none end `completed`, above it `aborted`.
     const { error, read } = execution.totals;
@@ -724,9 +839,35 @@ export class StatesSimulation {
     execution.status = rate > Number(execution.error_limit_percent) ? 'aborted' : error > 0 ? 'completed_with_errors' : 'completed';
     execution.finished_at = at;
     execution.output = { available: true, expires_at: iso(this.now() + CONFIRMATION_DAYS * DAY_MS), rows: execution.totals.ok + execution.totals.ok_with_warnings };
+    if (keyed) {
+      // A keyed state opens no cascade by itself: the changed keys are listed, each with **Simular cascata** (E11-8).
+      execution.state_application =
+        example.state_application && {
+          ...example.state_application,
+          states: example.state_application.states.map((each) => ({
+            ...each,
+            state_id: state.body.id,
+            state_name: state.body.name,
+            keyed: true,
+            before: null,
+            after: null,
+            version_before: null,
+            version_after: null,
+            keys_touched: state.values.length,
+          })),
+        };
+      execution.state_reprocessing = {
+        states: [{ state_id: state.body.id, state_name: state.body.name, keyed: true, cascade_simulation_id: null, keys_changed: structuredClone(CAP_KEYS_CHANGED), keys_changed_count: CAP_KEYS_CHANGED.length }],
+        kept_records: { failed: 0, not_in_result: 0 },
+      };
+      return execution;
+    }
+    const row = state.values.find((value) => value.key === null) ?? { value: '0.00', version: 0 };
+    const current = String(row.value);
+    const cascade = this.reprocessingCascade(state, execution, null);
     execution.state_application = example.state_application && {
       ...example.state_application,
-      states: example.state_application.states.map((applied) => ({ ...applied, state_id: state.body.id, state_name: state.body.name, before: current, after: current, version_before: row.version })),
+      states: example.state_application.states.map((each) => ({ ...each, state_id: state.body.id, state_name: state.body.name, before: current, after: current, version_before: row.version })),
     };
     execution.state_reprocessing = {
       states: [{ state_id: state.body.id, state_name: state.body.name, keyed: false, cascade_simulation_id: cascade.id, keys_changed: null, keys_changed_count: 0 }],
@@ -808,7 +949,32 @@ function executionExamples(): Execution[] {
       states: second.state_application.states.map((applied) => ({ ...applied, before: '500.00', version_before: 50, version_after: 98 })),
     };
   }
-  return [first, second, EXAMPLES.ExecutionApplyingState as unknown as Execution, EXAMPLES.ExecutionAwaitingState as unknown as Execution];
+  // The batch of the cap per client: the same February, applying the keyed state (8 keys, 48 records).
+  const capped: Execution = structuredClone(first);
+  capped.id = CAP_EXECUTION_ID;
+  capped.workflow_id = CAP_WORKFLOW_ID;
+  capped.workflow_name = CAP_WORKFLOW;
+  capped.created_at = '2026-11-27T16:05:00Z';
+  capped.started_at = '2026-11-27T16:05:01Z';
+  capped.finished_at = '2026-11-27T16:05:13Z';
+  if (capped.state_application) {
+    capped.state_application = {
+      ...capped.state_application,
+      states: capped.state_application.states.map((applied) => ({
+        ...applied,
+        state_id: CAP_STATE_ID,
+        state_name: EXAMPLES.StateCap.name,
+        keyed: true,
+        before: null,
+        after: null,
+        initial: false,
+        version_before: null,
+        version_after: null,
+        keys_touched: EXAMPLES.StateValuesCap.items.length,
+      })),
+    };
+  }
+  return [first, second, capped, EXAMPLES.ExecutionApplyingState as unknown as Execution, EXAMPLES.ExecutionAwaitingState as unknown as Execution];
 }
 
 /** The records of an execution of the budget: the one of the example's trace. */

@@ -1,7 +1,7 @@
 // The "Estado" section of the panel (E9-26): what the execution did to each state it applies, from `state_application`, and, in a
 // confirmed reprocessing, what it changed (E11-24, `state_reprocessing`): the proposal of the global state and the changed keys.
 // The values come from the API, only formatted (E4-24); the type of the state is read from the shape of the value.
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { Badge, Button, Notice, Text } from '../../design-system';
@@ -13,6 +13,12 @@ import { countText } from './format';
 /** The permission of the screen of the states: "Abrir estado" needs it. */
 export const STATES_VIEW_PERMISSION = 'states.view';
 
+/** The route that starts a cascade simulation takes either of these (alternative requirements). */
+const CASCADE_PERMISSIONS = ['states.adjust', 'simulations.run'] as const;
+
+/** The refusals of the simulation that trying again does not change: the text of the API stays and no retry is offered. */
+const FINAL_CASCADE_CODES: ReadonlySet<string> = new Set(['execution_not_applied', 'cascade_needs_trace']);
+
 type StateItem = NonNullable<Execution['state_application']>['states'][number];
 type ReprocessingItem = NonNullable<Execution['state_reprocessing']>['states'][number];
 
@@ -23,8 +29,9 @@ export const CASCADE_REFRESH_MS = 2000;
 export const CASCADE_POLL_FAILURES = 3;
 
 /**
- * Where the screen of the state opens (E11-24): on the cascade simulation the confirmation started (**Ver proposta**) or on a
- * changed key of a per-key state (**Simular cascata**). Without a target, the screen of the state as usual.
+ * Where the screen of the state opens (E11-24): on the cascade simulation the confirmation started (**Ver proposta**) or the one
+ * **Simular cascata** of a changed key started (the section starts it itself, from the reprocessing). `key` opens the dialog of the
+ * screen of the state with that key filled in (an address with `?key=`). Without a target, the screen of the state as usual.
  */
 export interface StateTarget {
   cascadeId?: string;
@@ -56,6 +63,28 @@ export const STATE_SECTION_TEXT = {
   moreKeys: (count: number) => (count === 1 ? 'e mais 1 chave' : `e mais ${countText(count)} chaves`),
   simulateCascade: 'Simular cascata',
 } as const;
+
+type KeptRecords = NonNullable<Execution['state_reprocessing']>['kept_records'];
+
+/**
+ * D188: the records delivered before that failed or left the origin in the reprocessing stay delivered but do not consume the
+ * State in this account. One sentence per count above zero ("3 registros continuam entregues, mas não consomem do Estado nesta
+ * conta. Reprocesse as falhas para consumirem de novo."); the same words the cascade simulation uses.
+ */
+export function keptRecordsNotes(kept: KeptRecords): string[] {
+  const notes: string[] = [];
+  const stay = (count: number) =>
+    count === 1
+      ? '1 registro continua entregue, mas não consome do Estado nesta conta.'
+      : `${countText(count)} registros continuam entregues, mas não consomem do Estado nesta conta.`;
+  if (kept.failed > 0) {
+    notes.push(`${stay(kept.failed)} ${kept.failed === 1 ? 'Reprocesse a falha para consumir de novo.' : 'Reprocesse as falhas para consumirem de novo.'}`);
+  }
+  if (kept.not_in_result > 0) {
+    notes.push(`${stay(kept.not_in_result)} ${kept.not_in_result === 1 ? 'Ele não aparece mais na origem.' : 'Eles não aparecem mais na origem.'} Confira antes de ajustar.`);
+  }
+  return notes;
+}
 
 /** "Orçamento da campanha · 1.000,00 → 0,00 · 48 registros · versão 49" (global) or "Teto por cliente · 8 chaves · 48 registros". */
 export function stateItemText(item: StateItem, showValues: boolean): string {
@@ -95,6 +124,9 @@ export function StateSection({ execution, onOpenState }: StateSectionProps) {
   const reprocessing = execution.state_reprocessing ?? null;
   if (application === null && reprocessing === null) return null;
   const canOpen = onOpenState !== undefined && session.hasPermission(STATES_VIEW_PERMISSION);
+  // The simulation of a key is started here, from this reprocessing: it needs the permission of the route as well.
+  const canSimulate = canOpen && CASCADE_PERMISSIONS.some((permission) => session.hasPermission(permission));
+  const keptNotes = reprocessing === null ? [] : keptRecordsNotes(reprocessing.kept_records);
   const applied = application?.states ?? [];
   const discarded = execution.status === 'aborted' || execution.status === 'cancelled';
   const simulation = execution.mode === 'simulation';
@@ -127,6 +159,13 @@ export function StateSection({ execution, onOpenState }: StateSectionProps) {
           ))}
         </ul>
       ) : null}
+      {keptNotes.length > 0 ? (
+        <Notice type="warning">
+          {keptNotes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </Notice>
+      ) : null}
       {reprocessing !== null ? (
         <ul className="fc-execution-states" aria-label={STATE_SECTION_TEXT.reprocessedList}>
           {reprocessing.states.map((item) => (
@@ -135,7 +174,7 @@ export function StateSection({ execution, onOpenState }: StateSectionProps) {
                 {item.state_name}
               </Text>
               {item.keyed ? (
-                <ChangedKeys item={item} onOpenState={canOpen ? onOpenState : undefined} />
+                <ChangedKeys item={item} executionId={execution.id} onOpenState={canSimulate ? onOpenState : undefined} />
               ) : (
                 <Proposal item={item} onOpenState={canOpen ? onOpenState : undefined} />
               )}
@@ -256,8 +295,63 @@ function Proposal({ item, onOpenState }: ReprocessedStateProps) {
   );
 }
 
+/**
+ * **Simular cascata** of one changed key: starts the cascade from this reprocessing (`from_execution_id` is the execution
+ * itself, with no `before_value`: it comes from the statement) and opens the simulation. A refusal that trying again will not
+ * change (`execution_not_applied`, `cascade_needs_trace`) shows the text of the API and takes the button away.
+ */
+function ChangedKey({
+  item,
+  entry,
+  executionId,
+  onOpenState,
+}: {
+  item: ReprocessingItem;
+  entry: NonNullable<ReprocessingItem['keys_changed']>[number];
+  executionId: string;
+  onOpenState: (stateId: string, target?: StateTarget) => void;
+}) {
+  const client = useApiClient();
+  const text = recordKeyText(entry.key);
+  const simulate = useMutation({
+    mutationFn: () =>
+      dataOrError(
+        client.POST('/v1/states/{id}/cascade-simulations', {
+          params: { path: { id: item.state_id } },
+          body: { from_execution_id: executionId, key: entry.key },
+        }),
+      ),
+    onSuccess: (simulation) => onOpenState(item.state_id, { cascadeId: simulation.id }),
+  });
+  const error = simulate.error;
+  const final = error instanceof ApiError && FINAL_CASCADE_CODES.has(error.code);
+  return (
+    <li className="fc-execution-state">
+      <Text as="span" variant="mono-13">
+        {text}
+      </Text>
+      {final ? null : (
+        <button
+          type="button"
+          className="fc-execution-link"
+          aria-label={`${STATE_SECTION_TEXT.simulateCascade} da chave ${text}`}
+          disabled={simulate.isPending}
+          onClick={() => simulate.mutate()}
+        >
+          {simulate.isPending ? STATE_SECTION_TEXT.simulating : STATE_SECTION_TEXT.simulateCascade}
+        </button>
+      )}
+      {error ? (
+        <Text as="span" variant="label-13" emphasis="secondary" role="alert">
+          {error.message}
+        </Text>
+      ) : null}
+    </li>
+  );
+}
+
 /** The per-key state: "3 chaves mudaram" and the list (up to 100) with **Simular cascata** on each key. */
-function ChangedKeys({ item, onOpenState }: ReprocessedStateProps) {
+function ChangedKeys({ item, executionId, onOpenState }: ReprocessedStateProps & { executionId: string }) {
   const keys = item.keys_changed ?? [];
   if (item.keys_changed_count === 0 || keys.length === 0) return null;
   const hidden = item.keys_changed_count - keys.length;
@@ -267,26 +361,17 @@ function ChangedKeys({ item, onOpenState }: ReprocessedStateProps) {
         {STATE_SECTION_TEXT.keysChanged(item.keys_changed_count)}
       </Text>
       <ul className="fc-execution-states" aria-label={STATE_SECTION_TEXT.changedKeysList(item.state_name)}>
-        {keys.map((entry) => {
-          const text = recordKeyText(entry.key);
-          return (
+        {keys.map((entry) =>
+          onOpenState ? (
+            <ChangedKey key={JSON.stringify(entry.key)} item={item} entry={entry} executionId={executionId} onOpenState={onOpenState} />
+          ) : (
             <li key={JSON.stringify(entry.key)} className="fc-execution-state">
               <Text as="span" variant="mono-13">
-                {text}
+                {recordKeyText(entry.key)}
               </Text>
-              {onOpenState ? (
-                <button
-                  type="button"
-                  className="fc-execution-link"
-                  aria-label={`${STATE_SECTION_TEXT.simulateCascade} da chave ${text}`}
-                  onClick={() => onOpenState(item.state_id, { key: entry.key })}
-                >
-                  {STATE_SECTION_TEXT.simulateCascade}
-                </button>
-              ) : null}
             </li>
-          );
-        })}
+          ),
+        )}
       </ul>
       {hidden > 0 ? (
         <Text as="span" variant="label-13" emphasis="secondary">
