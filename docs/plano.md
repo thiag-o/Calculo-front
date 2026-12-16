@@ -3126,7 +3126,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 
 **F213 · O nó do componente no canvas: recolhido, expandido e Abrir componente**
 - dep: F210
-- modelo: opus
+- modelo: sonnet
 - arquivos: `packages/react/src/editor/components/node/` (novo), `packages/react/src/editor/components/index.ts` (novo), `packages/react/src/editor/canvas/` (menos `run-values/` e `CanvasToolbar.tsx`; em `NodeMenu.tsx` só o **Abrir componente**), `packages/react/src/editor/definition/` (só ler e gravar o nó `component` e a ordem dele no grafo), `packages/react/src/editor/index.ts` (só exportar o que o `module/` precisa)
 - Fazer (E12-25):
   - o nó no grafo e no layout, como um nó do tamanho de um bloco quando recolhido;
@@ -3148,7 +3148,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 
 **F214 · Propriedades da instância e Inserir componente**
 - dep: F213
-- modelo: opus
+- modelo: sonnet
 - arquivos: `packages/react/src/editor/components/properties/` (novo), `packages/react/src/editor/components/insert/` (novo), `packages/react/src/editor/components/index.ts` (só exportar), `packages/react/src/editor/properties/PropertiesPanel.tsx` (só o roteamento para a instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só o **Inserir componente**), `packages/react/src/editor/layers/` (só o item do componente e o **Inserir componente** do menu "Adicionar")
 - Fazer (E12-26):
   - o diálogo **Inserir componente**, com a busca, os itens e a criação da instância (a ligação pelo mesmo nome quando o tipo é compatível, por uma função pura testada à parte);
@@ -3174,7 +3174,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 
 **F215 · Componentizar um grupo**
 - dep: F213
-- modelo: opus
+- modelo: sonnet
 - arquivos: `packages/react/src/editor/components/componentize/` (novo), `packages/react/src/editor/groups/GroupProperties.tsx` e `packages/react/src/editor/groups/actions.ts` (só o **Componentizar**), `packages/react/src/editor/groups/messages.ts` (só os textos novos), `packages/react/src/editor/canvas/NodeMenu.tsx` (só o **Componentizar** no menu do grupo), `packages/react/src/editor/draft/` (só recarregar o rascunho depois da componentização com a revisão nova)
 - Fazer (E12-27):
   - o botão nas propriedades e no menu, desabilitado com os motivos;
@@ -3228,7 +3228,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 
 **F218 · Trace aninhado: Calcular, gaveta, grupos de erro e Depurar**
 - dep: F213
-- modelo: opus
+- modelo: sonnet
 - arquivos: `packages/react/src/editor/unit-run/` (só o nó `component` no resultado e os nomes qualificados), `packages/react/src/editor/canvas/run-values/` (só os valores dentro do componente expandido e o expandir automático do que falhou), `packages/react/src/executions/records/` (só o nó `component`, o `path` e os nomes qualificados na gaveta), `packages/react/src/executions/detail/` (só o rótulo do grupo de erro com o `path`), `packages/react/src/executions/debug/` (só o componente expansível e o nó que falhou dentro dele), `packages/react/src/test-cases/save-as-test/` (só os nomes qualificados, se a linha for montada no front)
 - Fazer (E12-30):
   - a seção recolhível do componente no resultado e na gaveta;
@@ -3278,7 +3278,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 
 **F221 · Testes ponta a ponta do épico 12**
 - dep: F220
-- modelo: opus
+- modelo: sonnet
 - arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
