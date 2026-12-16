@@ -2909,7 +2909,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 **F227 · Estado: cascata e ajuste a partir do reprocessamento (D187 do back)**
 - dep: F200, F228, B275, B315
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/detail/StateSection.tsx`, `packages/react/src/states/cascade/`, `packages/react/src/states/detail/` (só abrir pela chave vinda do reprocessamento e o ajuste da chave sem valor), `packages/react/src/api/generated/` (os tipos regenerados), `e2e/support/states-simulation.ts`, os módulos `e2e/support/versions-simulation-*.ts` (só o Estado do reprocessamento), `e2e/epic-11/state-reprocessing.spec.ts` e os testes desses arquivos
+- arquivos: `packages/react/src/executions/detail/StateSection.tsx`, `packages/react/src/states/cascade/`, `packages/react/src/states/detail/` (só abrir pela chave vinda do reprocessamento e o ajuste da chave sem valor), `packages/react/src/api/generated/` (os tipos regenerados), `e2e/support/states-simulation.ts`, os módulos `e2e/support/versions-simulation-*.ts` (só o Estado do reprocessamento), `e2e/epic-11/state-reprocessing.spec.ts` e os testes desses arquivos; (D75) `packages/react/src/module/debugAndStateAddress.test.tsx` (só a troca do teste "?key=" pelo do `POST` da cascata).
 - Fazer (partir da execução de origem refaria a conta com a versão antiga, sem mostrar a correção):
   - na seção de Estado do reprocessamento, a **Simular cascata** de cada chave dispara a cascata com `from_execution_id` = o reprocessamento, sem pedir o valor de antes (vem do extrato), e abre a simulação;
   - numa cascata com `origin` `reprocessing`, o "Simular de novo" parte do `origin.execution_id`, sem `before_value` (hoje parte da execução de origem, com a versão antiga);
@@ -2918,6 +2918,8 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - a simulação dos e2e cobre a chave com valor, a chave sem valor e o "Simular de novo".
   - (D188 do back) com `kept_records` acima de zero, a seção de Estado e a simulação da cascata avisam, antes do **Ajustar valor**: "N registros continuam entregues, mas não consomem do Estado nesta conta." No `failed`: "Reprocesse as falhas para consumirem de novo."; no `not_in_result`: "Eles não aparecem mais na origem. Confira antes de ajustar.";
   - (D188 do back) o `409 execution_not_applied` de um reprocessamento antigo, na cascata e no ajuste, mostra o texto da API;
+  - (D75) o aviso de `kept_records` tem singular e plural: "1 registro continua entregue, mas não consome do Estado nesta conta. Reprocesse a falha para consumir de novo.";
+  - (D75) **Simular cascata** de cada chave só aparece com `states.adjust` ou `simulations.run`, as permissões da rota, com teste nos dois casos;
 - Aceite: um teste por item, que falha antes e passa depois; um e2e do teto por cliente: reprocessar, simular a cascata de uma chave e ajustar; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
 **F229 · Manutenção: achados da F200 e as simulações dos testes divididas**
@@ -2982,6 +2984,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - modelo: sonnet
 - Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Também, no modo real (F226): a comparação com o `expected_reprocessing.csv` da B277; o "Com erros" na spec da auditoria depois de ignorar 1 dos 2 registros com erro; e vigiar a captura `epic10-version-diff-light-1440`, que falhou uma vez por pixels com a máquina carregada.
+  - (F227, D75) os 3 e2e do teto por cliente, que só rodam no simulado, têm a prova no modo real na integração do CK11: uma chave nascida por reprocessamento, com a cascata e o ajuste;
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
 
 ### Épico 12 — Componentes (workflow função)
@@ -3310,6 +3313,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
   - (F228, revisão de React) o título "só alguns registros" do 409 em `executions/reprocessing/messages.ts` não aparece quando o pedido já era do período inteiro; o título "Arquivos demais" só para o erro de quantidade em `files`. Teste em cada caso;
   - (F228) o `e2e/epic-6/preview-and-calculate.spec.ts:15` falhou uma vez por tempo, sob carga, e passou sozinho: tornar a espera dele estável, sem aumentar o tempo-limite geral.
+  - (F227, D75) depois de um `409 execution_not_applied` no ajuste, o botão **Ajustar valor** fica desabilitado enquanto a condição durar, com o texto da API visível. Teste do caso.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
