@@ -1168,6 +1168,8 @@ export interface paths {
          * @description Devolve os problemas e os símbolos da definição enviada e não salva nada
          *     (nem o rascunho, nem a auditoria). O editor chama enquanto a pessoa
          *     digita. O workflow precisa existir (`404 not_found`).
+         *     - Permissão: `workflows.edit` **ou** `traces.view` (a tela de depuração desenha
+         *       as ligações da definição congelada para quem vê traces).
          *     - Definição fora da forma: `422 invalid_data`, com `fields` como no
          *       `PUT /v1/workflows/{id}/draft`.
          *     - Corpo acima de 1 MB: `413 definition_too_large`, sem ler o corpo inteiro.
@@ -1668,9 +1670,11 @@ export interface paths {
          *     `pre_validation.decision`, com quem e quando.
          *     - Fora de `awaiting_decision` (inclusive depois do prazo, quando ela
          *       já foi cancelada com a decisão `expired`): `409 not_awaiting_decision`.
-         *     - A permissão segue o modo da execução: `executions.trigger` no lote e
-         *       `simulations.run` na simulação (requisitos alternativos, ADR 0046).
-         *       Com só a permissão do outro modo: `403 no_permission`.
+         *     - A permissão segue o modo da execução: `executions.trigger` no lote,
+         *       `simulations.run` na simulação e `executions.reprocess` no
+         *       reprocessamento e no reprocessar falhas (requisitos alternativos,
+         *       ADR 0046; quem decide prosseguir é quem pode disparar aquele modo).
+         *       Com só a permissão de outro modo: `403 no_permission`, e nada muda.
          */
         post: operations["proceed_execution"];
         delete?: never;
@@ -2240,7 +2244,16 @@ export interface paths {
          *       com `current` (o valor e a versão atuais).
          *     - Trava presa por uma execução: `409 state_locked`, com `execution`.
          *     - Estado global ainda sem valor: `409 state_not_initialized`.
-         *     - Chave sem valor: `404 state_key_not_found`.
+         *     - Chave sem valor: `404 state_key_not_found`. A exceção é o ajuste a
+         *       partir da cascata de um reprocessamento, feita enquanto a chave não
+         *       tinha valor: com `expected_version` 0 e o `cascade_simulation_id`
+         *       dela, a chave nasce com duas linhas, a `initial` (versão 1, com o
+         *       `base.value` da simulação e o reprocessamento em `execution_id`) e a
+         *       do ajuste (versão 2), que é a resposta. Se a chave nasceu no meio:
+         *       `409 state_version_conflict`.
+         *     - `cascade_simulation_id` de um reprocessamento que já foi refeito
+         *       (outro da mesma origem foi confirmado depois): `409
+         *       execution_not_applied`.
          *     - `value` com casas a mais ("Use no máximo 2 casas.") ou igual ao
          *       atual ("O novo valor é igual ao atual."), `reason` vazio, `key`
          *       fora da forma do estado ou `cascade_simulation_id` de outro estado
@@ -2280,11 +2293,20 @@ export interface paths {
          *     nem gravado no estado.
          *     - A execução de partida não aplicou o estado (ou a chave):
          *       `409 execution_not_applied`.
+         *     - A execução de partida também pode ser um reprocessamento confirmado
+         *       (E11-8), sem o `before_value`, que vem do extrato. A cascata nasce com
+         *       `origin` `reprocessing`, pelas regras da que a confirmação abre, e
+         *       aceita a chave em que a origem ou o reprocessamento mexeram, mesmo
+         *       sem valor ainda (`base.version` 0). Sem confirmação, cancelado,
+         *       expirado ou já refeito por outro reprocessamento confirmado:
+         *       `409 execution_not_applied`.
          *     - Alguma execução da cadeia guardou o trace no nível `minimal`:
          *       `409 cascade_needs_trace`, com `executions`.
          *     - A cadeia passa de 100 passos: `409 cascade_too_long`.
          *     - `key` faltando no estado por chave, ou presente no global:
          *       `422 invalid_data`.
+         *     - `before_value` faltando na execução de lote, ou presente no
+         *       reprocessamento: `422 invalid_data`.
          */
         post: operations["simulate_cascade"];
         delete?: never;
@@ -3138,7 +3160,8 @@ export interface paths {
          *       catálogo: só `.xlsx`, até `FLUXO_EXCEL_MAX_SIZE_MB` (padrão 20 MB;
          *       acima, `413 file_too_large`); arquivo que não pode ser lido,
          *       `422 excel_file_unreadable`. Dataset que não é de Excel ou que a
-         *       definição da origem não lê: `422 dataset_not_excel`.
+         *       definição da origem não lê: `422 dataset_not_excel`. No máximo 20
+         *       arquivos por pedido (`422 invalid_data` no 21º, em `fields.files`).
          *     - O arquivo corrigido vira uma linha **nova** em `excel_files`, com o
          *       SHA-256, usada só por esta execução; o dataset continua no arquivo de
          *       antes.
@@ -6924,7 +6947,9 @@ export interface components {
         /**
          * @description De onde veio uma linha do extrato: o valor inicial (`initial`, com
          *     `before` nulo, criado pela execução que aplicou a chave pela primeira
-         *     vez), um registro aplicado (`record`) ou um ajuste (`adjustment`).
+         *     vez ou pelo ajuste que fez a chave nascer, com o reprocessamento da
+         *     simulação em `execution_id` e quem ajustou em `by`), um registro
+         *     aplicado (`record`) ou um ajuste (`adjustment`).
          * @enum {string}
          */
         StatementOriginKind: "initial" | "record" | "adjustment";
@@ -7012,7 +7037,10 @@ export interface components {
          *     motivo obrigatório").
          *     - `key`: nula no global; a chave inteira no estado por chave.
          *     - `expected_version`: a versão que a pessoa viu; outra dá
-         *       `409 state_version_conflict`, com `current`.
+         *       `409 state_version_conflict`, com `current`. O 0 é a chave que ainda
+         *       não tem valor: só com o `cascade_simulation_id` da cascata de um
+         *       reprocessamento naquela chave (senão `404 state_key_not_found`), e
+         *       nunca no global (`422 invalid_data`).
          *     - `value`: no tipo do estado, sem arredondar (casas a mais dão
          *       `422 invalid_data`), nunca nulo; igual ao atual dá `422 invalid_data`.
          *     - `reason`: de 1 a 500 caracteres, sem texto em branco.
@@ -7065,16 +7093,19 @@ export interface components {
          * @description Corpo da simulação de cascata (E9-12): "e se o estado valesse
          *     `before_value` antes da execução `from_execution_id`?".
          *     - `from_execution_id`: uma execução de lote que aplicou o estado (e a
-         *       chave); senão `409 execution_not_applied`.
+         *       chave) ou o último reprocessamento confirmado do período; senão
+         *       `409 execution_not_applied`.
          *     - `key`: obrigatória no estado por chave (só aquela chave é refeita);
          *       nula no global. Fora disso, `422 invalid_data`.
-         *     - `before_value`: no tipo do estado, sem arredondar.
+         *     - `before_value`: no tipo do estado, sem arredondar; obrigatório na
+         *       execução de lote. No reprocessamento fica de fora, porque vem do
+         *       extrato: enviado, dá `422 invalid_data` em `fields.before_value`.
          */
         NewCascadeSimulation: {
             /** Format: uuid */
             from_execution_id: string;
             key: components["schemas"]["StateKey"] | null;
-            before_value: components["schemas"]["StateScalar"];
+            before_value?: components["schemas"]["StateScalar"];
         };
         /**
          * @description `pending` (na fila), `running` (o worker refaz os passos), `completed`
@@ -7176,6 +7207,15 @@ export interface components {
             message: string;
         };
         /**
+         * @description O valor e a versão do estado (ou da chave) congelados no disparo da
+         *     cascata. Versão 0: a chave ainda não tinha valor, e o `value` é o
+         *     valor inicial de onde o reprocessamento partiu.
+         */
+        CascadeBase: {
+            value: components["schemas"]["StateScalar"];
+            version: number;
+        };
+        /**
          * @description Uma simulação de cascata (E9-12; design §8, "Reprocessamento com
          *     Estado", e §15, "Simular cascata"): refaz, só como simulação, a
          *     execução de partida e todas as que aplicaram o estado depois dela, em
@@ -7183,7 +7223,8 @@ export interface components {
          *     `before_value`, pelo extrato e pelo trace guardado (sem reler as
          *     fontes). Nada é entregue nem gravado no estado. A cadeia é congelada
          *     no disparo, até 100 passos.
-         *     - `base`: o valor e a versão do estado (ou da chave) no disparo.
+         *     - `base`: o valor e a versão do estado (ou da chave) no disparo;
+         *       versão 0 na chave que ainda não tinha valor.
          *     - `simulated_final`: o valor a que o estado chegaria; nulo até
          *       `completed`.
          *     - `proposed_adjustment`: nulo quando `simulated_final` é igual a
@@ -7193,13 +7234,21 @@ export interface components {
          *       `409 state_version_conflict` se o estado mudou.
          *     - `stale`: calculado na leitura; verdadeiro quando a versão atual não
          *       é mais a do `base`.
-         *     - `origin` (épico 11): `manual` (pedida na tela) ou `reprocessing`
-         *       (aberta sozinha pela confirmação do reprocessamento de uma execução
-         *       que aplicou um estado global). Na do reprocessamento, o primeiro
-         *       passo é o próprio reprocessamento e o `before_value` é o valor de
-         *       antes da aplicação original, lido do extrato; um
+         *     - `origin` (épico 11): `manual` (pedida na tela a partir de um lote)
+         *       ou `reprocessing` (aberta sozinha pela confirmação do
+         *       reprocessamento de uma execução que aplicou um estado global, ou
+         *       pedida a partir de um reprocessamento confirmado, global ou por
+         *       chave). Na do reprocessamento, o primeiro passo é o próprio
+         *       reprocessamento e o `before_value` é o valor de antes da aplicação
+         *       original, lido do extrato. Na aberta pela confirmação, um
          *       `cascade_needs_trace` ou `cascade_too_long` faz a cascata nascer
-         *       `failed` com o código, e a execução continua `completed`.
+         *       `failed` com o código, e a execução continua `completed`; na pedida,
+         *       é o `409`.
+         *     - `kept_records` (épico 11): quantos registros já entregues no período
+         *       falharam (`failed`) ou sumiram (`not_in_result`) no
+         *       reprocessamento. Eles continuam entregues, mas não consomem o estado
+         *       no primeiro passo. Na cascata de uma chave, só os registros daquela
+         *       chave; nulo na cascata `manual`.
          */
         CascadeSimulation: {
             /** Format: uuid */
@@ -7216,13 +7265,17 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             finished_at: string | null;
-            base: components["schemas"]["StateVersionedValue"];
+            base: components["schemas"]["CascadeBase"];
             steps: components["schemas"]["CascadeStep"][];
             simulated_final: components["schemas"]["StateScalar"] | null;
             proposed_adjustment: components["schemas"]["ProposedAdjustment"] | null;
             stale: boolean;
             failure: components["schemas"]["CascadeFailure"] | null;
             origin: components["schemas"]["CascadeOrigin"];
+            kept_records?: {
+                failed: number;
+                not_in_result: number;
+            } | null;
         };
         CascadeSimulationList: {
             items: components["schemas"]["CascadeSimulation"][];
@@ -7252,7 +7305,11 @@ export interface components {
             result_key: string;
             record_key: components["schemas"]["RecordKey"];
             outcome: components["schemas"]["CascadeOutcome"];
-            original: components["schemas"]["CascadeRecordValues"];
+            /**
+             * @description Nulo no registro que só existe no reprocessamento: não há linha do
+             *     original para comparar, e o `outcome` é `changed`.
+             */
+            original: components["schemas"]["CascadeRecordValues"] | null;
             simulated: components["schemas"]["CascadeRecordValues"];
             error: components["schemas"]["TraceMessage"] | null;
         };
@@ -7993,8 +8050,12 @@ export interface components {
          *     objeto ou nulo (sem credencial).
          */
         ConfigurationEventDetail: {
-            before: Record<string, never> | null;
-            after: Record<string, never> | null;
+            before: {
+                [key: string]: unknown;
+            } | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
         };
         /** @description Um evento da auditoria de configuração (D31, E10-18). */
         ConfigurationEvent: {
@@ -8084,10 +8145,17 @@ export interface components {
         /**
          * @description O que o reprocessamento confirmado mudou em cada estado que a origem
          *     aplicou (E11-8). O estado, o extrato e os lotes seguintes não mudam
-         *     ("corrige para a frente").
+         *     ("corrige para a frente"). `kept_records` conta os registros já
+         *     entregues no período que falharam (`failed`) ou sumiram
+         *     (`not_in_result`) no reprocessamento: continuam entregues e não
+         *     consomem o estado.
          */
         StateReprocessing: {
             states: components["schemas"]["StateReprocessingItem"][];
+            kept_records: {
+                failed: number;
+                not_in_result: number;
+            };
         };
         /**
          * @description Um estado no reprocessamento. No estado global, a cascata aberta
@@ -8125,8 +8193,8 @@ export interface components {
          *     - `equal`: entregue antes e agora com o mesmo hash da saída;
          *     - `new`: agora `ok`/`ok_with_warnings`, sem entrega antes no escopo;
          *     - `not_in_result`: entregue antes e ausente agora (sumiu da fonte,
-         *       ficou `filtered` ou `ignored`, ou ficou fora dos `result_keys`
-         *       pedidos). Continua entregue: nunca há "desentrega";
+         *       ficou `filtered` ou `ignored`). Continua entregue: nunca há
+         *       "desentrega";
          *     - `failed`: agora `error` (com o nó e o código); a entrega de antes, se
          *       houver, continua.
          * @enum {string}
@@ -8141,11 +8209,12 @@ export interface components {
         DiffOldValues: "available" | "partial" | "unavailable";
         /**
          * @description Por que o valor antigo não veio: `trace_minimal` (o trace de quem
-         *     entregou guardou só os hashes) ou `trace_expired` (o arquivo saiu da
-         *     retenção).
+         *     entregou guardou só os hashes), `trace_expired` (o arquivo saiu da
+         *     retenção) ou `trace_inconsistent` (o arquivo existe, mas não tem a
+         *     linha da chave entregue: defeito de dados, registrado no log).
          * @enum {string}
          */
-        OldUnavailableReason: "trace_minimal" | "trace_expired";
+        OldUnavailableReason: "trace_minimal" | "trace_expired" | "trace_inconsistent";
         /**
          * @description Contra o que o diff comparou: o escopo (o `scope_hash` da sobreposição,
          *     E7-6: o workflow mais os valores resolvidos) e quantas chaves estavam
@@ -8180,13 +8249,15 @@ export interface components {
         };
         /**
          * @description O lado entregue de uma chave: as saídas, do trace da execução que
-         *     entregou a revisão (nulas com `old_unavailable`), e o status de lá.
+         *     entregou a revisão (nulas com `old_unavailable`), e o status de lá
+         *     (nulo quando o trace não tem mais a linha: `trace_expired` e
+         *     `trace_inconsistent`).
          */
         DiffRecordOld: {
             outputs: {
                 [key: string]: components["schemas"]["Value"];
             } | null;
-            status: components["schemas"]["UnitRunStatus"];
+            status: components["schemas"]["UnitRunStatus"] | null;
         };
         /**
          * @description O lado novo de uma chave. Na classe `failed`, só `status` e `error`;
@@ -8204,11 +8275,17 @@ export interface components {
          * @description Uma chave no diff contra as entregas. `old` vem nulo no `new`; `new`
          *     vem nulo no `not_in_result`. `delivered_revision` é a revisão entregue
          *     que o diff viu (nula no `new`); `changed_fields`, os campos da saída
-         *     que mudaram (vazio fora do `changed`).
+         *     que mudaram (vazio fora do `changed`, e também quando falta o valor
+         *     antigo: então a classe vem só do hash).
          */
         DiffRecord: {
             result_key: string;
-            record_key: components["schemas"]["RecordKey"];
+            /**
+             * @description A chave do registro. Nula só no `not_in_result` cujo trace de quem
+             *     entregou não tem mais a linha (`trace_expired` e
+             *     `trace_inconsistent`): a chave legível não existe mais.
+             */
+            record_key: components["schemas"]["RecordKey"] | null;
             class: components["schemas"]["DiffClass"];
             delivered_revision: number | null;
             old: components["schemas"]["DiffRecordOld"] | null;
@@ -8223,7 +8300,11 @@ export interface components {
         /** @description Um registro ignorado com justificativa, com quem e quando (E11-7). */
         Dismissal: {
             result_key: string;
-            record_key: components["schemas"]["RecordKey"];
+            /**
+             * @description A chave do registro. Nula quando o trace da execução saiu da
+             *     retenção: a chave legível não existe mais.
+             */
+            record_key: components["schemas"]["RecordKey"] | null;
             justification: string;
             dismissed_by: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -8294,7 +8375,9 @@ export interface components {
         /**
          * @description Corpo `multipart/form-data` do reprocessar falhas: um arquivo `.xlsx`
          *     corrigido por dataset, no campo `files[<dataset_id>]` (o id do dataset
-         *     de Excel que a definição da origem lê).
+         *     de Excel que a definição da origem lê). No máximo 20 arquivos por
+         *     pedido: o 21º é recusado já no cabeçalho dele, sem ler o conteúdo
+         *     (`422 invalid_data`, `fields.files`).
          */
         FailureRetryUpload: {
             [key: string]: string;
@@ -8315,8 +8398,9 @@ export interface components {
             [key: string]: components["schemas"]["VariableType"];
         };
         /**
-         * @description `manual`: a cascata pedida na tela (E9-12). `reprocessing`: aberta
-         *     sozinha pela confirmação de um reprocessamento (E11-8).
+         * @description `manual`: a cascata pedida na tela a partir de um lote (E9-12).
+         *     `reprocessing`: aberta sozinha pela confirmação de um reprocessamento,
+         *     ou pedida a partir dele (E11-8).
          * @enum {string}
          */
         CascadeOriginKind: "manual" | "reprocessing";
@@ -12652,7 +12736,9 @@ export interface operations {
              * @description - `state_version_conflict`: o valor mudou desde que a pessoa abriu
              *       (`current`);
              *     - `state_locked`: uma execução está aplicando o estado (`execution`);
-             *     - `state_not_initialized`: o estado global ainda não tem valor.
+             *     - `state_not_initialized`: o estado global ainda não tem valor;
+             *     - `execution_not_applied`: a simulação é de um reprocessamento que
+             *       já foi refeito.
              */
             409: {
                 headers: {
@@ -12737,7 +12823,8 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["StateNotFound"];
             /**
-             * @description - `execution_not_applied`: a execução não aplicou este estado;
+             * @description - `execution_not_applied`: a execução não aplicou este estado, ou o
+             *       reprocessamento já foi refeito;
              *     - `cascade_needs_trace`: execuções da cadeia sem os valores do
              *       trace (`executions`);
              *     - `cascade_too_long`: a cadeia passa de 100 passos.
@@ -12754,7 +12841,8 @@ export interface operations {
             415: components["responses"]["InvalidBodyContentType"];
             /**
              * @description `invalid_data`: o corpo (ou o `{id}` do caminho) não segue o
-             *     esquema, ou a `key` não serve ao estado (`fields.key`).
+             *     esquema, a `key` não serve ao estado (`fields.key`) ou o
+             *     `before_value` não serve à execução (`fields.before_value`).
              */
             422: {
                 headers: {
@@ -14073,10 +14161,14 @@ export interface operations {
              * @description - `version_not_published`: a `version` não é a publicada
              *       (`published_version`);
              *     - `no_published_version`: o workflow não tem versão publicada;
-             *     - `execution_not_reprocessable`: a origem é uma simulação;
+             *     - `execution_not_reprocessable`: a origem é uma simulação, ou
+             *       ninguém do período usou o Estado do cálculo;
              *     - `execution_not_finished`: a origem ainda não terminou;
              *     - `reprocessing_pending`: outro reprocessamento do mesmo escopo
              *       espera confirmação (`pending_execution`);
+             *     - `previous_values_unavailable`: os valores anteriores dos outros
+             *       registros do período saíram da retenção; reprocesse o período
+             *       inteiro;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
              */
             409: {
@@ -14120,14 +14212,18 @@ export interface operations {
              * @description - `not_awaiting_confirmation`: a execução não está em
              *       `awaiting_confirmation`;
              *     - `reprocessing_outdated`: outra entrega mudou o escopo depois do
-             *       diff; cancele e reprocesse de novo.
+             *       diff; cancele e reprocesse de novo;
+             *     - `previous_values_unavailable`: os valores anteriores do período, ou
+             *       os dados do próprio reprocessamento, saíram da retenção;
+             *     - `reprocessing_pending`: num cálculo com Estado, um reprocessar
+             *       falhas do mesmo período está em andamento (`pending_execution`).
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"];
                 };
             };
             422: components["responses"]["InvalidId"];
@@ -14163,9 +14259,14 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `execution_not_reprocessable`: a origem é uma simulação;
+             * @description - `execution_not_reprocessable`: a origem é uma simulação, ou parou
+             *       antes de calcular com o Estado;
              *     - `execution_not_finished`: a origem ainda não terminou;
              *     - `no_failed_records`: não há chave com erro para reler;
+             *     - `previous_values_unavailable`: o trace da origem, que diz o que
+             *       falhou, saiu da retenção; reprocesse o período inteiro;
+             *     - `reprocessing_pending`: outro reprocessar falhas do mesmo período
+             *       não terminou (`pending_execution`);
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
              */
             409: {
@@ -14173,7 +14274,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"];
                 };
             };
             /**
@@ -14192,8 +14293,12 @@ export interface operations {
             415: components["responses"]["InvalidBodyContentType"];
             /**
              * @description - `invalid_data`: o `{id}` não é UUID, ou o corpo não segue o
-             *       esquema (um campo que não é `files[<dataset_id>]`, um nome de
-             *       arquivo inválido) (`fields`);
+             *       esquema (um campo que não é `files[<dataset_id>]`, o mesmo
+             *       dataset enviado duas vezes, um nome de arquivo inválido, mais de 20
+             *       arquivos; `fields`, o do arquivo em `fields["files[<dataset_id>]"]`,
+             *       e `fields.files` quando são arquivos demais);
+             *     - `invalid_header`: o cabeçalho de um arquivo não serve
+             *       (`fields.files[<dataset_id>]`);
              *     - `excel_file_unreadable`: um arquivo não é um `.xlsx` legível
              *       (`fields.files[<dataset_id>]`);
              *     - `dataset_not_excel`: o dataset não é de Excel ou a definição da

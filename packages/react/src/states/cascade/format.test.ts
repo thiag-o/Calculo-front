@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { numberDifference, parametersText, periodText, progressText, signedNumberText } from './format';
+import type { CascadeRecord } from '../api';
+import { changedFields, numberDifference, parametersText, periodText, progressText, signedNumberText } from './format';
 
 describe('textos da simulação de cascata', () => {
   it('um período de um mês inteiro vira "fev/2026"; outro, as duas datas', () => {
@@ -28,5 +29,16 @@ describe('textos da simulação de cascata', () => {
   it('o andamento diz o passo que está sendo refeito', () => {
     expect(progressText({ steps_done: 1, steps_total: 3 })).toBe('Simulando o passo 2 de 3');
     expect(progressText({ steps_done: 3, steps_total: 3 })).toBe('Simulando o passo 3 de 3');
+  });
+
+  it('o registro sem original lista todas as saídas novas, com "—" no lado original', () => {
+    const record = {
+      original: null,
+      simulated: { before: '0.00', after: '150.00', outputs: { pontos: '150.00', elegivel: true } },
+    } satisfies Pick<CascadeRecord, 'original' | 'simulated'>;
+    expect(changedFields(record)).toEqual([
+      { name: 'pontos', original: '—', simulated: '150,00' },
+      { name: 'elegivel', original: '—', simulated: 'Verdadeiro' },
+    ]);
   });
 });

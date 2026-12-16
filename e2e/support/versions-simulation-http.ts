@@ -1,6 +1,6 @@
 // Epic 10/11 simulated API: the answers (json, problem+json, Markdown) and the readers of a request (JSON, multipart, cursor), shared by its modules.
 import type { Request } from '@playwright/test';
-import type { Schemas } from './contract';
+import { EXAMPLES, type Schemas } from './contract';
 import type { RouteResponse } from './versions-simulation-model';
 
 /** The cursor of a page: the position of its first item, as an opaque text. */
@@ -44,6 +44,15 @@ export type ProblemExample =
 
 export function problem(example: ProblemExample): RouteResponse {
   return { status: example.status, contentType: 'application/problem+json', body: example };
+}
+
+/** The `409 version_not_published` of the contract: only the published version reprocesses, and `published_version` says which one. */
+export function versionNotPublished(asked: unknown, published: number): Schemas['ReprocessingConflictProblem'] {
+  return {
+    ...EXAMPLES.VersionNotPublished,
+    detail: `Só a versão publicada pode reprocessar. Publique a v${String(asked)} ou use a v${String(published)}.`,
+    published_version: published,
+  };
 }
 
 export function isMultipart(request: Request): boolean {

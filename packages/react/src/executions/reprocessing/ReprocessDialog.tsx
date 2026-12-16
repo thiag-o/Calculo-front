@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
@@ -14,6 +14,7 @@ import {
   VERSION_CHANGED_CODES,
   SENDING_REASON,
   originVersionNote,
+  needsWholePeriod,
   pendingExecutionOf,
   readErrorMessage,
   reprocessErrorMessage,
@@ -87,7 +88,10 @@ export function ReprocessDialog({
   const reading = (origin === undefined && originQuery.isPending) || readingWorkflow;
   const noVersion = fixedVersion === undefined && workflow !== undefined && published === null;
   const ready = origin !== undefined && version !== undefined;
-  const keysReason = resultKeys === null ? undefined : selectionReason(resultKeys.length);
+  // **Reprocessar todos os registros**, offered when the API refuses the chosen ones: the scope is the whole period from then on.
+  const [wholePeriod, setWholePeriod] = useState(false);
+  const keys = wholePeriod ? null : resultKeys;
+  const keysReason = keys === null ? undefined : selectionReason(keys.length);
 
   const unreadTitle = origin === undefined ? 'Não foi possível ler a execução de origem' : 'Não foi possível ler a versão publicada';
   const failure = reprocess.error ? reprocessErrorMessage(reprocess.error) : null;
@@ -96,9 +100,19 @@ export function ReprocessDialog({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ready || sending || keysReason) return;
+    send(keys);
+  }
+
+  function reprocessWholePeriod() {
+    if (!ready || sending) return;
+    setWholePeriod(true);
+    send(null);
+  }
+
+  function send(sentKeys: readonly string[] | null) {
     const body: ReprocessingRequest = {
       ...(fixedVersion !== undefined ? { version: fixedVersion } : {}),
-      ...(resultKeys !== null ? { result_keys: [...resultKeys] } : {}),
+      ...(sentKeys !== null ? { result_keys: [...sentKeys] } : {}),
     };
     reprocess.mutate(body, {
       // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
@@ -180,7 +194,7 @@ export function ReprocessDialog({
           </div>
           <div className="fc-reprocessing-pair">
             <dt>Escopo</dt>
-            <dd>{scopeText(resultKeys)}</dd>
+            <dd>{scopeText(keys)}</dd>
           </div>
         </dl>
         {restarted ? <Notice type="warning">{RESTART_NOTE}</Notice> : null}
@@ -212,6 +226,10 @@ export function ReprocessDialog({
               pending && onOpenExecution ? (
                 <Button size="small" onClick={() => openPending(pending.id)}>
                   Abrir reprocessamento pendente
+                </Button>
+              ) : keys !== null && needsWholePeriod(reprocess.error) ? (
+                <Button size="small" onClick={reprocessWholePeriod}>
+                  Reprocessar todos os registros
                 </Button>
               ) : undefined
             }

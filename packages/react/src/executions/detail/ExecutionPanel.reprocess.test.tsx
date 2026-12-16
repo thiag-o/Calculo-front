@@ -375,3 +375,70 @@ describe('Reprocessar de novo depois do reprocessing_outdated (D63, D64)', () =>
     expect(api.callsTo(REPROCESS)).toHaveLength(0);
   });
 });
+
+describe('Reprocessamento parado no painel (D73, D191)', () => {
+  const PENDING_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c47';
+  const alerted = {
+    status: 'alerted',
+    records: 9,
+    empty_rows: 0,
+    null_key_records: 0,
+    duplicate_keys: { count: 0, examples: [] },
+    empty_values: [{ variable: 'quantidade', empty: 2, percent: '22.22', alert: true }],
+    alert_percent: '1',
+    decision: null,
+    decision_expires_at: '2026-12-20T12:00:00Z',
+  } satisfies Schemas['PreValidation'];
+
+  function waiting(partial: Partial<Execution> = {}): Execution {
+    return execution({
+      id: ID,
+      mode: 'reprocessing',
+      status: 'awaiting_confirmation',
+      workflow_version: 2,
+      origin_execution: { id: ORIGIN_ID, mode: 'batch', created_at: '2026-12-09T10:00:00Z' },
+      confirmation: { expires_at: '2026-12-17T17:00:00Z', confirmed_by: null, confirmed_at: null },
+      diff_summary: { changed: 312, equal: 9688, new: 0, not_in_result: 0, failed: 0 },
+      ...partial,
+    });
+  }
+
+  it('o 409 reprocessing_pending da confirmação mostra Abrir execução no painel e abre a pendente', async () => {
+    api.respond(GET, json(waiting()));
+    api.respond(DIFF, json({ execution_id: ID, mode: 'reprocessing', status: 'awaiting_confirmation', against: { scope_hash: '9f2c', delivered_keys: 10000 }, counts: { changed: 312, equal: 9688, new: 0, not_in_result: 0, failed: 0 }, old_values: 'available', state_notice: null }));
+    api.respond(DIFF_RECORDS, json({ items: [], next_cursor: null }));
+    api.respond(
+      CONFIRM,
+      problem(409, 'reprocessing_pending', { detail: 'As falhas deste período já estão sendo reprocessadas. Espere terminar.', pending_execution: { id: PENDING_ID, created_at: '2026-12-10T11:00:00Z' } }),
+    );
+    const { user, onOpenExecution } = renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: 'Confirmar entrega' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmar entrega' }));
+    const note = await screen.findByRole('group', { name: 'Não foi possível confirmar a entrega' });
+    await user.click(within(note).getByRole('button', { name: 'Abrir execução' }));
+
+    expect(onOpenExecution).toHaveBeenCalledWith(PENDING_ID);
+  });
+
+  const stopped = (mode: 'reprocessing' | 'failure_retry') =>
+    execution({ id: ID, mode, status: 'awaiting_decision', total_records: 9, pre_validation: alerted });
+
+  it.each(['reprocessing', 'failure_retry'] as const)('num %s parado, com executions.reprocess aparece Prosseguir', async (mode) => {
+    api.respond(GET, json(stopped(mode)));
+    renderPanel();
+
+    expect(await screen.findByRole('button', { name: 'Prosseguir' })).toBeInTheDocument();
+  });
+
+  it.each(['reprocessing', 'failure_retry'] as const)('num %s parado, sem executions.reprocess não aparece Prosseguir (D191)', async (mode) => {
+    // Triggering a batch and reading the traces is not enough to decide on a reprocessing.
+    start([...OPERATOR_PERMISSIONS, 'traces.view']);
+    api.respond(GET, json(stopped(mode)));
+    renderPanel();
+
+    await screen.findByRole('heading', { level: 1 });
+    await screen.findByText('Aguardando decisão');
+    expect(screen.queryByRole('button', { name: 'Prosseguir' })).not.toBeInTheDocument();
+  });
+});

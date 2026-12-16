@@ -305,6 +305,7 @@ export function ExecutionPanel({
             />
           )}
           fallbackFocus={() => title.current}
+          onOpenExecution={onOpenExecution}
           onReprocessAgain={({ origin, version }) =>
             // D64: the whole scope again, on the version of the cancelled reprocessing; the dialog says why.
             setReprocessing({ originId: origin.id, resultKeys: null, version: version ?? undefined, restarted: true, opener: null })
@@ -333,6 +334,7 @@ export function ExecutionPanel({
         <FailureRetryDialog
           execution={execution}
           allowed={session.hasPermission(REPROCESS_PERMISSION)}
+          onOpenExecution={onOpenExecution}
           focusOnClose={() => (retrying.opener.isConnected ? retrying.opener : title.current)}
           onClose={() => setRetrying(null)}
           onRetried={(created) => {

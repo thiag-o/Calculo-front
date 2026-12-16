@@ -331,4 +331,29 @@ describe('Ver registros', () => {
     expect(await within(records).findByText('Falhou no recálculo: Divisão por zero em pontos.')).toBeInTheDocument();
     expect(within(records).getByText('59,92 → —')).toBeInTheDocument();
   });
+
+  it('um registro que só existe no reprocessamento (original nulo) mostra só o valor novo, com "—" no lado original', async () => {
+    const [record] = recordPage();
+    api.respond(
+      RECORDS,
+      page([
+        {
+          ...record!,
+          original: null,
+          outcome: 'changed',
+          simulated: { before: '0.00', after: '150.00', outputs: { pontos_concedidos: '150.00' } },
+        },
+      ]),
+    );
+    const { user } = renderScreen(<StateDetail stateId={BUDGET_ID} cascadeId={FIRST_SIMULATION_ID} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Ver registros do passo 3' }));
+    const records = await screen.findByRole('region', { name: /Registros do passo 3/ });
+    const table = within(records).getByRole('table');
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell');
+    expect(cells[1]).toHaveTextContent('— → 0,00');
+    expect(cells[2]).toHaveTextContent('— → 150,00');
+    expect(within(cells[3]!).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['pontos_concedidos — → 150,00']);
+  });
 });

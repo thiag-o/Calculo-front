@@ -34,7 +34,7 @@ function renderPanel(props: Partial<Parameters<typeof ExecutionPanel>[0]> = {}) 
 }
 
 function reprocessed(states: NonNullable<Execution['state_reprocessing']>['states']): Execution {
-  return completed({ id: ID, mode: 'reprocessing', state_application: null, state_reprocessing: { states } });
+  return completed({ id: ID, mode: 'reprocessing', state_application: null, state_reprocessing: { states, kept_records: { failed: 0, not_in_result: 0 } } });
 }
 
 function global(partial: Partial<NonNullable<Execution['state_reprocessing']>['states'][number]> = {}) {

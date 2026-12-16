@@ -146,6 +146,30 @@ test('ignorar um grupo de erro sem registros responde 409 record_not_failed e n�
   expect(await events(), 'nenhum evento novo').toHaveLength(1);
 });
 
+test('reprocessar com uma versão que não é a publicada responde 409 version_not_published com published_version (F230)', async ({ page, epic10 }) => {
+  test.skip(epic10.mode === 'real', 'Só no simulado: o fluxo real do épico 11 é o do CK11.');
+  test.setTimeout(150_000);
+  const { copy, origin } = await copyWithBatch(page, epic10);
+  await publishV2(page, epic10, copy);
+  await useApiAs(page, copy.apiOrigin, epic10.account('admin'));
+
+  // As the contract and the back: the code and the body of the `ReprocessingConflictProblem`, not `published_version_changed`.
+  const refused = await callApi(page, copy.apiOrigin, 'POST', `/v1/executions/${origin.id}/reprocessings`, { version: 1 } satisfies Schemas['ReprocessingRequest']);
+  expect(refused.status).toBe(409);
+  expect(refused.code).toBe('version_not_published');
+  expect(refused.body).toEqual({
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Só a versão publicada pode reprocessar. Publique a v1 ou use a v2.',
+    code: 'version_not_published',
+    published_version: 2,
+  });
+
+  const accepted = await callApi(page, copy.apiOrigin, 'POST', `/v1/executions/${origin.id}/reprocessings`, { version: 2 } satisfies Schemas['ReprocessingRequest']);
+  expect(accepted.status, 'a versão publicada reprocessa').toBe(202);
+});
+
 test('o Admin depura um registro com erro: tela cheia com o canvas da definição congelada, e volta para a execução', async ({ page, epic10 }) => {
   test.skip(epic10.mode === 'real', 'Só no simulado: o fluxo real do épico 11 é o do CK11.');
   test.setTimeout(120_000);

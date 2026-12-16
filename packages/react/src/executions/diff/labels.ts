@@ -2,7 +2,7 @@
 // icon + word, the summary line by class, the delivered revision and the old → new values in the Brazilian pattern.
 import type { Schemas } from '../../api';
 import { formatApiNumber, formatDate, formatDateTime, type BadgeTone } from '../../design-system';
-import type { DiffClass, DiffCounts } from './queries';
+import type { DiffClass, DiffCounts, OldUnavailableReason } from './queries';
 
 /**
  * The class of a key (estilos.md §7.4): "Muda" amber (something to look at), "Igual" neutral, "Novo" blue (informative),
@@ -101,6 +101,16 @@ export function valueText(value: Schemas['Value']): string {
   }
   return scalarText(value);
 }
+
+/**
+ * What the old side says in place of "—" when the delivered values are gone (D174). One phrase for each reason of the contract:
+ * the record is exhaustive, so a reason the API adds fails the typecheck here.
+ */
+export const OLD_UNAVAILABLE_TEXT: Readonly<Record<OldUnavailableReason, string>> = {
+  trace_minimal: 'Valor antigo indisponível: a execução anterior guardou só o trace mínimo.',
+  trace_expired: 'Valor antigo indisponível: o trace da execução anterior expirou.',
+  trace_inconsistent: 'Valor antigo indisponível: o trace da entrega está inconsistente.',
+};
 
 /** The value of a field on one side, or "—" when that side has no value (the old one unavailable, or no such field). */
 export function sideText(outputs: Readonly<Record<string, Schemas['Value']>> | null | undefined, field: string): string {

@@ -56,6 +56,9 @@ export function reprocessCancelErrorMessage(error: unknown): string {
   }
 }
 
+/** The code of the `409` that says the old values of the period (or the data of the reprocessing) left the retention (D181). */
+export const PREVIOUS_VALUES_CODE = 'previous_values_unavailable';
+
 /** Whether the error is the `409 reprocessing_outdated`: another delivery changed the period after the diff. */
 export function isOutdated(error: unknown): error is ApiError {
   return error instanceof ApiError && error.code === 'reprocessing_outdated';

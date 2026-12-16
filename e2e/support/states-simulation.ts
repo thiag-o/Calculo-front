@@ -35,6 +35,7 @@ import {
   type StateBody,
 } from './states-campaign';
 import { simulationNow } from './simulation-clock';
+import { versionNotPublished } from './versions-simulation-http';
 
 type Definition = Schemas['WorkflowDefinition'];
 type UserRef = Schemas['UserRef'];
@@ -600,7 +601,7 @@ export class StatesSimulation {
     const published = this.summary(workflow).published_version;
     if (!published) return problem(EXAMPLES.NoPublishedVersion);
     const body = readJson(request) ?? {};
-    if (body.version !== undefined && body.version !== published.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.number });
+    if (body.version !== undefined && body.version !== published.number) return problem(versionNotPublished(body.version, published.number));
     const pending = [...this.reprocessings.values()].find((each) => each.workflow_id === workflow.id && this.settled(each).status === 'awaiting_confirmation');
     if (pending) return problem({ ...EXAMPLES.ReprocessingPending, pending_execution: { id: pending.id, created_at: pending.created_at } });
     const at = iso(this.now());
@@ -729,6 +730,7 @@ export class StatesSimulation {
     };
     execution.state_reprocessing = {
       states: [{ state_id: state.body.id, state_name: state.body.name, keyed: false, cascade_simulation_id: cascade.id, keys_changed: null, keys_changed_count: 0 }],
+      kept_records: { failed: 0, not_in_result: 0 },
     };
     return execution;
   }

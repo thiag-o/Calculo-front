@@ -182,8 +182,8 @@ function load(): ContractResponses {
   const paths = isObject(contract.paths) ? contract.paths : {};
   const validators = new Map<string, ValidateFunction>();
 
-  const validatorOf = (route: string, status: string, contentType: string, schema: unknown): ValidateFunction => {
-    const key = `${route} ${status} ${contentType}`;
+  const validatorOf = (method: string, route: string, status: string, contentType: string, schema: unknown): ValidateFunction => {
+    const key = `${method} ${route} ${status} ${contentType}`;
     let validate = validators.get(key);
     if (!validate) {
       validate = ajv.compile(absoluteRefs(schema));
@@ -212,7 +212,7 @@ function load(): ContractResponses {
       const media = contentType.split(';')[0]!.trim().toLowerCase();
       const content = isObject(response.content) ? follow(contract, response.content[media]) : undefined;
       if (!isObject(content) || content.schema === undefined) return [`${name}: o contrato não declara o tipo ${media || '(nenhum)'}.`];
-      const validate = validatorOf(route.path, String(status), media, content.schema);
+      const validate = validatorOf(method, route.path, String(status), media, content.schema);
       const violations = validate(body)
         ? []
         : (validate.errors ?? []).map((error) => `${name}: ${error.instancePath || '(corpo)'} ${error.message ?? 'inválido'}`);

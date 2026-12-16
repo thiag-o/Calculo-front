@@ -43,3 +43,14 @@ export function recordKeyText(key: ExecutionRecordKey): string {
   const parts = Object.entries(key).map(([name, value]) => `${name} ${value === null || value === '' ? '—' : value}`);
   return parts.length > 0 ? parts.join(' · ') : '—';
 }
+
+/** What a row shows when the readable key is gone (the trace of who delivered left the retention, D190). */
+export const KEY_UNAVAILABLE_TEXT = 'Chave indisponível';
+
+/**
+ * The key of a row whose `record_key` may be null: when it is, "Chave indisponível · 9f2c4e6a" with the first 8 characters of
+ * the `result_key`, so that the rows are not all the same.
+ */
+export function recordKeyOrUnavailable(key: ExecutionRecordKey | null, resultKey: string): string {
+  return key === null ? `${KEY_UNAVAILABLE_TEXT} · ${resultKey.slice(0, 8)}` : recordKeyText(key);
+}

@@ -4397,7 +4397,7 @@ const EXAMPLES_BASE = {
     type: 'about:blank',
     title: 'Conflito',
     status: 409,
-    detail: 'Esta execução já terminou e não pode mais ser cancelada.',
+    detail: 'A execução já terminou.',
     code: 'execution_finished',
   },
   OutputNotAvailable: {
@@ -24057,6 +24057,10 @@ const EXAMPLES_BASE = {
           keys_changed_count: 0,
         },
       ],
+      kept_records: {
+        failed: 0,
+        not_in_result: 0,
+      },
     },
   },
   CascadeSimulationReprocessing: {
@@ -24126,6 +24130,10 @@ const EXAMPLES_BASE = {
     origin: {
       kind: 'reprocessing',
       execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c49',
+    },
+    kept_records: {
+      failed: 0,
+      not_in_result: 0,
     },
   },
   NotificationListReprocessing: {
@@ -24717,6 +24725,136 @@ const EXAMPLES_BASE = {
           ],
         },
       },
+    },
+  },
+  ExecutionReprocessedAgain: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Este período já foi reprocessado de novo. Simule a partir do reprocessamento mais recente.',
+    code: 'execution_not_applied',
+  },
+  NewCascadeSimulationReprocessing: {
+    from_execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c49',
+    key: null,
+  },
+  PreviousValuesUnavailable: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Os valores anteriores dos outros registros deste período não estão mais disponíveis. Reprocesse o período inteiro.',
+    code: 'previous_values_unavailable',
+  },
+  PreviousValuesUnavailableOwnData: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Os dados deste reprocessamento não estão mais disponíveis. Cancele e reprocesse de novo.',
+    code: 'previous_values_unavailable',
+  },
+  FailedRecordsUnavailable: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Os registros com erro desta execução não estão mais disponíveis. Reprocesse o período inteiro.',
+    code: 'previous_values_unavailable',
+  },
+  ReprocessingPendingRetry: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'As falhas deste período já estão sendo reprocessadas. Espere terminar.',
+    code: 'reprocessing_pending',
+    pending_execution: {
+      id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c47',
+      created_at: '2026-12-10T11:00:00Z',
+    },
+  },
+  ExecutionNotReprocessableState: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Nenhuma execução deste período usou o Estado deste cálculo. Execute o lote de novo em vez de reprocessar.',
+    code: 'execution_not_reprocessable',
+  },
+  ExecutionStoppedBeforeState: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Esta execução parou antes de calcular com o Estado. Execute o lote do período de novo.',
+    code: 'execution_not_reprocessable',
+  },
+  CascadeNeedsTraceReprocessing: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Os dados deste reprocessamento não estão mais disponíveis. Reprocesse o período de novo.',
+    code: 'cascade_needs_trace',
+    executions: [
+      {
+        id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c42',
+        trace_level: 'standard',
+      },
+    ],
+  },
+  InvalidDataWholePeriod: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'Alguns dados enviados estão inválidos. Confira os campos e tente de novo.',
+    code: 'invalid_data',
+    fields: {
+      result_keys: 'Este cálculo usa Estado. Reprocesse o período inteiro.',
+    },
+  },
+  InvalidDataNullBeforeValue: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'Alguns dados enviados estão inválidos. Confira os campos e tente de novo.',
+    code: 'invalid_data',
+    fields: {
+      before_value: 'Informe o valor de partida ou tire o campo.',
+    },
+  },
+  InvalidDataOneFilePerDataset: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'Alguns dados enviados estão inválidos. Confira os campos e tente de novo.',
+    code: 'invalid_data',
+    fields: {
+      'files[3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e72]': 'Envie só um arquivo para cada dataset.',
+    },
+  },
+  InvalidDataTooManyFiles: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'Alguns dados enviados estão inválidos. Confira os campos e tente de novo.',
+    code: 'invalid_data',
+    fields: {
+      files: 'Envie até 20 arquivos.',
+    },
+  },
+  InvalidHeaderOfAFile: {
+    type: 'about:blank',
+    title: 'Dados inválidos',
+    status: 422,
+    detail: 'A primeira linha de cada aba precisa ter um nome único em cada coluna.',
+    code: 'invalid_header',
+    fields: {
+      'files[3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e72]': 'Vendas!C1: Coluna sem nome.',
+    },
+  },
+  FailureRetryFileTooLarge: {
+    type: 'about:blank',
+    title: 'Arquivo grande demais',
+    status: 413,
+    detail: 'O arquivo passa do limite de 20 MB.',
+    code: 'file_too_large',
+    fields: {
+      'files[3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e72]': 'O arquivo passa do limite de 20 MB.',
     },
   },
 } satisfies Record<string, unknown>;

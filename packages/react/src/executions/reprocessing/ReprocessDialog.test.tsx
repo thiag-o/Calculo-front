@@ -174,6 +174,60 @@ describe('Reprocessar: o diálogo', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('2 registros não são desta execução.');
   });
 
+  it('com registros escolhidos, o 409 previous_values_unavailable mostra o texto da API e oferece reprocessar todos os registros', async () => {
+    const detail = 'Os valores anteriores dos outros registros deste período não estão mais disponíveis. Reprocesse o período inteiro.';
+    const created = execution({ mode: 'reprocessing' });
+    api.respond(REPROCESS, problem(409, 'previous_values_unavailable', { detail }), json(created, 202));
+    const { user, onReprocessed } = renderDialog({ resultKeys: ['rk_1', 'rk_2'] });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Só os 2 selecionados');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(detail);
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar todos os registros' }));
+
+    await waitFor(() => expect(onReprocessed).toHaveBeenCalledWith(created));
+    expect(await bodyOf(api.callsTo(REPROCESS)[0]!)).toEqual({ result_keys: ['rk_1', 'rk_2'] });
+    expect(await bodyOf(api.callsTo(REPROCESS)[1]!)).toEqual({});
+  });
+
+  it('com registros escolhidos, o 422 de result_keys (cálculo com Estado) mostra o texto do campo e oferece reprocessar todos', async () => {
+    const created = execution({ mode: 'reprocessing' });
+    api.respond(
+      REPROCESS,
+      problem(422, 'invalid_data', { detail: 'Alguns dados enviados estão inválidos.', fields: { result_keys: 'Este cálculo usa Estado. Reprocesse o período inteiro.' } }),
+      json(created, 202),
+    );
+    const { user, onReprocessed } = renderDialog({ resultKeys: ['rk_1'], version: 3 });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Só o registro selecionado');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Este cálculo usa Estado. Reprocesse o período inteiro.');
+    expect(alert).not.toHaveTextContent('Alguns dados enviados estão inválidos.');
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar todos os registros' }));
+
+    await waitFor(() => expect(onReprocessed).toHaveBeenCalledWith(created));
+    // The version of D64 stays; only the keys go.
+    expect(await bodyOf(api.callsTo(REPROCESS)[1]!)).toEqual({ version: 3 });
+  });
+
+  it('sem registros escolhidos, o 409 previous_values_unavailable não oferece reprocessar todos', async () => {
+    api.respond(REPROCESS, problem(409, 'previous_values_unavailable', { detail: 'Os valores anteriores não estão mais disponíveis.' }));
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Versão 1 (publicada)');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Os valores anteriores não estão mais disponíveis.');
+    expect(within(dialog).queryByRole('button', { name: 'Reprocessar todos os registros' })).not.toBeInTheDocument();
+  });
+
   it('o reprocessing_pending sem onOpenExecution mostra só o texto, sem o link', async () => {
     api.respond(REPROCESS, problem(409, 'reprocessing_pending', { detail: 'Já existe um pendente.', pending_execution: { id: ORIGIN_ID, created_at: '2026-12-10T14:00:00Z' } }));
     const { user } = renderDialog();

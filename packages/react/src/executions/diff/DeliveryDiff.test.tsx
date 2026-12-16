@@ -192,7 +192,7 @@ describe('Diferenças contra as entregas', () => {
     expect(await within(section).findByText('nota_id 10 · item_seq 2')).toBeInTheDocument();
   });
 
-  it('com o valor antigo indisponível mostra a nota e "—" no antigo', async () => {
+  it('com o valor antigo indisponível mostra a nota e a frase do motivo no lugar do "—"', async () => {
     api.respond(GET, json(reprocessing()));
     api.respond(DIFF, json(diffSummary({ old_values: 'unavailable' })));
     api.respond(
@@ -206,7 +206,7 @@ describe('Diferenças contra as entregas', () => {
       await within(section).findByText('O trace da execução que entregou guardou só o mínimo: dá para ver o que muda, não os valores antigos.'),
     ).toBeInTheDocument();
     const field = await within(section).findByText('pontos');
-    expect(field.nextElementSibling).toHaveTextContent('antes — → , depois 18,75');
+    expect(field.nextElementSibling).toHaveTextContent('antes Valor antigo indisponível: a execução anterior guardou só o trace mínimo. → , depois 18,75');
   });
 
   it('com parte dos valores antigos também mostra a nota', async () => {
@@ -519,5 +519,68 @@ describe('Diferenças pelo teclado', () => {
     await user.keyboard('{ArrowRight}');
     await waitFor(() => expect(within(section).queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument());
     expect(within(section).getByRole('tab', { name: 'Mudam' })).toHaveFocus();
+  });
+});
+
+describe('Diferenças: o lado antigo sem valores e as chaves que sumiram', () => {
+  const MINIMAL = 'Valor antigo indisponível: a execução anterior guardou só o trace mínimo.';
+  const EXPIRED = 'Valor antigo indisponível: o trace da execução anterior expirou.';
+  const INCONSISTENT = 'Valor antigo indisponível: o trace da entrega está inconsistente.';
+
+  async function openDiff(items: readonly DiffRecord[], summary: Partial<ExecutionDiff> = {}) {
+    api.respond(GET, json(reprocessing()));
+    api.respond(DIFF, json(diffSummary(summary)));
+    api.respond(DIFF_RECORDS, diffPage(items));
+    renderPanel();
+    return diffSection();
+  }
+
+  it.each([
+    ['trace_minimal', MINIMAL],
+    ['trace_expired', EXPIRED],
+    ['trace_inconsistent', INCONSISTENT],
+  ] as const)('o motivo %s tem a frase própria no lado antigo', async (reason, phrase) => {
+    const section = await openDiff([changedRecord({ old: { outputs: null, status: 'ok' }, old_unavailable: reason })], { old_values: 'partial' });
+
+    const field = await within(section).findByText('pontos');
+    expect(field.nextElementSibling).toHaveTextContent(`antes ${phrase} → , depois 18,75`);
+    expect(field.nextElementSibling).not.toHaveTextContent('antes —');
+  });
+
+  it('sem valor antigo a API manda changed_fields vazio: a linha mostra cada saída nova com a frase no lado antigo', async () => {
+    const section = await openDiff(
+      [changedRecord({ old: null, old_unavailable: 'trace_expired', changed_fields: [] })],
+      { old_values: 'unavailable' },
+    );
+
+    const field = await within(section).findByText('pontos');
+    expect(field.nextElementSibling).toHaveTextContent(`antes ${EXPIRED} → , depois 18,75`);
+    expect(within(section).getByText('elegivel')).toBeInTheDocument();
+  });
+
+  it('com o valor antigo guardado continua mostrando só os campos que mudam, sem frase', async () => {
+    const section = await openDiff([changedRecord()]);
+
+    await within(section).findByText('pontos');
+    expect(within(section).queryByText('elegivel')).not.toBeInTheDocument();
+    expect(within(section).queryByText(/Valor antigo indisponível/)).not.toBeInTheDocument();
+  });
+
+  it('sem record_key e sem o status antigo, a linha mostra "Chave indisponível" e os 8 primeiros caracteres do result_key', async () => {
+    const lost = (resultKey: string): DiffRecord => ({
+      result_key: resultKey,
+      record_key: null,
+      class: 'not_in_result',
+      delivered_revision: 2,
+      old: { outputs: null, status: null },
+      new: null,
+      changed_fields: [],
+      old_unavailable: 'trace_expired',
+    });
+    const section = await openDiff([lost('9f2c4e6a8b0d1f3e5a7c'), lost('5c7e9a1b3d5f7a9c1e3b')], { counts: { ...COUNTS, not_in_result: 2 } });
+
+    expect(await within(section).findByText('Chave indisponível · 9f2c4e6a')).toBeInTheDocument();
+    expect(within(section).getByText('Chave indisponível · 5c7e9a1b')).toBeInTheDocument();
+    expect(within(section).getAllByText('Continua entregue: o registro não está no resultado novo.')).toHaveLength(2);
   });
 });

@@ -212,3 +212,32 @@ describe('Arquivos lidos no painel', () => {
     expect(screen.queryByRole('region', { name: 'Arquivos lidos' })).not.toBeInTheDocument();
   });
 });
+
+describe('Reprocessar falhas: o 409 reprocessing_pending no painel (D73)', () => {
+  it('mostra Abrir execução e abre a execução pendente', async () => {
+    const pendingId = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c47';
+    api.respond(GET, json(withErrors()));
+    api.respond(
+      RETRY,
+      new Response(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Conflito',
+          status: 409,
+          detail: 'As falhas deste período já estão sendo reprocessadas. Espere terminar.',
+          code: 'reprocessing_pending',
+          pending_execution: { id: pendingId, created_at: '2026-12-10T11:00:00Z' },
+        }),
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+      ),
+    );
+    const { user, onOpenExecution } = renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: 'Reprocessar falhas' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Abrir execução' }));
+
+    expect(onOpenExecution).toHaveBeenCalledWith(pendingId);
+  });
+});

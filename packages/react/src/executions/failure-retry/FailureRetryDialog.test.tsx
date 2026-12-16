@@ -225,6 +225,66 @@ describe('Reprocessar falhas: o diálogo', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('o 409 previous_values_unavailable mostra o texto da API, diferente do do Reprocessar, e o diálogo continua aberto', async () => {
+    const detail = 'Os registros com erro desta execução não estão mais disponíveis. Reprocesse o período inteiro.';
+    api.respond(RETRY, problem(409, 'previous_values_unavailable', { detail }));
+    const { user, onClose } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(detail);
+    expect(alert).not.toHaveTextContent('Os valores anteriores dos outros registros');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('o 409 reprocessing_pending mostra o texto da API e Abrir execução abre a pendente depois de fechar o diálogo', async () => {
+    const detail = 'As falhas deste período já estão sendo reprocessadas. Espere terminar.';
+    const pendingId = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c47';
+    api.respond(RETRY, problem(409, 'reprocessing_pending', { detail, pending_execution: { id: pendingId, created_at: '2026-12-10T11:00:00Z' } }));
+    const onOpenExecution = vi.fn();
+    const { user, onClose } = renderDialog({ onOpenExecution });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(detail);
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir execução' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenExecution).toHaveBeenCalledWith(pendingId);
+  });
+
+  it('o reprocessing_pending sem onOpenExecution mostra só o texto, sem o botão', async () => {
+    api.respond(RETRY, problem(409, 'reprocessing_pending', { detail: 'Espere terminar.', pending_execution: { id: ORIGIN_ID, created_at: '2026-12-10T11:00:00Z' } }));
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Espere terminar.');
+    expect(within(dialog).queryByRole('button', { name: 'Abrir execução' })).not.toBeInTheDocument();
+  });
+
+  it('o 422 do limite de 20 arquivos mostra o texto do campo files e os arquivos escolhidos continuam lá', async () => {
+    api.respond(
+      RETRY,
+      problem(422, 'invalid_data', { detail: 'Alguns dados enviados estão inválidos.', fields: { files: 'Envie até 20 arquivos.' } }),
+    );
+    const { user, onClose } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    await user.upload(within(dialog).getByLabelText('Arquivo corrigido de Vendas (.xlsx)'), xlsx());
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Envie até 20 arquivos.');
+    expect(alert).not.toHaveTextContent('Alguns dados enviados estão inválidos.');
+    expect(within(dialog).getByText(/vendas-corrigido\.xlsx · /)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Vendas' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['excel_file_unreadable', 'Não foi possível ler o arquivo corrigido', 'O arquivo não é uma planilha legível.'],
     ['dataset_not_excel', 'Este dataset não é de Excel', 'O dataset Vendas não é de Excel.'],

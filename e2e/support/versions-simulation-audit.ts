@@ -58,7 +58,7 @@ export class SimulationAudit extends SimulationState {
       ...target,
       user: caller.user,
       detail,
-    } as ConfigurationEvent);
+    });
   }
 
   protected auditEvents(url: URL): RouteResponse {

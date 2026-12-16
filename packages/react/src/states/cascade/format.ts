@@ -180,10 +180,16 @@ export interface ChangedField {
   simulated: string;
 }
 
-/** The outputs whose value is not the same in the original and in the simulated run, in the order of the original. */
-export function changedFields(record: CascadeRecord): ChangedField[] {
-  const original = record.original.outputs;
+/**
+ * The outputs whose value is not the same in the original and in the simulated run, in the order of the original. A record
+ * that only exists in the reprocessing has no original (`original` null): every output it has is new, with "—" on the original side.
+ */
+export function changedFields(record: Pick<CascadeRecord, 'original' | 'simulated'>): ChangedField[] {
   const simulated = record.simulated.outputs;
+  if (record.original === null) {
+    return Object.keys(simulated).map((name) => ({ name, original: '—', simulated: outputText(simulated[name]) }));
+  }
+  const original = record.original.outputs;
   const names = [...new Set([...Object.keys(original), ...Object.keys(simulated)])];
   return names
     .filter((name) => JSON.stringify(original[name] ?? null) !== JSON.stringify(simulated[name] ?? null))

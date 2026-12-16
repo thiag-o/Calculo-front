@@ -93,6 +93,19 @@ export function pendingExecutionOf(error: unknown): Schemas['PendingExecution'] 
   return pending && typeof pending.id === 'string' ? pending : null;
 }
 
+/** The title of the refusals that only a reprocessing of the whole period gets past (D179, D183). */
+const WHOLE_PERIOD_TITLE = 'Não dá para reprocessar só alguns registros';
+
+/**
+ * Whether the API refused the chosen records and asks for the whole period: the `409 previous_values_unavailable` (the old
+ * values of the other records are gone) or the `422 invalid_data` of `fields.result_keys` (the calculation uses Estado). The
+ * dialog then offers **Reprocessar todos os registros**.
+ */
+export function needsWholePeriod(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.code === 'previous_values_unavailable' || (error.code === 'invalid_data' && error.fields.result_keys !== undefined);
+}
+
 export interface ReprocessErrorMessage {
   title: string;
   message: string;
@@ -102,7 +115,13 @@ export interface ReprocessErrorMessage {
 export function reprocessErrorMessage(error: unknown): ReprocessErrorMessage {
   const title = 'Não foi possível reprocessar';
   if (!(error instanceof ApiError)) return { title, message: UNKNOWN_MESSAGE };
+  // The text of the `422` is the one of the field: the `detail` is the generic "Alguns dados enviados estão inválidos".
+  if (error.code === 'invalid_data' && error.fields.result_keys !== undefined) {
+    return { title: WHOLE_PERIOD_TITLE, message: error.fields.result_keys };
+  }
   switch (error.code) {
+    case 'previous_values_unavailable':
+      return { title: WHOLE_PERIOD_TITLE, message: error.message };
     case PENDING_CODE:
       return { title: 'Já existe um reprocessamento pendente', message: error.message };
     case 'version_not_published':

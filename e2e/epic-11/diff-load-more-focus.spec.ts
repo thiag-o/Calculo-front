@@ -12,7 +12,7 @@ import { awaitingBand, openExecution, publishV2, reprocessButton, reprocessDialo
 const LAST_PAGE_CURSOR = 'f200-last-page';
 
 const FIRST_PAGE_RECORD: Schemas['DiffRecord'] = {
-  result_key: 'f200-record',
+  result_key: 'f200'.padEnd(64, '0'),
   record_key: { nota_id: 'N-F200', item_seq: '1' },
   class: 'not_in_result',
   delivered_revision: 1,

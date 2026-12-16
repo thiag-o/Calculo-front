@@ -303,7 +303,7 @@ function stateBody(name: string, key: Schemas['State']['key']): Schemas['State']
 }
 
 function reprocessed(states: NonNullable<Schemas['Execution']['state_reprocessing']>['states']): Schemas['Execution'] {
-  return { ...EXECUTION, status: 'completed', mode: 'reprocessing', error_groups: [], totals: { ...EXECUTION.totals, ok: 1, error: 0 }, state_reprocessing: { states } };
+  return { ...EXECUTION, status: 'completed', mode: 'reprocessing', error_groups: [], totals: { ...EXECUTION.totals, ok: 1, error: 0 }, state_reprocessing: { states, kept_records: { failed: 0, not_in_result: 0 } } };
 }
 
 const CASCADE: Schemas['CascadeSimulation'] = {

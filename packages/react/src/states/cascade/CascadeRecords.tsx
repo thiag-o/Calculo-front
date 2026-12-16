@@ -30,8 +30,9 @@ export function CascadeRecords({ state, cascadeId, index, stepTitle, onClose }: 
     title.current?.focus();
   }, [index]);
 
-  const value = (scalar: CascadeRecord['original']['before'] | null) => (scalar === null ? '—' : scalarText(scalar, state.value_type));
-  const pair = (original: CascadeRecord['original']['before'] | null, simulated: CascadeRecord['original']['before'] | null) => (
+  type Scalar = CascadeRecord['simulated']['before'];
+  const value = (scalar: Scalar | null) => (scalar === null ? '—' : scalarText(scalar, state.value_type));
+  const pair = (original: Scalar | null, simulated: Scalar | null) => (
     <Text variant="mono-13" className="fc-cascade-nowrap">
       {`${value(original)} → ${value(simulated)}`}
     </Text>
@@ -44,8 +45,8 @@ export function CascadeRecords({ state, cascadeId, index, stepTitle, onClose }: 
       skeletonWidth: 56,
       cell: (record) => <Text variant="mono-13">{recordKeyText(record.record_key)}</Text>,
     },
-    { key: 'before', title: 'Antes', skeletonWidth: 120, cell: (record) => pair(record.original.before, record.simulated.before) },
-    { key: 'after', title: 'Depois', skeletonWidth: 120, cell: (record) => pair(record.original.after, record.simulated.after) },
+    { key: 'before', title: 'Antes', skeletonWidth: 120, cell: (record) => pair(record.original?.before ?? null, record.simulated.before) },
+    { key: 'after', title: 'Depois', skeletonWidth: 120, cell: (record) => pair(record.original?.after ?? null, record.simulated.after) },
     {
       key: 'fields',
       title: 'Campos que mudam (original → simulado)',

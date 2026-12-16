@@ -4,9 +4,9 @@ import { ApiError } from '../../api';
 import { Badge, Button, EmptyState, Notice, Skeleton, Tabs, Text, textClasses, type TabItem, type TableColumn, Table } from '../../design-system';
 import { useSession } from '../../session';
 import { isRunning, type Execution } from '../api';
-import { recordKeyText } from '../records';
+import { recordKeyOrUnavailable } from '../records/labels';
 import { CLASS_ICONS, EmptyFilterIcon, FileCheckIcon } from './icons';
-import { CLASS_ORDER, CLASS_PRESENTATION, DIFFERENT_CLASSES, countText, revisionText, sideText, summaryPart } from './labels';
+import { CLASS_ORDER, CLASS_PRESENTATION, DIFFERENT_CLASSES, OLD_UNAVAILABLE_TEXT, countText, revisionText, sideText, summaryPart } from './labels';
 import { COMPARING_TEXT, OLD_VALUES_NOTE, diffErrorMessage, listedText } from './messages';
 import { diffRecordsKey, useDiffRecords, useExecutionDiff, type DiffClass, type DiffCounts, type DiffRecord } from './queries';
 import './diff.css';
@@ -174,7 +174,7 @@ function DiffList({ execution, counts, heading }: DiffListProps) {
       key: 'key',
       title: 'Registro',
       skeletonWidth: 180,
-      cell: (record) => <span className="fc-diff-mono fc-diff-wrap">{recordKeyText(record.record_key)}</span>,
+      cell: (record) => <span className="fc-diff-mono fc-diff-wrap">{recordKeyOrUnavailable(record.record_key, record.result_key)}</span>,
     },
     {
       key: 'class',
@@ -339,21 +339,31 @@ function ClassBadge({ diffClass }: { diffClass: DiffClass }) {
   );
 }
 
+/**
+ * The fields shown for a changed key. Without the old values the API sends no `changed_fields` (the class comes from the hash
+ * only): the fields of the new side stand in, each with the reason on the old side.
+ */
+function changedFieldsOf(record: DiffRecord): readonly string[] {
+  if (record.changed_fields.length > 0 || record.old_unavailable === null) return record.changed_fields;
+  return Object.keys(record.new?.outputs ?? {});
+}
+
 /** For each changed field, old → new; what the other classes mean, in words. */
 function Changes({ record }: { record: DiffRecord }) {
   switch (record.class) {
-    case 'changed':
-      if (record.changed_fields.length === 0) return null;
+    case 'changed': {
+      const fields = changedFieldsOf(record);
+      if (fields.length === 0) return null;
       return (
         <ul className="fc-diff-fields">
-          {record.changed_fields.map((field) => (
+          {fields.map((field) => (
             <li key={field} className="fc-diff-field">
               <Text variant="heading-14" className="fc-diff-wrap">
                 {field}
               </Text>
               <span className="fc-diff-mono fc-diff-wrap">
                 <span className="fc-visually-hidden">antes </span>
-                {sideText(record.old?.outputs, field)}
+                {record.old_unavailable === null ? sideText(record.old?.outputs, field) : OLD_UNAVAILABLE_TEXT[record.old_unavailable]}
                 <span aria-hidden="true" className="fc-diff-arrow">
                   {' → '}
                 </span>
@@ -364,6 +374,7 @@ function Changes({ record }: { record: DiffRecord }) {
           ))}
         </ul>
       );
+    }
     case 'equal':
       return (
         <Text as="span" variant="label-13" emphasis="secondary">

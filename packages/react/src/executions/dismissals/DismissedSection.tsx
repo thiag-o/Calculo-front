@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Button, EmptyState, Notice, Table, Text, type TableColumn } from '../../design-system';
 import { dateTime } from '../list/format';
-import { recordKeyText } from '../records/labels';
+import { recordKeyOrUnavailable } from '../records/labels';
 import { dismissalsErrorMessage, dismissedSummary } from './messages';
 import { useDismissals, type Dismissal } from './queries';
 import './dismissals.css';
@@ -19,7 +19,7 @@ const COLUMNS: readonly TableColumn<Dismissal>[] = [
     skeletonWidth: 160,
     cell: (dismissal) => (
       <Text variant="mono-13" className="fc-dismissed-wrap">
-        {recordKeyText(dismissal.record_key)}
+        {recordKeyOrUnavailable(dismissal.record_key, dismissal.result_key)}
       </Text>
     ),
   },

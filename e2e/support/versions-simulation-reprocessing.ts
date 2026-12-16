@@ -4,7 +4,7 @@ import { resolveRun, type ParameterValues } from '../epic-7/support/engine';
 import { EXAMPLES } from './contract';
 import { CONFIRMATION_DAYS, executionDiffOf } from './reprocessing-simulation';
 import type { Definition, StoredWorkflow, StoredExecution, Caller, RouteResponse } from './versions-simulation-model';
-import { json, problem, readJson, iso } from './versions-simulation-http';
+import { json, problem, readJson, iso, versionNotPublished } from './versions-simulation-http';
 import { SimulationDiffs } from './versions-simulation-diff';
 
 export class SimulationReprocessings extends SimulationDiffs {
@@ -47,7 +47,7 @@ export class SimulationReprocessings extends SimulationDiffs {
     const published = this.published(workflow);
     if (!published) return problem(EXAMPLES.NoPublishedVersion);
     const body = readJson(request) ?? {};
-    if (body.version !== undefined && body.version !== published.body.number) return problem({ ...EXAMPLES.PublishedVersionChanged, current_version: published.body.number });
+    if (body.version !== undefined && body.version !== published.body.number) return problem(versionNotPublished(body.version, published.body.number));
     let only: ReadonlySet<string> | undefined;
     if (body.result_keys !== undefined) {
       const keys = body.result_keys;

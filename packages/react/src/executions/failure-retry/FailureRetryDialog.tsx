@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Dialog, DialogClose, FieldMessage, Notice, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
+import { pendingExecutionOf } from '../reprocessing/messages';
 import {
   NO_PERMISSION_MESSAGE,
   SENDING_REASON,
@@ -28,6 +29,11 @@ export interface FailureRetryDialogProps {
   onRetried: (execution: Execution) => void;
   /** Who gets focus on close (the button that opened the dialog). */
   focusOnClose?: DialogProps['focusOnClose'];
+  /**
+   * Opens the panel of an execution: with it, the `409 reprocessing_pending` offers **Abrir execução** with the reprocessing
+   * that waits (`pending_execution`). The dialog closes before calling it.
+   */
+  onOpenExecution?: (id: string) => void;
   /**
    * Whether the person still has the permission to reprocess (default `true`). The dialog stays open when it goes (a send in
    * flight must not lose its answer), but the send is disabled with the reason. While the retry is sent nothing changes.
@@ -135,7 +141,7 @@ function FileRow({
  * corrected files, the `multipart/form-data` with `files[<dataset_id>]`; the errors show the text of the API. Locked while it
  * is sent (ADR 0064). Without the permission (lost while it is open) the send is disabled and says why. Mount it only while open; needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose, allowed = true }: FailureRetryDialogProps) {
+export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecution, focusOnClose, allowed = true }: FailureRetryDialogProps) {
   const formId = useId();
   const queryClient = useQueryClient();
   const retry = useRetryFailures(execution.id);
@@ -147,6 +153,7 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
   const [focusDataset, setFocusDataset] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const failure = retry.error ? retryErrorMessage(retry.error) : null;
+  const pending = pendingExecutionOf(retry.error);
 
   // The button that was pressed is gone after choosing or removing a file: the focus goes to the one that replaces it.
   useEffect(() => {
@@ -251,7 +258,23 @@ export function FailureRetryDialog({ execution, onClose, onRetried, focusOnClose
           {announcement}
         </p>
         {failure ? (
-          <Notice type="error" title={failure.title}>
+          <Notice
+            type="error"
+            title={failure.title}
+            actions={
+              pending && onOpenExecution ? (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    onClose();
+                    onOpenExecution(pending.id);
+                  }}
+                >
+                  Abrir execução
+                </Button>
+              ) : undefined
+            }
+          >
             {failure.message}
           </Notice>
         ) : null}

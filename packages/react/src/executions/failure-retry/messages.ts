@@ -1,5 +1,6 @@
 import { ApiError } from '../../api';
 import { isReprocessable, REPROCESS_PERMISSION } from '../reprocessing';
+import { PENDING_CODE } from '../reprocessing/messages';
 import type { Execution } from '../api';
 
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
@@ -77,7 +78,15 @@ export function retryErrorMessage(error: unknown): FailureRetryErrorMessage {
   if (error.status === 413 && error.code !== 'file_too_large') {
     return { title: 'Arquivo grande demais', message: `O arquivo passa do tamanho máximo aceito (${MAX_FILE_MB} MB).` };
   }
+  // The text of the `422` of the limit is the one of the field `files`: the `detail` is the generic "Alguns dados enviados estão inválidos".
+  if (error.code === 'invalid_data' && error.fields.files !== undefined) {
+    return { title: 'Arquivos demais', message: error.fields.files };
+  }
   switch (error.code) {
+    case 'previous_values_unavailable':
+      return { title: 'Os dados da execução de origem não estão mais disponíveis', message: error.message };
+    case PENDING_CODE:
+      return { title: 'Já existe um reprocessamento pendente', message: error.message };
     case 'no_failed_records':
       return { title: 'Não há falhas para reprocessar', message: error.message };
     case 'file_too_large':
