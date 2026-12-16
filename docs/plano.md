@@ -2985,6 +2985,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Também, no modo real (F226): a comparação com o `expected_reprocessing.csv` da B277; o "Com erros" na spec da auditoria depois de ignorar 1 dos 2 registros com erro; e vigiar a captura `epic10-version-diff-light-1440`, que falhou uma vez por pixels com a máquina carregada.
   - (F227, D75) os 3 e2e do teto por cliente, que só rodam no simulado, têm a prova no modo real na integração do CK11: uma chave nascida por reprocessamento, com a cascata e o ajuste;
+  - (D76) o portão fecha com o simulado, como no F184. A prova do modo real (`debug.spec.ts:32,48,76`, a data da gaveta, o `expected_reprocessing.csv` e o "Com erros" da auditoria) entra na integração do CK11, que sobe as duas frentes com o back final do épico;
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
 
 ### Épico 12 — Componentes (workflow função)
@@ -3317,6 +3318,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (F227) os três médios da revisão de React (`relatorios/F227-verificacao.md`): o **Simular cascata** não leva de volta ao Estado depois que a pessoa saiu da página; dois cliques seguidos abrem a simulação da última chave clicada, e não a da última resposta; o foco não cai no começo da página quando o botão some depois de um 409. Cada um com teste que falha antes;
   - (F227) a falha de rede mostra a mensagem em pt-BR, nunca "Failed to fetch"; `aria-busy` no botão enquanto simula; o aviso de `kept_records` escrito num lugar só;
   - (F227) os testes instáveis sob carga listados em `relatorios/F227-verificacao.md`: tornar a espera de cada um estável, sem aumentar o tempo-limite geral.
+  - (F201) o `pnpm e2e` rodou contra um `packages/react/dist` velho e deu 13 falhas falsas: o comando passa a reconstruir o pacote antes, ou para com uma mensagem clara quando o `dist` estiver mais velho que o código.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
