@@ -3319,6 +3319,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (F227) a falha de rede mostra a mensagem em pt-BR, nunca "Failed to fetch"; `aria-busy` no botão enquanto simula; o aviso de `kept_records` escrito num lugar só;
   - (F227) os testes instáveis sob carga listados em `relatorios/F227-verificacao.md`: tornar a espera de cada um estável, sem aumentar o tempo-limite geral.
   - (F201) o `pnpm e2e` rodou contra um `packages/react/dist` velho e deu 13 falhas falsas: o comando passa a reconstruir o pacote antes, ou para com uma mensagem clara quando o `dist` estiver mais velho que o código.
+  - (D202 do back) o novo `503 storage_unavailable` das rotas que leem o trace mostra a mensagem do back em pt-BR, com um "Tentar de novo" que refaz a mesma chamada. A tela do reprocessamento continua no estado em que estava. Um teste por tela que lê o trace;
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
