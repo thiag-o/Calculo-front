@@ -3308,6 +3308,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - um changeset `minor`.
   - (D241, da B294) recopiar os exemplos do contrato do back que mudaram no épico 12 para `e2e/support/contract.ts` e os simulados. O primeiro é o `AnalysisComponentProblems`, que perdeu o `uf` dos `reads` pela D53. O segundo é o `UnitRunComponentError`, com a mensagem do motor (D251). O teste de paridade do contrato fica verde;
   - (D249, da F218) `module/screens.tsx` repassa `components` à gaveta de valores, e um teste do módulo mostra os valores do componente na gaveta;
+  - (D258, da F214) antes de regravar as imagens de referência, a tarefa olha o diff de **cada** captura que mudou e anota no relatório o motivo (os botões "Inserir componente" e "Adicionar", a visão de componentes ou outra tarefa do épico). A F214 deixou 42 testes com diferença, e só 2 foram olhados. Uma diferença sem motivo conhecido não é regravada: vira achado, com a captura;
 - Aceite:
   - um teste de ponta a ponta no módulo simulado: componentizar o grupo da campanha, publicar a função, escolher a v1 na instância, **Calcular** um registro com o trace aninhado, ver o aviso da v2, **Simular com a v2** e **Atualizar para a v2**;
   - `pnpm build` verde;
