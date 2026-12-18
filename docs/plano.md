@@ -3133,7 +3133,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F212 · Editor da função: entradas, saídas, Prévia e barra**
 - dep: F210
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/layout/` (só a barra da função), `packages/react/src/editor/preview/` (só o desabilitado com o motivo), `packages/react/src/editor/parameters/` (só esconder na função), `packages/react/src/editor/sources/` (só sem o modo Filtro na função), `packages/react/src/editor/states/` (só sem o bloco de Estado na função), `packages/react/src/editor/properties/InputsProperties.tsx` e `OutputProperties.tsx` (só os títulos e as notas da função), `packages/react/src/editor/problems/` (só os rótulos dos códigos novos do workflow função e da instância)
+- arquivos: `packages/react/src/editor/layout/` (só a barra da função), `packages/react/src/editor/preview/` (só o desabilitado com o motivo), `packages/react/src/editor/parameters/` (só esconder na função), `packages/react/src/editor/sources/` (só sem o modo Filtro na função), `packages/react/src/editor/states/` (só sem o bloco de Estado na função), `packages/react/src/editor/properties/InputsProperties.tsx` e `OutputProperties.tsx` (só os títulos e as notas da função), `packages/react/src/editor/problems/` (só os rótulos dos códigos novos do workflow função e da instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só esconder o botão Estado no editor da função; a F214 faz o rebase em cima)
 - Fazer (E12-24): o editor lê o `kind` do rascunho e, na função:
   - a barra sem as ações de lote e com o texto "Função · roda como componente";
   - sem o painel de parâmetros;
@@ -3141,6 +3141,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - a criação de bloco sem o modo Filtro e sem o Estado;
   - "Entradas do componente" e "Saídas do componente";
   - os rótulos dos códigos novos.
+  - (D232) no editor da função, o painel do workflow também esconde as seções Registros e Execução. Uma função não tem fonte de registros nem roda sozinha, pelo mesmo motivo da Prévia desabilitada. Testes das duas seções ausentes na função e presentes no lote;
 - Aceite:
   - testes do editor de uma função: a barra, o painel de parâmetros ausente, a Prévia com o motivo, a criação de bloco sem Filtro e sem Estado, os títulos;
   - do **Calcular** com as entradas digitadas: o envio `{revision, inputs}` e o trace;
