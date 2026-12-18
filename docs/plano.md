@@ -3240,12 +3240,13 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F217 · Visão geral da função: Interface e Usado em**
 - dep: F211
 - modelo: sonnet
-- arquivos: `packages/react/src/workflows/tenant-functions/` (novo: a interface, os usos e a lista de componentes usada pela render prop), `packages/react/src/workflows/overview/` (só as seções **Interface** e **Usado em** da função), `packages/react/src/workflows/index.ts` (só exportar)
+- arquivos: `packages/react/src/workflows/tenant-functions/` (novo: a interface, os usos e a lista de componentes usada pela render prop), `packages/react/src/workflows/overview/` (só as seções **Interface** e **Usado em** da função), `packages/react/src/workflows/index.ts` (só exportar), `packages/react/src/workflows/Workflows.tsx` (só passar o `onOpenWorkflow` ao `WorkflowOverview`, D237)
 - Fazer (E12-29 e a lista da E12-26 pelo lado de `workflows`):
   - as consultas `['components', filtros]`, `['workflows', id, 'versions', n, 'interface']` e `['workflows', id, 'usages']`;
   - as seções da Visão geral;
   - os componentes exportados para o `module/` passar ao editor.
   - (D234) a pasta é `packages/react/src/workflows/tenant-functions/`, porque a ADR 0003 proíbe pasta `components` em qualquer nível, como na D229;
+  - (D237) o `Workflows.tsx` passa `onOpenWorkflow` ao `WorkflowOverview`, para que os nomes do "Usado em" sejam links para a Visão geral do workflow que usa a função;
 - Aceite: testes:
   - da **Interface** com o exemplo (5 entradas com os tipos e "busca em fonte" na `categoria`, e 2 saídas) e sem versão publicada;
   - do **Usado em** com a cópia na v1 e o badge da versão antiga quando a última é a 2, e do vazio;
