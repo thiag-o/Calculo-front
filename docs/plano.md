@@ -3175,7 +3175,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F214 · Propriedades da instância e Inserir componente**
 - dep: F213
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/component-instance/properties/` (novo), `packages/react/src/editor/component-instance/insert/` (novo), `packages/react/src/editor/component-instance/index.ts` (só exportar), `packages/react/src/editor/properties/PropertiesPanel.tsx` (só o roteamento para a instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só o **Inserir componente**), `packages/react/src/editor/layers/` (só o item do componente e o **Inserir componente** do menu "Adicionar")
+- arquivos: `packages/react/src/editor/component-instance/properties/` (novo), `packages/react/src/editor/component-instance/insert/` (novo), `packages/react/src/editor/component-instance/index.ts` (só exportar), `packages/react/src/editor/properties/PropertiesPanel.tsx` (só o roteamento para a instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só o **Inserir componente**), `packages/react/src/editor/layers/` (só o item do componente e o **Inserir componente** do menu "Adicionar"), `packages/react/src/editor/component-instance/componentize/ComponentizedNotice.tsx` e o teste dele (só a condição e a origem do nome, D245)
 - Fazer (E12-26):
   - o diálogo **Inserir componente**, com a busca, os itens e a criação da instância (a ligação pelo mesmo nome quando o tipo é compatível, por uma função pura testada à parte);
   - o painel com as três seções;
@@ -3185,6 +3185,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - as saídas com o nome editável e a última desabilitada com o motivo;
   - o item nas Camadas;
   - (D239, da F215) o aviso "sem versão" no painel da instância: o texto da API ("Publique … e escolha a versão aqui.") e o **Abrir componente**. A F215 só deixa o nó "sem versão" selecionado depois da componentização.
+  - (D245) há um aviso só, o `ComponentizedNotice`. Ele aparece para qualquer instância com `node.ref.version === null`. O nome vem do `componentized`, quando houver, e senão da leitura do workflow da instância (`useWorkflow`, ADR 0105). A cópia `NoVersionNotice` sai. Testes: o aviso numa instância sem versão inserida (não componentizada) e logo depois de componentizar;
 - Aceite: testes:
   - do diálogo (a busca "pontuacao" com o envio do `?name`, a escolha criando a instância na v1 com as 5 ligações automáticas e as 2 saídas);
   - da ligação automática que não liga quando o tipo não bate;
