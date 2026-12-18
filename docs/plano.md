@@ -2978,9 +2978,22 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
   - (D74) a fixture de `diff-load-more-focus.spec.ts` usa uma `result_key` de 64 caracteres hexadecimais, como pede o contrato. O `pnpm e2e` com `FLUXO_BACKEND_DIR` fecha sem falha;
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` e `pnpm build` verdes.
 
+**F231 · Correção da integração do épico 11: o teto por cliente no modo real (D75, F227)**
+- dep: F227, F230
+- modelo: sonnet
+- arquivos: `e2e/epic-11/state-reprocessing.spec.ts`, `e2e/support/states-fixtures.ts`, `e2e/support/fixtures.ts` (só o preparo do modo real do teto por cliente)
+- Fazer (D215, integração do CK11: o plano global pede no modo real os 3 e2e do teto por cliente, com uma chave nascida por reprocessamento, e eles tinham `test.skip` no modo real):
+  - tirar o `test.skip` do modo real dos testes `:137`, `:155` e `:176` de `state-reprocessing.spec.ts`;
+  - no modo real, os dados vêm do teto por cliente da campanha de referência que o `prepare-local` do back carrega (`reference_campaign.py`). O teste cria pela API a versão que muda o teto e uma linha de um cliente que ainda não tem chave, e reprocessa. Isso faz nascer a chave sem valor. Nada de semente nova no back;
+  - no modo real, os valores esperados (valor atual, valor pela simulação, diferença e versão da chave) vêm das respostas da API no próprio teste, e não de números fixos. Os números fixos ficam só no simulado;
+  - o restante das conferências é igual nos dois modos: o corpo do `POST` da cascata (`from_execution_id` = o reprocessamento, sem valor de antes), o `expected_version` 0 da chave nova, a chave na lista depois do ajuste e o "Simular de novo" partindo do reprocessamento;
+  - se faltar algo no back para isso (rota, dado da campanha), a frente abre dúvida bloqueante dizendo exatamente o que falta, sem pular o teste;
+  - (D215) a expiração de 7 dias (`outdated-and-expired.spec.ts:66`) continua só no simulado; a integração do CK11 a aceita assim.
+- Aceite: `pnpm e2e` no simulado verde. Contra o back real da main (`prepare-local`), os 3 testes rodam sem skip e passam. `pnpm typecheck`, `pnpm lint` e `pnpm test` verdes.
+
 **F201 · Portão do épico 11**
 - tipo: portao
-- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227, F228, F229, F230
+- dep: F188, F189, F190, F191, F192, F193, F194, F195, F196, F197, F198, F199, F200, F204, F206, F208, F224, F225, F226, F227, F228, F229, F230, F231
 - modelo: sonnet
 - Também, no modo real (achados da F199): conferir em `debug.spec.ts:32,48,76` que a ordem dos registros do grupo e o "primeiro" seguem a ordem do back (senão, a spec lê a ordem da API); e que a gaveta do roteiro 13 confere também a data (a `emissao` da fonte do lote, "10/02/2026").
 - Também, no modo real (F226): a comparação com o `expected_reprocessing.csv` da B277; o "Com erros" na spec da auditoria depois de ignorar 1 dos 2 registros com erro; e vigiar a captura `epic10-version-diff-light-1440`, que falhou uma vez por pixels com a máquina carregada.
