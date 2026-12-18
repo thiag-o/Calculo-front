@@ -3332,7 +3332,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F222 · Manutenção: acabamentos agrupados do épico 12 (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles
+- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles, `packages/react/src/editor/layers/` (só os nomes da raiz na função), `packages/react/src/editor/canvas/` (só os nomes da raiz na função)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
   - (F228, revisão de React) o título "só alguns registros" do 409 em `executions/reprocessing/messages.ts` não aparece quando o pedido já era do período inteiro; o título "Arquivos demais" só para o erro de quantidade em `files`. Teste em cada caso;
   - (F228) o `e2e/epic-6/preview-and-calculate.spec.ts:15` falhou uma vez por tempo, sob carga, e passou sozinho: tornar a espera dele estável, sem aumentar o tempo-limite geral.
@@ -3344,6 +3344,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D202 do back) o novo `503 storage_unavailable` das rotas que leem o trace mostra a mensagem do back em pt-BR, com um "Tentar de novo" que refaz a mesma chamada. A tela do reprocessamento continua no estado em que estava. Um teste por tela que lê o trace;
   - (D227, baixo da F210) os três títulos e comentários de teste que ainda dizem "versão 6" passam a dizer "versão 7", sem mudar asserção;
   - (D233, ressalva da conferência da F211) uma função aberta pela URL na rota de execuções do workflow não mostra as abas Execuções e Agendamentos: mostra o texto "Um workflow função não roda sozinho; ele roda como componente." e o link para a Visão geral. Teste da URL direta;
+  - (D240, achado da verificação da F212) na função, as Camadas e o canvas chamam o Input e o Output da raiz de "Entradas do componente" e "Saídas do componente", como as propriedades já fazem. O lote continua com "Entradas" e "Saída". Testes dos dois tipos nas Camadas e no canvas;
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
