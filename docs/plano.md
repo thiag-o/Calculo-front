@@ -3267,6 +3267,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - o caminho do erro;
   - no canvas da Depurar e no `RunValues`, os valores dentro do componente (pela definição congelada da execução, `components`), com o que falhou expandido e selecionado.
   - (D217, decisão do back na D194) o `ErrorGroup` continua agrupado por `(node_id, code)` da instância e traz `paths`: a lista dos caminhos internos distintos, vazia fora de componente. Com um caminho só, o rótulo do grupo é "Pontuação › calc_pontos". Com vários, é "Pontuação · N caminhos", e a gaveta de cada registro mostra o caminho exato dele. Teste dos dois casos;
+  - (D246, da F219) o `SaveAsTestDialog.tsx` passa ao `TestLineEditor` o mapa de `component_path` para nome (D243), para que o autocomplete mostre "Pontuação" e não o id. Teste no diálogo;
 - Aceite: testes:
   - do Calcular do (10, 2) com o trace do exemplo (a seção "Pontuação da campanha · v1", as entradas, as saídas, o `fator` e a regra 4 dentro, e o `grp_pontuacao.fator` nas entradas do registro);
   - da gaveta com o mesmo registro guardado;
