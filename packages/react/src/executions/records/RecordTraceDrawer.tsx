@@ -19,6 +19,11 @@ export interface RecordTraceRenderProps {
   /** The definition the execution ran, frozen: it names the blocks and gives the types of the values (B154). */
   definition: ExecutionDefinition['definition'];
   /**
+   * The versions of the components the execution froze, by the path of the instance (`grp_pontuacao`, `grp_pontuacao/bonus`): they
+   * name the blocks inside a component and type what was read there (E12-30). Empty without components.
+   */
+  components: ExecutionDefinition['components'];
+  /**
    * The state values of the trace (`origin: state_value`, one per Estado block that ran), with the type of the state (the frozen definition or the state itself), for
    * the trace component to show them in the Brazilian pattern as "Calcular" does. The module adds the symbols it knows (F165).
    */
@@ -275,7 +280,7 @@ function FrozenTrace({
   }
   return (
     <>
-      {renderRecordTrace({ trace, record, definition: query.data.definition, symbols })}
+      {renderRecordTrace({ trace, record, definition: query.data.definition, components: query.data.components, symbols })}
       <StateTrace trace={trace} record={record} definition={query.data.definition} />
       <MultipleItems trace={trace} names={blockNames(query.data.definition.root.nodes)} />
     </>

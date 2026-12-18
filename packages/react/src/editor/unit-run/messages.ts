@@ -73,3 +73,10 @@ export function invalidInputs(error: unknown): Readonly<Record<string, string>> 
 export const STATE_NOTE = 'O Calcular não altera o estado.';
 /** The neutral badge of a state with no value yet: the "before" came from the initial value. */
 export const INITIAL_VALUE_BADGE = 'valor inicial';
+
+/** **Expandir** and **Recolher** of a component's section in the result (E12-30, E12-33). */
+export const EXPAND_COMPONENT = 'Expandir';
+export const COLLAPSE_COMPONENT = 'Recolher';
+/** The labels of what a component took in and gave. */
+export const COMPONENT_INPUTS_LABEL = 'Entradas';
+export const COMPONENT_OUTPUTS_LABEL = 'Saídas';

@@ -86,7 +86,7 @@ import { useFitOnResize } from './useFitOnResize';
 import { NodeMenu, NodeMenuContext, type NodeMenuState } from './NodeMenu';
 import { CanvasToolbar } from './CanvasToolbar';
 import { RUN_CLEARED_TEXT, RUN_SHOWN_TEXT, withRunStatus } from './run-values/messages';
-import { RunBanner, groupRuns } from './run-values/RunValues';
+import { NodeRunMark, RunBanner, groupRuns, innerRun } from './run-values/RunValues';
 import { useExternalRun } from './run-values/externalRun';
 import { useRunValues } from './run-values/useRunValues';
 import './canvas.css';
@@ -378,19 +378,29 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         const position = dragged.get(id) ?? flowPosition(instance.component.position, instance.parent);
         const collapsed = readOnly ? (shownCollapsed.get(id) ?? instance.component.collapsed) : instance.component.collapsed;
         const expanded = !collapsed && instance.component.ref.version !== null;
-        return cached(id, [instance, problems, selected, own, measured.get(id), position, draggable, collapsed, menu], () => ({
+        const run = runViews?.nodes.get(id) ?? null;
+        return cached(id, [instance, problems, selected, own, measured.get(id), position, draggable, collapsed, menu, runViews], () => ({
           id,
           type: 'component',
           position,
           parentId: instance.parent ?? undefined,
           extent: instance.parent ? INSIDE_GROUP : undefined,
           hidden: instance.hidden,
-          data: { view: instance, problems, collapsed, onToggle: toggleComponent, menu },
+          data: {
+            view: instance,
+            problems,
+            collapsed,
+            onToggle: toggleComponent,
+            menu,
+            runStatus: run?.status,
+            runMark: run ? <NodeRunMark status={run.status} /> : undefined,
+            innerRun: runViews ? innerRun(runViews) : undefined,
+          },
           selected,
           measured: measured.get(id),
           draggable,
           deletable: false,
-          ariaLabel: componentLabel(instance.component.name || id, instance.component.ref.version, expanded, problems),
+          ariaLabel: withRunStatus(componentLabel(instance.component.name || id, instance.component.ref.version, expanded, problems), run?.status, ofRecord),
           domAttributes: { 'aria-current': own ? 'true' : undefined },
         }));
       }

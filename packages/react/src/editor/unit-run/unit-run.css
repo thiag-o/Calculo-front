@@ -633,3 +633,28 @@ button.fc-unit-run-node-name:focus-visible {
   line-height: 20px;
   color: var(--fc-text);
 }
+
+/* A component instance in the trace (E12-30): a section that opens and closes; what is inside is of the function, indented as a group's. */
+.fc-unit-run-component-ref {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-unit-run-component-toggle {
+  margin-left: auto;
+}
+
+.fc-unit-run-component-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-unit-run-component-body > .fc-unit-run-nodes {
+  margin-left: var(--fc-space-20);
+  padding-left: var(--fc-space-12);
+  border-left: 1px solid var(--fc-border);
+}

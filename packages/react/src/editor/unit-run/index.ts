@@ -10,6 +10,9 @@ export { UNIT_RUN_LABEL } from './messages';
 export { RecordItemsTable, itemsCountText, itemsCutNote, EMPTY_ITEM_VALUE } from './RecordItemsTable';
 export type { RecordItemsTableProps } from './RecordItemsTable';
 export type { UnitRun, UnitRunNode } from './queries';
+// The versions of the components an execution froze, to name and type what ran inside one (E12-30).
+export { componentInfo, componentKey } from './componentTrace';
+export type { ComponentInfo, FrozenComponents } from './componentTrace';
 // The last "Calcular" of each workflow, in memory (ADRs 0045 and 0056): the canvas shows its values (E5-21). Only the
 // canvas depends on this; unit-run never imports the canvas.
 export { useLastUnitRun } from './lastRun';

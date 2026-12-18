@@ -5,7 +5,7 @@ import { TestLineEditor } from '../../formula';
 import { isSameSessionData } from '../../session';
 import { ApiError } from '../../api';
 import { LINE_REQUIRED, NAME_MAX_LENGTH, NAME_AND_LINE_REQUIRED, NAME_REQUIRED, SAVING_REASON, saveError } from '../cases/messages';
-import { useDraftRevision, type TestCase } from '../cases/queries';
+import { useDraftComponentNames, useDraftRevision, type TestCase } from '../cases/queries';
 import {
   CHECK_NOTE,
   DIALOG_DESCRIPTION,
@@ -45,6 +45,7 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
   const lineLabelId = useId();
   const queryClient = useQueryClient();
   const draft = useDraftRevision(workflowId);
+  const componentNames = useDraftComponentNames(workflowId);
   const create = useSaveProposedTest(workflowId);
   const [name, setName] = useState(proposal.name);
   const [line, setLine] = useState(proposal.line);
@@ -100,6 +101,7 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
       <TestLineEditor
         workflowId={workflowId}
         revision={draft.data}
+        componentNames={componentNames.data}
         value={line}
         onChange={(next) => {
           setLine(next);

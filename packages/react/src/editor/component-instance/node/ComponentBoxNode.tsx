@@ -4,12 +4,12 @@
 // Expandir opens the nodes of the pinned version inside the box, read only (VersionContent). The links are derived from the
 // analysis, never drawn by hand: the handles only anchor them. The canvas builds the data; this folder never imports it.
 import { Handle, Position as Side, type Node, type NodeProps } from '@xyflow/react';
-import { memo, type ComponentType } from 'react';
+import { memo, type ComponentType, type ReactNode } from 'react';
 import { Button, textClasses } from '../../../design-system';
 import type { ComponentNode } from '../../definition';
 import { AlertIcon, ChevronDownIcon, ChevronRightIcon, ComponentIcon } from './icons';
 import { COLLAPSE_ACTION, COMPONENT_KIND_LABEL, EXPAND_ACTION, NO_VERSION_REASON, componentProblemsText } from './messages';
-import { ComponentReference, VersionContent } from './VersionContent';
+import { ComponentReference, VersionContent, type InnerRun } from './VersionContent';
 import './component-node.css';
 
 /** One port of the interface: the handle that anchors its link, the name and the type of the variable it carries. */
@@ -35,6 +35,10 @@ export interface ComponentBoxData extends Record<string, unknown> {
   collapsed: boolean;
   /** Expandir and Recolher: saves `collapsed` in the draft (one undo step) or, read only, keeps it on this screen. */
   onToggle: (id: string, collapsed: boolean) => void;
+  /** After a run (E12-30): the status of the instance (dot + word, drawn by the canvas) and what the run drew inside it. */
+  runStatus?: string;
+  runMark?: ReactNode;
+  innerRun?: InnerRun;
   /** The menu of the node ("Mais ações"), drawn by the canvas. */
   menu?: ComponentType<{ id: string; name: string }>;
 }
@@ -70,11 +74,12 @@ export const ComponentBoxNode = memo(function ComponentBoxNode({ id, data, selec
   const expanded = !data.collapsed && version !== null;
   const Menu = data.menu;
   return (
-    <div className="fc-component" data-selected={selected ? 'true' : undefined} data-expanded={expanded ? 'true' : undefined}>
+    <div className="fc-component" data-selected={selected ? 'true' : undefined} data-expanded={expanded ? 'true' : undefined} data-run-status={data.runStatus}>
       <div className="fc-component-head">
         <span className="fc-component-category" data-kind="component" aria-hidden="true" />
         <ComponentIcon size={14} />
         <span className={`fc-component-name ${textClasses({ variant: 'mono-13', medium: true })}`}>{name}</span>
+        {data.runMark}
         {data.problems > 0 ? (
           <span className="fc-component-problems" role="img" aria-label={componentProblemsText(data.problems)}>
             <AlertIcon size={14} />
@@ -119,7 +124,7 @@ export const ComponentBoxNode = memo(function ComponentBoxNode({ id, data, selec
           ))}
         </ul>
       ) : null}
-      {expanded && version !== null ? <VersionContent workflowId={workflowId} version={version} name={name} /> : null}
+      {expanded && version !== null ? <VersionContent workflowId={workflowId} version={version} name={name} scope={[id]} run={data.innerRun} /> : null}
     </div>
   );
 });

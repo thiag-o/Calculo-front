@@ -1,10 +1,22 @@
 import { useMemo, useState } from 'react';
 import type { Schemas } from '../../api';
 import { Badge, Button, Status, Text, type StatusTone } from '../../design-system';
+import { useVersionDefinition } from '../../workflows';
 import type { DraftSymbol, WorkflowDefinition } from '../draft';
-import { CopyIcon } from './icons';
+import { ChevronDownIcon, ChevronRightIcon, CopyIcon } from './icons';
 import { stateValueType } from '../preview';
-import { INITIAL_VALUE_BADGE, STATE_NOTE } from './messages';
+import {
+  componentInfo,
+  componentKey,
+  componentTitle,
+  pathLabel,
+  qualifiedTypes,
+  tracedNodeIds,
+  type ComponentInfo,
+  type ComponentTraceNode,
+  type FrozenComponents,
+} from './componentTrace';
+import { COLLAPSE_COMPONENT, COMPONENT_INPUTS_LABEL, COMPONENT_OUTPUTS_LABEL, EXPAND_COMPONENT, INITIAL_VALUE_BADGE, STATE_NOTE } from './messages';
 import { itemsCountText, RecordItemsTable } from './RecordItemsTable';
 import type { UnitRun } from './queries';
 import { keyText } from './recordKey';
@@ -62,6 +74,12 @@ export interface UnitRunResultProps {
    * left out, because the drawer shows the state itself, with the version. "Calcular" does not set it.
    */
   hideState?: boolean;
+  /**
+   * The versions of the components the execution froze, by the path of the instance (`ExecutionDefinition.components`): they
+   * name the blocks inside a component and type the values read there (`grp_pontuacao.fator`). Without it, the names of the
+   * blocks come from the version the instance pins (read from the API) and the values read inside go as the API wrote them.
+   */
+  components?: FrozenComponents;
 }
 
 /** A hash shortened on screen (`sha256:77b0db21bf50…`); the whole one is copied. */
@@ -85,8 +103,8 @@ type Copy = (text: string, label: string) => Promise<void>;
  * and origin, the blocks in the run order (nested by group) with values, "Regra N", rows found, warnings and error, and the
  * output fields with the hashes. Numbers in the Brazilian pattern; inputs and hashes can be copied.
  */
-export function UnitRunResult({ run, definition, symbols, currentDefinition, onSelectNode, hideState }: UnitRunResultProps) {
-  const types = useMemo(() => variableTypes(definition, symbols), [definition, symbols]);
+export function UnitRunResult({ run, definition, symbols, currentDefinition, onSelectNode, hideState, components }: UnitRunResultProps) {
+  const types = useMemo(() => new Map([...variableTypes(definition, symbols), ...qualifiedTypes(components)]), [definition, symbols, components]);
   const outputTypes = useMemo(
     () => new Map(definition.root.output.fields.map((field) => [field.name, types.get(field.variable)])),
     [definition, types],
@@ -94,7 +112,7 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
   const names = useMemo(() => new Map(allNodes(definition).map((node) => [node.id, node.name])), [definition]);
   // Outside the editor there is no canvas: no block is selectable.
   const current = useMemo(() => new Set(currentDefinition && onSelectNode ? allNodes(currentDefinition).map((node) => node.id) : []), [currentDefinition, onSelectNode]);
-  const traced = useMemo(() => tracedIds(run.nodes), [run.nodes]);
+  const traced = useMemo(() => tracedNodeIds(run.nodes), [run.nodes]);
   const status = recordStatus[run.status];
   const [copied, setCopied] = useState<CopyState>(null);
 
@@ -107,11 +125,16 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
     }
   };
 
-  // The record's error and warnings that no block of the list shows (the batch source, or a block not in the trace).
-  const recordError = run.error && (run.error.node_id === null || !traced.has(run.error.node_id)) ? run.error : null;
+  // The record's error and warnings that no block of the list shows (the batch source, or a block not in the trace). An error
+  // inside a component always shows with its path (E12-30): the block of the component that failed is not in this list.
+  const recordError = run.error && (run.error.node_id === null || !traced.has(run.error.node_id) || run.error.path !== null) ? run.error : null;
   const recordWarnings = run.warnings.filter((warning) => warning.node_id === null || !traced.has(warning.node_id));
   const nameOf = (nodeId: string | null) => (nodeId === null ? BATCH_SOURCE_NAME : (names.get(nodeId) ?? nodeId));
-  const context: NodeContext = { names, current, types, symbols: symbols ?? [], onSelectNode, hideState: hideState ?? false };
+  const labelOf = (message: TraceMessage) => {
+    const instance = message.path?.[0];
+    return message.path && instance !== undefined ? pathLabel(message.path, nameOf(instance)) : nameOf(message.node_id);
+  };
+  const context: NodeContext = { names, current, types, symbols: symbols ?? [], onSelectNode, hideState: hideState ?? false, components, path: [] };
 
   return (
     <div className="fc-unit-run-result">
@@ -126,11 +149,11 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
         ) : null}
       </div>
 
-      {recordError ? <TraceMessageLine message={recordError} name={nameOf(recordError.node_id)} type="error" /> : null}
+      {recordError ? <TraceMessageLine message={recordError} name={labelOf(recordError)} type="error" /> : null}
       {recordWarnings.length > 0 ? (
         <ul className="fc-unit-run-messages" aria-label="Avisos do registro">
           {recordWarnings.map((warning, index) => (
-            <TraceMessageLine key={`${warning.code}:${index}`} as="li" message={warning} name={nameOf(warning.node_id)} type="warning" />
+            <TraceMessageLine key={`${warning.code}:${index}`} as="li" message={warning} name={labelOf(warning)} type="warning" />
           ))}
         </ul>
       ) : null}
@@ -178,19 +201,6 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
       </span>
     </div>
   );
-}
-
-/** The ids of every node in the trace, the ones inside groups too. */
-function tracedIds(nodes: readonly TraceNode[]): Set<string> {
-  const ids = new Set<string>();
-  const visit = (list: readonly TraceNode[]) => {
-    for (const node of list) {
-      ids.add(node.node_id);
-      if (node.type === 'group') visit(node.nodes);
-    }
-  };
-  visit(nodes);
-  return ids;
 }
 
 /** An input as copied: `valor_item = 1.500,00 · ERP › Itens NF › vl_itm · nf_id 10 · item_seq 1`. */
@@ -309,6 +319,9 @@ interface NodeContext {
   symbols: readonly DraftSymbol[];
   onSelectNode: ((nodeId: string) => void) | undefined;
   hideState: boolean;
+  components: FrozenComponents | undefined;
+  /** The ids of the component instances around the nodes of the list, from the root (empty at the root). */
+  path: readonly string[];
 }
 
 function NodeList({ nodes, context, label }: { nodes: readonly TraceNode[]; context: NodeContext; label?: string }) {
@@ -360,8 +373,7 @@ function StateLine({ state, type, showNote }: { state: NonNullable<Extract<Trace
 /** A block of the trace: status, name (selects it in the canvas), what it gave and, in a group, the blocks inside. */
 function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) {
   const { names, current, types, symbols, onSelectNode, hideState } = context;
-  // A `component` node of the trace is read as an unknown one until its own task (epic 12).
-  if (node.type === 'component') return null;
+  if (node.type === 'component') return <ComponentItem node={node} context={context} />;
   const name = names.get(node.node_id) ?? node.node_id;
   const { tone, word } = nodeStatus[node.status];
   const typeOf = (variable: string) => types.get(variable);
@@ -439,6 +451,103 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
           <span className="fc-unit-run-code">{failure.code}</span>
           <span>{failure.message}</span>
         </p>
+      ) : null}
+    </li>
+  );
+}
+
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
+const NO_TYPES: ReadonlyMap<string, DataType> = new Map();
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** What the version a component ran says about its blocks: frozen with the execution when known, else the one the instance pins. */
+function ComponentItem({ node, context }: { node: ComponentTraceNode; context: NodeContext }) {
+  const frozen = context.components?.[componentKey([...context.path, node.node_id])];
+  if (frozen) return <ComponentSection node={node} context={context} version={{ definition: frozen.definition, types: frozen.variable_types }} />;
+  return <FetchedComponentSection node={node} context={context} />;
+}
+
+/** The version is read from the API (it never changes); without it (a refusal, while it loads) the blocks go by id. */
+function FetchedComponentSection({ node, context }: { node: ComponentTraceNode; context: NodeContext }) {
+  const query = useVersionDefinition(node.component.workflow_id, node.component.version);
+  return <ComponentSection node={node} context={context} version={query.data ? { definition: query.data, types: null } : undefined} />;
+}
+
+/**
+ * An instance of a component in the trace (E12-30), as a group is, but a section that opens and closes: the status, the name of
+ * the instance, "Pontuação da campanha · v1", what it took in and gave by the names of the function, and the blocks inside it
+ * (read only: they are of another workflow, so none is selected in the canvas). Starts open, so what happened inside is there.
+ */
+function ComponentSection({
+  node,
+  context,
+  version,
+}: {
+  node: ComponentTraceNode;
+  context: NodeContext;
+  version: { definition: WorkflowDefinition; types: Schemas['VariableTypes'] | null } | undefined;
+}) {
+  const [open, setOpen] = useState(true);
+  const info: ComponentInfo | undefined = useMemo(() => (version ? componentInfo(version.definition, version.types) : undefined), [version]);
+  const { names, current, onSelectNode } = context;
+  const name = names.get(node.node_id) ?? node.node_id;
+  const { tone, word } = nodeStatus[node.status];
+  const inner: NodeContext = {
+    ...context,
+    names: info?.names ?? NO_NAMES,
+    current: NO_IDS,
+    types: info?.types ?? NO_TYPES,
+    symbols: [],
+    onSelectNode: undefined,
+    path: [...context.path, node.node_id],
+  };
+  const classes = ['fc-unit-run-node', 'fc-unit-run-node-group', 'fc-unit-run-node-component', node.status === 'not_run' ? 'fc-unit-run-node-not-run' : null].filter(Boolean).join(' ');
+  const bodyId = `fc-unit-run-component-${node.node_id}-${context.path.join('-')}`;
+
+  return (
+    <li className={classes}>
+      <div className="fc-unit-run-node-head">
+        <Status tone={tone} className="fc-unit-run-node-status">
+          {word}
+        </Status>
+        {onSelectNode && current.has(node.node_id) ? (
+          <button type="button" className="fc-unit-run-node-name" aria-label={`${name}: selecionar no canvas`} onClick={() => onSelectNode(node.node_id)}>
+            {name}
+          </button>
+        ) : (
+          <span className="fc-unit-run-node-name fc-unit-run-node-gone">{name}</span>
+        )}
+        <Text as="span" variant="mono-12" emphasis="secondary" className="fc-unit-run-component-ref">
+          {componentTitle(node.component)}
+        </Text>
+        <Button
+          iconOnly
+          variant="ghost"
+          size="small"
+          icon={open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+          label={`${open ? COLLAPSE_COMPONENT : EXPAND_COMPONENT} ${name}`}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="fc-unit-run-component-toggle"
+          onClick={() => setOpen((current) => !current)}
+        />
+      </div>
+      {open ? (
+        <div id={bodyId} className="fc-unit-run-component-body">
+          {Object.keys(node.inputs).length > 0 ? (
+            <div className="fc-unit-run-group-values">
+              <span className="fc-unit-run-group-label">{COMPONENT_INPUTS_LABEL}</span>
+              <ValueList values={node.inputs} typeOf={(field) => info?.types.get(field)} className="fc-unit-run-node-values" label={`${COMPONENT_INPUTS_LABEL} de ${name}`} />
+            </div>
+          ) : null}
+          {Object.keys(node.outputs).length > 0 ? (
+            <div className="fc-unit-run-group-values">
+              <span className="fc-unit-run-group-label">{COMPONENT_OUTPUTS_LABEL}</span>
+              <ValueList values={node.outputs} typeOf={(field) => info?.outputTypes.get(field)} className="fc-unit-run-node-values" label={`${COMPONENT_OUTPUTS_LABEL} de ${name}`} />
+            </div>
+          ) : null}
+          {node.nodes.length > 0 ? <NodeList nodes={node.nodes} context={inner} label={`Blocos de ${name}`} /> : null}
+        </div>
       ) : null}
     </li>
   );

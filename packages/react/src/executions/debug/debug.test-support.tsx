@@ -152,6 +152,8 @@ export interface SetUpOptions {
   permissions?: readonly string[];
   record?: Response;
   analysis?: Response;
+  /** The frozen definition of the execution (`GET …/definition`); the default has no component. */
+  definition?: Response;
   resultKey?: string;
   renderRecordAction?: RenderRecordAction;
   /** The answers of the other records (by `result_key`), for the navigation that goes to them. */
@@ -190,7 +192,7 @@ export function setUpDebug(options: SetUpOptions = {}): DebugScreen {
   const api = simulateApi(options.permissions ?? TRACES);
   api.respond(`GET /v1/executions/${RUN.id}`, json(RUN));
   api.respond(`GET /v1/executions/${RUN.id}/records/${resultKey}`, options.record ?? json(failedRecord(resultKey)));
-  api.respond(`GET /v1/executions/${RUN.id}/definition`, json({ draft_revision: 5, workflow_version: 2, variable_types: TYPES, definition: DEFINITION }));
+  api.respond(`GET /v1/executions/${RUN.id}/definition`, options.definition ?? json({ draft_revision: 5, workflow_version: 2, variable_types: TYPES, definition: DEFINITION, components: {} }));
   api.respond(`POST /v1/workflows/${WORKFLOW_ID}/draft/analysis`, options.analysis ?? json(ANALYSIS));
   for (const [key, answer] of Object.entries(options.others ?? {})) if (answer) api.respond(`GET /v1/executions/${RUN.id}/records/${key}`, answer);
   api.respond(

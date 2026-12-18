@@ -102,7 +102,7 @@ describe('Painel: Depurar o primeiro no grupo de erro', () => {
   });
 
   it('enquanto procura, os botões dos grupos mostram o estado ocupado e o clique em outro grupo não passa em silêncio', async () => {
-    const other = { node_id: 'calc_bonus', node_name: 'Bônus', code: 'numeric_overflow' as const, count: 1 };
+    const other = { node_id: 'calc_bonus', node_name: 'Bônus', code: 'numeric_overflow' as const, count: 1, paths: [] };
     const api = simulateApi(TRACES);
     api.respond(GET, json({ ...RUN, error_groups: [GROUP, other] }));
     api.respond(RECORDS, json({ items: [summary(FIRST, '10')], next_cursor: null }));

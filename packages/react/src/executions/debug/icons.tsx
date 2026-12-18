@@ -60,3 +60,21 @@ export function PickIcon() {
     </Svg>
   );
 }
+
+/** Lucide "chevron-down": a component or a group that is open. */
+export function ChevronDownIcon() {
+  return (
+    <Svg size={14}>
+      <path d="m6 9 6 6 6-6" />
+    </Svg>
+  );
+}
+
+/** Lucide "chevron-right": a component or a group that is closed. */
+export function ChevronRightIcon() {
+  return (
+    <Svg size={14}>
+      <path d="m9 18 6-6-6-6" />
+    </Svg>
+  );
+}

@@ -1,7 +1,7 @@
 // The values of the last "Calcular" on the canvas (E5-21; design §12, "Tela de debug"): what each node of the trace gave,
 // already as text for the screen. Pure: the canvas draws it (nodes.tsx and the group node).
 import type { Schemas } from '../../../api';
-import type { LastUnitRun, UnitRun } from '../../unit-run';
+import { componentInfo, componentKey, type FrozenComponents, type LastUnitRun, type UnitRun } from '../../unit-run';
 import { formatValue, variableTypes } from '../../values';
 import { stateChangeLabel } from './messages';
 
@@ -43,25 +43,45 @@ export interface NodeRunView {
 export interface RunViews {
   record: RecordRunStatus;
   nodes: ReadonlyMap<string, NodeRunView>;
+  /**
+   * What ran inside each component instance (E12-30), by the path of the instance (`grp_pontuacao`, `grp_pontuacao/bonus`),
+   * then by the id of the node in the function (ids are the function's, so they live apart from `nodes`). Empty without components.
+   */
+  inner: ReadonlyMap<string, ReadonlyMap<string, NodeRunView>>;
 }
 
-/** The views of every node of the trace, groups and what is inside them included. */
-export function runViews(run: LastUnitRun): RunViews {
+/**
+ * The views of every node of the trace, groups and what is inside them included. `components` are the versions an execution froze
+ * (the "Depurar" screen): they type the values inside a component; without them, those values go as the API wrote them.
+ */
+export function runViews(run: LastUnitRun, components?: FrozenComponents): RunViews {
   const types = variableTypes(run.definition, run.symbols);
-  const values = (entries: Record<string, Value>): RunValue[] =>
-    Object.entries(entries).map(([name, value]) => ({ name, text: formatValue(value, types.get(name)) }));
+  const textOf = (entries: Record<string, Value>, typeOf: (name: string) => DataType | undefined): RunValue[] =>
+    Object.entries(entries).map(([name, value]) => ({ name, text: formatValue(value, typeOf(name)) }));
+  const values = (entries: Record<string, Value>): RunValue[] => textOf(entries, (name) => types.get(name));
   const stateTypes = new Map<string, DataType | null>();
   for (const symbol of run.symbols) if (symbol.origin === 'state_value' && symbol.node_id !== null && !stateTypes.has(symbol.node_id)) stateTypes.set(symbol.node_id, symbol.type);
   const nodes = new Map<string, NodeRunView>();
-  const visit = (list: readonly TraceNode[]) => {
+  const inner = new Map<string, Map<string, NodeRunView>>();
+  // `scope` are the ids of the instances around the list; at the root the views go to `nodes`, inside a component to its own map.
+  const visit = (list: readonly TraceNode[], into: Map<string, NodeRunView>, scope: readonly string[], valuesOf: typeof values) => {
     for (const node of list) {
       if (node.type === 'group') {
-        nodes.set(node.node_id, { kind: 'group', status: node.status, values: values(node.outputs), error: null });
-        visit(node.nodes);
+        into.set(node.node_id, { kind: 'group', status: node.status, values: valuesOf(node.outputs), error: null });
+        visit(node.nodes, into, scope, valuesOf);
         continue;
       }
-      // A `component` node of the trace is read as an unknown one until its own task (epic 12).
-      if (node.type === 'component') continue;
+      if (node.type === 'component') {
+        const path = [...scope, node.node_id];
+        const frozen = components?.[componentKey(path)];
+        const info = frozen ? componentInfo(frozen.definition, frozen.variable_types) : undefined;
+        const own = new Map<string, NodeRunView>();
+        inner.set(componentKey(path), own);
+        into.set(node.node_id, { kind: 'component', status: node.status, values: textOf(node.outputs, (name) => info?.outputTypes.get(name)), error: null });
+        visit(node.nodes, own, path, (entries) => textOf(entries, (name) => info?.types.get(name)));
+        continue;
+      }
+      const values = valuesOf;
       const ran = node.status === 'ok' || node.status === 'warning';
       const view: NodeRunView = { kind: node.type, status: node.status, values: values(node.values), error: node.error?.message ?? null };
       if (node.type === 'decision_table' && ran) view.matchedRule = node.matched_rule;
@@ -82,9 +102,9 @@ export function runViews(run: LastUnitRun): RunViews {
           view.stateLabel = stateChangeLabel(before, after);
         }
       }
-      nodes.set(node.node_id, view);
+      into.set(node.node_id, view);
     }
   };
-  visit(run.trace.nodes);
-  return { record: run.trace.status, nodes };
+  visit(run.trace.nodes, nodes, [], values);
+  return { record: run.trace.status, nodes, inner };
 }

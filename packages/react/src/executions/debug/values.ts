@@ -72,7 +72,8 @@ function knownValues(trace: ExecutionRecordTrace): Map<string, Value> {
   const values = new Map<string, Value>();
   for (const input of trace.inputs) values.set(input.variable, input.value);
   for (const node of traceNodes(trace.nodes).values()) {
-    const given = node.type === 'group' ? { ...node.inputs, ...node.outputs } : node.type === 'component' ? {} : node.values;
+    // A component's outputs go by the names of the function (the instance may rename them in the workflow): best effort.
+    const given = node.type === 'group' ? { ...node.inputs, ...node.outputs } : node.type === 'component' ? node.outputs : node.values;
     for (const [name, value] of Object.entries(given)) values.set(name, value);
   }
   return values;
@@ -86,14 +87,16 @@ export interface NamedValue {
 
 /**
  * What a block read in this record, or `null` when it is not known:
+ * - a component instance: what it took in, by the names of the function (a failure inside it is shown in its blocks);
  * - the block that failed: the values at the failure (`error.values` of the trace);
  * - a group: its Input;
  * - any other block: what it reads (`reads` of the analysis), with the value each name had; without the analysis, unknown.
  */
 export function blockInputs(nodeId: string, trace: ExecutionRecordTrace, analysis: Schemas['Analysis'] | null): NamedValue[] | null {
+  const node = traceNodes(trace.nodes).get(nodeId);
+  if (node?.type === 'component') return Object.entries(node.inputs).map(([name, value]) => ({ name, value }));
   const failure = trace.error !== null && trace.error.node_id === nodeId ? trace.error : null;
   if (failure && Object.keys(failure.values).length > 0) return Object.entries(failure.values).map(([name, value]) => ({ name, value }));
-  const node = traceNodes(trace.nodes).get(nodeId);
   if (node?.type === 'group') return Object.entries(node.inputs).map(([name, value]) => ({ name, value }));
   const reads = analysis?.dependencies.find((dependency) => dependency.node_id === nodeId)?.reads;
   if (!reads) return null;
@@ -101,9 +104,23 @@ export function blockInputs(nodeId: string, trace: ExecutionRecordTrace, analysi
   return reads.map((name) => ({ name, value: values.get(name) }));
 }
 
-/** What a block gave in this record: a group, its Output; any other node, its outputs. Nothing when it did not run. */
+/** What a block gave in this record: a group, its Output; a component, its outputs; any other node, its values. Nothing when it did not run. */
 export function blockOutputs(node: TraceNode | undefined): NamedValue[] {
   if (!node) return [];
-  const given = node.type === 'group' ? node.outputs : node.type === 'component' ? {} : node.values;
+  const given = node.type === 'group' || node.type === 'component' ? node.outputs : node.values;
   return Object.entries(given).map(([name, value]) => ({ name, value }));
+}
+
+/** The version of a component the execution froze (`ExecutionDefinition.components`). */
+export type FrozenComponent = ExecutionDefinition['components'][string];
+
+/**
+ * The type of each linear variable inside a component: the types frozen with the execution, then what the version declares
+ * (inputs, Calculation outputs, Decision Table results), which wins.
+ */
+export function componentTypes(component: FrozenComponent): Map<string, DataType> {
+  const types = new Map<string, DataType>();
+  for (const [name, { type }] of Object.entries(component.variable_types)) if (!name.includes('.')) types.set(name, type);
+  for (const [name, type] of valueTypes(component.definition, [])) types.set(name, type);
+  return types;
 }

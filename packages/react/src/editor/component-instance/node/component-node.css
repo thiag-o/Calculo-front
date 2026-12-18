@@ -239,3 +239,13 @@
     transition: none;
   }
 }
+
+/* After a run (E12-30): a collapsed instance keeps its status in view, as a block does: the red outline of the one that failed
+   and 45% opacity for the one that did not run. Expanded, what is inside says it. */
+.fc-component[data-run-status='error']:not([data-expanded='true']) {
+  outline: 1px solid var(--fc-danger-text);
+}
+
+.fc-component[data-run-status='not_run']:not([data-expanded='true']) {
+  opacity: 0.45;
+}

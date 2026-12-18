@@ -54,3 +54,23 @@ export const KEY_UNAVAILABLE_TEXT = 'Chave indisponível';
 export function recordKeyOrUnavailable(key: ExecutionRecordKey | null, resultKey: string): string {
   return key === null ? `${KEY_UNAVAILABLE_TEXT} · ${resultKey.slice(0, 8)}` : recordKeyText(key);
 }
+
+/**
+ * The label of an error group (E12-30, D217). The group is by `(node_id, code)` of the node of the workflow, which inside a
+ * component is the instance: with one internal path, "Pontuação › calc_pontos" (the instance and the ids of the blocks down to
+ * the one that failed); with several, "Pontuação · 2 caminhos", and each record's drawer shows its own exact path. Outside a
+ * component (`paths` empty), the name of the node, or where a node-less error happened.
+ */
+export function errorGroupLabel(group: Pick<Schemas['ErrorGroup'], 'node_id' | 'node_name' | 'code' | 'paths'>): string {
+  const name = group.node_name ?? group.node_id ?? nodelessName(group.code);
+  if (group.paths.length > 1) return `${name} · ${group.paths.length.toLocaleString('pt-BR')} caminhos`;
+  return errorPathLabel(name, group.paths[0] ?? []);
+}
+
+/**
+ * "Pontuação › calc_pontos": the name of the instance in the workflow and the ids of the blocks down to the one that failed (the
+ * `path` of the error starts with the instance's own id, which `name` stands for). Without a path, the name alone.
+ */
+export function errorPathLabel(name: string, path: readonly string[]): string {
+  return [name, ...path.slice(1)].join(' › ');
+}

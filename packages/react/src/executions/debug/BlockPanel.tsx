@@ -5,7 +5,8 @@ import { forwardRef, useMemo } from 'react';
 import type { Schemas } from '../../api';
 import { EmptyState, Notice, Status, Text, type StatusTone } from '../../design-system';
 import { stateScalarText, type ExecutionDefinition, type ExecutionRecordTrace } from '../api';
-import { BATCH_SOURCE_NAME } from '../records';
+import { BATCH_SOURCE_NAME, errorPathLabel } from '../records';
+import { ComponentBlocks } from './ComponentBlocks';
 import { PickIcon } from './icons';
 import { NO_BLOCK_TEXT, NO_BLOCK_TITLE, NO_INPUTS_KNOWN } from './messages';
 import { NO_VALUE, blockInputs, blockOutputs, definitionNodes, traceNodes, valueText, valueTypes, type NamedValue, type TraceNode } from './values';
@@ -35,6 +36,8 @@ function kindText(node: DefinitionNode): string {
       return SOURCE_KIND[node.mode] ?? 'Fonte';
     case 'state':
       return 'Estado';
+    case 'component':
+      return 'Componente';
     default:
       return 'Grupo';
   }
@@ -48,20 +51,24 @@ export interface BlockPanelProps {
   symbols: readonly Schemas['Symbol'][];
   /** The block selected on the canvas; `null`: none. */
   nodeId: string | null;
+  /** The versions of the components the execution froze (`ExecutionDefinition.components`), by the path of the instance. */
+  components: ExecutionDefinition['components'];
 }
 
 /** The panel; it takes the focus when Enter opens a block on the canvas (`ref`). */
-export const BlockPanel = forwardRef<HTMLElement, BlockPanelProps>(function BlockPanel({ definition, trace, analysis, symbols, nodeId }, ref) {
+export const BlockPanel = forwardRef<HTMLElement, BlockPanelProps>(function BlockPanel({ definition, trace, analysis, symbols, nodeId, components }, ref) {
   const names = useMemo(() => new Map(definitionNodes(definition.root.nodes).map((node) => [node.id, node])), [definition]);
   const types = useMemo(() => valueTypes(definition, symbols), [definition, symbols]);
   const traced = useMemo(() => traceNodes(trace.nodes), [trace]);
   const nameOf = (id: string | null) => (id === null ? BATCH_SOURCE_NAME : (names.get(id)?.name || id));
   const node = nodeId === null ? undefined : names.get(nodeId);
+  // Inside a component the error names the instance and the blocks down to the one that failed: "Pontuação › calc_pontos".
+  const errorPlace = trace.error ? (trace.error.path ? errorPathLabel(nameOf(trace.error.node_id), trace.error.path) : nameOf(trace.error.node_id)) : '';
 
   return (
     <aside ref={ref} tabIndex={-1} className="fc-debug-panel" aria-label="Bloco selecionado">
       {trace.error ? (
-        <Notice type="error" title={`${nameOf(trace.error.node_id)} · ${trace.error.code}`} className="fc-debug-error">
+        <Notice type="error" title={`${errorPlace} · ${trace.error.code}`} className="fc-debug-error">
           {trace.error.message}
         </Notice>
       ) : null}
@@ -71,6 +78,8 @@ export const BlockPanel = forwardRef<HTMLElement, BlockPanelProps>(function Bloc
           run={traced.get(nodeId)}
           inputs={blockInputs(nodeId, trace, analysis)}
           types={types}
+          components={components}
+          failure={trace.error !== null && trace.error.node_id === nodeId ? trace.error : null}
           stateType={symbols.find((symbol) => symbol.origin === 'state_value' && symbol.node_id === nodeId)?.type ?? undefined}
         />
       ) : (
@@ -85,12 +94,17 @@ function BlockDetail({
   run,
   inputs,
   types,
+  components,
+  failure,
   stateType,
 }: {
   node: DefinitionNode;
   run: TraceNode | undefined;
   inputs: NamedValue[] | null;
   types: ReadonlyMap<string, DataType>;
+  components: ExecutionDefinition['components'];
+  /** The failure of the record when it happened in this block (inside it, for a component). */
+  failure: Schemas['TraceMessage'] | null;
   stateType: DataType | undefined;
 }) {
   const status = NODE_STATUS[run?.status ?? 'not_run'];
@@ -108,6 +122,11 @@ function BlockDetail({
         <Status tone={status.tone}>{status.word}</Status>
       </div>
 
+      {run?.type === 'component' ? (
+        <Text as="p" variant="mono-12" emphasis="secondary">
+          {`${run.component.workflow_name} · v${run.component.version}`}
+        </Text>
+      ) : null}
       {run?.type === 'decision_table' && ran ? (
         <Text as="p" variant="label-13">
           {run.matched_rule === null ? 'Nenhuma regra casou' : `Regra ${run.matched_rule.toLocaleString('pt-BR')} casou`}
@@ -137,6 +156,8 @@ function BlockDetail({
 
       <Values title="Entradas" values={inputs} types={types} empty={inputs === null ? NO_INPUTS_KNOWN : 'Este bloco não lê nenhuma variável.'} />
       <Values title="Saídas" values={outputs} types={types} empty={ran ? 'Este bloco não deu nenhuma saída.' : run?.status === 'error' ? 'Sem saídas: o bloco falhou neste registro.' : 'Sem saídas: o bloco não rodou neste registro.'} />
+
+      {run?.type === 'component' ? <ComponentBlocks node={run} scope={[node.id]} components={components} failure={failure} /> : null}
 
       {run && run.type !== 'group' && run.type !== 'component' && run.warnings.length > 0 ? (
         <section className="fc-debug-section" aria-label="Avisos do bloco">

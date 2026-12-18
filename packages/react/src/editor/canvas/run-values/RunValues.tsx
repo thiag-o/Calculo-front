@@ -3,6 +3,7 @@
 // items of a Fonte Múltiplo, "2 itens"), the state before and after of an Estado block ("1.000,00 → 976,66") and the failure; in a group, the status in the header and, collapsed, the value of each Output; and the banner with "Limpar".
 import type { ReactNode } from 'react';
 import { Button, Status, textClasses } from '../../../design-system';
+import type { InnerRun } from '../../component-instance';
 import type { GroupBoxData } from '../../groups';
 import { itemsCountText } from '../../unit-run';
 import {
@@ -76,6 +77,20 @@ export function BlockRunValues({ name, run }: { name: string; run: NodeRunView }
       {run.error ? <p className={`fc-run-error ${textClasses({ variant: 'label-12' })}`}>{run.error}</p> : null}
     </div>
   );
+}
+
+/**
+ * What a run drew inside a component instance (E12-30): under each node of the version, its status and values (the views of
+ * `RunViews.inner`, by the path of the instance); a component inside that holds the failure opens by itself.
+ */
+export function innerRun(views: RunViews): InnerRun {
+  return {
+    render: (scope, nodeId, name) => {
+      const view = views.inner.get(scope.join('/'))?.get(nodeId);
+      return view ? <BlockRunValues name={name} run={view} /> : null;
+    },
+    failed: (scope, nodeId) => views.inner.get(scope.join('/'))?.get(nodeId)?.status === 'error',
+  };
 }
 
 /** The value of an Output of a collapsed group, in place of its type. */

@@ -7,6 +7,7 @@ import type { Schemas } from '../../../api';
 import { allNodes } from '../../definition';
 import { DraftEditorProvider, WORKFLOW_ITEM, sameItem, useDraftEditor, type Draft, type EditorItem, type WorkflowDefinition } from '../../draft';
 import { setCollapsed } from '../../groups';
+import type { FrozenComponents } from '../../unit-run';
 import { WorkflowCanvas } from '../WorkflowCanvas';
 import { ExternalRunContext, type ExternalRun } from './externalRun';
 import { runViews } from './views';
@@ -25,6 +26,11 @@ export interface RecordCanvasProps {
   trace: Schemas['UnitRunTrace'];
   /** The types of the values (the frozen `variable_types` and the type of each state), to show them in the Brazilian pattern. */
   symbols: readonly Schemas['Symbol'][];
+  /**
+   * The versions of the components the execution froze (`ExecutionDefinition.components`), by the path of the instance: they type the
+   * values inside a component (E12-30). Without them those values go as the API wrote them.
+   */
+  components?: FrozenComponents;
   /** The block selected on the screen; `null`: none. */
   selectedNodeId: string | null;
   /** A block was selected on the canvas (a click, Enter or Espaço); `null`: the selection was cleared (Esc, the background). */
@@ -53,13 +59,38 @@ function withOpenGroups(definition: WorkflowDefinition): WorkflowDefinition {
 }
 
 /**
+ * The instance whose function holds the failure of the record: the first id of the `path` of the error. A failure with no path is
+ * not inside a component.
+ */
+function failedInstance(trace: Schemas['UnitRunTrace']): string | null {
+  return trace.error?.path?.[0] ?? null;
+}
+
+/**
+ * The component that failed opens and the others stay closed (E12-30): the read-only canvas cannot expand an instance by saving it,
+ * so the copy on screen says which opens first. Only the copy changes; the definition is never saved. An instance without a version
+ * (nothing pinned to read) is left as it is.
+ */
+function withFailedComponentOpen(definition: WorkflowDefinition, trace: Schemas['UnitRunTrace']): WorkflowDefinition {
+  const failed = failedInstance(trace);
+  const set = (nodes: WorkflowDefinition['root']['nodes']): WorkflowDefinition['root']['nodes'] =>
+    nodes.map((node) => {
+      if (node.type === 'group') return { ...node, nodes: set(node.nodes) };
+      if (node.type !== 'component' || node.ref.version === null) return node;
+      return { ...node, collapsed: node.id !== failed };
+    });
+  if (allNodes(definition).every((node) => node.type !== 'component')) return definition;
+  return { ...definition, root: { ...definition.root, nodes: set(definition.root.nodes) } };
+}
+
+/**
  * The frozen definition on the canvas of the editor, in read-only (no toolbar, no menu, no moving), with the values of the
  * record in place of the last "Calcular". The links come from `analysis`; without it, the blocks show alone. The selection
  * follows `selectedNodeId` and a block chosen on the canvas goes to `onSelectNode`. Needs `ApiProvider`, `QueryClientProvider`
  * (the session) and `FluxoRoot`.
  */
-export function RecordCanvas({ workflowId, definition, analysis, trace, symbols, selectedNodeId, onSelectNode, onOpenNode }: RecordCanvasProps) {
-  const shown = useMemo(() => withOpenGroups(definition), [definition]);
+export function RecordCanvas({ workflowId, definition, analysis, trace, symbols, components, selectedNodeId, onSelectNode, onOpenNode }: RecordCanvasProps) {
+  const shown = useMemo(() => withFailedComponentOpen(withOpenGroups(definition), trace), [definition, trace]);
   const draft = useMemo<Draft>(
     () => ({
       workflow_id: workflowId,
@@ -80,8 +111,8 @@ export function RecordCanvas({ workflowId, definition, analysis, trace, symbols,
   const external = useMemo<ExternalRun>(() => {
     // The types of the record win over the ones of the analysis (the catalog of today), as in the trace drawer.
     const types = [...(analysis?.symbols ?? []), ...symbols];
-    return { views: runViews({ revision: 0, definition: shown, symbols: types, trace }) };
-  }, [analysis, symbols, shown, trace]);
+    return { views: runViews({ revision: 0, definition: shown, symbols: types, trace }, components) };
+  }, [analysis, symbols, shown, trace, components]);
 
   return (
     <ExternalRunContext.Provider value={external}>

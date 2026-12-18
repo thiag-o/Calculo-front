@@ -7,7 +7,7 @@
 export { ComponentBoxNode } from './node/ComponentBoxNode';
 export type { ComponentBoxData, ComponentBoxNodeType, ComponentBoxView, ComponentPort } from './node/ComponentBoxNode';
 export { ComponentReference, VersionContent } from './node/VersionContent';
-export type { VersionContentProps } from './node/VersionContent';
+export type { InnerRun, VersionContentProps } from './node/VersionContent';
 export { setComponentCollapsed } from './node/actions';
 export { ComponentNavigationProvider, openComponent, useComponentNavigation } from './node/navigation';
 export type { ComponentNavigation, ComponentNavigationProviderProps, ComponentTarget } from './node/navigation';

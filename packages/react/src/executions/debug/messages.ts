@@ -72,3 +72,12 @@ export function firstRecordErrorMessage(error: unknown): string {
   }
   return 'Não foi possível abrir o primeiro registro deste grupo. Tente de novo em instantes.';
 }
+
+/** **Expandir** and **Recolher** of a component or a group inside the panel (estilos §13). */
+export const EXPAND_LABEL = 'Expandir';
+export const COLLAPSE_LABEL = 'Recolher';
+
+/** The label of the list of blocks inside a component: "Blocos de Pontuação". */
+export function componentBlocksLabel(name: string): string {
+  return `Blocos de ${name}`;
+}

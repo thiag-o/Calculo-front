@@ -6,7 +6,7 @@ import { dateTime, executionDuration, executionVersionText, shortDateTime, trigg
 import {
   ExecutionRecords,
   NO_RECORDS_FILTER,
-  nodelessName,
+  errorGroupLabel,
   type ErrorGroupFilter,
   type RecordsFilter,
   type RenderRecordAction,
@@ -705,7 +705,7 @@ function ErrorGroups({ execution, selected, onChoose, onDismiss, onDebugFirst, d
       {groups.length > 0 ? (
         <ul className="fc-execution-groups">
           {groups.map((group) => {
-            const label = group.node_name ?? group.node_id ?? nodelessName(group.code);
+            const label = errorGroupLabel(group);
             const filter: ErrorGroupFilter = { nodeId: group.node_id, code: group.code, label };
             const isSelected = selected !== null && selected.nodeId === group.node_id && selected.code === group.code;
             const debuggable = onDebugFirst !== undefined && !NO_TRACE_CODES.has(group.code);

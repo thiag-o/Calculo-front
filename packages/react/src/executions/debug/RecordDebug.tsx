@@ -46,6 +46,8 @@ export interface RecordCanvasRenderProps {
   trace: ExecutionRecordTrace;
   /** The types of the values: the frozen `variable_types` and the type of each state. */
   symbols: Schemas['Symbol'][];
+  /** The versions of the components the execution froze, by the path of the instance (E12-30): they name and type what ran inside one. */
+  components: ExecutionDefinition['components'];
   /** The block selected on the screen; `null`: none. */
   selectedNodeId: string | null;
   /** A block chosen on the canvas (`null`: the selection was cleared). */
@@ -350,12 +352,13 @@ function Debugger({ execution, trace, renderRecordCanvas }: { execution: Executi
             analysis: analyzed,
             trace,
             symbols,
+            components: frozen.components,
             selectedNodeId: selected,
             onSelectNode: setSelected,
             onOpenNode: () => panel.current?.focus(),
           })}
         </section>
-        <BlockPanel ref={panel} definition={frozen.definition} trace={trace} analysis={analyzed} symbols={symbols} nodeId={selected} />
+        <BlockPanel ref={panel} definition={frozen.definition} trace={trace} analysis={analyzed} symbols={symbols} nodeId={selected} components={frozen.components} />
       </div>
     </>
   );
