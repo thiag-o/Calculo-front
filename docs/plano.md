@@ -3260,7 +3260,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F218 · Trace aninhado: Calcular, gaveta, grupos de erro e Depurar**
 - dep: F213
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/unit-run/` (só o nó `component` no resultado e os nomes qualificados), `packages/react/src/editor/canvas/run-values/` (só os valores dentro do componente expandido e o expandir automático do que falhou), `packages/react/src/executions/records/` (só o nó `component`, o `path` e os nomes qualificados na gaveta), `packages/react/src/executions/detail/` (só o rótulo do grupo de erro com o `path`), `packages/react/src/executions/debug/` (só o componente expansível e o nó que falhou dentro dele), `packages/react/src/test-cases/save-as-test/` (só os nomes qualificados, se a linha for montada no front)
+- arquivos: `packages/react/src/editor/unit-run/` (só o nó `component` no resultado e os nomes qualificados), `packages/react/src/editor/canvas/run-values/` (só os valores dentro do componente expandido e o expandir automático do que falhou), `packages/react/src/executions/records/` (só o nó `component`, o `path` e os nomes qualificados na gaveta), `packages/react/src/executions/detail/` (só o rótulo do grupo de erro com o `path`), `packages/react/src/executions/debug/` (só o componente expansível e o nó que falhou dentro dele), `packages/react/src/test-cases/save-as-test/` (só os nomes qualificados, se a linha for montada no front), `packages/react/src/editor/canvas/WorkflowCanvas.tsx`, `packages/react/src/editor/canvas/nodes.tsx`, `packages/react/src/editor/component-instance/node/ComponentBoxNode.tsx` e `packages/react/src/editor/component-instance/node/VersionContent.tsx` (só os valores dentro do componente expandido e o status do componente recolhido, D249)
 - Fazer (E12-30):
   - a seção recolhível do componente no resultado e na gaveta;
   - os nomes qualificados nas entradas do registro;
@@ -3268,6 +3268,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - no canvas da Depurar e no `RunValues`, os valores dentro do componente (pela definição congelada da execução, `components`), com o que falhou expandido e selecionado.
   - (D217, decisão do back na D194) o `ErrorGroup` continua agrupado por `(node_id, code)` da instância e traz `paths`: a lista dos caminhos internos distintos, vazia fora de componente. Com um caminho só, o rótulo do grupo é "Pontuação › calc_pontos". Com vários, é "Pontuação · N caminhos", e a gaveta de cada registro mostra o caminho exato dele. Teste dos dois casos;
   - (D246, da F219) o `SaveAsTestDialog.tsx` passa ao `TestLineEditor` o mapa de `component_path` para nome (D243), para que o autocomplete mostre "Pontuação" e não o id. Teste no diálogo;
+  - (D249) o canvas usa as visões de valores por componente: valores dentro do componente expandido e status do recolhido. O repasse de `components` à gaveta em `module/screens.tsx` fica com a F220;
 - Aceite: testes:
   - do Calcular do (10, 2) com o trace do exemplo (a seção "Pontuação da campanha · v1", as entradas, as saídas, o `fator` e a regra 4 dentro, e o `grp_pontuacao.fator` nas entradas do registro);
   - da gaveta com o mesmo registro guardado;
@@ -3306,6 +3307,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - os nomes novos no glossário (workflow função, componente, componentizar, instância, versão fixada, interface, versão nova do componente, nome qualificado, usado em);
   - um changeset `minor`.
   - (D241, da B294) recopiar os exemplos do contrato do back que mudaram no épico 12 para `e2e/support/contract.ts` e os simulados. O primeiro é o `AnalysisComponentProblems`, que perdeu o `uf` dos `reads` pela D53. O teste de paridade do contrato fica verde;
+  - (D249, da F218) `module/screens.tsx` repassa `components` à gaveta de valores, e um teste do módulo mostra os valores do componente na gaveta;
 - Aceite:
   - um teste de ponta a ponta no módulo simulado: componentizar o grupo da campanha, publicar a função, escolher a v1 na instância, **Calcular** um registro com o trace aninhado, ver o aviso da v2, **Simular com a v2** e **Atualizar para a v2**;
   - `pnpm build` verde;
