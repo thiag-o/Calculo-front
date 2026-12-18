@@ -1,0 +1,127 @@
+/*
+ * Workflows › tenant-functions (estilos.md §3, §7.4, §7.6 and §9): the Interface and the Usado em of a workflow função, and the list
+ * of components. Only fc- classes and --fc-* variables; no global reset and no full-window measurement (ADR 0002).
+ */
+
+.fc-function-interface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-16);
+  min-width: 0;
+}
+
+.fc-function-interface-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-function-interface-title {
+  margin: 0;
+}
+
+/* "lista" with the fields of each item below it. */
+.fc-function-interface-list-type {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+}
+
+.fc-function-usages-link {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-function-usages-link:hover {
+  text-decoration: underline;
+}
+
+.fc-function-usages-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+/* The list of components to choose from. */
+.fc-component-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-component-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-component-list-item {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  width: 100%;
+  padding: var(--fc-space-12) var(--fc-space-16);
+  border: 1px solid var(--fc-border);
+  border-radius: 8px;
+  background-color: var(--fc-background-100);
+  color: var(--fc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-component-list-item:hover {
+  background-color: var(--fc-hover);
+}
+
+.fc-component-list-item:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-component-list-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+}
+
+.fc-component-list-objective {
+  overflow-wrap: anywhere;
+}
+
+.fc-component-list-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-component-list-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  padding: var(--fc-space-12) var(--fc-space-16);
+  border: 1px solid var(--fc-border);
+  border-radius: 8px;
+}

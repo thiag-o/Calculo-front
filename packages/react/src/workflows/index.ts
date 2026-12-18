@@ -29,6 +29,33 @@ export type { WorkflowOverviewProps } from './overview';
 export { WorkflowDescription, WorkflowDiff, DiffList } from './description';
 export type { WorkflowDescriptionProps, WorkflowDiffProps, DescriptionDiff, DiffChange, DescriptionTarget } from './description';
 
+// The workflows função as components (E12-29, E12-26): the Interface and the "Usado em" of the Overview, and the list of components
+// and the interface queries, for the module to hand the editor (render prop, ADR 0062).
+export {
+  FunctionInterface,
+  FunctionUsages,
+  ComponentList,
+  COMPONENTS_KEY,
+  componentsKey,
+  componentInterfaceKey,
+  workflowUsagesKey,
+  useComponents,
+  useComponentInterface,
+  useWorkflowUsages,
+} from './tenant-functions';
+export type {
+  FunctionInterfaceProps,
+  FunctionUsagesProps,
+  ComponentListProps,
+  ComponentSummary,
+  ComponentInterface,
+  ComponentInterfaceInput,
+  ComponentInterfaceOutput,
+  ComponentsFilter,
+  WorkflowUsage,
+  WorkflowUsages,
+} from './tenant-functions';
+
 // The versions (E10-30): the list (`/workflows/:id/versions`), the screen of a version (`/workflows/:id/versions/:number`) with
 // the review, the dialog "Enviar para revisão" and the badge of the state (for the editor, the Overview and Revisões), the
 // queries and decisions, and the permissions.

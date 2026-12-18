@@ -5,6 +5,7 @@ import { useSession } from '../../session';
 import { useTestRun } from '../../test-cases';
 import { EDIT_PERMISSION, KIND_LABELS, relativeTime } from '../list';
 import { useWorkflow, type Workflow } from '../queries';
+import { FunctionInterface, FunctionUsages } from '../tenant-functions';
 import { VERSIONS_SUBMIT, versionLabel } from '../versions';
 import { DeleteWorkflowDialog } from './DeleteWorkflowDialog';
 import { RenameWorkflowDialog } from './RenameWorkflowDialog';
@@ -47,6 +48,8 @@ export interface WorkflowOverviewProps {
    * row is a link; without it, plain text.
    */
   onOpenVersion?: (number: number) => void;
+  /** Opens the Overview of another workflow (`/workflows/:id`). With it, the names in "Usado em" of a função are links; without it, plain text. */
+  onOpenWorkflow?: (id: string) => void;
 }
 
 /** The permission to read the executions: the list of the workflow, the panel and the way to them (one place for the module). */
@@ -67,6 +70,7 @@ export function WorkflowOverview({
   onOpenExecution,
   onOpenExecutions,
   onOpenVersion,
+  onOpenWorkflow,
 }: WorkflowOverviewProps) {
   // Kept by id: another workflow on the same screen starts fresh.
   const [deletedId, setDeletedId] = useState<string | null>(null);
@@ -94,6 +98,7 @@ export function WorkflowOverview({
       onOpenExecution={onOpenExecution}
       onOpenExecutions={onOpenExecutions}
       onOpenVersion={onOpenVersion}
+      onOpenWorkflow={onOpenWorkflow}
       onDeleted={() => {
         setDeletedId(workflowId);
         onDeleted?.();
@@ -110,6 +115,7 @@ function OverviewContent({
   onOpenExecution,
   onOpenExecutions,
   onOpenVersion,
+  onOpenWorkflow,
   onDeleted,
 }: {
   workflowId: string;
@@ -119,6 +125,7 @@ function OverviewContent({
   onOpenExecution?: (id: string) => void;
   onOpenExecutions?: () => void;
   onOpenVersion?: (number: number) => void;
+  onOpenWorkflow?: (id: string) => void;
   onDeleted: () => void;
 }) {
   const session = useSession();
@@ -181,6 +188,7 @@ function OverviewContent({
       onOpenExecution={onOpenExecution}
       onOpenExecutions={onOpenExecutions}
       onOpenVersion={onOpenVersion}
+      onOpenWorkflow={onOpenWorkflow}
       onDeleted={onDeleted}
     />
   );
@@ -198,6 +206,7 @@ function LoadedOverview({
   onOpenExecution,
   onOpenExecutions,
   onOpenVersion,
+  onOpenWorkflow,
   onDeleted,
 }: {
   workflow: Workflow;
@@ -209,6 +218,7 @@ function LoadedOverview({
   onOpenExecution?: (id: string) => void;
   onOpenExecutions?: () => void;
   onOpenVersion?: (number: number) => void;
+  onOpenWorkflow?: (id: string) => void;
   onDeleted: () => void;
 }) {
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -268,6 +278,17 @@ function LoadedOverview({
           onOpenEditor={() => onOpenEditor(workflow.id)}
         />
       </Section>
+
+      {isFunction ? (
+        <>
+          <Section title="Interface">
+            <FunctionInterface workflowId={workflow.id} publishedVersion={workflow.published_version?.number ?? null} />
+          </Section>
+          <Section title="Usado em">
+            <FunctionUsages workflowId={workflow.id} onOpenWorkflow={onOpenWorkflow} />
+          </Section>
+        </>
+      ) : null}
 
       <Section title="Rascunho">
         <DraftRow workflow={workflow} canSubmit={canSubmit} onOpenVersion={onOpenVersion} />

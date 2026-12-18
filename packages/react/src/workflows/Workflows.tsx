@@ -147,6 +147,7 @@ export function Workflows({
           onDeleted={openList}
           onOpenExecution={onOpenExecution}
           onOpenExecutions={onOpenExecution ? () => onLocationChange({ view: 'executions', id: location.id }) : undefined}
+          onOpenWorkflow={(id) => onLocationChange({ view: 'overview', id })}
         />
       </>
     );
