@@ -21,3 +21,8 @@ export { VersionUnitRun, type VersionUnitRunProps } from './unit-run/VersionUnit
 // The canvas of the "Depurar" screen (E11-22, F195): the frozen definition in read-only with the values of a stored record.
 // `executions/debug` gets it by `renderRecordCanvas` from the module (executions never imports the editor, ADR 0062).
 export { RecordCanvas, type RecordCanvasProps } from './canvas/run-values/RecordCanvas';
+
+// How the editor goes to a component (**Abrir componente**, E12-25 and E12-32): the module wraps the editor in this provider with
+// its own navigation (the screen of a version, the editor of the function); without it the editor has no **Abrir componente**.
+export { ComponentNavigationProvider } from './component-instance';
+export type { ComponentNavigation, ComponentNavigationProviderProps } from './component-instance';

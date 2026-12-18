@@ -72,6 +72,33 @@ describe('leituras da definição', () => {
     expect(counts.get('bonus')).toBe(3);
   });
 
+  it('a instância de um componente produz as saídas que o workflow usa, com o nome que elas ganham, e elas entram na contagem de nomes', () => {
+    const instance = {
+      ...base,
+      id: 'grp_pontuacao',
+      type: 'component',
+      name: 'Pontuação',
+      collapsed: true,
+      ref: { workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21', version: 1 },
+      inputs: [{ name: 'valor_item', variable: 'valor' }],
+      outputs: [
+        { field: 'elegivel', name: 'elegivel' },
+        { field: 'pontos', name: 'pontos_item' },
+      ],
+    } as const;
+    const withComponent = definition();
+    withComponent.root.nodes = [...withComponent.root.nodes, instance as unknown as (typeof withComponent.root.nodes)[number]];
+    const [node] = allNodes(withComponent).filter((candidate) => candidate.id === 'grp_pontuacao');
+
+    expect(producedNames(node!)).toEqual(['elegivel', 'pontos_item']);
+    expect(nodeVariableNames(node!)).toEqual(['elegivel', 'pontos_item']);
+    expect(declaredVariableNames(withComponent)).toEqual(['valor', 'pontos', 'bonus', 'bonus', 'elegivel', 'pontos_item']);
+    expect(locateNode(withComponent, 'grp_pontuacao')).toMatchObject({ path: 'root.nodes[2]', groups: [] });
+    // An output with the name of another variable is a repeated name.
+    withComponent.root.nodes = [...withComponent.root.nodes, { ...instance, id: 'grp_outro', outputs: [{ field: 'pontos', name: 'pontos' }] } as never];
+    expect(variableNameCounts(withComponent).get('pontos')).toBe(2);
+  });
+
   it('acha um nó e os grupos em volta dele, em qualquer profundidade', () => {
     expect(locateNode(definition(), 'calc_b')).toMatchObject({ path: 'root.nodes[0].nodes[1].nodes[0]', groups: ['grp_out', 'grp_in'] });
     expect(locateNode(definition(), 'calc_c')).toMatchObject({ path: 'root.nodes[1]', groups: [] });

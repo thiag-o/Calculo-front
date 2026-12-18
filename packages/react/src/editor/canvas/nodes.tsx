@@ -1,8 +1,9 @@
-// The canvas nodes (estilos.md §8): the Calculation, Decision Table and Fonte blocks, the groups (editor/groups), and the
-// Entradas and Saída bars.
+// The canvas nodes (estilos.md §8): the Calculation, Decision Table and Fonte blocks, the groups (editor/groups), the
+// component instances (editor/component-instance) and the Entradas and Saída bars.
 import { Handle, Position as Side, type Node, type NodeProps } from '@xyflow/react';
 import { memo } from 'react';
 import { textClasses } from '../../design-system';
+import { ComponentBoxNode, type ComponentBoxNodeType } from '../component-instance';
 import type { DraftSymbol } from '../draft';
 import { GroupBoxNode, type GroupBoxNodeType } from '../groups';
 import { BatchSourceBar, type BatchSource } from '../sources/batch-source';
@@ -37,7 +38,7 @@ export interface OutputBarData extends Record<string, unknown> {
 export type BlockNodeType = Node<BlockData, 'block'>;
 export type InputsBarNodeType = Node<InputsBarData, 'inputs'>;
 export type OutputBarNodeType = Node<OutputBarData, 'output'>;
-export type CanvasNode = BlockNodeType | GroupBoxNodeType | InputsBarNodeType | OutputBarNodeType;
+export type CanvasNode = BlockNodeType | GroupBoxNodeType | ComponentBoxNodeType | InputsBarNodeType | OutputBarNodeType;
 
 /** The red icon and the number of problems (estilos §8, "Erro de validação"). */
 function ProblemMark({ count }: { count: number }) {
@@ -181,4 +182,4 @@ export const OutputBarNode = memo(function OutputBarNode({ data, selected }: Nod
   );
 });
 
-export const NODE_TYPES = { block: BlockNode, groupBox: GroupBoxNode, inputs: InputsBarNode, output: OutputBarNode };
+export const NODE_TYPES = { block: BlockNode, groupBox: GroupBoxNode, component: ComponentBoxNode, inputs: InputsBarNode, output: OutputBarNode };

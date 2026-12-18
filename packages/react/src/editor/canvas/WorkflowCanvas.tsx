@@ -14,6 +14,17 @@ import {
 import '@xyflow/react/dist/base.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Button, EmptyState, type MenuItem } from '../../design-system';
+import {
+  COLLAPSE_COMPONENT_ACTION,
+  EXPAND_COMPONENT_ACTION,
+  NO_VERSION_REASON,
+  OPEN_COMPONENT_ACTION,
+  componentLabel,
+  expandedText,
+  openComponent,
+  setComponentCollapsed,
+  useComponentNavigation,
+} from '../component-instance';
 import { READ_ONLY_REASON, WORKFLOW_ITEM, sameItem, useDraftEditor, type EditorItem, type WorkflowDefinition } from '../draft';
 import {
   COLLAPSE_ACTION,
@@ -230,6 +241,9 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   // stays one item.
   const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(NO_PICK);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Read only: Expandir and Recolher of a component only change what this screen shows, so they are kept here, not in the draft.
+  const [shownCollapsed, setShownCollapsed] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const navigation = useComponentNavigation();
   const [moving, setMoving] = useState<string | null>(null);
   // The Fonte dialog, open in the mode of the tool that opened it (Fonte: Linear; Fonte Múltiplo: Múltiplo).
   const [addingSource, setAddingSource] = useState<SourceMode | null>(null);
@@ -268,8 +282,8 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   }, [definition, graph.groups, measured]);
 
   // The latest state, read by the handlers and the menu, so they keep their identity while it changes.
-  const latest = useRef({ definition, dependencies, picked, selection: selection.item });
-  latest.current = { definition, dependencies, picked, selection: selection.item };
+  const latest = useRef({ definition, dependencies, picked, selection: selection.item, readOnly });
+  latest.current = { definition, dependencies, picked, selection: selection.item, readOnly };
 
   const choose = useCallback(
     (item: EditorItem) => {
@@ -286,6 +300,18 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       if (!group) return;
       change((current) => setCollapsed(current, id, collapsed));
       setAnnouncement(collapsedText(group.name || group.id, collapsed));
+    },
+    [change, setAnnouncement],
+  );
+
+  /** Expandir and Recolher of a component instance: `collapsed` in the draft (one undo step), or only on this screen when read only. */
+  const toggleComponent = useCallback(
+    (id: string, collapsed: boolean) => {
+      const node = findNode(latest.current.definition, id);
+      if (!node || node.type !== 'component') return;
+      if (latest.current.readOnly) setShownCollapsed((current) => new Map(current).set(id, collapsed));
+      else change((current) => setComponentCollapsed(current, id, collapsed));
+      setAnnouncement(expandedText(node.name || id, !collapsed));
     },
     [change, setAnnouncement],
   );
@@ -316,6 +342,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     }));
     const blockViews = new Map(graph.blocks.map((view) => [view.block.id, view]));
     const groupViews = new Map(graph.groups.map((view) => [view.group.id, view]));
+    const componentViews = new Map(graph.components.map((view) => [view.component.id, view]));
     const toggle = readOnly ? null : toggleCollapsed;
     const menu = readOnly ? undefined : NodeMenu;
     // The DOM order is the Tab order: Entradas, the nodes in the order of the tree (a group before what is inside it), Saída.
@@ -343,6 +370,27 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
           draggable,
           deletable: false,
           ariaLabel: withRunStatus(groupLabel(group.group.name || id, group.blockCount, group.group.collapsed, problems), runViews?.nodes.get(id)?.status, ofRecord),
+          domAttributes: { 'aria-current': own ? 'true' : undefined },
+        }));
+      }
+      const instance = componentViews.get(id);
+      if (instance) {
+        const position = dragged.get(id) ?? flowPosition(instance.component.position, instance.parent);
+        const collapsed = readOnly ? (shownCollapsed.get(id) ?? instance.component.collapsed) : instance.component.collapsed;
+        const expanded = !collapsed && instance.component.ref.version !== null;
+        return cached(id, [instance, problems, selected, own, measured.get(id), position, draggable, collapsed, menu], () => ({
+          id,
+          type: 'component',
+          position,
+          parentId: instance.parent ?? undefined,
+          extent: instance.parent ? INSIDE_GROUP : undefined,
+          hidden: instance.hidden,
+          data: { view: instance, problems, collapsed, onToggle: toggleComponent, menu },
+          selected,
+          measured: measured.get(id),
+          draggable,
+          deletable: false,
+          ariaLabel: componentLabel(instance.component.name || id, instance.component.ref.version, expanded, problems),
           domAttributes: { 'aria-current': own ? 'true' : undefined },
         }));
       }
@@ -379,7 +427,25 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       domAttributes: { 'aria-current': selectedId === OUTPUT_ID ? 'true' : undefined },
     }));
     return [inputs, ...nodes, output];
-  }, [graph, counts, definition.root.batch_source, problems, symbols, selectedId, picked, measured, dragged, readOnly, sizes, toggleCollapsed, runViews, runsOfGroups, ofRecord]);
+  }, [
+    graph,
+    counts,
+    definition.root.batch_source,
+    problems,
+    symbols,
+    selectedId,
+    picked,
+    measured,
+    dragged,
+    readOnly,
+    sizes,
+    toggleCollapsed,
+    toggleComponent,
+    shownCollapsed,
+    runViews,
+    runsOfGroups,
+    ofRecord,
+  ]);
   const nodes = useStableList(nodeCache.current, builtNodes);
 
   const builtEdges = useMemo<Edge[]>(() => {
@@ -389,6 +455,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     ]);
     for (const view of graph.blocks) names.set(view.block.id, view.block.name || view.block.id);
     for (const view of graph.groups) names.set(view.group.id, view.group.name || view.group.id);
+    for (const view of graph.components) names.set(view.component.id, view.component.name || view.component.id);
     // The bars of a group, seen from inside it: "Input de Pontuação", "Output de Pontuação".
     const end = (id: string, handle: string) => {
       const name = names.get(id) ?? id;
@@ -416,7 +483,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         ariaLabel: linkLabel(link.name, source, target),
       }));
     });
-  }, [graph.blocks, graph.groups, graph.links, selectedId]);
+  }, [graph.blocks, graph.groups, graph.components, graph.links, selectedId]);
   const edges = useStableList(edgeCache.current, builtEdges);
 
   const nodeElement = (id: string) => frame.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`) ?? null;
@@ -560,7 +627,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     (movedNodes: readonly CanvasNode[]) => {
       const positions = new Map<string, Position>();
       for (const node of movedNodes) {
-        if (node.type === 'block' || node.type === 'groupBox') positions.set(node.id, definitionPosition(node.position, node.parentId));
+        if (node.type === 'block' || node.type === 'groupBox' || node.type === 'component') positions.set(node.id, definitionPosition(node.position, node.parentId));
       }
       change((current) => moveBlocks(current, positions));
       setDragged(new Map());
@@ -660,6 +727,16 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         const { collapsed } = entry.node;
         items.push({ label: collapsed ? EXPAND_ACTION : COLLAPSE_ACTION, onSelect: () => toggleCollapsed(id, !collapsed) });
       }
+      if (entry.node.type === 'component') {
+        const { collapsed, ref } = entry.node;
+        const expanded = !collapsed && ref.version !== null;
+        items.push({
+          label: expanded ? COLLAPSE_COMPONENT_ACTION : EXPAND_COMPONENT_ACTION,
+          onSelect: () => toggleComponent(id, expanded),
+          disabledReason: !expanded && ref.version === null ? NO_VERSION_REASON : undefined,
+        });
+        if (navigation) items.push({ label: OPEN_COMPONENT_ACTION, onSelect: () => openComponent(navigation, ref) });
+      }
       items.push({ label: GROUP_ACTION, onSelect: () => groupThese(ids), disabledReason: groupingReason(current, ids) ?? undefined });
       if (isGroup(entry.node)) items.push({ label: UNGROUP_ACTION, onSelect: () => ungroupThis(id) });
       items.push({
@@ -670,7 +747,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       items.push({ label: TAKE_OUT_OF_GROUP_ACTION, onSelect: () => takeOut(id), disabledReason: entry.parent ? undefined : NOT_IN_GROUP_REASON });
       return items;
     },
-    [groupThese, ungroupThis, takeOut, toggleCollapsed],
+    [groupThese, ungroupThis, takeOut, toggleCollapsed, toggleComponent, navigation],
   );
   const menuState = useMemo<NodeMenuState | null>(
     () => (readOnly ? null : { openId: menuFor, setOpenId: setMenuFor, itemsFor }),

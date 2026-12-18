@@ -2,6 +2,7 @@
 // the inputs and output bars of the workflow, and the links. The links never come from the formulas: what a node reads
 // comes from the `dependencies` of the analysis, who produces each name comes from the `symbols` (E4-9, D15), and the
 // Input of a group comes from the `groups` of the analysis (E5-5). Pure functions, tested without React Flow.
+import type { ComponentBoxView } from '../component-instance';
 import { nodeVariableNames } from '../definition';
 import type { Dependency, DraftSymbol, GroupInterface, WorkflowDefinition } from '../draft';
 import {
@@ -95,6 +96,14 @@ export interface BlockView {
   outputs: Port[];
 }
 
+/** An instance of a component: the box with the ports of the interface, one per link of an input and per output used. */
+export interface ComponentView extends ComponentBoxView {
+  /** The group it is directly inside; `null` in the root group. */
+  parent: string | null;
+  /** Inside a collapsed group (at any depth): not drawn. */
+  hidden: boolean;
+}
+
 export interface GroupView {
   group: GroupNode;
   parent: string | null;
@@ -130,6 +139,8 @@ export interface CanvasGraph {
   blocks: BlockView[];
   /** The groups at any depth, in the order of the tree. */
   groups: GroupView[];
+  /** The component instances at any depth, in the order of the tree. */
+  components: ComponentView[];
   /** Every node id in the order of the tree: what the canvas draws, a group before the nodes inside it. */
   order: string[];
   inputs: InputRow[];
@@ -172,6 +183,11 @@ function innerInputHandle(name: string): string {
 /** Inside a group, the Output bar takes each name from the node that produces it. */
 function innerOutputHandle(name: string): string {
   return `inner-out:${name}`;
+}
+
+/** The port of an input of a component: by the name of the input in its interface (two inputs may take the same variable). */
+function componentReadHandle(inputName: string): string {
+  return `in:${inputName}`;
 }
 
 function outputFieldHandle(index: number): string {
@@ -266,6 +282,21 @@ function namePort(name: string, symbol: DraftSymbol | undefined, handle = readHa
 function groupPort(name: string, symbol: DraftSymbol | undefined, side: 'input' | 'output'): GroupPort {
   const outer = side === 'input' ? readHandle(name) : outputHandle(name);
   return { ...namePort(name, symbol, outer), inner: side === 'input' ? innerInputHandle(name) : innerOutputHandle(name) };
+}
+
+/** The left ports of a component: one per input of its interface, with the type of the variable linked to it. */
+function componentReads(node: ComponentView['component'], byName: ReadonlyMap<string, DraftSymbol>): Port[] {
+  return node.inputs.map((input) => ({
+    handle: componentReadHandle(input.name),
+    label: input.name,
+    // A `@parameter` has no symbol: its port carries no type.
+    type: namePort(input.variable, byName.get(input.variable)).type,
+  }));
+}
+
+/** The right ports of a component: the outputs the workflow uses, under the name they get in it. */
+function componentOutputs(node: ComponentView['component'], byName: ReadonlyMap<string, DraftSymbol>): Port[] {
+  return node.outputs.map((output) => namePort(output.name, byName.get(output.name), outputHandle(output.name)));
 }
 
 function samePort(a: Port, b: Port): boolean {
@@ -379,9 +410,12 @@ export function canvasGraph(
   for (const view of previous?.blocks ?? []) previousBlocks.set(view.block.id, view);
   const previousGroups = new Map<string, GroupView>();
   for (const view of previous?.groups ?? []) previousGroups.set(view.group.id, view);
+  const previousComponents = new Map<string, ComponentView>();
+  for (const view of previous?.components ?? []) previousComponents.set(view.component.id, view);
 
   const blockViews: BlockView[] = [];
   const groupViews: GroupView[] = [];
+  const componentViews: ComponentView[] = [];
   for (const { node, parent } of entries) {
     const hidden = hiddenIds.has(node.id);
     if (isGroup(node)) {
@@ -392,7 +426,10 @@ export function canvasGraph(
         sameGroupPort,
       );
       const outputs = keepList(before?.outputs, node.outputs.map((name) => groupPort(name, byName.get(name), 'output')), sameGroupPort);
-      const blockCount = entries.filter((inner) => isBlock(inner.node) && isInside(inner.node.id, node.id, parentOf)).length;
+      // A component instance counts as a block of the group (it is drawn as one, with ports).
+      const blockCount = entries.filter(
+        (inner) => (isBlock(inner.node) || inner.node.type === 'component') && isInside(inner.node.id, node.id, parentOf),
+      ).length;
       const same =
         before &&
         before.group === node &&
@@ -402,6 +439,12 @@ export function canvasGraph(
         before.outputs === outputs &&
         before.blockCount === blockCount;
       groupViews.push(same ? before : { group: node, parent, hidden, inputs, outputs, blockCount });
+    } else if (node.type === 'component') {
+      const before = previousComponents.get(node.id);
+      const reads = keepList(before?.reads, componentReads(node, byName), samePort);
+      const outputs = keepList(before?.outputs, componentOutputs(node, byName), samePort);
+      const same = before && before.component === node && before.parent === parent && before.hidden === hidden && before.reads === reads && before.outputs === outputs;
+      componentViews.push(same ? before : { component: node, parent, hidden, reads, outputs });
     } else if (isBlock(node)) {
       const before = previousBlocks.get(node.id);
       const reads = keepList(before?.reads, (readsByNode.get(node.id) ?? []).map((name) => namePort(name, byName.get(name))), samePort);
@@ -412,6 +455,7 @@ export function canvasGraph(
   }
   const views = keepList(previous?.blocks, blockViews, Object.is);
   const groups = keepList(previous?.groups, groupViews, Object.is);
+  const components = keepList(previous?.components, componentViews, Object.is);
   const order = keepList(
     previous?.order,
     entries.map((entry) => entry.node.id),
@@ -432,6 +476,7 @@ export function canvasGraph(
   // hands nothing on.
   const sources = new Set<string>(inputs.map((row) => `${INPUTS_ID}|${row.handle}`));
   for (const view of views) for (const port of view.outputs) sources.add(`${view.block.id}|${port.handle}`);
+  for (const view of components) for (const port of view.outputs) sources.add(`${view.component.id}|${port.handle}`);
   const collapsedGroups = new Set<string>();
   for (const view of groups) {
     for (const port of view.outputs) sources.add(`${view.group.id}|${port.handle}`);
@@ -480,6 +525,9 @@ export function canvasGraph(
     if (isGroup(node)) {
       for (const name of inputsByGroup.get(id) ?? []) link(scope, name, id, readHandle(name));
       if (!collapsedGroups.has(id)) for (const name of node.outputs) link(id, name, id, innerOutputHandle(name));
+    } else if (node.type === 'component') {
+      // One link per input of the interface, from whoever hands the linked variable on (a `@parameter` has no producer).
+      for (const input of node.inputs) link(scope, input.variable, id, componentReadHandle(input.name));
     } else {
       for (const name of readsByNode.get(id) ?? []) link(scope, name, id, readHandle(name));
     }
@@ -492,6 +540,7 @@ export function canvasGraph(
   return {
     blocks: views,
     groups,
+    components,
     order,
     inputs,
     output,

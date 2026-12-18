@@ -6,6 +6,8 @@ import type { WorkflowDefinition } from '../draft';
 /** Any node of the definition, at any depth: a Calculation, a Decision Table, a Fonte, an Estado block or a group. */
 export type DefinitionNode = WorkflowDefinition['root']['nodes'][number];
 export type GroupNode = Extract<DefinitionNode, { type: 'group' }>;
+/** The instance of a function workflow inside another workflow, pinned to a version (E12-2): a `component` node. */
+export type ComponentNode = Extract<DefinitionNode, { type: 'component' }>;
 
 /** Where a node is: the node, its `path` (`root.nodes[2]`, `root.nodes[1].nodes[0]`) and the groups around it, outermost first. */
 export interface NodePlace {
@@ -16,7 +18,7 @@ export interface NodePlace {
 
 /**
  * The names a node produces: a Calculation's output, a Decision Table's results, a linear Fonte's outputs, an Estado block's
- * outputs (E9-24; Contratos, `StateNode`), a group's Output. A Fonte Múltiplo's list and fields are in `nodeVariableNames`.
+ * outputs (E9-24; Contratos, `StateNode`), a group's Output, a component instance's outputs. A Fonte Múltiplo's list and fields are in `nodeVariableNames`.
  * The names of the value of a state (`estado`, `estado_antes`, `estado_depois`) are not variables: they never count.
  */
 export function producedNames(node: DefinitionNode): string[] {
@@ -32,8 +34,8 @@ export function producedNames(node: DefinitionNode): string[] {
     case 'state':
       return node.outputs.map((output) => output.name);
     case 'component':
-      // A `component` node is read as an unknown one until its own task (epic 12).
-      return [];
+      // Each output the instance uses, under the name it gets in the workflow (`ComponentOutput.name`, E12-26).
+      return node.outputs.map((output) => output.name);
   }
 }
 

@@ -1,0 +1,241 @@
+/*
+ * Editor › component instance (estilos.md §2.4, §4 and §8; E12-25): the component on the canvas, a block with the
+ * `--fc-cat-group` square and a SOLID 1px border (the group's is dashed), the ports of the interface and, expanded, the
+ * nodes of the pinned version in read only. Only fc- classes and --fc-* variables; no global selector (ADR 0002).
+ */
+
+.fc-component {
+  box-sizing: border-box;
+  width: 200px;
+  border-radius: 6px;
+  background-color: var(--fc-background-100);
+  box-shadow:
+    0 0 0 1px var(--fc-border),
+    0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 150ms ease-out;
+}
+
+/* Expanded: wide enough for the names of the nodes inside. */
+.fc-component[data-expanded='true'] {
+  width: 280px;
+}
+
+/* Selection: border and 1px outline in gray-1000 (§8), as on the blocks. */
+.fc-component[data-selected='true'] {
+  box-shadow:
+    0 0 0 1px var(--fc-gray-1000),
+    0 0 0 2px var(--fc-gray-1000);
+}
+
+.fc-component-head {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-6);
+  min-width: 0;
+  padding: var(--fc-space-6) var(--fc-space-8);
+  color: var(--fc-text-secondary);
+}
+
+/* Category square: 8px, 2px radius (§2.4), the group's color. */
+.fc-component-category {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background-color: var(--fc-gray-500);
+}
+
+.fc-component-category[data-kind='component'],
+.fc-component-category[data-kind='group'] {
+  background-color: var(--fc-cat-group);
+}
+
+.fc-component-category[data-kind='calculation'] {
+  background-color: var(--fc-cat-calc);
+}
+
+.fc-component-category[data-kind='decision_table'] {
+  background-color: var(--fc-cat-decision);
+}
+
+.fc-component-category[data-kind='source'] {
+  background-color: var(--fc-cat-source);
+}
+
+.fc-component-category[data-kind='multiple'] {
+  background-color: var(--fc-cat-multi);
+}
+
+.fc-component-category[data-kind='state'] {
+  background-color: var(--fc-cat-state);
+}
+
+.fc-component-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fc-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Validation error: red-700 icon and the number in the header (§8). */
+.fc-component-problems {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fc-space-2);
+  color: var(--fc-red-700);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.fc-component-problems > span {
+  color: var(--fc-red-900);
+}
+
+.fc-component-actions {
+  flex: none;
+  display: inline-flex;
+  gap: var(--fc-space-2);
+  margin: calc(-1 * var(--fc-space-4)) calc(-1 * var(--fc-space-4)) calc(-1 * var(--fc-space-4)) 0;
+}
+
+/* The reference (mono, secondary) or "sem versão" (amber badge), and the type in 11px tertiary (§8). */
+.fc-component-reference {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-6);
+  min-width: 0;
+  padding: 0 var(--fc-space-8) var(--fc-space-6) var(--fc-space-24);
+}
+
+.fc-component-ref {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-component-kind {
+  flex: none;
+  margin-left: auto;
+  color: var(--fc-text-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* Ports in mono-12: inputs on the left, outputs on the right, 7px circle with a gray-600 border (§8). */
+.fc-component-ports {
+  margin: 0;
+  padding: var(--fc-space-4) 0;
+  list-style: none;
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-component-port {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: var(--fc-space-6);
+  min-width: 0;
+  padding: var(--fc-space-2) var(--fc-space-12);
+}
+
+.fc-component-port[data-side='out'] {
+  justify-content: flex-end;
+}
+
+.fc-component-port-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-component-port-type {
+  flex: none;
+  white-space: nowrap;
+}
+
+.fc-canvas .fc-component-port-dot {
+  width: 7px;
+  height: 7px;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--fc-gray-600);
+  border-radius: 50%;
+  background-color: var(--fc-background-100);
+  cursor: default;
+}
+
+/* The expansion: the lock and the note, then the nodes of the version as plain, read only rows. */
+.fc-component-content,
+.fc-component-state {
+  box-sizing: border-box;
+  max-height: 320px;
+  margin: 0;
+  padding: var(--fc-space-8) var(--fc-space-12) var(--fc-space-12);
+  overflow-y: auto;
+  border-top: 1px solid var(--fc-border);
+  cursor: default;
+}
+
+.fc-component-lock {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-4);
+  margin: 0 0 var(--fc-space-8);
+}
+
+.fc-component-empty {
+  margin: 0;
+}
+
+.fc-component-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Inside a group of the version, the rows step in. */
+.fc-component-inner .fc-component-inner {
+  margin-top: var(--fc-space-4);
+  padding-left: var(--fc-space-12);
+}
+
+.fc-component-inner-node {
+  min-width: 0;
+}
+
+.fc-component-inner-head {
+  display: flex;
+  align-items: center;
+  gap: var(--fc-space-6);
+  min-width: 0;
+  padding: var(--fc-space-2) var(--fc-space-6);
+  border-radius: 6px;
+  background-color: var(--fc-background-200);
+  color: var(--fc-text-secondary);
+}
+
+.fc-component-inner-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fc-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-component {
+    transition: none;
+  }
+}
