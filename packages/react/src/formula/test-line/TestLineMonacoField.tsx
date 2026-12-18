@@ -4,6 +4,7 @@ import type { Monaco } from '../loadMonaco';
 import type { FormulaLanguage } from '../queries';
 import { applyTheme } from '../MonacoField';
 import { installTestLineLanguage, lineProblemMarkers, setLineModelState, TEST_LINE_LANGUAGE_ID, TEST_LINE_MARKER_OWNER } from './language';
+import type { ComponentNames } from './completions';
 import type { TestLineNames, TestLineProblem } from './queries';
 
 export type TestLineCodeEditor = MonacoApi.editor.IStandaloneCodeEditor;
@@ -15,6 +16,8 @@ interface TestLineMonacoFieldProps {
   onChange: (value: string) => void;
   /** The names of the last analysis, for the autocomplete; `null` before the first one. */
   names: TestLineNames | null;
+  /** The name of each component instance, for the detail of the qualified names. */
+  componentNames: ComponentNames | undefined;
   /** The problems to mark: only those computed on the current `value`. */
   problems: readonly TestLineProblem[];
   /** Whether the line has problems (`aria-invalid`), even when their positions are outdated. */
@@ -42,6 +45,7 @@ export function TestLineMonacoField({
   value,
   onChange,
   names,
+  componentNames,
   problems,
   invalid,
   readOnly,
@@ -169,8 +173,8 @@ export function TestLineMonacoField({
     installTestLineLanguage(monaco, language);
     const model = modelRef.current;
     if (!model) return;
-    setLineModelState(model.uri.toString(), { names, problems, readOnly, text: value });
-  }, [monaco, language, names, problems, readOnly, value]);
+    setLineModelState(model.uri.toString(), { names, problems, readOnly, text: value, componentNames });
+  }, [monaco, language, names, componentNames, problems, readOnly, value]);
 
   useEffect(() => {
     const model = modelRef.current;

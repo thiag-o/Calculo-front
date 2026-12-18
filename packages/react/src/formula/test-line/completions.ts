@@ -22,13 +22,29 @@ export interface LineCompletion {
   category: LineCategory;
 }
 
+/** The name of each component instance of the draft, by the instance id (`grp_pontuacao` → `Pontuação`). */
+export type ComponentNames = Readonly<Record<string, string>>;
+
+/** The path of a name read inside components, in words: `Pontuação`, or `Pontuação › Bônus` (an id the map lacks shows as it is). */
+export function componentPathLabel(path: readonly string[], names: ComponentNames | undefined): string {
+  return path.map((id) => names?.[id] ?? id).join(' › ');
+}
+
+/** Where an input comes from: the path of the component that reads it when there is one ("Entrada de Pontuação"). */
+function inputOrigin(input: TestLineNames['inputs'][number], componentNames: ComponentNames | undefined): string {
+  const base = input.cardinality === 'multiple' ? 'Entrada múltipla' : 'Entrada';
+  return input.component_path && input.component_path.length > 0
+    ? `${base} de ${componentPathLabel(input.component_path, componentNames)}`
+    : base;
+}
+
 /** The type of a name of the line as the formula autocomplete writes it (`decimal(2)`); a list of items is `lista`. */
 function typeLabel(type: TestLineNames['outputs'][number]['type'] | null, scale: number | null): string {
   return type === null ? 'lista' : parameterTypeLabel({ type, scale, list: false });
 }
 
 /** The items of `slot` from the `names` of the last analysis; `null` names (no analysis yet) offer nothing. */
-export function lineCompletions(slot: LineSlot, names: TestLineNames | null): LineCompletion[] {
+export function lineCompletions(slot: LineSlot, names: TestLineNames | null, componentNames?: ComponentNames): LineCompletion[] {
   if (!names) return [];
   const parameters = names.parameters.map(
     (parameter): LineCompletion => ({
@@ -67,7 +83,7 @@ export function lineCompletions(slot: LineSlot, names: TestLineNames | null): Li
             label: input.name,
             insertText: input.name,
             typeLabel: input.cardinality === 'multiple' ? 'lista' : typeLabel(input.type, input.scale),
-            originLabel: input.cardinality === 'multiple' ? 'Entrada múltipla' : 'Entrada',
+            originLabel: inputOrigin(input, componentNames),
             category: input.cardinality === 'multiple' ? 'multi' : 'source',
           }),
         ),

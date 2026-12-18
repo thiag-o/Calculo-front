@@ -4,7 +4,8 @@ import { AlertIcon } from '../icons';
 import { loadMonaco, type Monaco } from '../loadMonaco';
 import { codePointToUtf16, replaceCodePoints } from '../positions';
 import { useFormulaLanguage } from '../queries';
-import { lineFixText, lineMarkerRange } from './language';
+import type { ComponentNames } from './completions';
+import { lineFixText, lineFixTitle, lineMarkerRange } from './language';
 import { useTestLineAnalysis, type TestLineProblem } from './queries';
 import { TestLineMonacoField, type TestLineCodeEditor } from './TestLineMonacoField';
 import { TestLinePlainField } from './TestLinePlainField';
@@ -28,6 +29,8 @@ export interface TestLineEditorProps {
   'aria-label': string;
   /** Each analysis that comes back: the line it was computed on and its problems (an empty list: the line is valid). */
   onAnalysis?: (result: { line: string; problems: readonly TestLineProblem[] }) => void;
+  /** The name of each component instance of the draft by id, for the detail of the qualified names (the id when it lacks one). */
+  componentNames?: ComponentNames;
   className?: string;
 }
 
@@ -49,6 +52,7 @@ export function TestLineEditor({
   readOnly = false,
   'aria-label': ariaLabel,
   onAnalysis,
+  componentNames,
   className,
 }: TestLineEditorProps) {
   const language = useFormulaLanguage();
@@ -125,6 +129,7 @@ export function TestLineEditor({
           onChange={onChange}
           language={language.data}
           names={names}
+          componentNames={componentNames}
           problems={marked}
           readOnly={readOnly}
           ariaLabel={ariaLabel}
@@ -149,6 +154,7 @@ export function TestLineEditor({
         value={value}
         onChange={onChange}
         names={names}
+        componentNames={componentNames}
         problems={marked}
         invalid={problems.length > 0}
         readOnly={readOnly}
@@ -175,7 +181,7 @@ export function TestLineEditor({
                   <span>{problem.message}</span>
                   {current && problem.suggestion !== null && !readOnly ? (
                     <Button size="small" onClick={() => fix(problem)}>
-                      Trocar por {fixLabel(problem)}
+                      {lineFixTitle(fixLabel(problem))}
                     </Button>
                   ) : null}
                 </li>

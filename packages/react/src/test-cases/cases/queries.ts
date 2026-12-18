@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { useEffect } from 'react';
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
+import { componentNamesOf } from './componentNames';
 
 /** A test of the workflow: a line with the inputs and the expected outputs (generated from the contract). */
 export type TestCase = Schemas['TestCase'];
@@ -178,5 +179,20 @@ export function useImportTestCases(workflowId: string) {
     },
     onMutate: () => sessionDataMark(queryClient),
     onSuccess: (_imported, _file, mark) => (isSameSessionData(queryClient, mark) ? refreshList(queryClient, workflowId) : undefined),
+  });
+}
+
+/**
+ * The name of each component instance of the saved draft (E12-31), for the detail of the qualified names in the line
+ * editor. The same request and cache entry as `useDraftRevision`; an id without a name shows as the id.
+ */
+export function useDraftComponentNames(workflowId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: draftRevisionKey(workflowId),
+    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })),
+    select: (draft) => componentNamesOf(draft.definition),
+    gcTime: 0,
+    staleTime: 0,
   });
 }

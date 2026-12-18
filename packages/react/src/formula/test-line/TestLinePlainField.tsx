@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { FormulaLanguage } from '../queries';
 import { SuggestionList, suggestionId, useSuggestionKeys } from '../SuggestionList';
-import { lineCompletions } from './completions';
+import { lineCompletions, type ComponentNames } from './completions';
 import { lineSegments, type LineSegmentKind } from './highlight';
 import type { TestLineNames, TestLineProblem } from './queries';
 import { lineSlotAt, type LineSlot } from './slots';
@@ -13,6 +13,8 @@ interface TestLinePlainFieldProps {
   language: FormulaLanguage | undefined;
   /** The names of the last analysis; `null` before the first one (nothing is offered). */
   names: TestLineNames | null;
+  /** The name of each component instance, for the detail of the qualified names. */
+  componentNames: ComponentNames | undefined;
   /** The problems computed on this very text: their stretches are underlined. */
   problems: readonly TestLineProblem[];
   readOnly: boolean;
@@ -47,6 +49,7 @@ export function TestLinePlainField({
   onChange,
   language,
   names,
+  componentNames,
   problems,
   readOnly,
   ariaLabel,
@@ -64,7 +67,7 @@ export function TestLinePlainField({
   const slot = before === null || readOnly ? null : lineSlotAt(before);
   const query = before === null || !slot ? '' : before.slice(slot.from);
   const items =
-    slot && closedAt !== `${slot.from}:${value}` ? lineCompletions(slot, names).filter((item) => matches(item.label, query)) : [];
+    slot && closedAt !== `${slot.from}:${value}` ? lineCompletions(slot, names, componentNames).filter((item) => matches(item.label, query)) : [];
 
   function pick(index: number) {
     const item = items[index];

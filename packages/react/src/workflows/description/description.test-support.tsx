@@ -242,3 +242,65 @@ export function testQueryClient(): QueryClient {
   queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
   return queryClient;
 }
+
+/** The description of the "— componente" workflow: the instance is a step, the function name in mono (E12-31, D243). */
+export const DESCRIPTION_WITH_COMPONENT: Schemas['Description'] = {
+  ...DESCRIPTION_V2,
+  sections: [
+    {
+      key: 'steps',
+      title: 'Decisões e cálculos, em ordem',
+      items: [
+        {
+          node_id: 'grp_pontuacao',
+          title: 'Pontuação',
+          lines: [
+            [text('Componente '), code('Pontuação da campanha'), text(' na versão 1.')],
+            [text('Entradas: '), code('categoria'), text(' ← '), code('categoria'), text(', '), code('valor_item'), text(' ← '), code('valor_item'), text('.')],
+            [text('Saídas: '), code('elegivel'), text(', '), code('pontos'), text('.')],
+          ],
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+/** The description of a function: the first section is "Entradas do componente", with the inputs in mono and their types. */
+export const DESCRIPTION_OF_FUNCTION: Schemas['Description'] = {
+  ...DESCRIPTION_V2,
+  workflow: { id: WORKFLOW_ID, name: 'Pontuação da campanha' },
+  sections: [
+    {
+      key: 'records',
+      title: 'Entradas do componente',
+      items: [
+        {
+          node_id: null,
+          title: 'Entradas',
+          lines: [
+            [code('categoria'), text(': '), text('texto'), text('.')],
+            [code('valor_item'), text(': '), text('decimal com 2 casas'), text('.')],
+            [code('itens'), text(': '), text('lista'), text('.')],
+          ],
+          children: [],
+        },
+      ],
+    },
+  ],
+};
+
+/** The diff of a group that became a component pinned to a version (contract example `DescriptionDiffComponentVersion`). */
+export const DIFF_COMPONENT_VERSION: Schemas['DescriptionDiff'] = {
+  from: { kind: 'version', revision: 9, version: 1 },
+  to: { kind: 'version', revision: 10, version: 2 },
+  changes: [
+    {
+      section: 'steps',
+      node_id: 'grp_pontuacao',
+      kind: 'changed',
+      segments: [text('Pontuação: o componente passou da '), fixed('v1'), text(' para a '), fixed('v2'), text('.')],
+    },
+  ],
+  tests: [],
+};

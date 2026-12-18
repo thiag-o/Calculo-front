@@ -16,7 +16,7 @@ import {
   conflictCurrent,
   saveError,
 } from './messages';
-import { useCreateTestCase, useDraftRevision, useUpdateTestCase, type TestCase } from './queries';
+import { useCreateTestCase, useDraftComponentNames, useDraftRevision, useUpdateTestCase, type TestCase } from './queries';
 
 /** The help of the line (E10-7): the form and an example, numbers with a decimal point as in the formula. */
 export const LINE_HELP = 'As entradas, => e as saídas esperadas, com ponto decimal. Exemplo: valor_item = 300.00; quantidade = 2 => pontos = 16.50';
@@ -46,6 +46,7 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
   const lineHelpId = useId();
   const queryClient = useQueryClient();
   const draft = useDraftRevision(workflowId);
+  const componentNames = useDraftComponentNames(workflowId);
   const create = useCreateTestCase(workflowId);
   const update = useUpdateTestCase(workflowId);
   const [name, setName] = useState(test?.name ?? '');
@@ -151,6 +152,7 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
       <TestLineEditor
         workflowId={workflowId}
         revision={draft.data}
+        componentNames={componentNames.data}
         value={line}
         onChange={(next) => {
           setLine(next);

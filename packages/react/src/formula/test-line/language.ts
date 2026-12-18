@@ -7,7 +7,7 @@ import { NAME_CHAR_CLASS, NAME_SOURCE, PARAMETER_PATTERN } from '../parameters';
 import { codePointToUtf16 } from '../positions';
 import type { FormulaLanguage } from '../queries';
 import { languageKeywords } from '../where';
-import { lineCompletions, type LineCategory } from './completions';
+import { lineCompletions, type ComponentNames, type LineCategory } from './completions';
 import type { TestLineNames, TestLineProblem } from './queries';
 import { lineSlotAt } from './slots';
 
@@ -66,6 +66,8 @@ export interface LineModelState {
   readOnly: boolean;
   /** The text the problems were marked on: no quick fix once the model has another text. */
   text: string;
+  /** The name of each component instance, for the detail of the qualified names. */
+  componentNames?: ComponentNames;
 }
 
 const models = new Map<string, LineModelState>();
@@ -99,7 +101,7 @@ export function lineCompletionItems(
   if (!slot) return [];
   const start = model.getPositionAt(slot.from);
   const range = { startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: position.lineNumber, endColumn: position.column };
-  return lineCompletions(slot, state.names).map((item, index) => ({
+  return lineCompletions(slot, state.names, state.componentNames).map((item, index) => ({
     label: { label: item.label, detail: ` ${item.typeLabel}`, description: item.originLabel },
     kind: lineCompletionKind(monaco, item.category),
     detail: `${item.typeLabel} · ${item.originLabel}`,
@@ -133,6 +135,14 @@ export function lineFixText(marked: string, suggestion: string): string {
   return marked.startsWith('@') && !suggestion.startsWith('@') ? `@${suggestion}` : suggestion;
 }
 
+/**
+ * The label of the fix of a problem: "Usar grp_pontuacao.fator" for a qualified name (an input read inside a component),
+ * "Trocar por X" for the rest.
+ */
+export function lineFixTitle(text: string): string {
+  return text.includes('.') && !text.startsWith('@') ? `Usar ${text}` : `Trocar por ${text}`;
+}
+
 function sameRange(a: MonacoApi.IRange, b: MonacoApi.IRange): boolean {
   return a.startLineNumber === b.startLineNumber && a.startColumn === b.startColumn && a.endLineNumber === b.endLineNumber && a.endColumn === b.endColumn;
 }
@@ -160,7 +170,7 @@ export function lineQuickFixes(
     const range = new monaco.Range(marker.startLineNumber, marker.startColumn, marker.endLineNumber, marker.endColumn);
     const text = lineFixText(textIn(model, range), problem.suggestion);
     actions.push({
-      title: `Trocar por ${text}`,
+      title: lineFixTitle(text),
       kind: 'quickfix',
       diagnostics: [marker],
       isPreferred: true,
