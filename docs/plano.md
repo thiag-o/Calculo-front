@@ -3113,16 +3113,17 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F211 · Workflows: o tipo na criação, o badge "Função" e as ações de lote escondidas**
 - dep: F210
 - modelo: sonnet
-- arquivos: `packages/react/src/workflows/list/`, `packages/react/src/workflows/overview/` (só o tipo e as ações de lote escondidas na função), `packages/react/src/workflows/versions/` (só as ações de lote escondidas na tela da versão de uma função), `packages/react/src/workflows/queries.ts` (só o `kind` na criação e o `?kind` da lista)
+- arquivos: `packages/react/src/workflows/list/`, `packages/react/src/workflows/overview/` (só o tipo e as ações de lote escondidas na função), `packages/react/src/workflows/versions/` (só as ações de lote escondidas na tela da versão de uma função), `packages/react/src/workflows/queries.ts` (só o `kind` na criação e o `?kind` da lista), `packages/react/src/workflows/Workflows.tsx` (só passar o `openEditor` à lista, para a criação de função abrir o editor)
 - Fazer (E12-23 e a parte da E12-24 que fica fora do editor):
   - o campo "Tipo" no **Novo workflow**;
   - o badge e o filtro na lista;
   - o tipo na Visão geral;
   - na função, nem a Visão geral nem a tela da versão mostram **Executar lote**, **Simular** e **Agendamentos**;
   - o `function_not_runnable` mostra o texto da API.
+  - (D231) o `Workflows.tsx` entra na posse só para passar o `openEditor` ao `WorkflowList`. A criação de função abre o editor, e a de lote continua abrindo a Visão geral;
 - Aceite: testes:
   - da criação de função (o envio com `kind: "function"` e a navegação ao editor) e de lote (o padrão);
-  - do badge no card e na linha;
+  - do badge no card (D231: a lista só tem cards, e "linha" não é outra tela);
   - do filtro (o `?kind`, e a volta a "Todos");
   - da Visão geral e da tela da versão de uma função sem as ações de lote;
   - do `409 function_not_runnable`;
