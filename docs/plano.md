@@ -3289,7 +3289,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F220 · Integração do épico 12: módulo, interface pública, simulado e glossário**
 - dep: F211, F212, F213, F214, F215, F216, F217, F218, F219
 - modelo: sonnet
-- arquivos:
+- arquivos:, `e2e/support/contract.ts`
   - `packages/react/src/module/`;
   - `packages/react/src/index.ts` (só o tipo do evento novo, se precisar);
   - `e2e/support/`: a API simulada responde a criação com `kind`, o `?kind`, a componentização, os componentes, a interface, os usos, a análise com `components`, a simulação com `component_versions`, o `function_not_runnable` e o trace com o componente, com os exemplos do contrato;
@@ -3302,6 +3302,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - a API simulada;
   - os nomes novos no glossário (workflow função, componente, componentizar, instância, versão fixada, interface, versão nova do componente, nome qualificado, usado em);
   - um changeset `minor`.
+  - (D241, da B294) recopiar os exemplos do contrato do back que mudaram no épico 12 para `e2e/support/contract.ts` e os simulados. O primeiro é o `AnalysisComponentProblems`, que perdeu o `uf` dos `reads` pela D53. O teste de paridade do contrato fica verde;
 - Aceite:
   - um teste de ponta a ponta no módulo simulado: componentizar o grupo da campanha, publicar a função, escolher a v1 na instância, **Calcular** um registro com o trace aninhado, ver o aviso da v2, **Simular com a v2** e **Atualizar para a v2**;
   - `pnpm build` verde;
