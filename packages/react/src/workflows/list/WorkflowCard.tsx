@@ -1,6 +1,6 @@
 import { Badge, Card, Text, textClasses } from '../../design-system';
 import type { WorkflowSummary } from '../queries';
-import { WorkflowIcon } from './icons';
+import { ComponentIcon, WorkflowIcon } from './icons';
 import { relativeTime } from './relativeTime';
 
 function blocks(count: number): string {
@@ -9,6 +9,16 @@ function blocks(count: number): string {
 
 function problems(count: number): string {
   return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
+}
+
+/** The neutral "Função" badge, with the component icon (E12-23). */
+export function KindBadge() {
+  return (
+    <Badge tone="gray" className="fc-workflows-kind-badge">
+      <ComponentIcon size={12} />
+      Função
+    </Badge>
+  );
 }
 
 export interface WorkflowCardProps {
@@ -22,7 +32,7 @@ export interface WorkflowCardProps {
 /**
  * Workflow card (estilos.md §7.6): outline icon, name, "Rascunho · N blocos", the message of the published version with
  * "v2 · Bruno · há 2 h" below it (when there is one), who changed the draft last and when, and the amber badge with the
- * draft problems, when there are any. The whole card opens the Overview (the name is the button).
+ * draft problems, when there are any. A workflow função also carries the neutral "Função" badge. The whole card opens the Overview (the name is the button).
  */
 export function WorkflowCard({ workflow, onOpen, now }: WorkflowCardProps) {
   const { draft, published_version: published } = workflow;
@@ -63,7 +73,10 @@ export function WorkflowCard({ workflow, onOpen, now }: WorkflowCardProps) {
         <Text variant="label-12" emphasis="tertiary" className="fc-workflows-card-edited">
           editado por {workflow.updated_by.name} {relativeTime(workflow.updated_at, now)}
         </Text>
-        {draft.problem_count > 0 ? <Badge tone="amber">{problems(draft.problem_count)}</Badge> : null}
+        <div className="fc-workflows-card-badges">
+          {workflow.kind === 'function' ? <KindBadge /> : null}
+          {draft.problem_count > 0 ? <Badge tone="amber">{problems(draft.problem_count)}</Badge> : null}
+        </div>
       </div>
     </Card>
   );

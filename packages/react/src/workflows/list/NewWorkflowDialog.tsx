@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button, Dialog, DialogClose, Notice, TextField, type DialogProps } from '../../design-system';
-import { useCreateWorkflow, type Workflow } from '../queries';
-import { saveError } from './messages';
+import { useCreateWorkflow, type Workflow, type WorkflowKind } from '../queries';
+import { SegmentedChoice } from './SegmentedChoice';
+import { KIND_HELP, KIND_LABELS, saveError } from './messages';
 import './workflow-list.css';
 
 /** Limits of the contract (`NewWorkflow`). */
@@ -17,6 +18,8 @@ const schema = z.object({
 });
 type FormFields = z.infer<typeof schema>;
 
+const KIND_OPTIONS = (['batch', 'function'] as const).map((value) => ({ value, label: KIND_LABELS[value] }));
+
 export interface NewWorkflowDialogProps {
   /** Called on close without saving (Cancelar, Esc or "Fechar"). */
   onClose: () => void;
@@ -27,13 +30,14 @@ export interface NewWorkflowDialogProps {
 }
 
 /**
- * "Novo workflow": name and objective (optional). A repeated name (`workflow_exists`) shows in the name field.
+ * "Novo workflow": name, objective (optional) and "Tipo" (Lote, the default, or Função; it does not change later, E12-23). A repeated name (`workflow_exists`) shows in the name field.
  * The workflow is born with the empty draft. Mount it only while open; needs `ApiProvider`, `QueryClientProvider`
  * and `FluxoRoot` (dialog portal).
  */
 export function NewWorkflowDialog({ onClose, onCreated, focusOnClose }: NewWorkflowDialogProps) {
   const formId = useId();
   const create = useCreateWorkflow();
+  const [kind, setKind] = useState<WorkflowKind>('batch');
   const {
     register,
     handleSubmit,
@@ -46,7 +50,7 @@ export function NewWorkflowDialog({ onClose, onCreated, focusOnClose }: NewWorkf
   };
 
   const submit = handleSubmit((data) =>
-    create.mutate({ name: data.name, objective: data.objective === '' ? null : data.objective, kind: 'batch' }, { onSuccess: onCreated }),
+    create.mutate({ name: data.name, objective: data.objective === '' ? null : data.objective, kind }, { onSuccess: onCreated }),
   );
 
   return (
@@ -76,6 +80,16 @@ export function NewWorkflowDialog({ onClose, onCreated, focusOnClose }: NewWorkf
           maxLength={NAME_MAX}
           error={errors.name?.message ?? apiError?.fields.name}
           {...register('name', { onChange: clearApiError })}
+        />
+        <SegmentedChoice
+          label="Tipo"
+          options={KIND_OPTIONS}
+          value={kind}
+          help={KIND_HELP[kind]}
+          onChange={(next) => {
+            setKind(next);
+            clearApiError();
+          }}
         />
         <TextField
           label="Objetivo"

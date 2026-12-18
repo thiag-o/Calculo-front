@@ -3,7 +3,7 @@ import { Badge, Button, Card, EmptyState, Loading, Menu, Notice, Skeleton, Text 
 import { NextScheduledRun, TriggerExecution } from '../../executions';
 import { useSession } from '../../session';
 import { useTestRun } from '../../test-cases';
-import { EDIT_PERMISSION, relativeTime } from '../list';
+import { EDIT_PERMISSION, KIND_LABELS, relativeTime } from '../list';
 import { useWorkflow, type Workflow } from '../queries';
 import { VERSIONS_SUBMIT, versionLabel } from '../versions';
 import { DeleteWorkflowDialog } from './DeleteWorkflowDialog';
@@ -215,18 +215,21 @@ function LoadedOverview({
   // A batch triggered by someone who cannot follow the executions: the screen stays and tells it was created.
   const [created, setCreated] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
+  // A workflow função does not run alone: no batch, no schedules and no executions (E12-24).
+  const isFunction = workflow.kind === 'function';
 
   return (
     <Frame
       title={workflow.name}
       back={back}
       objective={workflow.objective}
+      kind={KIND_LABELS[workflow.kind]}
       actions={
         <>
           <Button variant="primary" onClick={() => onOpenEditor(workflow.id)}>
             Abrir editor
           </Button>
-          {onOpenExecution ? (
+          {onOpenExecution && !isFunction ? (
             <TriggerExecution
               workflowId={workflow.id}
               publishedVersion={workflow.published_version?.number ?? null}
@@ -259,35 +262,41 @@ function LoadedOverview({
       ) : null}
 
       <Section title="Versão em produção">
-        <ProductionVersion workflow={workflow} canViewExecutions={canViewExecutions} onOpenEditor={() => onOpenEditor(workflow.id)} />
+        <ProductionVersion
+          workflow={workflow}
+          canViewExecutions={canViewExecutions && !isFunction}
+          onOpenEditor={() => onOpenEditor(workflow.id)}
+        />
       </Section>
 
       <Section title="Rascunho">
         <DraftRow workflow={workflow} canSubmit={canSubmit} onOpenVersion={onOpenVersion} />
       </Section>
 
-      <Section title="Execuções">
-        <Card>
-          {onOpenExecutions && canViewExecutions ? (
-            <div className="fc-workflow-overview-executions">
-              <div className="fc-workflow-overview-executions-text">
-                <Text as="p" variant="label-14" emphasis="secondary">
-                  Os lotes deste workflow, do mais novo para o mais antigo, com o andamento de cada um.
-                </Text>
+      {isFunction ? null : (
+        <Section title="Execuções">
+          <Card>
+            {onOpenExecutions && canViewExecutions ? (
+              <div className="fc-workflow-overview-executions">
+                <div className="fc-workflow-overview-executions-text">
+                  <Text as="p" variant="label-14" emphasis="secondary">
+                    Os lotes deste workflow, do mais novo para o mais antigo, com o andamento de cada um.
+                  </Text>
+                </div>
+                <Button size="small" onClick={onOpenExecutions}>
+                  Ver execuções
+                </Button>
               </div>
-              <Button size="small" onClick={onOpenExecutions}>
-                Ver execuções
-              </Button>
-            </div>
-          ) : (
-            <EmptyState
-              icon={<ExecutionIcon />}
-              title="Nenhuma execução ainda"
-              description="Publique uma versão e execute o primeiro lote."
-            />
-          )}
-        </Card>
-      </Section>
+            ) : (
+              <EmptyState
+                icon={<ExecutionIcon />}
+                title="Nenhuma execução ainda"
+                description="Publique uma versão e execute o primeiro lote."
+              />
+            )}
+          </Card>
+        </Section>
+      )}
 
       {dialog === 'rename' ? (
         <RenameWorkflowDialog workflow={workflow} focusOnClose={moreButton} onClose={() => setDialog(null)} />
@@ -434,12 +443,15 @@ function Frame({
   title,
   back,
   objective,
+  kind,
   actions,
   children,
 }: {
   title: string;
   back: ReactNode;
   objective?: string | null;
+  /** The type of the workflow as text ("Lote" or "Função"): it has no action, it does not change (E12-23). */
+  kind?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -451,6 +463,11 @@ function Frame({
           <Text as="h1" variant="heading-32" className="fc-workflow-overview-name">
             {title}
           </Text>
+          {kind ? (
+            <Text as="span" variant="label-13" emphasis="secondary" className="fc-workflow-overview-kind">
+              {`Tipo: ${kind}`}
+            </Text>
+          ) : null}
           {objective ? (
             <Text as="p" variant="copy-14" emphasis="secondary" className="fc-workflow-overview-objective">
               {objective}

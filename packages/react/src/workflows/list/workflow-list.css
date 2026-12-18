@@ -179,3 +179,93 @@
   font-family: var(--fc-font-mono);
   font-weight: 500;
 }
+
+/* Segmented control (estilos.md §7.2): --fc-hover track with a border; the chosen option with background-100, a 1px outline and 500 text. */
+.fc-workflows-segmented-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-workflows-segmented {
+  box-sizing: border-box;
+  display: inline-flex;
+  gap: var(--fc-space-2);
+  padding: var(--fc-space-2);
+  border-radius: 6px;
+  background-color: var(--fc-hover);
+  box-shadow: 0 0 0 1px var(--fc-border);
+}
+
+.fc-workflows-segmented-option {
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  padding: 0 var(--fc-space-12);
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-sans);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 400;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.fc-workflows-segmented-option:hover {
+  color: var(--fc-text);
+}
+
+.fc-workflows-segmented-option[aria-checked='true'] {
+  background-color: var(--fc-background-100);
+  box-shadow: 0 0 0 1px var(--fc-border);
+  color: var(--fc-text);
+  font-weight: 500;
+}
+
+.fc-workflows-segmented-option:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
+
+.fc-workflows-segmented-help {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-workflows-segmented-option {
+    transition: none;
+  }
+}
+
+/* "Função" badge: the component icon beside the word. */
+.fc-workflows-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fc-space-4);
+}
+
+/* The name search and the type filter, side by side (they wrap in a narrow module). */
+.fc-workflows-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--fc-space-16);
+}
+
+.fc-workflows-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fc-space-4);
+}

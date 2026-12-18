@@ -155,7 +155,7 @@ export function Workflows({
   return (
     <>
       {renderUnsavedNotice?.({ onReturn: openEditor })}
-      <WorkflowList onOpenWorkflow={(id) => onLocationChange({ view: 'overview', id })} />
+      <WorkflowList onOpenWorkflow={(id) => onLocationChange({ view: 'overview', id })} onOpenEditor={openEditor} />
     </>
   );
 }

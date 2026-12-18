@@ -10,11 +10,15 @@ export type Workflow = Schemas['Workflow'];
 export type NewWorkflow = Schemas['NewWorkflow'];
 /** Body for changing a workflow's name and objective (generated from the contract). */
 export type WorkflowUpdate = Schemas['WorkflowUpdate'];
+/** The type of a workflow, fixed at creation: `batch` runs alone over a source, `function` is used as a component (E12-23). */
+export type WorkflowKind = Schemas['WorkflowKind'];
 
 /** Filter of the workflow list. */
 export interface WorkflowListFilter {
   /** Part of the name (the API ignores case). Empty or blank: no filter. */
   name?: string;
+  /** Only the workflows of this type (`?kind`). Without it, all of them. */
+  kind?: WorkflowKind;
   /** Items per page (1 to 200). Without it, the API default. */
   limit?: number;
 }
@@ -29,7 +33,11 @@ export const WORKFLOW_LISTS_KEY = [...WORKFLOWS_KEY, 'list'] as const;
 /** The normalized filter: the same search always gives the same key. */
 function normalizedFilter(filter: WorkflowListFilter): WorkflowListFilter {
   const name = filter.name?.trim() ?? '';
-  return { ...(name ? { name } : {}), ...(filter.limit !== undefined ? { limit: filter.limit } : {}) };
+  return {
+    ...(name ? { name } : {}),
+    ...(filter.kind ? { kind: filter.kind } : {}),
+    ...(filter.limit !== undefined ? { limit: filter.limit } : {}),
+  };
 }
 
 export function workflowListKey(filter: WorkflowListFilter = {}) {

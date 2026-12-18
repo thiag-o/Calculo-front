@@ -49,3 +49,12 @@ export function saveError(error: unknown): ScreenError {
       return { message: error.message || UNKNOWN_MESSAGE, fields: {} };
   }
 }
+
+/** The text of each workflow type (E12-23). */
+export const KIND_LABELS = { batch: 'Lote', function: 'Função' } as const;
+
+/** What each type means, under the "Tipo" control of "Novo workflow" (E12-23). */
+export const KIND_HELP = {
+  batch: 'Roda sozinho sobre uma fonte de registros.',
+  function: 'Recebe entradas e devolve saídas. É usado como componente dentro de outros workflows.',
+} as const;

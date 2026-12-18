@@ -35,6 +35,7 @@
 
 .fc-workflow-overview-name,
 .fc-workflow-overview-objective,
+.fc-workflow-overview-kind,
 .fc-workflow-overview-section-title {
   margin: 0;
   overflow-wrap: anywhere;
@@ -214,4 +215,9 @@
   box-shadow:
     0 0 0 2px var(--fc-background-100),
     0 0 0 4px var(--fc-focus);
+}
+
+/* "Tipo: Lote" under the name: text, not an action (E12-23). */
+.fc-workflow-overview-kind {
+  display: block;
 }

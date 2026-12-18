@@ -5,3 +5,4 @@ export type { WorkflowListProps } from './WorkflowList';
 export { NewWorkflowDialog } from './NewWorkflowDialog';
 export type { NewWorkflowDialogProps } from './NewWorkflowDialog';
 export { relativeTime } from './relativeTime';
+export { KIND_LABELS } from './messages';

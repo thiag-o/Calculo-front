@@ -1,6 +1,6 @@
 # 0003. Código organizado por verticais, com fronteiras verificadas
 
-- **Status:** aceita
+- **Status:** aceita (complementada por [0103](0103-segmented-choice-copiado-em-workflows-como-divida.md))
 - **Data:** 2026-11-15
 - **Quem decidiu:** dono do produto
 - **Relacionadas:** design.md §3 "Front incorporável", §18; [0002](0002-pacote-react-sem-iframe.md); referência: "The Vertical Codebase", TkDodo (https://tkdodo.eu/blog/the-vertical-codebase)

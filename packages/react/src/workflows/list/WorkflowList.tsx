@@ -2,16 +2,23 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../../api';
 import { Button, Card, EmptyState, Loading, Notice, Skeleton, Text, TextField } from '../../design-system';
 import { useSession } from '../../session';
-import { useWorkflowList, type Workflow } from '../queries';
+import { useWorkflowList, type Workflow, type WorkflowKind } from '../queries';
 import { NewWorkflowDialog } from './NewWorkflowDialog';
+import { SegmentedChoice } from './SegmentedChoice';
 import { WorkflowCard } from './WorkflowCard';
 import { PlusIcon, WorkflowIcon } from './icons';
-import { listErrorMessage } from './messages';
+import { KIND_LABELS, listErrorMessage } from './messages';
 import { useCardColumns } from './useCardColumns';
 import './workflow-list.css';
 
 /** How long the filter waits after the last key before asking the API (ms). */
 export const FILTER_DELAY_MS = 300;
+
+/** What the list says when nothing matches the name or the type. */
+function noneText(search: string, kind: KindChoice): string {
+  const type = kind === 'function' ? ' de tipo Função' : kind === 'batch' ? ' de tipo Lote' : '';
+  return search === '' ? `Nenhum workflow${type}.` : `Nenhum workflow${type} com “${search}” no nome.`;
+}
 
 /** Permission to create and change workflows. */
 export const EDIT_PERMISSION = 'workflows.edit';
@@ -22,7 +29,21 @@ export interface WorkflowListProps {
    * opens right after it is saved. Without it, the cards are plain text.
    */
   onOpenWorkflow?: (id: string) => void;
+  /**
+   * Opens a workflow's editor. With it, a workflow função opens the editor right after it is saved (a lote still opens the
+   * Overview). Without it, a função opens the Overview too.
+   */
+  onOpenEditor?: (id: string) => void;
 }
+
+/** The type filter: "Todos" asks for no `?kind`. */
+type KindChoice = 'all' | WorkflowKind;
+
+const KIND_CHOICES = [
+  { value: 'all', label: 'Todos' },
+  { value: 'batch', label: KIND_LABELS.batch },
+  { value: 'function', label: KIND_LABELS.function },
+] as const satisfies readonly { value: KindChoice; label: string }[];
 
 function count(total: number, hasMore: boolean): string {
   if (hasMore) return `Mais de ${total.toLocaleString('pt-BR')} workflows`;
@@ -34,7 +55,7 @@ function count(total: number, hasMore: boolean): string {
  * "Carregar mais". With `workflows.edit`, "Novo workflow" creates one. Needs `ApiProvider`, `QueryClientProvider` and
  * `FluxoRoot` (dialog portal and the module width).
  */
-export function WorkflowList({ onOpenWorkflow }: WorkflowListProps = {}) {
+export function WorkflowList({ onOpenWorkflow, onOpenEditor }: WorkflowListProps = {}) {
   const titleId = useId();
   const section = useRef<HTMLElement>(null);
   const newButton = useRef<HTMLButtonElement>(null);
@@ -44,7 +65,8 @@ export function WorkflowList({ onOpenWorkflow }: WorkflowListProps = {}) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
-  const list = useWorkflowList({ name: search });
+  const [kind, setKind] = useState<KindChoice>('all');
+  const list = useWorkflowList({ name: search, ...(kind === 'all' ? {} : { kind }) });
 
   // The API is asked only after a pause in typing.
   useEffect(() => {
@@ -56,7 +78,7 @@ export function WorkflowList({ onOpenWorkflow }: WorkflowListProps = {}) {
   const workflows = list.data;
   const noPermission = list.error instanceof ApiError && list.error.code === 'no_permission';
   const invalidCursor = list.error instanceof ApiError && list.error.code === 'invalid_cursor';
-  const neverCreated = workflows !== undefined && workflows.length === 0 && search === '' && typed.trim() === '';
+  const neverCreated = workflows !== undefined && workflows.length === 0 && search === '' && typed.trim() === '' && kind === 'all';
   const now = new Date();
 
   const newWorkflow = (place: 'top' | 'empty') =>
@@ -74,7 +96,8 @@ export function WorkflowList({ onOpenWorkflow }: WorkflowListProps = {}) {
 
   function created(workflow: Workflow) {
     setCreating(false);
-    onOpenWorkflow?.(workflow.id);
+    if (workflow.kind === 'function' && onOpenEditor) onOpenEditor(workflow.id);
+    else onOpenWorkflow?.(workflow.id);
   }
 
   let content;
@@ -129,7 +152,7 @@ export function WorkflowList({ onOpenWorkflow }: WorkflowListProps = {}) {
   } else if (!workflows || workflows.length === 0) {
     content = (
       <Text as="p" variant="label-14" emphasis="secondary" className="fc-workflows-none">
-        {`Nenhum workflow com “${search}” no nome.`}
+        {noneText(search, kind)}
       </Text>
     );
   } else {
@@ -164,18 +187,21 @@ export function WorkflowList({ onOpenWorkflow }: WorkflowListProps = {}) {
       </header>
 
       {neverCreated ? null : (
-        <TextField
-          type="search"
-          label="Filtrar por nome"
-          className="fc-workflows-filter"
-          autoComplete="off"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter filters right away.
-            if (event.key === 'Enter') setSearch(typed.trim());
-          }}
-        />
+        <div className="fc-workflows-filters">
+          <TextField
+            type="search"
+            label="Filtrar por nome"
+            className="fc-workflows-filter"
+            autoComplete="off"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter filters right away.
+              if (event.key === 'Enter') setSearch(typed.trim());
+            }}
+          />
+          <SegmentedChoice label="Filtrar por tipo" options={KIND_CHOICES} value={kind} onChange={setKind} />
+        </div>
       )}
 
       {content}

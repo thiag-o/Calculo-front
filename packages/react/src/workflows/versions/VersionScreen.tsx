@@ -5,6 +5,7 @@ import { isSameSessionData, useSession } from '../../session';
 import { TestRunPanel, type RenderTestTrace } from '../../test-cases';
 import { WorkflowDiff } from '../description';
 import { EDIT_PERMISSION, relativeTime } from '../list';
+import { useWorkflow } from '../queries';
 import { BackIcon } from './icons';
 import {
   APPROVING_REASON,
@@ -169,7 +170,11 @@ function LoadedVersion({
   const canPublish = session.hasPermission(VERSIONS_PUBLISH);
   const canRun = session.hasPermission(SIMULATIONS_RUN) || session.hasPermission(EDIT_PERMISSION);
   const canCalculate = renderUnitRun !== undefined && canRun;
-  const canSimulate = onOpenExecution !== undefined && canRun;
+  // A workflow função does not run alone, so it has nothing to simulate (E12-24). While its type loads, **Simular** waits: it
+  // would flash and go away. A workflow that could not be read keeps it: the API answers `function_not_runnable` if it is one.
+  const workflow = useWorkflow(workflowId);
+  const isBatchOrUnknown = !workflow.isPending && workflow.data?.kind !== 'function';
+  const canSimulate = onOpenExecution !== undefined && canRun && isBatchOrUnknown;
   const canViewExecutions = session.hasPermission(EXECUTIONS_VIEW);
   const failing = failingCount(version);
   // After a decision its button goes away: the focus goes back to the title.

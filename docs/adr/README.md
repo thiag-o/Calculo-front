@@ -22,7 +22,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 |---|---|---|---|
 | [0001](0001-registrar-decisoes-em-adrs.md) | Registrar decisões de arquitetura em ADRs | aceita | 2026-11-15 |
 | [0002](0002-pacote-react-sem-iframe.md) | Front como pacote `@fluxo/react` sem iframe; app casca como hospedeiro zero | aceita | 2026-11-15 |
-| [0003](0003-codigo-por-verticais.md) | Código organizado por verticais, com fronteiras verificadas | aceita (exceção pontual em 0098) | 2026-11-15 |
+| [0003](0003-codigo-por-verticais.md) | Código organizado por verticais, com fronteiras verificadas | aceita (exceção pontual em 0098; complementada por 0103) | 2026-11-15 |
 | [0004](0004-monorepo-pnpm-vite-changesets.md) | Monorepo pnpm, Vite em modo biblioteca, Changesets e GitHub Packages | aceita | 2026-11-15 |
 | [0005](0005-tipos-da-api-pelo-openapi.md) | Tipos da API gerados do contrato OpenAPI do backend (openapi-typescript + openapi-fetch) | aceita | 2026-11-15 |
 | [0006](0006-roteamento-interno-e-configuracao-do-modulo.md) | Roteamento interno com react-router e `apiUrl` no `<FluxoCalculo>` | aceita | 2026-11-15 |
@@ -122,6 +122,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0100](0100-busca-acumulada-no-cache-com-gctime-zero-e-marca-da-visita.md) | Resultado de busca acumulada no cache com `gcTime: 0`, escrita protegida pela marca da sessão e pela marca da visita (complementa 0015 e 0049) | aceita, revisar no checkpoint (atualizada na F230) | 2026-12-12 |
 | [0101](0101-simulacao-e2e-das-versoes-em-cadeia-de-classes-por-assunto.md) | Simulação e2e das versões como cadeia de classes, um assunto por arquivo (complementa 0029) | aceita, revisar no checkpoint | 2026-12-12 |
 | [0102](0102-texto-do-422-vem-do-campo-e-nao-do-detail.md) | Texto do `422` pelo campo (`error.fields.<campo>`), não pelo `detail` genérico (complementa 0008) | aceita, revisar no checkpoint | 2026-12-16 |
+| [0103](0103-segmented-choice-copiado-em-workflows-como-divida.md) | `SegmentedChoice` copiado em `workflows/list` como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003, segue a 0098) | aceita, revisar no checkpoint | 2026-12-18 |
 
 ## Pendentes (sem ADR ainda)
 
