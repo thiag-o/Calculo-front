@@ -16,6 +16,7 @@ import {
   type WorkflowProblem,
 } from './queries';
 import { WORKFLOW_ITEM, type EditorItem, type EditorSelection } from './selection';
+import { ComponentizedToast } from './ComponentizedToast';
 import { dropUnsavedChange, keepUnsavedChange, type UnsavedDraftChange } from './unsavedChanges';
 
 /** The draft is saved by itself this long after the last change (E4-23). */
@@ -56,6 +57,23 @@ export interface ChangeOptions {
 
 /** A new definition, or a function that makes it from the current one. */
 export type DefinitionUpdate = WorkflowDefinition | ((current: WorkflowDefinition) => WorkflowDefinition);
+
+/**
+ * What the componentization of a group left behind (E12-27): the notices read it. The node keeps the id of the group it
+ * replaced, so the selection stays on it.
+ */
+export interface ComponentizedGroup {
+  /** The id of the node: the group's, and now the component's. */
+  nodeId: string;
+  /** The function workflow that was created. */
+  workflowId: string;
+  /** Its name. */
+  name: string;
+  /** How many tests of the workflow changed the names of their inputs (`test_cases_renamed`). */
+  testCasesRenamed: number;
+  /** A qualified name those tests now use ("grp_pontuacao.fator"), for the toast; `null` when the group reads nothing from outside. */
+  example: string | null;
+}
 
 /** The local editing state of the draft, shared by the editor's panels (`useDraftEditor`). */
 export interface DraftEditorValue {
@@ -111,6 +129,15 @@ export interface DraftEditorValue {
   /** "Recarregar rascunho": takes the server's draft and drops the local changes (nothing is merged, E4-23). */
   reload: () => Promise<void>;
   reloadState: ReloadState;
+  /** The latest group turned into a component from this editor (until the notices are dismissed), or `null`. */
+  componentized: ComponentizedGroup | null;
+  /**
+   * After the `POST` that componentized a group: takes the draft in its new revision (the group is now the component, of
+   * the same id, and the selection stays on it) and keeps `info` for the notices. Resolves `false` when the draft could
+   * not be read again (`reloadState` says why); the local draft is then the old one.
+   */
+  adoptComponentization: (info: ComponentizedGroup) => Promise<boolean>;
+  dismissComponentized: () => void;
 }
 
 const DraftEditorContext = createContext<DraftEditorValue | null>(null);
@@ -410,7 +437,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
     }
   }, []);
 
-  const reload = useCallback(async () => {
+  const loadFresh = useCallback(async (): Promise<boolean> => {
     setReloadState({ reloading: true, error: null });
     try {
       const fresh = await fetchDraftAgain(queryClient, client, workflowId);
@@ -447,10 +474,27 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
       setSave({ status: 'saved', savedAt: fresh.updated_at, error: null });
       setSelection((current) => (itemExists(fresh.definition, current.item) ? current : { item: WORKFLOW_ITEM, field: null }));
       setReloadState({ reloading: false, error: null });
+      return true;
     } catch (error) {
       setReloadState({ reloading: false, error });
+      return false;
     }
   }, [clearTimers, client, queryClient, workflowId]);
+
+  const reload = useCallback(async () => {
+    await loadFresh();
+  }, [loadFresh]);
+
+  const [componentized, setComponentized] = useState<ComponentizedGroup | null>(null);
+  const adoptComponentization = useCallback(
+    async (info: ComponentizedGroup): Promise<boolean> => {
+      const loaded = await loadFresh();
+      setComponentized(info);
+      return loaded;
+    },
+    [loadFresh],
+  );
+  const dismissComponentized = useCallback(() => setComponentized(null), []);
 
   // The analysis of the latest version; an older answer never replaces a newer result.
   const analysis = useDraftAnalysis(workflowId, analysisTarget);
@@ -519,9 +563,38 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
       flush,
       reload,
       reloadState,
+      componentized,
+      adoptComponentization,
+      dismissComponentized,
     }),
-    [workflowId, history, revision, result, version, analysisFailed, readOnly, selection, select, change, undo, redo, save, retrySave, flush, reload, reloadState],
+    [
+      workflowId,
+      history,
+      revision,
+      result,
+      version,
+      analysisFailed,
+      readOnly,
+      selection,
+      select,
+      change,
+      undo,
+      redo,
+      save,
+      retrySave,
+      flush,
+      reload,
+      reloadState,
+      componentized,
+      adoptComponentization,
+      dismissComponentized,
+    ],
   );
 
-  return <DraftEditorContext.Provider value={value}>{children}</DraftEditorContext.Provider>;
+  return (
+    <DraftEditorContext.Provider value={value}>
+      {children}
+      {componentized && componentized.testCasesRenamed > 0 ? <ComponentizedToast info={componentized} onDismiss={dismissComponentized} /> : null}
+    </DraftEditorContext.Provider>
+  );
 }

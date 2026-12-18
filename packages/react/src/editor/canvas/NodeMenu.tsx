@@ -3,7 +3,9 @@
 // opens it by the "Mais ações" button or the right click; the keyboard, by Shift + F10 on the focused node.
 import { createContext, useContext } from 'react';
 import { Button, Menu, type MenuItem } from '../../design-system';
-import { MoreIcon } from '../groups';
+import { MoreIcon, UNGROUP_ACTION } from '../groups';
+// The sub-folder, not the sub-vertical's index: its `node/` imports `groups`, which would close a cycle.
+import { useComponentizeMenu } from '../component-instance/componentize';
 
 export interface NodeMenuState {
   /** The node whose menu is open. */
@@ -18,6 +20,7 @@ export const NodeMenuContext = createContext<NodeMenuState | null>(null);
 /** The "Mais ações" button and the menu of a node. Nothing in read-only (the canvas gives no state). */
 export function NodeMenu({ id, name }: { id: string; name: string }) {
   const state = useContext(NodeMenuContext);
+  const componentize = useComponentizeMenu(id);
   if (!state) return null;
   const open = state.openId === id;
   return (
@@ -25,7 +28,7 @@ export function NodeMenu({ id, name }: { id: string; name: string }) {
       <Menu
         open={open}
         onOpenChange={(next) => state.setOpenId(next ? id : null)}
-        items={open ? state.itemsFor(id) : []}
+        items={open ? withComponentize(state.itemsFor(id), componentize.item) : []}
         trigger={
           <Button
             variant="ghost"
@@ -38,6 +41,14 @@ export function NodeMenu({ id, name }: { id: string; name: string }) {
           />
         }
       />
+      {componentize.dialog}
     </span>
   );
+}
+
+/** Componentizar (only on a group's menu) goes right after Desagrupar, or last when the canvas gave no Desagrupar. */
+function withComponentize(items: MenuItem[], componentize: MenuItem | null): MenuItem[] {
+  if (!componentize) return items;
+  const after = items.findIndex((item) => 'label' in item && item.label === UNGROUP_ACTION);
+  return after < 0 ? [...items, componentize] : [...items.slice(0, after + 1), componentize, ...items.slice(after + 1)];
 }

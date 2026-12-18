@@ -40,3 +40,9 @@ export function loadErrorMessage(error: unknown): string {
 export function canRetryLoad(error: unknown): boolean {
   return !(error instanceof ApiError && (error.code === 'not_found' || error.code === 'no_permission' || error.code === 'invalid_data'));
 }
+
+/** The toast after Componentizar: "2 testes passaram a usar nomes como grp_pontuacao.fator." */
+export function testCasesRenamedText(count: number, example: string | null): string {
+  const tests = count === 1 ? '1 teste passou' : `${count.toLocaleString('pt-BR')} testes passaram`;
+  return example === null ? `${tests} a usar nomes qualificados pelo componente.` : `${tests} a usar nomes como ${example}.`;
+}

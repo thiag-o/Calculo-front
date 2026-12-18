@@ -1,6 +1,7 @@
 import { Checkbox, FieldMessage, Text, textClasses } from '../../design-system';
 import { useDraftEditor, type WorkflowProblem } from '../draft';
 import { CommitTextField, PropertiesFrame, problemsAt, problemText, useFieldsState } from '../properties';
+import { ComponentizeButton } from '../component-instance/componentize';
 import { outputCandidates, setGroupOutputs } from './actions';
 import { DERIVED_INPUT_TEXT } from './messages';
 import { DerivedIcon } from './icons';
@@ -118,6 +119,8 @@ export function GroupProperties({ node }: GroupPropertiesProps) {
         )}
         {fieldProblems('outputs').length > 0 ? <FieldMessage type="error">{problemText(fieldProblems('outputs'))}</FieldMessage> : null}
       </fieldset>
+
+      <ComponentizeButton node={node} />
     </PropertiesFrame>
   );
 }

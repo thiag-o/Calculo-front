@@ -1,0 +1,15 @@
+/*
+ * Editor › draft: the toast after Componentizar (E12-27), "2 testes passaram a usar nomes como grp_pontuacao.fator.". A
+ * success note at the bottom left of the module, above the editor, for a few seconds. Only fc- classes and --fc-*
+ * variables; no global reset (ADR 0002).
+ */
+
+.fc-componentized-toast {
+  position: fixed;
+  left: var(--fc-space-16);
+  bottom: var(--fc-space-16);
+  z-index: 10;
+  max-width: min(420px, calc(100% - 32px));
+  box-shadow: var(--fc-shadow-modal);
+  border-radius: 6px;
+}

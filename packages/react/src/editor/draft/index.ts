@@ -9,6 +9,7 @@ export type {
   ReloadState,
   ChangeOptions,
   DefinitionUpdate,
+  ComponentizedGroup,
 } from './DraftEditor';
 export { useDraft, useDraftAnalysis, saveDraft, fetchDraftAgain, prefetchDraft } from './queries';
 export type { Draft, WorkflowDefinition, WorkflowProblem, DraftSymbol, Dependency, GroupInterface, Analysis, AnalysisTarget } from './queries';

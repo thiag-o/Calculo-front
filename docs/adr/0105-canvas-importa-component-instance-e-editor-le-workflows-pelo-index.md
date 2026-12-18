@@ -1,6 +1,6 @@
 # 0105. O canvas importa `component-instance`, e o editor lê de `workflows` só os ganchos de leitura, pelo `index.ts`
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0106](0106-groups-e-menu-do-no-importam-componentize-e-resultado-no-draft.md))
 - **Data:** 2026-12-18
 - **Quem decidiu:** orquestração (tarefa F213)
 - **Relacionadas:** ADRs 0003, 0050, 0057, 0059, 0061 (complementa 0059); plano E12-22; `editor/canvas/graph.ts`, `editor/component-instance/node/VersionContent.tsx`
