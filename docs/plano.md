@@ -3324,7 +3324,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F222 · Manutenção: acabamentos agrupados do épico 12 (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: (a global preenche ao acrescentar cada item, sem sobrepor uma tarefa do épico que ainda esteja rodando)
+- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
   - (F228, revisão de React) o título "só alguns registros" do 409 em `executions/reprocessing/messages.ts` não aparece quando o pedido já era do período inteiro; o título "Arquivos demais" só para o erro de quantidade em `files`. Teste em cada caso;
   - (F228) o `e2e/epic-6/preview-and-calculate.spec.ts:15` falhou uma vez por tempo, sob carga, e passou sozinho: tornar a espera dele estável, sem aumentar o tempo-limite geral.
