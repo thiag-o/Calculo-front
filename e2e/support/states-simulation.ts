@@ -330,7 +330,7 @@ export class StatesSimulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, (e) => json(200, e));
       case 'GET /v1/executions/{id}/definition':
-        return denied('traces.view') ?? this.withExecution(id, (e) => json(200, { draft_revision: e.draft_revision, workflow_version: e.workflow_version, variable_types: null, definition: this.definitionOf(e) } satisfies Schemas['ExecutionDefinition']));
+        return denied('traces.view') ?? this.withExecution(id, (e) => json(200, { draft_revision: e.draft_revision, workflow_version: e.workflow_version, variable_types: null, components: {}, definition: this.definitionOf(e) } satisfies Schemas['ExecutionDefinition']));
       case 'GET /v1/executions/{id}/records':
         return denied('traces.view') ?? this.withExecution(id, () => json(200, recordList()));
       case 'GET /v1/executions/{id}/records/{result_key}':
@@ -793,7 +793,7 @@ export class StatesSimulation {
       class: 'failed',
       delivered_revision: null,
       old: null,
-      new: { outputs: {}, status: 'error', warnings: [], error: { node_id: 'produto', code: 'no_match', message: 'Produto não achou linha para o produto do item.', values: {} } },
+      new: { outputs: {}, status: 'error', warnings: [], error: { node_id: 'produto', path: null, code: 'no_match', message: 'Produto não achou linha para o produto do item.', values: {} } },
       changed_fields: [],
       old_unavailable: null,
     }));
@@ -981,7 +981,7 @@ function executionExamples(): Execution[] {
 function recordList(): Schemas['ExecutionRecordList'] {
   const key = EXAMPLES.ExecutionRecordStandardBudget.record_key;
   return {
-    items: [{ result_key: createHash('sha256').update(JSON.stringify(key)).digest('hex'), record_key: key, status: 'ok', error_node_id: null, error_code: null }],
+    items: [{ result_key: createHash('sha256').update(JSON.stringify(key)).digest('hex'), record_key: key, status: 'ok', error_node_id: null, error_code: null, error_path: null }],
     next_cursor: null,
   };
 }
@@ -991,7 +991,7 @@ function isDefinition(value: unknown): value is Definition {
   if (value === null || typeof value !== 'object') return false;
   const definition = value as Partial<Definition>;
   return (
-    definition.schema_version === 6 &&
+    definition.schema_version === 7 &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&

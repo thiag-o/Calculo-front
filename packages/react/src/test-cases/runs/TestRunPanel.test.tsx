@@ -149,7 +149,7 @@ describe('Testes › painel compacto, no rascunho', () => {
   });
 
   it('um erro da fonte do lote (sem nó) diz "Fonte do lote"', async () => {
-    const failing = { ...errorResult(), error: { node_id: null, code: 'schema_drift' as const, message: 'A coluna vl_itm não existe mais.', values: {} } };
+    const failing = { ...errorResult(), error: { node_id: null, path: null, code: 'schema_drift' as const, message: 'A coluna vl_itm não existe mais.', values: {} } };
     const api = simulateApi();
     api.respond(DRAFT_RUN_ROUTE, json(runOf([failing])));
     const { user } = renderPanel();

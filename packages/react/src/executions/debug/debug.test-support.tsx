@@ -13,7 +13,7 @@ export const RUN = completed({
   workflow_id: WORKFLOW_ID,
   workflow_version: 2,
   totals: { read: 1180, ok: 1177, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0 },
-  error_groups: [{ node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow', count: 3 }],
+  error_groups: [{ node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow', count: 3, paths: [] }],
 });
 
 /** The three records of the error group, in the reading order. */
@@ -75,6 +75,7 @@ export const ANALYSIS: Schemas['Analysis'] = {
     { node_id: 'calc_pontos', reads: ['base', 'data_emissao'] },
   ],
   order: ['calc_base', 'td_fator', 'calc_pontos'],
+  components: [],
   groups: [],
 };
 
@@ -100,7 +101,7 @@ export function failedRecord(key: string = KEYS[1], level: Schemas['TraceLevel']
     outputs: {},
     input_hash: 'sha256:77b0db21bf50aa',
     output_hash: null,
-    error: { node_id: 'calc_pontos', code: 'numeric_overflow', message: MESSAGE, values: { base: '3000.00', data_emissao: '2026-02-10' } },
+    error: { node_id: 'calc_pontos', path: null, code: 'numeric_overflow', message: MESSAGE, values: { base: '3000.00', data_emissao: '2026-02-10' } },
     warnings: [],
   };
   return {

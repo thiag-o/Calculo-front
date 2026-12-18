@@ -157,6 +157,7 @@ export const DRAFT: Schemas['Draft'] = {
   ],
   dependencies: [{ node_id: 'calc_pontos', reads: ['fator', 'valor_item'] }],
   order: ['produto', 'campanha', 'fatores', 'grp_pontuacao'],
+  components: [],
   groups: [{ node_id: 'grp_pontuacao', inputs: ['fator', 'valor_item'], outputs: ['pontos'], order: ['calc_pontos'] }],
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,
@@ -295,7 +296,7 @@ export const PREVIEW: Schemas['Preview'] = {
 };
 
 function readError(nodeId: string | null, code: Schemas['FailureCode'], message: string): Schemas['Preview'] {
-  return { counted_records: 0, total_known: false, state_blocks: [], sources: [], groups: [], error: { node_id: nodeId, code, message, values: {} } };
+  return { counted_records: 0, total_known: false, state_blocks: [], sources: [], groups: [], error: { node_id: nodeId, path: null, code, message, values: {} } };
 }
 
 /** The read errors of the contract examples (`PreviewSchemaDrift`, `PreviewSourceReadDenied`, `PreviewParameterTableRows`). */

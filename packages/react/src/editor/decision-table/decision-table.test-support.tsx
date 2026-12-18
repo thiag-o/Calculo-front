@@ -108,6 +108,7 @@ export function draftWith(
     symbols: [],
     dependencies: [],
     order: [],
+    components: [],
     groups: [],
     updated_at: '2026-11-18T14:05:00Z',
     updated_by: BRUNO,

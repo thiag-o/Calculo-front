@@ -1049,14 +1049,18 @@ export interface paths {
          * Lista os workflows do tenant
          * @description Os workflows do tenant atual, paginados, do mais recente para o mais
          *     antigo: por `updated_at` decrescente e, no empate, por `id` decrescente.
-         *     `name` filtra por um trecho do nome, sem diferenciar maiúsculas.
+         *     `name` filtra por um trecho do nome, sem diferenciar maiúsculas;
+         *     `kind` (épico 12), pelo tipo (`batch` ou `function`).
          */
         get: operations["list_workflows"];
         put?: never;
         /**
          * Cria um workflow
-         * @description Cria o workflow (`kind` `batch`) já com o rascunho vazio da E4-12, na
-         *     revisão 1 (o "Workflow novo" de `WorkflowDefinition`). O nome é guardado
+         * @description Cria o workflow já com o rascunho vazio da E4-12, na revisão 1 (o
+         *     "Workflow novo" de `WorkflowDefinition`). O `kind` (épico 12) é
+         *     `batch` (o padrão) ou `function`; o rascunho nasce com o mesmo `kind`
+         *     (o do workflow função, sem `parameters`), e o tipo não muda depois. O
+         *     evento `workflow_created` traz o `kind` no `after`. O nome é guardado
          *     sem os espaços das pontas; só com espaços: `422 invalid_data` com
          *     `fields.name`. Nome repetido no tenant, comparado sem os espaços das
          *     pontas e sem diferenciar maiúsculas (como na D12): `409 workflow_exists`.
@@ -1142,6 +1146,14 @@ export interface paths {
          *       valor enviado. Os outros campos do corpo usam o próprio nome
          *       (`revision`, `definition`).
          *     - Corpo acima de 1 MB: `413 definition_too_large`, sem ler o corpo inteiro.
+         *     - O `kind` da definição diferente do `kind` do workflow (épico 12):
+         *       `422 invalid_data` no campo `definition.kind` ("O tipo do workflow
+         *       não muda depois de criado.").
+         *
+         *     Desde o épico 12, a resposta traz as instâncias de componente
+         *     (`components`), com o aviso de versão nova, e o salvamento regrava as
+         *     referências entre workflows do rascunho. Trocar a versão de uma
+         *     instância é um salvamento como qualquer outro.
          *
          *     Auditado como `workflow_draft_saved`, só com a revisão e as contagens (sem
          *     a definição).
@@ -1309,6 +1321,15 @@ export interface paths {
          *     do lote, `record_key` e cada `origin` vêm nulos. Uma falha de dado ou de
          *     leitura (`FailureCode`, como `schema_drift`) não é erro HTTP: vem no
          *     trace.
+         *
+         *     Componentes (épico 12): a instância vem no trace como o nó `component`
+         *     (`TraceComponentNode`), com a versão fixada e os nós de dentro; as
+         *     variáveis lidas dentro dela entram em `inputs` com o nome qualificado
+         *     (`grp_pontuacao.fator`); uma falha dentro dela traz o `node_id` da
+         *     instância e o `path` até o nó que falhou. O workflow função roda com
+         *     `inputs` (os valores digitados nas entradas): os blocos Fonte dele são
+         *     lidos com esses valores, registro a registro, e o `origin` traz a
+         *     chave da linha pelas ligações.
          */
         post: operations["run_unit"];
         delete?: never;
@@ -1607,6 +1628,10 @@ export interface paths {
          *     status `dismissed` (`?status=dismissed` filtra); o trace dele
          *     (`GET …/records/{result_key}`) continua com o status do cálculo.
          *
+         *     Épico 12: o erro de dentro de um componente vem com o id da instância
+         *     em `error_node_id` (o `node_id` filtra por ele) e o caminho até o nó
+         *     que falhou em `error_path`.
+         *
          *     Os registros com erro de chave (`null_record_key` e
          *     `duplicate_record_key`) aparecem na lista com `result_key` nulo: eles
          *     não foram calculados e não têm trace próprio. Desde o épico 7, a linha
@@ -1640,6 +1665,10 @@ export interface paths {
          *     épico 8). O `trace` tem o formato do `UnitRunTrace` da execução
          *     unitária; os valores dos parâmetros são os da execução (`parameters`).
          *     - `result_key` que não está na execução: `404 record_not_found`.
+         *
+         *     Épico 12: o trace traz o nó `component` aninhado
+         *     (`TraceComponentNode`), o `path` no erro e nos avisos e os nomes
+         *     qualificados das variáveis lidas dentro do componente em `inputs`.
          *
          *     Na simulação (`mode` `simulation`), aceita também `simulations.run`
          *     (requisitos alternativos, ADR 0046; E7-14).
@@ -2375,7 +2404,10 @@ export interface paths {
         /**
          * Lista as versões do workflow
          * @description As versões do workflow (E10-1), 20 por página, da mais nova para a mais
-         *     velha, com os buracos das devolvidas ("v3 devolvida").
+         *     velha, com os buracos das devolvidas ("v3 devolvida"). `status` (épico
+         *     12) aceita vários valores (`?status=published&status=superseded`),
+         *     para o editor listar só as versões que uma instância de componente
+         *     pode fixar.
          */
         get: operations["list_workflow_versions"];
         put?: never;
@@ -3043,6 +3075,14 @@ export interface paths {
          *     - Os erros do disparo do lote, menos a sobreposição: `409
          *       no_batch_source`, `409 workflow_busy`, `422 missing_parameter` e
          *       `422 invalid_parameter`.
+         *     - Épico 12: `component_versions` troca a versão de instâncias de
+         *       componente só nesta simulação, sem salvar o rascunho (o impacto da
+         *       versão nova, E12-11), e a execução guarda a troca em
+         *       `component_overrides`. Só com `revision`: junto com `version`, ou um
+         *       `node_id` que não é instância do próprio workflow, repetido ou acima
+         *       de 20, `422 invalid_data`; a definição trocada com problemas (versão
+         *       não publicada, tipos que deixam de bater), `409 draft_has_problems`.
+         *       Um workflow função não roda sozinho: `409 function_not_runnable`.
          */
         post: operations["simulate_workflow"];
         delete?: never;
@@ -3273,6 +3313,137 @@ export interface paths {
          *     `409 diff_not_ready` e `404 diff_not_found` do resumo.
          */
         get: operations["list_execution_diff_records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/draft/componentizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Componentiza um grupo do rascunho
+         * @description Transforma um grupo do rascunho num workflow função (épico 12, E12-9;
+         *     design §6, "Componentizar um grupo"), numa transação:
+         *     - cria o workflow `function` com o `name` e o `objective`, e o
+         *       rascunho dele: as `settings` copiadas do workflow de origem (para o
+         *       resultado ser o mesmo); `root.inputs` = o Input derivado do grupo, em
+         *       ordem alfabética, com o tipo, as casas, a cardinalidade e os campos
+         *       da análise; `root.nodes` = os nós do grupo, iguais (ids, nomes,
+         *       posições e descrições); `root.output.fields` = as saídas do grupo,
+         *       com o mesmo nome;
+         *     - no rascunho de origem, troca o grupo por um nó `component` com o
+         *       mesmo id, o mesmo nome, a mesma posição e a mesma descrição,
+         *       `collapsed: true`, `ref: {workflow_id: <novo>, version: null}`, cada
+         *       entrada ligada à variável de mesmo nome e cada saída com o mesmo
+         *       nome. O rascunho passa à revisão seguinte, com o problema
+         *       `component_without_version` até a pessoa escolher a versão;
+         *     - nos testes do workflow de origem, cada entrada da linha que era
+         *       lida dentro do grupo (`fator`) passa ao nome qualificado
+         *       (`grp_pontuacao.fator`). Só os nomes de entrada mudam, nunca a saída
+         *       esperada; o histórico ganha uma linha `updated` com a justificativa
+         *       "Nome ajustado pela componentização do grupo {nome}." e o evento
+         *       `workflow_test_case_updated`. Vale também para os testes do cliente,
+         *       sem pedir `client_test_cases.edit`;
+         *     - grava as referências entre workflows do rascunho e os eventos
+         *       `workflow_created` (com `kind` e `componentized_from`) e
+         *       `workflow_group_componentized`.
+         *
+         *     Um grupo dentro de um workflow função também pode ser componentizado.
+         *     Recusas, nesta ordem:
+         *     - `revision` diferente da atual: `409 draft_conflict` (com
+         *       `current_revision`);
+         *     - o rascunho com problemas: `409 draft_has_problems` (com
+         *       `problems`): os tipos do Input derivado vêm da análise;
+         *     - `group_id` que não é de um nó `group` do rascunho (em qualquer
+         *       nível): `422 unknown_group`;
+         *     - o grupo usa parâmetro (`@nome` em qualquer fórmula, célula, filtro
+         *       ou âncora de dentro dele): `409 group_uses_parameters`, com os
+         *       nomes em `parameters`;
+         *     - nome repetido no tenant, como na criação do workflow:
+         *       `409 workflow_exists`.
+         */
+        post: operations["componentize_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os componentes do tenant
+         * @description Os workflows função do tenant com versão publicada (épico 12, E12-11),
+         *     por nome, paginados (`limit` de 1 a 100, padrão 50). `name` filtra por
+         *     um trecho do nome, sem diferenciar maiúsculas e acentos. Cada item traz
+         *     a versão publicada e quantas entradas e saídas ela tem.
+         */
+        get: operations["list_components"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve a interface de uma versão de um workflow função
+         * @description As entradas e as saídas da versão (épico 12, E12-11), tiradas da
+         *     definição congelada dela: o editor valida a instância por elas.
+         *     `feeds_source` diz que a entrada alimenta uma ligação ou um filtro de
+         *     bloco Fonte do componente (ela precisa vir de uma variável lida).
+         *     - Workflow de lote: `409 not_a_function`;
+         *     - número que não existe: `404 version_not_found`.
+         */
+        get: operations["get_component_interface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/usages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os workflows que usam um componente
+         * @description Os workflows cujo rascunho (`draft_version`) ou cuja versão publicada
+         *     (`published_version`) fixam este workflow função como componente, com
+         *     o nó da instância (épico 12, E12-16), lidos do índice de referências
+         *     entre workflows. `latest_version` é a última versão publicada do
+         *     componente, para o aviso da versão antiga. Workflow de lote: `items`
+         *     vazio.
+         */
+        get: operations["list_workflow_usages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3898,10 +4069,13 @@ export interface components {
             retry_after_seconds: number;
         };
         /**
-         * @description Tipo do workflow. No épico 4 só existe `batch` (o `function` entra no épico 12).
+         * @description Tipo do workflow, fixo desde a criação: `batch` (o workflow de lote,
+         *     que roda sozinho, com a fonte do lote) ou `function` (o workflow função
+         *     do épico 12, E12-1: entradas declaradas como interface, usado como
+         *     componente dentro de outro workflow; não roda sozinho).
          * @enum {string}
          */
-        WorkflowKind: "batch";
+        WorkflowKind: "batch" | "function";
         /**
          * @description Política de erro (E4-6): o que fazer quando um nó falha.
          *     - `error`: o registro dá erro;
@@ -3938,9 +4112,12 @@ export interface components {
          *     Do épico 9: a saída de um bloco de Estado (`state`) e os nomes do
          *     valor do estado dentro do bloco (`state_value`: `estado`,
          *     `estado_antes` e `estado_depois`, com o `scope` onde valem).
+         *
+         *     Do épico 12: a saída de uma instância de componente (`component`),
+         *     com o `node_id` da instância e o nome que ela ganhou no workflow.
          * @enum {string}
          */
-        SymbolOrigin: "input" | "calculation" | "decision_table" | "batch_source" | "source" | "state" | "state_value";
+        SymbolOrigin: "input" | "calculation" | "decision_table" | "batch_source" | "source" | "state" | "state_value" | "component";
         /**
          * @description `scalar` (um valor por registro) ou `aggregation` (sobre um múltiplo).
          * @enum {string}
@@ -4014,9 +4191,44 @@ export interface components {
          *     `unknown_variable`, `multiple_in_link` (chave com campo de lista) e
          *     `output_type_mismatch` (a regra que não cabe no tipo do estado, com o
          *     caminho `update`, ou a saída que não cabe no tipo dela).
+         *
+         *     Do épico 12 (Contratos, "Componentes: workflow função"), no fim da
+         *     lista, os da instância de componente (nó `component`), com o
+         *     `node_id` da instância:
+         *     - `unknown_component`: "O workflow função {id} não existe mais.";
+         *     - `component_not_function`: "{nome} é um workflow de lote e não pode
+         *       ser usado como componente.";
+         *     - `component_without_version`: "Publique o componente {nome} e escolha
+         *       a versão." (a instância nasce assim da componentização);
+         *     - `component_version_unavailable`: "A versão {n} de {nome} não foi
+         *       publicada." (a versão precisa estar `published` ou `superseded`);
+         *     - `component_input_missing` (uma entrada da interface sem ligação),
+         *       `component_input_unknown` (uma ligação para uma entrada que não
+         *       existe na versão), `component_input_type_mismatch` ("A entrada uf
+         *       de {componente} é texto; quantidade é inteiro."),
+         *       `component_input_cardinality` (linear × múltiplo) e
+         *       `component_input_fields` (um campo da lista que falta ou é de outro
+         *       tipo);
+         *     - `component_output_unknown` (uma saída que não existe na versão) e
+         *       `component_output_empty` (a instância sem saída);
+         *     - `component_cycle` ("Ciclo entre workflows: Pontuação → Bônus →
+         *       Pontuação."), pelo id do workflow, transitivo sobre as versões
+         *       fixadas;
+         *     - `component_too_deep` (grupos e instâncias somados acima de 5) e
+         *       `too_many_components` (mais de 20 instâncias no workflow).
+         *
+         *     E os do workflow função: `batch_source_in_function`,
+         *     `parameter_in_function` ("Um workflow função não tem parâmetros.
+         *     Receba o valor por uma entrada."), `filter_in_function`,
+         *     `state_in_function` e `function_without_output`. Na ligação também
+         *     valem `unknown_variable` e `not_visible` (a `variable`),
+         *     `link_to_calculated` (a entrada que alimenta uma ligação ou um filtro
+         *     de bloco Fonte do componente, ligada a uma variável calculada),
+         *     `duplicate_name` (o `name` de uma saída), `parameter_not_available` e
+         *     `period_without_part` (o `@` da ligação).
          * @enum {string}
          */
-        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link" | "unknown_state" | "state_from_other_workflow" | "duplicate_state" | "state_key_mismatch" | "state_key_type_mismatch" | "state_symbol_not_allowed" | "state_symbol_shadows_variable" | "state_update_uses_state" | "state_outside_root";
+        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link" | "unknown_state" | "state_from_other_workflow" | "duplicate_state" | "state_key_mismatch" | "state_key_type_mismatch" | "state_symbol_not_allowed" | "state_symbol_shadows_variable" | "state_update_uses_state" | "state_outside_root" | "unknown_component" | "component_not_function" | "component_without_version" | "component_version_unavailable" | "component_input_missing" | "component_input_unknown" | "component_input_type_mismatch" | "component_input_cardinality" | "component_input_fields" | "component_output_unknown" | "component_output_empty" | "component_cycle" | "component_too_deep" | "too_many_components" | "batch_source_in_function" | "parameter_in_function" | "filter_in_function" | "state_in_function" | "function_without_output";
         /**
          * @description Falhas de dado de um registro (Contratos, "Execução unitária"). O aviso de
          *     uma política tem o mesmo código da falha. `multiple_rules_matched` é
@@ -4183,10 +4395,19 @@ export interface components {
             items: components["schemas"]["WorkflowSummary"][];
             next_cursor: string | null;
         };
-        /** @description Corpo da criação de workflow. */
+        /**
+         * @description Corpo da criação de workflow. O `kind` (épico 12, E12-1) é fixo desde a
+         *     criação: o rascunho nasce com ele, e um `PUT …/draft` com outro `kind`
+         *     dá `422 invalid_data`.
+         */
         NewWorkflow: {
             name: string;
             objective?: string | null;
+            /**
+             * @description O tipo do workflow; o padrão é `batch`.
+             * @default batch
+             */
+            kind: components["schemas"]["WorkflowKind"];
         };
         /** @description Corpo da alteração de workflow (substitui o nome e o objetivo). */
         WorkflowUpdate: {
@@ -4200,9 +4421,13 @@ export interface components {
          *     forma: voltam em `problems`, e o rascunho é salvo mesmo assim. O corpo
          *     que a leva tem até 1 MB (`413 definition_too_large`).
          *
-         *     O workflow novo é `{"schema_version": 6, "kind": "batch", "settings":
+         *     O workflow novo é `{"schema_version": 7, "kind": "batch", "settings":
          *     {"error_policy": "error", "rounding": {"scale": 2, "mode": "half_up"}},
-         *     "root": {"inputs": [], "nodes": [], "output": {"fields": []}}}`.
+         *     "root": {"inputs": [], "nodes": [], "output": {"fields": []}}}`. O
+         *     workflow função novo é `{"schema_version": 7, "kind": "function",
+         *     "settings": {"error_policy": "error", "rounding": {"scale": 2, "mode":
+         *     "half_up"}}, "root": {"inputs": [], "nodes": [], "output": {"fields":
+         *     []}}}`, sem `parameters`.
          *
          *     Versão 2 (E5-1): a fonte do lote, o bloco Fonte e o grupo.
          *
@@ -4224,15 +4449,28 @@ export interface components {
          *     1 a 4 eram lidas como 5.
          *
          *     Versão 6 (E9-2): o bloco de Estado (nó `state`, `StateNode`), só no
-         *     grupo raiz e até 5 por workflow. Definições nas versões 1 a 5 são
-         *     aceitas e lidas como 6, sem mudar nada; a gravação sai sempre na 6.
+         *     grupo raiz e até 5 por workflow. Definições nas versões 1 a 5 eram
+         *     lidas como 6.
+         *
+         *     Versão 7 (E12-2): o `kind` `function` (o workflow função, E12-1) e o
+         *     nó `component` (`ComponentNode`), a instância de um workflow função
+         *     numa versão fixada, no grupo raiz e nos grupos. O `kind` não muda
+         *     depois da criação: um `PUT …/draft` com outro `kind` dá
+         *     `422 invalid_data` no campo `definition.kind` ("O tipo do workflow
+         *     não muda depois de criado."). No workflow função, a fonte do
+         *     lote, os parâmetros, o modo Filtro e o bloco de Estado não são erro de
+         *     forma: são problemas (`batch_source_in_function`,
+         *     `parameter_in_function`, `filter_in_function`, `state_in_function`), e
+         *     a saída vazia é `function_without_output`. Definições nas versões 1 a
+         *     6 são aceitas e lidas como 7, sem mudar nada; a gravação sai sempre na
+         *     7.
          */
         WorkflowDefinition: {
             /**
-             * @description `6` é a versão atual; `1` a `5` são lidas como 6.
+             * @description `7` é a versão atual; `1` a `6` são lidas como 7.
              * @enum {integer}
              */
-            schema_version: 1 | 2 | 3 | 4 | 5 | 6;
+            schema_version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
             kind: components["schemas"]["WorkflowKind"];
             settings: components["schemas"]["WorkflowSettings"];
             /**
@@ -4279,6 +4517,13 @@ export interface components {
          *     vazio (o problema `inputs_with_batch_source`). Os 200 nós contam os de
          *     dentro dos grupos; até 20 blocos Fonte, 5 níveis de grupo e 5 blocos
          *     de Estado (épico 9; o sexto é erro de forma).
+         *
+         *     No workflow função (épico 12), `inputs` é a interface do componente e
+         *     `output.fields` são as saídas dele. As instâncias de componente (nó
+         *     `component`) vão até 20 por workflow, contando as de dentro dos grupos
+         *     (`too_many_components`), e os níveis de grupos e instâncias, somados,
+         *     até 5 (`component_too_deep`); os 200 nós contam só os nós do próprio
+         *     workflow.
          */
         WorkflowRoot: {
             /**
@@ -4290,7 +4535,7 @@ export interface components {
             /** @description As entradas declaradas (E4-1), até 100. */
             inputs: (components["schemas"]["LinearInput"] | components["schemas"]["MultipleInput"])[];
             /** @description Os nós, até 200. A ordem desfaz o empate da ordem topológica. */
-            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"] | components["schemas"]["StateNode"])[];
+            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"] | components["schemas"]["StateNode"] | components["schemas"]["ComponentNode"])[];
             output: components["schemas"]["WorkflowOutput"];
         };
         /** @description Entrada declarada linear (um valor por registro). */
@@ -4494,7 +4739,11 @@ export interface components {
              */
             reads: string[];
         };
-        /** @description O rascunho do workflow, com os problemas, os símbolos, as dependências e a ordem. */
+        /**
+         * @description O rascunho do workflow, com os problemas, os símbolos, as dependências e
+         *     a ordem. Desde o épico 12, também as instâncias de componente
+         *     (`components`), como na `Analysis`.
+         */
         Draft: {
             /** Format: uuid */
             workflow_id: string;
@@ -4520,6 +4769,11 @@ export interface components {
              */
             order: string[];
             groups: components["schemas"]["GroupInterface"][];
+            /**
+             * @description As instâncias de componente do workflow (épico 12), com a versão
+             *     fixada, a última publicada e o aviso de versão nova.
+             */
+            components: components["schemas"]["ComponentUsage"][];
             /** Format: date-time */
             updated_at: string;
             updated_by: components["schemas"]["UserRef"];
@@ -4534,7 +4788,10 @@ export interface components {
         NewAnalysis: {
             definition: components["schemas"]["WorkflowDefinition"];
         };
-        /** @description Os problemas, os símbolos, as dependências e a ordem de uma definição. */
+        /**
+         * @description Os problemas, os símbolos, as dependências e a ordem de uma definição.
+         *     Desde o épico 12, também as instâncias de componente (`components`).
+         */
         Analysis: {
             problems: components["schemas"]["WorkflowProblem"][];
             symbols: components["schemas"]["Symbol"][];
@@ -4545,6 +4802,11 @@ export interface components {
              */
             order: string[];
             groups: components["schemas"]["GroupInterface"][];
+            /**
+             * @description As instâncias de componente do workflow (épico 12), com a versão
+             *     fixada, a última publicada e o aviso de versão nova.
+             */
+            components: components["schemas"]["ComponentUsage"][];
         };
         /**
          * @description Um valor na API (E4-14): `integer` e `decimal` vão como texto (`"1500.00"`,
@@ -4988,7 +5250,10 @@ export interface components {
          *     motor o deriva das variáveis de fora que os blocos de dentro usam (vem
          *     em `groups` do rascunho e da análise). O Output só aceita variáveis
          *     lineares produzidas dentro do grupo (`multiple_in_output`); vazio, o
-         *     problema `empty_group_output`. Até 5 níveis (`group_too_deep`).
+         *     problema `empty_group_output`. Até 5 níveis (`group_too_deep`). Desde
+         *     o épico 12, um grupo pode ter instâncias de componente (nó
+         *     `component`), e o grupo pode ser componentizado
+         *     (`POST /v1/workflows/{id}/draft/componentizations`).
          */
         GroupNode: {
             id: string;
@@ -5007,7 +5272,7 @@ export interface components {
              *     bloco de Estado aqui não é erro de forma: é o problema
              *     `state_outside_root` (épico 9).
              */
-            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"] | components["schemas"]["StateNode"])[];
+            nodes: (components["schemas"]["CalculationNode"] | components["schemas"]["DecisionTableNode"] | components["schemas"]["SourceNode"] | components["schemas"]["GroupNode"] | components["schemas"]["StateNode"] | components["schemas"]["ComponentNode"])[];
             /** @description Os nomes das variáveis que o grupo entrega para fora. */
             outputs: string[];
         };
@@ -5087,6 +5352,91 @@ export interface components {
             scale?: number | null;
             /** @description Fórmula da linguagem, como `estado_antes - estado_depois`. */
             expression: string;
+        };
+        /**
+         * @description A instância de um componente (épico 12, E12-3; design §9, "Relação 1:
+         *     contém"): um workflow função numa versão fixada, calculado para cada
+         *     registro como um grupo. Só enxerga as próprias entradas (`inputs`):
+         *     nada do workflow que a contém entra no componente além delas. As
+         *     saídas escolhidas (`outputs`) viram variáveis do workflow, com o nome
+         *     que ganham nele (entram na unicidade de nomes). Vale no grupo raiz e
+         *     nos grupos; até 20 por workflow (`too_many_components`) e, somados
+         *     aos grupos, até 5 níveis (`component_too_deep`).
+         *
+         *     Tipos da ligação (E12-4): o tipo da variável igual ao da entrada; um
+         *     `integer` cabe numa entrada `decimal`; um `decimal` só cabe com casas
+         *     menores ou iguais às da entrada (nunca arredonda); um Múltiplo só numa
+         *     entrada `multiple` com os mesmos campos pelo nome (campos a mais na
+         *     lista do workflow são ignorados). Fora disso, os problemas
+         *     `component_input_type_mismatch`, `component_input_cardinality` e
+         *     `component_input_fields`.
+         */
+        ComponentNode: {
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "component";
+            name: string;
+            description: string | null;
+            position: components["schemas"]["NodePosition"];
+            /** @description A instância recolhida no canvas. */
+            collapsed: boolean;
+            ref: components["schemas"]["ComponentRef"];
+            /** @description Uma ligação por entrada da interface do componente, até 100. */
+            inputs: components["schemas"]["ComponentInputLink"][];
+            /** @description As saídas do componente que o workflow usa, de 1 a 50. */
+            outputs: components["schemas"]["ComponentOutput"][];
+        };
+        /**
+         * @description A versão fixada do componente (E12-3): o workflow função do tenant e o
+         *     número de uma versão já publicada dele (`published` ou `superseded`).
+         *     `version` nula é a instância ainda sem versão, como nasce da
+         *     componentização (o problema `component_without_version`).
+         */
+        ComponentRef: {
+            /** Format: uuid */
+            workflow_id: string;
+            version: number | null;
+        };
+        /**
+         * @description A ligação de uma entrada do componente: `name` é o nome da entrada na
+         *     interface do componente; `variable` é o nome de uma variável visível
+         *     no ponto da instância (a regra de visibilidade dos grupos), um
+         *     `@parametro` de tipo escalar, ou `@periodo.inicio`/`@periodo.fim` de
+         *     um parâmetro `period`.
+         */
+        ComponentInputLink: {
+            name: string;
+            variable: string;
+        };
+        /**
+         * @description Uma saída do componente usada no workflow: `field` é o nome do campo
+         *     na saída do componente (`root.output.fields[].name` dele); `name` é o
+         *     nome que ela ganha no workflow (o padrão do editor é o mesmo).
+         */
+        ComponentOutput: {
+            field: string;
+            name: string;
+        };
+        /**
+         * @description Uma instância de componente do próprio workflow na análise (as de
+         *     dentro dos grupos também; as de dentro de outros componentes, não).
+         *     `newer_available` é verdadeiro quando `latest_version` é maior que
+         *     `version`: é só um aviso, não é problema e não bloqueia nada (E12-11).
+         */
+        ComponentUsage: {
+            node_id: string;
+            /** Format: uuid */
+            workflow_id: string;
+            /** @description O nome do workflow função; nulo quando ele não existe mais (`unknown_component`). */
+            workflow_name: string | null;
+            /** @description A versão fixada na instância; nula sem versão escolhida. */
+            version: number | null;
+            /** @description A última versão publicada do componente; nula sem versão publicada. */
+            latest_version: number | null;
+            newer_available: boolean;
         };
         /** @description O Input derivado, o Output e a ordem de dentro de um grupo, calculados pelo motor. */
         GroupInterface: {
@@ -5304,14 +5654,20 @@ export interface components {
             /**
              * @description Cada valor que entrou no registro: as entradas declaradas, as
              *     variáveis da fonte do lote e as de cada bloco Fonte, na ordem de
-             *     execução.
+             *     execução. As variáveis lidas dentro de um componente (épico 12)
+             *     entram com o nome qualificado (o id da instância, um ponto e o nome)
+             *     (`grp_pontuacao.fator`; no aninhado, todo o caminho,
+             *     `grp_pontuacao.bonus.fator_bonus`), com o `origin` de sempre, e
+             *     contam no `input_hash`. No workflow função, as Fontes lidas pelas
+             *     entradas também entram aqui.
              */
             inputs: components["schemas"]["TraceInput"][];
             /**
-             * @description Os nós do grupo raiz, na ordem de execução; o grupo traz os de
-             *     dentro. O bloco de Estado (épico 9) só existe no grupo raiz.
+             * @description Os nós do grupo raiz, na ordem de execução; o grupo e a instância
+             *     de componente (épico 12) trazem os de dentro. O bloco de Estado
+             *     (épico 9) só existe no grupo raiz.
              */
-            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"] | components["schemas"]["TraceStateNode"])[];
+            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"] | components["schemas"]["TraceStateNode"] | components["schemas"]["TraceComponentNode"])[];
             /**
              * @description Os campos de saída do workflow, por nome, com as casas do tipo
              *     declarado. Vazio com `status` `error`, `ignored` ou `filtered`.
@@ -5422,6 +5778,40 @@ export interface components {
             warnings: components["schemas"]["Message"][];
             error: components["schemas"]["Message"] | null;
         };
+        /**
+         * @description Uma instância de componente no trace (épico 12, E12-7; design §12,
+         *     "trace do grupo/componente, aninhado"): o componente e a versão que
+         *     rodou, as entradas e as saídas com os nomes do componente e os nós de
+         *     dentro no formato de sempre, com os ids do componente. O nível do
+         *     trace é o do workflow que executa e vale também aqui.
+         */
+        TraceComponentNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "component";
+            /** @description O id da instância no workflow que contém o componente. */
+            node_id: string;
+            status: components["schemas"]["NodeRunStatus"];
+            component: components["schemas"]["TraceComponentRef"];
+            /** @description As entradas do componente, pelo nome da entrada. */
+            inputs: {
+                [key: string]: components["schemas"]["Value"];
+            };
+            /** @description As saídas do componente, pelo nome do campo na saída dele. */
+            outputs: {
+                [key: string]: components["schemas"]["Value"];
+            };
+            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"] | components["schemas"]["TraceComponentNode"])[];
+        };
+        /** @description O componente que rodou na instância, com o nome e a versão. */
+        TraceComponentRef: {
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            version: number;
+        };
         /** @description Um grupo no trace, com o Input, o Output e os nós de dentro. */
         TraceGroupNode: {
             /**
@@ -5437,7 +5827,7 @@ export interface components {
             outputs: {
                 [key: string]: components["schemas"]["Value"];
             };
-            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"])[];
+            nodes: (components["schemas"]["TraceFormulaNode"] | components["schemas"]["TraceSourceNode"] | components["schemas"]["TraceGroupNode"] | components["schemas"]["TraceComponentNode"])[];
         };
         /**
          * @description Um bloco de Estado no trace (épico 9, E9-13): no Calcular, na prévia e
@@ -5497,11 +5887,19 @@ export interface components {
         };
         /**
          * @description Uma falha ou um aviso no trace ou na prévia, com o nó e os valores
-         *     envolvidos.
+         *     envolvidos. Dentro de um componente (épico 12), `node_id` é o id da
+         *     instância no workflow que executa, e `path` traz o caminho até o nó
+         *     que falhou.
          */
         TraceMessage: {
             /** @description O nó; nulo quando é da fonte do lote. */
             node_id: string | null;
+            /**
+             * @description Os ids do caminho até o nó que falhou dentro de um componente, da
+             *     instância para dentro (`["grp_pontuacao", "calc_pontos"]`); nulo
+             *     fora de componente.
+             */
+            path: string[] | null;
             code: components["schemas"]["FailureCode"];
             /** @description Em pt-BR, com os nomes do caso. */
             message: string;
@@ -5808,6 +6206,13 @@ export interface components {
          * @description Os erros dos registros somados por nó e código, no fim de cada chunk,
          *     para o painel não consultar o trace a cada atualização. Desde o épico
          *     11, só os não dispensados.
+         *
+         *     Épico 12 (D217): o grupo continua por `(node_id, code)`, com o
+         *     `node_id` da instância quando o erro foi dentro de um componente; a
+         *     chave do grupo e a dispensa por grupo de erro não mudam. `paths` lista
+         *     os caminhos internos distintos dos registros do grupo (o `error_path`
+         *     de cada um, sem repetir), para o rótulo "Pontuação › Pontos"; vazio
+         *     fora de componente.
          */
         ErrorGroup: {
             /** @description O nó; nulo na fonte do lote e nos erros de chave. */
@@ -5816,6 +6221,12 @@ export interface components {
             node_name: string | null;
             code: components["schemas"]["RecordFailureCode"];
             count: number;
+            /**
+             * @description Os caminhos internos distintos dos registros do grupo (épico 12),
+             *     da instância de fora para o nó de dentro (`["grp_pontuacao",
+             *     "calc_pontos"]`); vazio fora de componente.
+             */
+            paths: string[][];
         };
         /** @description O CSV entregue pela execução. */
         ExecutionOutput: {
@@ -5851,6 +6262,10 @@ export interface components {
          *     execução terminada (`origin_execution`); o reprocessamento traz a
          *     `confirmation`; o diff contra as entregas, o `diff_summary`; e toda
          *     execução, os arquivos Excel lidos (`files_read`).
+         *
+         *     Épico 12: a simulação sem arquivo com `component_versions` guarda a
+         *     troca em `component_overrides`; a definição congelada já traz a
+         *     versão trocada de cada componente.
          */
         Execution: {
             /**
@@ -5987,6 +6402,12 @@ export interface components {
              *     (E11-8), o que mudou em cada estado; nulo nos outros casos.
              */
             state_reprocessing: components["schemas"]["StateReprocessing"] | null;
+            /**
+             * @description A versão de cada instância de componente trocada só nesta
+             *     simulação (`component_versions`, épico 12, E12-11); nula nos
+             *     outros casos.
+             */
+            component_overrides: components["schemas"]["ComponentVersionOverride"][] | null;
         };
         /**
          * @description A aplicação do Estado numa execução (E9-7 a E9-9). `applied` só vira
@@ -6059,7 +6480,9 @@ export interface components {
          * @description A definição congelada de uma execução (E6-1): a cópia do rascunho que
          *     ela rodou, na versão em que foi guardada, e a revisão dele. No épico
          *     10, o lote copia a definição da versão publicada. No épico 11, os
-         *     `variable_types` congelados na criação.
+         *     `variable_types` congelados na criação. No épico 12, a versão de cada
+         *     componente que a execução usa, também a dos componentes de dentro de
+         *     outro componente (`components`).
          */
         ExecutionDefinition: {
             /** @description A revisão do rascunho de onde a definição foi copiada. */
@@ -6076,6 +6499,28 @@ export interface components {
              */
             variable_types: components["schemas"]["VariableTypes"] | null;
             definition: components["schemas"]["WorkflowDefinition"];
+            /**
+             * @description Os componentes congelados na criação (E12-6), pelo caminho da
+             *     instância: os ids das instâncias separados por `/`
+             *     (`"grp_pontuacao"`, `"grp_pontuacao/bonus"`). Vazio sem
+             *     componentes e nas execuções anteriores ao épico 12.
+             */
+            components: {
+                [key: string]: components["schemas"]["ExecutionComponent"];
+            };
+        };
+        /**
+         * @description A versão de um componente congelada na execução: a definição da versão
+         *     e os tipos das variáveis lidas dentro dele, com os nomes do componente
+         *     (do retrato do catálogo da versão dele).
+         */
+        ExecutionComponent: {
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            version: number;
+            definition: components["schemas"]["WorkflowDefinition"];
+            variable_types: components["schemas"]["VariableTypes"];
         };
         ExecutionList: {
             items: components["schemas"]["Execution"][];
@@ -6099,8 +6544,17 @@ export interface components {
             result_key: string | null;
             record_key: components["schemas"]["ExecutionRecordKey"];
             status: components["schemas"]["ExecutionRecordStatus"];
-            /** @description O nó do erro; nulo sem erro, na fonte do lote e nos erros de chave. */
+            /**
+             * @description O nó do erro; nulo sem erro, na fonte do lote e nos erros de chave.
+             *     Dentro de um componente, o id da instância (épico 12).
+             */
             error_node_id: string | null;
+            /**
+             * @description O caminho do erro dentro de um componente, como o `path` do
+             *     `TraceMessage` (`["grp_pontuacao", "calc_pontos"]`); nulo fora de
+             *     componente (épico 12).
+             */
+            error_path: string[] | null;
             /**
              * @description O código do erro, ou o motivo `empty_row` do registro `ignored` que
              *     não foi calculado (épico 7); nulo nos outros registros.
@@ -6685,12 +7139,19 @@ export interface components {
          *       tem `versions.approve`;
          *     - `version_returned`: "Versão devolvida", com o detalhe "A versão {n}
          *       de {workflow} foi devolvida: {motivo}.", só para quem enviou;
-         *     - `execution_delivery_stalled`: "Arquivo da execução atrasado", com o
-         *       detalhe "O estado de {workflow} foi aplicado, mas o arquivo ainda
-         *       não foi gerado. O Fluxo tenta de novo a cada 10 minutos.", para quem
-         *       disparou e para quem tem `executions.view`, uma vez por execução,
-         *       quando a entrega de uma execução que já aplicou o Estado passa do
-         *       limite de tomadas.
+         *     - `execution_delivery_stalled`: "Arquivo da execução atrasado", para
+         *       quem disparou e para quem tem `executions.view`, uma vez por
+         *       execução, com um detalhe por causa:
+         *       - Estado aplicado, passou do limite de tomadas: "O estado de
+         *         {workflow} foi aplicado, mas o arquivo ainda não foi gerado. O
+         *         Fluxo tenta de novo a cada 10 minutos.";
+         *       - sem Estado aplicado (reprocessamento confirmado), passou do limite
+         *         de tomadas: "A entrega de {workflow} está parada: o arquivo ainda
+         *         não foi gerado. O Fluxo tenta de novo a cada 10 minutos.";
+         *       - os valores anteriores sumiram (causa permanente, o alerta sai já na
+         *         primeira tomada): "A entrega de {workflow} está parada: os valores
+         *         anteriores não estão mais disponíveis. Reprocesse o período
+         *         inteiro.".
          *     Um alerta por versão e por tipo, nunca em dobro (D116).
          *
          *     Épico 11 (E11-10), os dois só para quem disparou o reprocessamento,
@@ -7700,9 +8161,21 @@ export interface components {
          * @description Um nome de entrada: uma saída da fonte do lote ou de um Linear
          *     (`linear`, sem `fields`) ou a lista de um Múltiplo (`multiple`, com
          *     `type` e `scale` nulos e os `fields` do item).
+         *
+         *     Épico 12: no workflow que usa um componente, as variáveis lidas
+         *     dentro dele vêm com o nome qualificado (`grp_pontuacao.fator`) e o
+         *     caminho do componente em `component_path`. No workflow função, as
+         *     entradas declaradas e as variáveis lidas pelos blocos Fonte dele vêm
+         *     com os nomes simples.
          */
         TestLineInput: {
             name: string;
+            /**
+             * @description Os ids das instâncias de componente onde a variável é lida, da de
+             *     fora para a de dentro (`["grp_pontuacao"]`); nulo fora de
+             *     componente.
+             */
+            component_path: string[] | null;
             type: components["schemas"]["DataType"] | null;
             scale: number | null;
             cardinality: components["schemas"]["Cardinality"];
@@ -8042,9 +8515,18 @@ export interface components {
          *     (`after`: `count`, `justification` e `error_group`, sem as chaves) e
          *     `execution_reprocessing_confirmed` (`after`: `origin_execution_id`,
          *     `workflow_version` e `counts`).
+         *
+         *     Épico 12 (E12-17): o `workflow_created` traz no `after` o `kind` e,
+         *     quando o workflow nasceu de uma componentização,
+         *     `componentized_from` (`{workflow_id, group_id}`; nulo nos outros). O
+         *     evento novo `workflow_group_componentized` é da entidade `workflow`,
+         *     com o id do workflow de origem (`before`: `group_id` e `name`;
+         *     `after`: `node_id`, `function_workflow_id`, `function_name` e
+         *     `test_cases_renamed`). A troca da versão de uma instância é um
+         *     `workflow_draft_saved`.
          * @enum {string}
          */
-        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported" | "execution_records_dismissed" | "execution_reprocessing_confirmed";
+        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported" | "execution_records_dismissed" | "execution_reprocessing_confirmed" | "workflow_group_componentized";
         /**
          * @description O detalhe do evento, como foi gravado: o antes e o depois, cada um um
          *     objeto ou nulo (sem credencial).
@@ -8355,6 +8837,22 @@ export interface components {
             parameters: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
+            /**
+             * @description A versão de cada instância de componente trocada só nesta simulação
+             *     (épico 12, E12-11), sem salvar o rascunho: o impacto da versão nova.
+             *     Só com `revision`. Cada `node_id` é uma instância do próprio
+             *     workflow (em qualquer grupo; não dentro de outro componente), no
+             *     máximo uma vez; fora disso, ou junto com `version`,
+             *     `422 invalid_data`. A definição trocada passa pela análise: versão
+             *     não publicada ou tipos que deixam de bater dão
+             *     `409 draft_has_problems`.
+             */
+            component_versions?: components["schemas"]["ComponentVersionOverride"][];
+        };
+        /** @description A versão de uma instância de componente trocada só na simulação. */
+        ComponentVersionOverride: {
+            node_id: string;
+            version: number;
         };
         /**
          * @description Corpo do reprocessamento. Os dois campos são opcionais (`{}` reprocessa
@@ -8457,6 +8955,150 @@ export interface components {
             };
             /** @description As chaves recusadas, até 100. */
             result_keys?: string[];
+        };
+        /**
+         * @description Corpo da componentização de um grupo do rascunho (épico 12, E12-9):
+         *     a revisão atual do rascunho, o id do grupo (em qualquer nível) e o
+         *     nome e o objetivo do workflow função que nasce dele.
+         */
+        ComponentizationRequest: {
+            /** @description A revisão atual do rascunho; outra dá `409 draft_conflict`. */
+            revision: number;
+            /** @description O id de um nó `group` do rascunho; outro dá `422 unknown_group`. */
+            group_id: string;
+            /** @description O nome do workflow função, com a regra do nome do workflow. */
+            name: string;
+            objective?: string | null;
+        };
+        /**
+         * @description O resultado da componentização: o workflow função criado, o rascunho
+         *     de origem na revisão nova (com o problema `component_without_version`
+         *     da instância) e quantos testes do workflow de origem tiveram os nomes
+         *     das entradas ajustados.
+         */
+        ComponentizationResult: {
+            function: components["schemas"]["Workflow"];
+            draft: components["schemas"]["ComponentizationDraft"];
+            /**
+             * @description Os testes do workflow de origem cuja linha usava como entrada uma
+             *     variável lida dentro do grupo, que passou ao nome qualificado
+             *     (`grp_pontuacao.fator`).
+             */
+            test_cases_renamed: number;
+        };
+        /** @description O rascunho de origem depois da componentização. */
+        ComponentizationDraft: {
+            revision: number;
+            problems: components["schemas"]["WorkflowProblem"][];
+        };
+        /**
+         * @description O `Problem` dos `409` da componentização. `current_revision` só vem no
+         *     `draft_conflict`; `problems`, só no `draft_has_problems`; e
+         *     `parameters`, só no `group_uses_parameters`.
+         */
+        ComponentizationConflictProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            /** @description A revisão atual do rascunho. */
+            current_revision?: number;
+            /** @description Os problemas do rascunho salvo. */
+            problems?: components["schemas"]["WorkflowProblem"][];
+            /** @description Os nomes dos parâmetros que o grupo usa, sem o `@`, em ordem alfabética. */
+            parameters?: string[];
+        };
+        /** @description Um workflow função com versão publicada, na lista de componentes do tenant. */
+        ComponentSummary: {
+            /** Format: uuid */
+            workflow_id: string;
+            name: string;
+            objective: string | null;
+            published_version: components["schemas"]["ComponentPublishedVersion"];
+            /** @description As entradas da interface da versão publicada. */
+            inputs_count: number;
+            /** @description As saídas da versão publicada. */
+            outputs_count: number;
+        };
+        /** @description A versão publicada de um componente. */
+        ComponentPublishedVersion: {
+            number: number;
+            message: string;
+            /** Format: date-time */
+            published_at: string;
+        };
+        ComponentSummaryList: {
+            items: components["schemas"]["ComponentSummary"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description A interface de uma versão de um workflow função, tirada da definição
+         *     congelada da versão: as entradas declaradas e as saídas.
+         */
+        ComponentInterface: {
+            /** Format: uuid */
+            workflow_id: string;
+            version: number;
+            inputs: components["schemas"]["ComponentInterfaceInput"][];
+            outputs: components["schemas"]["ComponentInterfaceOutput"][];
+        };
+        /**
+         * @description Uma entrada da interface. Numa entrada `multiple`, `type` e `scale`
+         *     vêm nulos e `fields` traz os campos do item; numa `linear`, `fields`
+         *     vem vazio. `feeds_source` é verdadeiro quando a entrada alimenta uma
+         *     ligação ou um filtro de bloco Fonte do componente: ela precisa vir de
+         *     uma variável lida (`link_to_calculated`).
+         */
+        ComponentInterfaceInput: {
+            name: string;
+            type: components["schemas"]["DataType"] | null;
+            scale: number | null;
+            cardinality: components["schemas"]["Cardinality"];
+            fields: components["schemas"]["InputField"][];
+            feeds_source: boolean;
+        };
+        /** @description Uma saída da interface (sempre linear). */
+        ComponentInterfaceOutput: {
+            name: string;
+            type: components["schemas"]["DataType"];
+            scale: number | null;
+        };
+        /**
+         * @description Os workflows que usam um workflow função como componente (o "Usado
+         *     em"), lidos do índice de referências entre workflows, e a última
+         *     versão publicada dele. Um workflow de lote tem `items` vazio.
+         */
+        WorkflowUsages: {
+            /** @description A última versão publicada do componente; nula sem versão publicada. */
+            latest_version: number | null;
+            items: components["schemas"]["WorkflowUsage"][];
+        };
+        /**
+         * @description Uma instância do componente num workflow: a versão fixada no rascunho
+         *     (`draft_version`) e na versão publicada (`published_version`); nula
+         *     onde não fixam o componente.
+         */
+        WorkflowUsage: {
+            workflow: components["schemas"]["WorkflowUsageRef"];
+            node_id: string;
+            node_name: string;
+            draft_version: number | null;
+            published_version: number | null;
+        };
+        /** @description O workflow que usa o componente, pelo id, pelo nome e pelo tipo. */
+        WorkflowUsageRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["WorkflowKind"];
         };
     };
     responses: {
@@ -8584,6 +9226,18 @@ export interface components {
          *     os domínios autorizados do tenant do token.
          */
         OriginNotAuthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `storage_unavailable`: o armazenamento dos arquivos (S3) está fora do ar. Nada foi criado
+         *     nem mudou de estado; tente de novo em instantes.
+         */
+        StorageUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -10950,6 +11604,8 @@ export interface operations {
             query?: {
                 /** @description Trecho do nome do workflow (sem diferenciar maiúsculas). */
                 name?: string | null;
+                /** @description Só os workflows deste tipo (épico 12). */
+                kind?: components["schemas"]["WorkflowKind"] | null;
                 /** @description Quantos itens por página (1 a 200). */
                 limit?: components["parameters"]["Limit"];
                 /** @description O `next_cursor` da página anterior; ausente na primeira página. */
@@ -10973,8 +11629,8 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenRead"];
             /**
-             * @description - `invalid_data`: `limit` fora de 1..200 ou `name` com mais de 200
-             *       caracteres (`fields.<parameter>`);
+             * @description - `invalid_data`: `limit` fora de 1..200, `name` com mais de 200
+             *       caracteres ou `kind` fora da lista (`fields.<parameter>`);
              *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
              */
             422: {
@@ -11392,7 +12048,8 @@ export interface operations {
              *     - `no_batch_source`: o workflow não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `scope_already_delivered`: o escopo já foi entregue ou está em
-             *       execução (`overlapping`); confirme com `confirm_overlap: true`.
+             *       execução (`overlapping`); confirme com `confirm_overlap: true`;
+             *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
              */
             409: {
                 headers: {
@@ -11419,6 +12076,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_executions: {
@@ -11471,6 +12129,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     get_execution: {
@@ -11498,6 +12157,7 @@ export interface operations {
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     get_execution_definition: {
@@ -11525,6 +12185,7 @@ export interface operations {
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     cancel_execution: {
@@ -11565,6 +12226,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     download_execution_output: {
@@ -11616,6 +12278,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_execution_records: {
@@ -11677,6 +12340,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     get_execution_record: {
@@ -11728,6 +12392,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidDataProblem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     proceed_execution: {
@@ -11764,6 +12429,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_comparison_records: {
@@ -11819,6 +12485,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_schedules: {
@@ -11858,6 +12525,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     create_schedule: {
@@ -11893,7 +12561,8 @@ export interface operations {
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `schedule_name_taken`: já existe um agendamento com esse nome no workflow;
              *     - `too_many_schedules`: o workflow já tem 20 agendamentos;
-             *     - `no_published_version` (épico 10): o workflow não tem versão publicada.
+             *     - `no_published_version` (épico 10): o workflow não tem versão publicada;
+             *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
              */
             409: {
                 headers: {
@@ -11906,6 +12575,7 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["RunParametersRejected"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     get_schedule: {
@@ -11933,6 +12603,7 @@ export interface operations {
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     update_schedule: {
@@ -11967,7 +12638,8 @@ export interface operations {
              * @description - `no_batch_source`: a versão publicada não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `schedule_name_taken`: já existe outro agendamento com esse nome no workflow;
-             *     - `no_published_version` (épico 10): o workflow não tem versão publicada.
+             *     - `no_published_version` (épico 10): o workflow não tem versão publicada;
+             *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
              */
             409: {
                 headers: {
@@ -11980,6 +12652,7 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["RunParametersRejected"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     delete_schedule: {
@@ -12017,6 +12690,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_reference_files: {
@@ -12044,6 +12718,7 @@ export interface operations {
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     upload_reference_file: {
@@ -12112,6 +12787,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     delete_reference_file: {
@@ -12142,6 +12818,7 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     trigger_simulation: {
@@ -12194,7 +12871,8 @@ export interface operations {
              *     - `no_batch_source`: o workflow não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `reference_file_mismatch`: as colunas do arquivo não batem mais com o rascunho;
-             *     - `reference_file_unreadable`: o arquivo guardado não pode ser lido.
+             *     - `reference_file_unreadable`: o arquivo guardado não pode ser lido;
+             *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
              */
             409: {
                 headers: {
@@ -12207,6 +12885,7 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["RunParametersRejected"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_allowed_values: {
@@ -12939,6 +13618,8 @@ export interface operations {
     list_workflow_versions: {
         parameters: {
             query?: {
+                /** @description Só as versões nestes estados (repita o parâmetro para mais de um). */
+                status?: components["schemas"]["WorkflowVersionStatus"][] | null;
                 /** @description O `next_cursor` da página anterior; ausente na primeira página. */
                 cursor?: components["parameters"]["Cursor"];
             };
@@ -14114,7 +14795,8 @@ export interface operations {
              *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
              *     - `version_returned`: a `version` foi devolvida;
              *     - `no_batch_source`: o workflow não tem fonte do lote;
-             *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
+             *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
+             *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
              */
             409: {
                 headers: {
@@ -14127,6 +14809,7 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["RunParametersRejected"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     reprocess_execution: {
@@ -14182,6 +14865,7 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["UnknownRecordsOrInvalidData"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     confirm_reprocessing: {
@@ -14227,6 +14911,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     retry_execution_failures: {
@@ -14312,6 +14997,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_execution_dismissals: {
@@ -14342,6 +15028,7 @@ export interface operations {
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidStatePage"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     dismiss_execution_records: {
@@ -14389,6 +15076,7 @@ export interface operations {
             413: components["responses"]["DefinitionTooLarge"];
             415: components["responses"]["InvalidBodyContentType"];
             422: components["responses"]["UnknownRecordsOrInvalidData"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     get_execution_diff: {
@@ -14417,6 +15105,7 @@ export interface operations {
             404: components["responses"]["DiffNotFound"];
             409: components["responses"]["DiffNotReady"];
             422: components["responses"]["InvalidId"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
     list_execution_diff_records: {
@@ -14462,6 +15151,175 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            503: components["responses"]["StorageUnavailable"];
+        };
+    };
+    componentize_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentizationRequest"];
+            };
+        };
+        responses: {
+            /** @description O workflow função criado e o rascunho de origem com a instância. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentizationResult"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
+             *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
+             *     - `group_uses_parameters`: o grupo usa parâmetros (`parameters`);
+             *     - `workflow_exists`: já existe um workflow com esse nome.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ComponentizationConflictProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description - `invalid_data`: o corpo (ou o `{id}` do caminho) não segue o esquema;
+             *     - `unknown_group`: o `group_id` não é de um grupo do rascunho.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_components: {
+        parameters: {
+            query?: {
+                /** @description Trecho do nome (sem diferenciar maiúsculas e acentos). */
+                name?: string | null;
+                /** @description Quantos itens por página (1 a 100). */
+                limit?: number;
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de componentes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentSummaryList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            /**
+             * @description - `invalid_data`: `limit` fora de 1..100 ou `name` com mais de 200
+             *       caracteres (`fields.<parameter>`);
+             *     - `invalid_cursor`: o cursor não foi gerado por esta lista ou foi alterado.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_component_interface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A interface da versão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentInterface"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            /** @description `not_a_function`: o workflow é de lote e não tem interface de componente. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    list_workflow_usages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Os usos do componente. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowUsages"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidId"];
         };
     };
 }

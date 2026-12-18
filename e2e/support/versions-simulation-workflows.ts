@@ -11,7 +11,7 @@ import { SimulationAudit } from './versions-simulation-audit';
 const NAME_MAX = 200;
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 6,
+  schema_version: 7,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -170,7 +170,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    definition.schema_version === 6 &&
+    definition.schema_version === 7 &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&

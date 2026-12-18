@@ -34,10 +34,13 @@ import { CATALOG, variablesOf, type CatalogColumn, type CatalogDataset, type Cel
 
 type Definition = Schemas['WorkflowDefinition'];
 type WorkflowNode = Definition['root']['nodes'][number];
-/** The simulation does not know the Estado block yet (F157 to F164): a node of that type is left out of the run. */
-type KnownNode = Exclude<WorkflowNode, { type: 'state' }>;
+/**
+ * The simulation does not know the Estado block yet (F157 to F164), nor the component node (epic 12): a node of those types
+ * is left out of the run.
+ */
+type KnownNode = Exclude<WorkflowNode, { type: 'state' | 'component' }>;
 function isKnownNode(node: WorkflowNode | undefined): node is KnownNode {
-  return node !== undefined && node.type !== 'state';
+  return node !== undefined && node.type !== 'state' && node.type !== 'component';
 }
 type GroupNode = Extract<WorkflowNode, { type: 'group' }>;
 type SourceNode = Extract<WorkflowNode, { type: 'source' }>;
@@ -124,7 +127,8 @@ function producedNames(node: WorkflowNode): string[] {
     case 'group':
       return [...node.outputs];
     case 'state':
-      // The simulation does not know the Estado block yet (F157 to F164).
+    case 'component':
+      // The simulation does not know the Estado block yet (F157 to F164), nor the component node (epic 12).
       return [];
   }
 }
@@ -255,7 +259,7 @@ function hidden(definition: Definition, symbols: readonly Symbol[], source: stri
 function readsOf(definition: Definition, symbols: readonly Symbol[], problems: Problem[]): Map<string, Set<string>> {
   const reads = new Map<string, Set<string>>();
   for (const { node, path, groupId } of allPlaced(definition)) {
-    if (node.type === 'group' || node.type === 'state') continue;
+    if (node.type === 'group' || node.type === 'state' || node.type === 'component') continue;
     const names = new Set<string>();
     if (node.type === 'source') {
       for (const link of node.links) names.add(link.variable);
@@ -335,7 +339,7 @@ export function analyze(definition: Definition): Analysis {
       outputs: [...group.outputs],
       order: scopeOrder(group.nodes, reads),
     }));
-  return { problems, symbols, dependencies, order: scopeOrder(definition.root.nodes, reads), groups };
+  return { problems, symbols, dependencies, order: scopeOrder(definition.root.nodes, reads), groups, components: [] };
 }
 
 // --- Values ----------------------------------------------------------------------------------------------------------
@@ -499,11 +503,11 @@ function notRun(node: KnownNode): TraceNode {
 }
 
 function warn(run: Run, nodeId: string, message: Message, values: Record<string, Value> = {}): void {
-  run.warnings.push({ node_id: nodeId, ...message, values });
+  run.warnings.push({ node_id: nodeId, path: null, ...message, values });
 }
 
 function fail(run: Run, nodeId: string, message: Message, values: Record<string, Value> = {}): void {
-  run.end = { status: 'error', error: { node_id: nodeId, ...message, values } };
+  run.end = { status: 'error', error: { node_id: nodeId, path: null, ...message, values } };
 }
 
 function setValue(run: Run, name: string, value: Value): void {

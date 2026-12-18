@@ -164,7 +164,7 @@ async function capCopyWithReprocessableBatch(page: Page, epic11: Epic11, name: s
   const sourceId = await workflowId(page, apiOrigin, CAP_WORKFLOW);
   const draft = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${sourceId}/draft`);
   expect(draft.status, `ler o rascunho de ${CAP_WORKFLOW}`).toBe(200);
-  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
   const workflow = created.body as Schemas['Workflow'];
   // Tracked at once: removed at the end if nothing kept it (with a version or a state it stays, as the fixture accepts).

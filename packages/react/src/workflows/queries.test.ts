@@ -39,7 +39,7 @@ const WORKFLOW: Workflow = {
   open_version: null,
   test_case_count: 0,
 };
-const NEW_WORKFLOW: NewWorkflow = { name: 'Campanha de vendas' };
+const NEW_WORKFLOW: NewWorkflow = { name: 'Campanha de vendas', kind: 'batch' };
 const UPDATE: WorkflowUpdate = { name: 'Campanha de vendas 2', objective: null };
 const NOT_FOUND = { code: 'not_found', title: 'Não encontrado', status: 404 };
 

@@ -60,6 +60,7 @@ const EXECUTION: Schemas['Execution'] = {
   workflow_name: 'Campanha de referência — histórico',
   draft_revision: 3,
   workflow_version: null,
+  component_overrides: null,
   mode: 'batch',
   status: 'completed',
   abort_reason: null,
@@ -167,7 +168,7 @@ function simulateAuditor(catalog: Schemas['Variable'][] = CATALOG) {
     [`GET /v1/datasets/${DATASET_ID}/variables`]: json({ items: catalog } satisfies Schemas['VariableList']),
     'GET /v1/session': json(sessionWith(AUDITOR)),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(EXECUTION),
-    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 3, workflow_version: null, variable_types: null, definition: DEFINITION } satisfies Schemas['ExecutionDefinition']),
+    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 3, workflow_version: null, variable_types: null, components: {}, definition: DEFINITION } satisfies Schemas['ExecutionDefinition']),
     [`GET /v1/executions/${EXECUTION_ID}/records`]: json({
       items: [{ result_key: RESULT_KEY, record_key: TRACE.record_key, status: 'ok', error_node_id: null, error_code: null }],
       next_cursor: null,

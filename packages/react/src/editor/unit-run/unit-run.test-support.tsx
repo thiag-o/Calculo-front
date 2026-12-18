@@ -134,6 +134,7 @@ export const DRAFT: Schemas['Draft'] = {
     { node_id: 'calc_pontos', reads: ['fator', 'pontos_historico', 'valor_item'] },
   ],
   order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
+  components: [],
   groups: [],
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,
@@ -223,7 +224,7 @@ export const RUN_ERROR: Schemas['UnitRunTrace'] = {
   outputs: {},
   input_hash: INPUT_HASH,
   output_hash: null,
-  error: { node_id: 'td_elegibilidade', code: 'no_rule_matched', message: 'Nenhuma regra casou com os valores do registro.', values: {} },
+  error: { node_id: 'td_elegibilidade', path: null, code: 'no_rule_matched', message: 'Nenhuma regra casou com os valores do registro.', values: {} },
   warnings: [],
 };
 
@@ -566,7 +567,7 @@ export const TRACE_IGNORED: Schemas['UnitRunTrace'] = {
   ],
   outputs: {},
   output_hash: null,
-  warnings: [{ node_id: 'produto', code: 'no_match', message: NO_MATCH_MESSAGE, values: { cod_prod: 'P-999' } }],
+  warnings: [{ node_id: 'produto', path: null, code: 'no_match', message: NO_MATCH_MESSAGE, values: { cod_prod: 'P-999' } }],
 };
 
 /** `error` of reading: the batch source column no longer exists (the error is of the batch source, `node_id` null). */
@@ -577,7 +578,7 @@ export const TRACE_SCHEMA_DRIFT: Schemas['UnitRunTrace'] = {
   nodes: [],
   outputs: {},
   output_hash: null,
-  error: { node_id: null, code: 'schema_drift', message: '`ItensNF.vl_itm` não existe mais na origem.', values: {} },
+  error: { node_id: null, path: null, code: 'schema_drift', message: '`ItensNF.vl_itm` não existe mais na origem.', values: {} },
 };
 
 /** `ok_with_warnings`: the Source block found 3 rows and took the first, as accepted. */
@@ -627,7 +628,7 @@ export const TRACE_ERROR: Schemas['UnitRunTrace'] = {
   ],
   outputs: {},
   output_hash: null,
-  error: { node_id: 'td_elegibilidade', code: 'no_rule_matched', message: 'Nenhuma regra casou com os valores do registro.', values: { categoria: 'Z' } },
+  error: { node_id: 'td_elegibilidade', path: null, code: 'no_rule_matched', message: 'Nenhuma regra casou com os valores do registro.', values: { categoria: 'Z' } },
 };
 
 /**

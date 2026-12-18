@@ -726,7 +726,7 @@ export class StateStore implements StateApplier {
             outcome: 'failed',
             original,
             simulated: { before: value, after: null, outputs: {} },
-            error: { node_id: node.id, code: failure.code, message: failure.message, values: {} },
+            error: { node_id: node.id, path: null, code: failure.code, message: failure.message, values: {} },
           });
         }
       }

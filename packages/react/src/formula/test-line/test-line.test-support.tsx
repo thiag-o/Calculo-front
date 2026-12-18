@@ -31,9 +31,9 @@ export const WORKFLOW_ID = '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
  */
 export const NAMES: TestLineNames = {
   inputs: [
-    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', fields: [] },
-    { name: 'quantidade', type: 'integer', scale: null, cardinality: 'linear', fields: [] },
-    { name: 'uf', type: 'text', scale: null, cardinality: 'linear', fields: [] },
+    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', fields: [], component_path: null },
+    { name: 'quantidade', type: 'integer', scale: null, cardinality: 'linear', fields: [], component_path: null },
+    { name: 'uf', type: 'text', scale: null, cardinality: 'linear', fields: [], component_path: null },
     {
       name: 'pontuacoes',
       type: null,
@@ -43,6 +43,7 @@ export const NAMES: TestLineNames = {
         { name: 'valor_compra', type: 'decimal', scale: 2 },
         { name: 'taxa', type: 'decimal', scale: 4 },
       ],
+      component_path: null,
     },
   ],
   parameters: [{ name: 'periodo', type: 'period', scale: null, list: false }],

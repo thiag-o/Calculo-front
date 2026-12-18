@@ -118,7 +118,7 @@ function BlockDetail({
           {run.mode === 'multiple' && run.items_count !== null ? itemsText(run.items_count) : rowsText(run.rows_found)}
         </Text>
       ) : null}
-      {run && run.type !== 'group' && run.error ? (
+      {run && run.type !== 'group' && run.type !== 'component' && run.error ? (
         <div className="fc-debug-block-error">
           <Text as="p" variant="mono-12" className="fc-debug-code">
             {run.error.code}
@@ -138,7 +138,7 @@ function BlockDetail({
       <Values title="Entradas" values={inputs} types={types} empty={inputs === null ? NO_INPUTS_KNOWN : 'Este bloco não lê nenhuma variável.'} />
       <Values title="Saídas" values={outputs} types={types} empty={ran ? 'Este bloco não deu nenhuma saída.' : run?.status === 'error' ? 'Sem saídas: o bloco falhou neste registro.' : 'Sem saídas: o bloco não rodou neste registro.'} />
 
-      {run && run.type !== 'group' && run.warnings.length > 0 ? (
+      {run && run.type !== 'group' && run.type !== 'component' && run.warnings.length > 0 ? (
         <section className="fc-debug-section" aria-label="Avisos do bloco">
           <Text as="h3" variant="heading-14">
             Avisos

@@ -60,6 +60,8 @@ export function runViews(run: LastUnitRun): RunViews {
         visit(node.nodes);
         continue;
       }
+      // A `component` node of the trace is read as an unknown one until its own task (epic 12).
+      if (node.type === 'component') continue;
       const ran = node.status === 'ok' || node.status === 'warning';
       const view: NodeRunView = { kind: node.type, status: node.status, values: values(node.values), error: node.error?.message ?? null };
       if (node.type === 'decision_table' && ran) view.matchedRule = node.matched_rule;

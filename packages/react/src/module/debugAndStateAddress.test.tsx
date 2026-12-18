@@ -58,6 +58,7 @@ const ANALYSIS: Schemas['Analysis'] = {
     { node_id: 'calc_pontos', reads: ['base'] },
   ],
   order: ['calc_base', 'calc_pontos'],
+  components: [],
   groups: [],
 };
 
@@ -67,6 +68,7 @@ const EXECUTION: Schemas['Execution'] = {
   workflow_name: 'Campanha de referência',
   draft_revision: 1,
   workflow_version: 2,
+  component_overrides: null,
   mode: 'batch',
   status: 'completed_with_errors',
   abort_reason: null,
@@ -85,7 +87,7 @@ const EXECUTION: Schemas['Execution'] = {
   total_records: 1,
   progress: { chunks_done: 1, records_done: 1 },
   totals: { read: 1, ok: 0, ok_with_warnings: 0, error: 1, ignored: 0, filtered: 0, dismissed: 0 },
-  error_groups: [{ node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow', count: 1 }],
+  error_groups: [{ node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow', count: 1, paths: [] }],
   output: { available: false, expires_at: null, rows: null },
   pre_validation: null,
   source_counts: [],
@@ -125,7 +127,7 @@ const RECORD: Schemas['ExecutionRecord'] = {
     outputs: {},
     input_hash: 'sha256:77b0db21bf50aa',
     output_hash: null,
-    error: { node_id: 'calc_pontos', code: 'numeric_overflow', message: MESSAGE, values: { base: '3000.00' } },
+    error: { node_id: 'calc_pontos', path: null, code: 'numeric_overflow', message: MESSAGE, values: { base: '3000.00' } },
     warnings: [],
   },
 };
@@ -134,7 +136,7 @@ function simulate(permissions: string[], execution: Schemas['Execution'] = EXECU
   return simulateApi({
     'GET /v1/session': json(sessionWith(permissions)),
     [`GET /v1/executions/${EXECUTION_ID}`]: json(execution),
-    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 1, workflow_version: 2, variable_types: null, definition: DEFINITION } satisfies Schemas['ExecutionDefinition']),
+    [`GET /v1/executions/${EXECUTION_ID}/definition`]: json({ draft_revision: 1, workflow_version: 2, variable_types: null, components: {}, definition: DEFINITION } satisfies Schemas['ExecutionDefinition']),
     [`GET /v1/executions/${EXECUTION_ID}/records`]: json({
       items: [{ result_key: RESULT_KEY, record_key: RECORD_KEY, status: 'error', error_node_id: 'calc_pontos', error_code: 'numeric_overflow' }],
       next_cursor: null,

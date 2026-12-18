@@ -71,22 +71,27 @@ const VALIDATED_ROUTES: ReadonlyArray<{ method: string; path: string }> = [
   { method: 'POST', path: '/v1/executions/{id}/dismissals' },
   { method: 'GET', path: '/v1/executions/{id}/diff' },
   { method: 'GET', path: '/v1/executions/{id}/diff/records' },
+  // Epic 12 (F210): componentize a group, the tenant's components, the interface of a version and where a function is used.
+  { method: 'POST', path: '/v1/workflows/{id}/draft/componentizations' },
+  { method: 'GET', path: '/v1/components' },
+  { method: 'GET', path: '/v1/workflows/{id}/versions/{number}/interface' },
+  { method: 'GET', path: '/v1/workflows/{id}/usages' },
 ];
 
 /**
- * The routes that answer with a draft (`Draft`): the backend reads a definition of version 1 to 5 as 6 and answers
- * always in 6, with `parameters` and the new `settings` fields. The schema accepts the six versions (it also types
+ * The routes that answer with a draft (`Draft`): the backend reads a definition of version 1 to 6 as 7 and answers
+ * always in 7, with `parameters` and the new `settings` fields. The schema accepts the seven versions (it also types
  * what the editor sends), so the answer of these routes is held to the current one here.
  */
 const DRAFT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/workflows/{id}/draft', 'PUT /v1/workflows/{id}/draft']);
 
-/** What a draft answer's definition lacks to be in version 6 (empty: it is in 6). */
+/** What a draft answer's definition lacks to be in version 7 (empty: it is in 7). */
 function versionViolations(name: string, body: unknown): string[] {
   const definition = isObject(body) && isObject(body.definition) ? body.definition : undefined;
   if (!definition) return [];
   const settings = isObject(definition.settings) ? definition.settings : {};
   const problems: string[] = [];
-  if (definition.schema_version !== 6) problems.push(`${name}: /definition/schema_version deve ser 6, e não ${String(definition.schema_version)}`);
+  if (definition.schema_version !== 7) problems.push(`${name}: /definition/schema_version deve ser 7, e não ${String(definition.schema_version)}`);
   if (!Array.isArray(definition.parameters)) problems.push(`${name}: /definition/parameters deve vir sempre (a gravação o escreve)`);
   // The settings may be absent: the real API still serves the legacy form (D44, B193), and the editor reads their defaults.
   // Present, they must be text.

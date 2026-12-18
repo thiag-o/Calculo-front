@@ -51,7 +51,7 @@ test('um workflow novo, sem versão publicada: Executar lote e o agendamento des
   test.setTimeout(epic10.mode === 'real' ? 180_000 : 90_000);
   const name = `Workflow sem versão e2e ${suffix()}`;
   const apiOrigin = await signInForApi(page, epic10.account('admin'));
-  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow (${String(created.code)})`).toBe(201);
   // Without a version it can be deleted at the end (real mode).
   trackCreatedWorkflow(page, apiOrigin, (created.body as Schemas['Workflow']).id);

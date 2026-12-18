@@ -271,7 +271,7 @@ describe('Workflows: Novo workflow', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(onOpenWorkflow).toHaveBeenCalledWith(CREATED.id));
-    expect(await api.callsTo('POST /v1/workflows')[0]!.json()).toEqual({ name: 'Pontuação de exemplo', objective: 'Calcula os pontos.' });
+    expect(await api.callsTo('POST /v1/workflows')[0]!.json()).toEqual({ name: 'Pontuação de exemplo', objective: 'Calcula os pontos.', kind: 'batch' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(queryClient.getQueryData(['workflows', CREATED.id])).toEqual(CREATED);
     expect(await screen.findByText('2 workflows')).toBeInTheDocument();
@@ -289,7 +289,7 @@ describe('Workflows: Novo workflow', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await api.callsTo('POST /v1/workflows')[0]!.json()).toEqual({ name: 'Pontuação de exemplo', objective: null });
+    expect(await api.callsTo('POST /v1/workflows')[0]!.json()).toEqual({ name: 'Pontuação de exemplo', objective: null, kind: 'batch' });
   });
 
   it('workflow_exists aparece no campo do nome e some ao mudar o nome', async () => {

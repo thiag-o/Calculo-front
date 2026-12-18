@@ -126,6 +126,7 @@ export function exampleDraft(changes: Partial<Schemas['Draft']> = {}): Schemas['
       { node_id: 'calc_pontos', reads: ['fator', 'valor_item'] },
     ],
     order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
+    components: [],
     groups: [],
     updated_at: '2026-11-18T14:05:00Z',
     updated_by: BRUNO,
@@ -147,7 +148,7 @@ function json(body: unknown, status = 200): Response {
  * Returns the bodies sent to each route.
  */
 export function simulateApi(
-  analysis: (definition: WorkflowDefinition) => Schemas['Analysis'] | 'pending' = () => ({ problems: [], symbols: [], dependencies: [], order: [], groups: [] }),
+  analysis: (definition: WorkflowDefinition) => Schemas['Analysis'] | 'pending' = () => ({ problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] }),
 ) {
   const bodies: { route: string; body: { definition: WorkflowDefinition } }[] = [];
   let revision = 3;

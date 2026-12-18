@@ -116,8 +116,8 @@ export function prefetchDraft(queryClient: QueryClient, client: ApiClient, workf
   });
 }
 
-/** The only version of the schema the editor writes: it reads 1 to 6, and the API refuses an older one that has what a newer one added. */
-export const DEFINITION_SCHEMA_VERSION = 6;
+/** The only version of the schema the editor writes: it reads 1 to 7, and the API refuses an older one that has what a newer one added. */
+export const DEFINITION_SCHEMA_VERSION = 7;
 
 /** The settings added by the versions 3 and 4, with the defaults of the contract. */
 const DEFAULT_ERROR_LIMIT_PERCENT = '5';

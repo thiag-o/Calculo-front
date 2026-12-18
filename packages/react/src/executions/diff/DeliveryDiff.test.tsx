@@ -276,7 +276,7 @@ describe('Diferenças contra as entregas', () => {
           class: 'failed',
           new: {
             status: 'error',
-            error: { node_id: 'fator', code: 'multiple_rows', message: 'A fonte Fator da categoria achou 2 linhas.', values: {} },
+            error: { node_id: 'fator', path: null, code: 'multiple_rows', message: 'A fonte Fator da categoria achou 2 linhas.', values: {} },
           },
           changed_fields: [],
         }),

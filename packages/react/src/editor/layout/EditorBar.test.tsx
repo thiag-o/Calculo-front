@@ -15,6 +15,7 @@ const CREATED: Schemas['Execution'] = {
   workflow_name: 'Pontuação de exemplo',
   draft_revision: DRAFT.revision,
   workflow_version: null,
+  component_overrides: null,
   status: 'pending',
   abort_reason: null,
   cancel_requested_at: null,

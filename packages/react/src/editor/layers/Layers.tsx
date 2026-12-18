@@ -18,6 +18,7 @@ type RowKind =
   | 'multiple'
   | 'list-field'
   | 'state'
+  | 'component'
   | 'group'
   | 'output'
   | 'output-field';
@@ -49,6 +50,7 @@ const KIND_TEXT: Partial<Record<RowKind, string>> = {
   multiple: 'Fonte Múltiplo',
   'list-field': 'campo da lista',
   state: 'Estado',
+  component: 'Componente',
   group: 'Grupo',
 };
 

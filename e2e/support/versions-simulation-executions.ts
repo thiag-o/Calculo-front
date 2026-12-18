@@ -106,6 +106,7 @@ export class SimulationExecutions extends SimulationNotifications {
         workflow_name: workflow.name,
         draft_revision: origin.revision,
         workflow_version: origin.version,
+        component_overrides: null,
         mode: origin.mode,
         status: totals.error > 0 ? 'completed_with_errors' : 'completed',
         abort_reason: null,
@@ -216,6 +217,7 @@ export class SimulationExecutions extends SimulationNotifications {
       status: statusOf(record),
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
+      error_path: null,
     }));
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
     return json(200, { items, next_cursor: next } satisfies Schemas['ExecutionRecordList']);
@@ -263,7 +265,7 @@ function errorGroups(records: readonly BatchRecord[], definition: Definition): S
   for (const record of records) {
     if (record.status !== 'error' || record.errorCode === null) continue;
     const key = `${record.errorNodeId ?? ''}:${record.errorCode}`;
-    const group = groups.get(key) ?? { node_id: record.errorNodeId, node_name: record.errorNodeId ? (names.get(record.errorNodeId) ?? null) : null, code: record.errorCode, count: 0 };
+    const group = groups.get(key) ?? { node_id: record.errorNodeId, node_name: record.errorNodeId ? (names.get(record.errorNodeId) ?? null) : null, code: record.errorCode, count: 0, paths: [] };
     group.count += 1;
     groups.set(key, group);
   }

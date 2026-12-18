@@ -247,6 +247,7 @@ export function sourceDraft(nodes: SourceNode[] = [produto(), campanha()], chang
     ],
     dependencies: [],
     order: ['produto', 'campanha', 'calc_pontos'],
+    components: [],
     groups: [],
     updated_at: '2026-11-21T10:15:00Z',
     updated_by: BRUNO,

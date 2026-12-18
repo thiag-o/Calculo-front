@@ -30,6 +30,7 @@ function record(index: number, partial: Partial<RecordSummary> = {}): RecordSumm
     status: 'ok',
     error_node_id: null,
     error_code: null,
+    error_path: null,
     ...partial,
   };
 }

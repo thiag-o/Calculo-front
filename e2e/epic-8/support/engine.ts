@@ -39,8 +39,8 @@ import { simulationNow } from '../../support/simulation-clock';
 type Definition = Schemas['WorkflowDefinition'];
 type WorkflowNode = Definition['root']['nodes'][number];
 type GroupNode = Extract<WorkflowNode, { type: 'group' }>;
-/** The simulation does not know the Estado block yet (F157 to F164): it stays in the base and never reads the history. */
-type StateNode = Extract<WorkflowNode, { type: 'state' }>;
+/** The simulation does not know the Estado block yet (F157 to F164), nor the component node (epic 12): they stay in the base and never read the history. */
+type StateNode = Extract<WorkflowNode, { type: 'state' | 'component' }>;
 type MultipleNode = Schemas['MultipleSourceNode'];
 type FormulaNode = Extract<WorkflowNode, { type: 'calculation' | 'decision_table' }>;
 type Analysis = Schemas['Analysis'];
@@ -114,7 +114,8 @@ function produced(node: WorkflowNode): string[] {
     case 'group':
       return [...node.outputs];
     case 'state':
-      // The simulation does not know the Estado block yet (F157 to F164).
+    case 'component':
+      // The simulation does not know the Estado block yet (F157 to F164), nor the component node (epic 12).
       return [];
   }
 }
@@ -138,7 +139,7 @@ export function splitHistory(definition: Definition): Split {
     size = names.size;
     taint(definition.root.nodes);
   }
-  const isHistory = (node: WorkflowNode): node is Exclude<WorkflowNode, GroupNode | StateNode> => node.type !== 'group' && node.type !== 'state' && (isMultiple(node) || formulasOf(node).some((formula) => namesIn(formula).some((name) => names.has(name))));
+  const isHistory = (node: WorkflowNode): node is Exclude<WorkflowNode, GroupNode | StateNode> => node.type !== 'group' && node.type !== 'state' && node.type !== 'component' && (isMultiple(node) || formulasOf(node).some((formula) => namesIn(formula).some((name) => names.has(name))));
   const strip = (nodes: readonly WorkflowNode[], groupId: string | null, fullBase: string, baseBase: string): WorkflowNode[] => {
     const kept: WorkflowNode[] = [];
     nodes.forEach((node, index) => {
@@ -346,6 +347,7 @@ export function historyAnalysis(definition: Definition): Analysis {
     dependencies,
     order: [...base.order, ...split.history.filter((each) => each.groupId === null).map(({ node }) => node.id)],
     groups,
+    components: [],
   };
 }
 
@@ -553,7 +555,7 @@ function knownValues(trace: UnitRunTrace): Map<string, Value> {
       if (node.type === 'group') {
         for (const [name, value] of Object.entries(node.outputs)) values.set(name, value);
         walk(node.nodes);
-      } else for (const [name, value] of Object.entries(node.values)) values.set(name, value);
+      } else if (node.type !== 'component') for (const [name, value] of Object.entries(node.values)) values.set(name, value);
     }
   };
   walk(trace.nodes);
@@ -607,17 +609,17 @@ function runHistory(definition: Definition, split: Split, analysis: Analysis, ba
       if (found.length > node.row_limit) {
         error = { code: 'item_limit_exceeded', message: `${node.name} trouxe mais de ${node.row_limit} itens para este registro. Aumente o limite do bloco ou filtre mais.` };
         status = 'error';
-        end = { status: 'error', error: { node_id: node.id, ...error, values: { items_count: String(limited.length) } } };
+        end = { status: 'error', error: { node_id: node.id, path: null, ...error, values: { items_count: String(limited.length) } } };
         multiples.set(node.id, { outcome: 'item_limit_exceeded', items: limited });
       } else if (found.length === 0 && node.no_items === 'error') {
         error = { code: 'no_items', message: `${node.name} não trouxe nenhum item para este registro.` };
         status = 'error';
-        end = { status: 'error', error: { node_id: node.id, ...error, values: linked } };
+        end = { status: 'error', error: { node_id: node.id, path: null, ...error, values: linked } };
         multiples.set(node.id, { outcome: 'no_items', items: [] });
       } else if (found.length === 0 && node.no_items === 'discard') {
         const message = { code: 'no_items' as const, message: `${node.name} não trouxe nenhum item, e o bloco descarta o registro.` };
         nodeWarnings.push(message);
-        warnings.push({ node_id: node.id, ...message, values: linked });
+        warnings.push({ node_id: node.id, path: null, ...message, values: linked });
         status = 'warning';
         end = { status: 'ignored', error: null };
         multiples.set(node.id, { outcome: 'no_items', items: [] });
@@ -645,8 +647,8 @@ function runHistory(definition: Definition, split: Split, analysis: Analysis, ba
     if (node.type === 'source') continue;
     const result = runFormula(node as FormulaNode, scope, mode, definition.settings.error_policy);
     for (const [name, value] of Object.entries(result.trace.values)) set(name, value);
-    for (const warning of result.trace.warnings) warnings.push({ node_id: node.id, ...warning, values: {} });
-    if (result.trace.status === 'error' && result.trace.error) end = { status: 'error', error: { node_id: node.id, ...result.trace.error, values: {} } };
+    for (const warning of result.trace.warnings) warnings.push({ node_id: node.id, path: null, ...warning, values: {} });
+    if (result.trace.status === 'error' && result.trace.error) end = { status: 'error', error: { node_id: node.id, path: null, ...result.trace.error, values: {} } };
     place.push(result.trace);
   }
 

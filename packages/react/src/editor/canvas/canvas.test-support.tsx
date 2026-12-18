@@ -160,6 +160,7 @@ export function exampleDraft(changes: Partial<Schemas['Draft']> = {}): Schemas['
     symbols: EXAMPLE_SYMBOLS,
     dependencies: EXAMPLE_DEPENDENCIES,
     order: ['td_elegibilidade', 'calc_pontos', 'calc_total'],
+    components: [],
     groups: [],
     updated_at: '2026-11-18T14:05:00Z',
     updated_by: BRUNO,

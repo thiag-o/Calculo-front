@@ -23,7 +23,7 @@ test('um rascunho gravado em versão 2 volta em versão 6, no PUT e no GET segui
   const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflow.id}/draft`, body);
   expect(saved.status, `gravar o rascunho em versão 2 (${String(saved.code)})`).toBe(200);
   const expected = {
-    schema_version: 6,
+    schema_version: 7,
     parameters: [],
     settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   };

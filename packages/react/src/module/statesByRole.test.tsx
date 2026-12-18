@@ -105,6 +105,7 @@ const EXECUTION: Schemas['Execution'] = {
   workflow_name: 'Campanha de referência — orçamento',
   draft_revision: 3,
   workflow_version: null,
+  component_overrides: null,
   mode: 'batch',
   status: 'completed',
   abort_reason: null,

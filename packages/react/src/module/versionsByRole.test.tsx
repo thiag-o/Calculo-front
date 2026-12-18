@@ -402,6 +402,7 @@ describe('Abrir catálogo no painel da execução', () => {
     workflow_name: WORKFLOW_NAME,
     draft_revision: 31,
     workflow_version: 2,
+    component_overrides: null,
     mode: 'batch',
     status: 'aborted',
     abort_reason: { code: 'catalog_changed', message: 'A variável valor_item do dataset Campanha: itens mudou desde a versão 2.' },

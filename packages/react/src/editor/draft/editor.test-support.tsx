@@ -129,6 +129,7 @@ export const DRAFT: Schemas['Draft'] = {
     { node_id: 'calc_pontos', reads: ['fator', 'valor_item'] },
   ],
   order: ['td_elegibilidade', 'calc_pontos'],
+  components: [],
   groups: [],
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,

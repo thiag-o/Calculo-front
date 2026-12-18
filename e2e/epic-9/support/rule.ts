@@ -44,7 +44,7 @@ export function knownValues(trace: UnitRunTrace): Map<string, Value> {
       if (node.type === 'group') {
         for (const [name, value] of Object.entries(node.outputs)) values.set(name, value);
         walk(node.nodes);
-      } else for (const [name, value] of Object.entries(node.values)) values.set(name, value);
+      } else if (node.type !== 'component') for (const [name, value] of Object.entries(node.values)) values.set(name, value);
     }
   };
   walk(trace.nodes);

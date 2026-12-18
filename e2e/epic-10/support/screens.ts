@@ -130,7 +130,7 @@ export async function prepareVersionsCopy(page: Page, epic10: Epic10, name: stri
   const sourceTests = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${sourceId}/test-cases`);
   expect(sourceTests.status, `ler os testes de ${VERSIONS_WORKFLOW}`).toBe(200);
 
-  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
   const workflow = created.body as Schemas['Workflow'];
   try {

@@ -31,7 +31,7 @@ const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', nam
 
 /** A new workflow (contract, `WorkflowDefinition`): no batch source, no inputs, no nodes. */
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 6,
+  schema_version: 7,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   // The API always sends `parameters` (the drafts of versions 1 and 2 are read as 3): the filter values read them (F99).
@@ -365,7 +365,7 @@ function isDefinition(value: unknown): value is Definition {
   if (value === null || typeof value !== 'object') return false;
   const definition = value as Partial<Definition>;
   return (
-    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6) &&
+    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6 || definition.schema_version === 7) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -381,7 +381,7 @@ function toVersion6(definition: Definition): Definition {
   const stored: Partial<Definition['settings']> = definition.settings;
   return {
     ...definition,
-    schema_version: 6,
+    schema_version: 7,
     settings: {
       ...definition.settings,
       error_limit_percent: stored.error_limit_percent ?? '5',

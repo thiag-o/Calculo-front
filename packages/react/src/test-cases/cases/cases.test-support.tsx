@@ -150,11 +150,11 @@ export const T1_CHANGES: Schemas['TestCaseChangeList'] = {
 /** The names of the contract example `TestLineAnalysis`, shortened to the campaign's inputs and outputs. */
 export const NAMES: Schemas['TestLineNames'] = {
   inputs: [
-    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', fields: [] },
-    { name: 'quantidade', type: 'integer', scale: null, cardinality: 'linear', fields: [] },
-    { name: 'uf', type: 'text', scale: null, cardinality: 'linear', fields: [] },
-    { name: 'fator', type: 'decimal', scale: 2, cardinality: 'linear', fields: [] },
-    { name: 'teto_pontos_item', type: 'decimal', scale: 2, cardinality: 'linear', fields: [] },
+    { name: 'valor_item', type: 'decimal', scale: 2, cardinality: 'linear', fields: [], component_path: null },
+    { name: 'quantidade', type: 'integer', scale: null, cardinality: 'linear', fields: [], component_path: null },
+    { name: 'uf', type: 'text', scale: null, cardinality: 'linear', fields: [], component_path: null },
+    { name: 'fator', type: 'decimal', scale: 2, cardinality: 'linear', fields: [], component_path: null },
+    { name: 'teto_pontos_item', type: 'decimal', scale: 2, cardinality: 'linear', fields: [], component_path: null },
   ],
   parameters: [{ name: 'periodo', type: 'period', scale: null, list: false }],
   states: [],

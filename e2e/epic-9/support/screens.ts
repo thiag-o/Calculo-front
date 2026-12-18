@@ -51,7 +51,7 @@ export async function copyWithNewState(page: Page, epic9: Epic9, from: string, n
   const model = (states.body as Schemas['StateDefinitionList']).items[0];
   expect(model, `o estado de ${from}`).toBeDefined();
 
-  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
   const workflow = created.body as Schemas['Workflow'];
   trackCreatedWorkflow(page, apiOrigin, workflow.id);

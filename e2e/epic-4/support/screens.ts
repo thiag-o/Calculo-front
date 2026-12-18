@@ -31,7 +31,7 @@ export async function signInForApi(page: Page, credentials: LoginCredentials): P
  * build-example.spec.ts.
  */
 export async function createExampleWorkflow(page: Page, apiOrigin: string, name: string): Promise<Workflow> {
-  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
   const workflow = created.body as Workflow;
   const body: Schemas['DraftUpdate'] = { revision: workflow.draft.revision, definition: EXAMPLE_DEFINITION };

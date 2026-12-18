@@ -71,7 +71,7 @@ function trace(bonus: TraceNode = BONUS_ERROR, points: TraceNode = POINTS_WARNIN
     outputs: bonus.status === 'error' ? {} : { bonus: '450.00' },
     input_hash: 'sha256:75165c8bcd4ca4b534982d17cc7dd60932f8b98416eda295284fc4c82bc6e14f',
     output_hash: null,
-    error: bonus.status === 'error' ? { ...BONUS_ERROR.error!, node_id: 'calc_bonus', values: {} } : null,
+    error: bonus.status === 'error' ? { ...BONUS_ERROR.error!, node_id: 'calc_bonus', path: null, values: {} } : null,
     warnings: [],
   };
 }

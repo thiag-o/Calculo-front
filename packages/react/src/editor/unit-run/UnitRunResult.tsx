@@ -360,6 +360,8 @@ function StateLine({ state, type, showNote }: { state: NonNullable<Extract<Trace
 /** A block of the trace: status, name (selects it in the canvas), what it gave and, in a group, the blocks inside. */
 function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) {
   const { names, current, types, symbols, onSelectNode, hideState } = context;
+  // A `component` node of the trace is read as an unknown one until its own task (epic 12).
+  if (node.type === 'component') return null;
   const name = names.get(node.node_id) ?? node.node_id;
   const { tone, word } = nodeStatus[node.status];
   const typeOf = (variable: string) => types.get(variable);

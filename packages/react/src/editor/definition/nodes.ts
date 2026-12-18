@@ -31,6 +31,9 @@ export function producedNames(node: DefinitionNode): string[] {
       return [...node.outputs];
     case 'state':
       return node.outputs.map((output) => output.name);
+    case 'component':
+      // A `component` node is read as an unknown one until its own task (epic 12).
+      return [];
   }
 }
 

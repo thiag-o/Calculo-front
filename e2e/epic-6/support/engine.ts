@@ -240,7 +240,8 @@ function bindNode(node: WorkflowNode, declared: readonly Parameter[], values: Pa
     case 'group':
       return { ...node, nodes: node.nodes.map((inner) => bindNode(inner, declared, values)) };
     case 'state':
-      // The simulation does not know the Estado block yet (F157 to F164): it is left as it is.
+    case 'component':
+      // The simulation does not know the Estado block yet (F157 to F164), nor the component node (epic 12): it is left as it is.
       return node;
   }
 }

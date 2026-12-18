@@ -124,6 +124,7 @@ function draft(changes: Partial<Draft>): Draft {
     symbols: [],
     dependencies: [],
     order: [],
+    components: [],
     groups: [],
     updated_at: '2026-11-21T10:15:00Z',
     updated_by: BRUNO,

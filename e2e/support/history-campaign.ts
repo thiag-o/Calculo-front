@@ -206,7 +206,8 @@ function producedNames(node: WorkflowNode): string[] {
     case 'group':
       return [...node.outputs];
     case 'state':
-      // The simulation does not know the Estado block yet (F157 to F164).
+    case 'component':
+      // The simulation does not know the Estado block yet (F157 to F164), nor the component node (epic 12).
       return [];
   }
 }
@@ -298,6 +299,7 @@ export function analyze(definition: Definition): Schemas['Analysis'] {
     symbols,
     dependencies: placed(definition.root.nodes).map(({ node }) => ({ node_id: node.id, reads: [...(reads.get(node.id) ?? [])].sort() })),
     order: scopeOrder(definition.root.nodes, reads),
+    components: [],
     groups: groups.map(({ node }) => ({
       node_id: node.id,
       inputs: [...(reads.get(node.id) ?? [])].sort(),

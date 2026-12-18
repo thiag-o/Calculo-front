@@ -38,6 +38,17 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     expect(contract.violations('GET', workflow, 200, JSON_TYPE, withoutVersions)).not.toEqual([]);
   });
 
+  test('os exemplos do épico 12 (componentizar, componentes, interface e usos) passam; um uso sem o nome do bloco é recusado', () => {
+    const workflow = '/v1/workflows/7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c99';
+    expect(contract.violations('POST', `${workflow}/draft/componentizations`, 201, JSON_TYPE, EXAMPLES.ComponentizationResult)).toEqual([]);
+    expect(contract.violations('GET', '/v1/components', 200, JSON_TYPE, EXAMPLES.ComponentSummaryList)).toEqual([]);
+    expect(contract.violations('GET', `${workflow}/versions/1/interface`, 200, JSON_TYPE, EXAMPLES.ComponentInterface)).toEqual([]);
+    expect(contract.violations('GET', `${workflow}/usages`, 200, JSON_TYPE, EXAMPLES.WorkflowUsages)).toEqual([]);
+    const usages = clone(EXAMPLES.WorkflowUsages) as { items: Record<string, unknown>[] };
+    delete usages.items[0]!.node_name;
+    expect(contract.violations('GET', `${workflow}/usages`, 200, JSON_TYPE, usages)).not.toEqual([]);
+  });
+
   test('a chave da linha vazia ({}) no lugar de null é recusada', () => {
     const trace = clone(EXAMPLES.UnitRunTrace) as { inputs: { origin: { row_key: unknown } | null }[] };
     trace.inputs[0]!.origin!.row_key = {};
@@ -67,11 +78,11 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
         expect(contract.violations(method, DRAFT, 200, JSON_TYPE, draft), `${method} ${draft.revision}`).toEqual([]);
       }
       const old = clone(EXAMPLES.DraftEmpty) as { definition: { schema_version: number; parameters?: unknown; settings: Record<string, unknown> } };
-      for (const version of [2, 3, 4, 5]) {
+      for (const version of [2, 3, 4, 5, 6]) {
         old.definition.schema_version = version;
         expect(contract.violations(method, DRAFT, 200, JSON_TYPE, old), `versão ${version}`).not.toEqual([]);
       }
-      old.definition.schema_version = 6;
+      old.definition.schema_version = 7;
       delete old.definition.parameters;
       expect(contract.violations(method, DRAFT, 200, JSON_TYPE, old)).not.toEqual([]);
       old.definition.parameters = [];

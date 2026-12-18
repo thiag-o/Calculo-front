@@ -89,7 +89,7 @@ export function withRepeatedFactor(record: BatchRecord): BatchRecord {
   const category = trace.inputs.find((input) => input.variable === 'categoria')?.value;
   if (category !== REPEATED_CATEGORY) return record;
   const message = `${FACTOR_BLOCK} achou 2 linhas para categoria "${REPEATED_CATEGORY}".`;
-  const error: Schemas['TraceMessage'] = { node_id: FACTOR_NODE_ID, code: 'multiple_rows', message, values: { categoria: REPEATED_CATEGORY } };
+  const error: Schemas['TraceMessage'] = { node_id: FACTOR_NODE_ID, path: null, code: 'multiple_rows', message, values: { categoria: REPEATED_CATEGORY } };
   let reached = false;
   const cut = (nodes: readonly TraceNode[]): TraceNode[] => {
     const kept: TraceNode[] = [];

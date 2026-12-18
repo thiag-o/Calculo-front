@@ -58,6 +58,7 @@ function summary(partial: Partial<RecordSummary> = {}): RecordSummary {
     status: 'ok',
     error_node_id: null,
     error_code: null,
+    error_path: null,
     ...partial,
   };
 }
@@ -79,6 +80,7 @@ const FROZEN: Schemas['ExecutionDefinition'] = {
   draft_revision: 5,
   workflow_version: null,
   variable_types: null,
+  components: {},
   definition: {
     schema_version: 3,
     kind: 'batch',
@@ -290,8 +292,8 @@ describe('Painel da execução: progresso, resumo e totais', () => {
 
 describe('Painel da execução: erros agrupados e registros', () => {
   const groups: Schemas['ErrorGroup'][] = [
-    { node_id: 'calc_pontos', node_name: 'Pontos do item', code: 'division_by_zero', count: 9 },
-    { node_id: null, node_name: null, code: 'duplicate_record_key', count: 3 },
+    { node_id: 'calc_pontos', node_name: 'Pontos do item', code: 'division_by_zero', count: 9, paths: [] },
+    { node_id: null, node_name: null, code: 'duplicate_record_key', count: 3, paths: [] },
   ];
 
   it('clicar num grupo filtra os registros pelo nó e pelo código, e o foco vai para os registros', async () => {

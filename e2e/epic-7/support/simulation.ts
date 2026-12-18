@@ -92,7 +92,7 @@ const ABORT_MESSAGES: Readonly<Partial<Record<Schemas['AbortReason'], string>>> 
 };
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 6,
+  schema_version: 7,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -512,7 +512,7 @@ export class Epic7Simulation {
       case 'GET /v1/executions/{id}':
         return denied('executions.view') ?? this.withExecution(id, caller, (e) => json(200, e.body));
       case 'GET /v1/executions/{id}/definition':
-        return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, variable_types: null, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
+        return this.withExecution(id, caller, (e) => this.traceDenied(e, can) ?? json(200, { draft_revision: e.body.draft_revision, workflow_version: e.body.workflow_version, variable_types: null, components: {}, definition: e.definition } satisfies Schemas['ExecutionDefinition']));
       case 'POST /v1/executions/{id}/cancel':
         return this.withExecution(id, caller, (e) => this.decideDenied(e, can) ?? this.cancel(e, caller));
       case 'POST /v1/executions/{id}/proceed':
@@ -817,6 +817,7 @@ export class Epic7Simulation {
         workflow_name: workflow.name,
         draft_revision: origin.frozen?.revision ?? workflow.draft.revision,
         workflow_version: origin.version ?? null,
+        component_overrides: null,
         mode: origin.mode,
         status: 'pending',
         abort_reason: null,
@@ -948,6 +949,7 @@ export class Epic7Simulation {
       status: record.status,
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
+      error_path: null,
     }));
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
     return json(200, { items, next_cursor: next } satisfies Schemas['ExecutionRecordList']);
@@ -1497,7 +1499,7 @@ function errorGroups(records: readonly BatchRecord[], definition: Definition): S
   for (const record of records) {
     if (record.status !== 'error' || record.errorCode === null) continue;
     const key = `${record.errorNodeId ?? ''}:${record.errorCode}`;
-    const group = groups.get(key) ?? { node_id: record.errorNodeId, node_name: nodeName(definition.root.nodes, record.errorNodeId), code: record.errorCode, count: 0 };
+    const group = groups.get(key) ?? { node_id: record.errorNodeId, node_name: nodeName(definition.root.nodes, record.errorNodeId), code: record.errorCode, count: 0, paths: [] };
     group.count += 1;
     groups.set(key, group);
   }
@@ -1641,7 +1643,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    [1, 2, 3, 4, 5, 6].includes(definition.schema_version as number) &&
+    [1, 2, 3, 4, 5, 6, 7].includes(definition.schema_version as number) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -1653,7 +1655,7 @@ function isDefinition(value: unknown): value is Definition {
 function toVersion6(definition: Definition): Definition {
   return {
     ...definition,
-    schema_version: 6,
+    schema_version: 7,
     settings: {
       ...definition.settings,
       error_limit_percent: definition.settings.error_limit_percent ?? '5',

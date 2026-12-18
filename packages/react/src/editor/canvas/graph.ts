@@ -29,6 +29,7 @@ export function isBlock(node: DefinitionNode): node is Block {
     case 'state':
       return true;
     case 'group':
+    case 'component':
       return false;
     default: {
       const unreachable: never = node;

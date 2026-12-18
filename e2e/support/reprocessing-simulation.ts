@@ -67,7 +67,7 @@ function newSide(record: BatchRecord): NonNullable<DiffRecord['new']> {
     outputs: outputsOf(record),
     status: record.status,
     warnings: record.trace?.warnings ?? [],
-    error: error ? { node_id: error.node_id, code: error.code, message: error.message, values: error.values } : null,
+    error: error ? { node_id: error.node_id, path: error.path, code: error.code, message: error.message, values: error.values } : null,
   };
 }
 

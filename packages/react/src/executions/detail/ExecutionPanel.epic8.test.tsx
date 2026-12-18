@@ -106,7 +106,7 @@ describe('Painel da execução (épico 8): erros agrupados', () => {
   it('o no_items cai no grupo do bloco Múltiplo e filtra os registros pelo código', async () => {
     api.respond(
       GET,
-      json(finished({ status: 'completed_with_errors', error_groups: [{ node_id: 'pontuacoes', node_name: 'Pontuações anteriores', code: 'no_items', count: 19 }] })),
+      json(finished({ status: 'completed_with_errors', error_groups: [{ node_id: 'pontuacoes', node_name: 'Pontuações anteriores', code: 'no_items', count: 19, paths: [] }] })),
     );
     const failed = { result_key: 'b'.repeat(64), record_key: { nf_id: '11', item_seq: '1' }, status: 'error' as const, error_node_id: 'pontuacoes', error_code: 'no_items' as const };
     api.respond(RECORDS, (request) => json({ items: new URL(request.url).searchParams.has('code') ? [failed] : [], next_cursor: null }));

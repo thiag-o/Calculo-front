@@ -46,7 +46,7 @@ export function NewWorkflowDialog({ onClose, onCreated, focusOnClose }: NewWorkf
   };
 
   const submit = handleSubmit((data) =>
-    create.mutate({ name: data.name, objective: data.objective === '' ? null : data.objective }, { onSuccess: onCreated }),
+    create.mutate({ name: data.name, objective: data.objective === '' ? null : data.objective, kind: 'batch' }, { onSuccess: onCreated }),
   );
 
   return (

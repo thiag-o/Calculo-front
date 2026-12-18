@@ -49,8 +49,8 @@ afterEach(() => {
 });
 
 const TOTALS = { read: 600, ok: 580, ok_with_warnings: 10, error: 9, ignored: 0, filtered: 0, dismissed: 0 };
-const GROUP = { node_id: 'fator', node_name: 'Fator da categoria', code: 'multiple_rows' as const, count: 9 };
-const OTHER_GROUP = { node_id: null, node_name: null, code: 'empty_row' as const, count: 2 };
+const GROUP = { node_id: 'fator', node_name: 'Fator da categoria', code: 'multiple_rows' as const, count: 9, paths: [] };
+const OTHER_GROUP = { node_id: null, node_name: null, code: 'empty_row' as const, count: 2, paths: [] };
 
 /** A batch finished with errors: 9 records in the group of the block `fator`. */
 function withErrors(partial: Partial<Execution> = {}): Execution {
@@ -66,7 +66,7 @@ function withErrors(partial: Partial<Execution> = {}): Execution {
 
 /** The same execution after one record was ignored. */
 function afterDismissal(): Execution {
-  return withErrors({ totals: { ...TOTALS, error: 8, dismissed: 1 }, error_groups: [{ ...GROUP, count: 8 }] });
+  return withErrors({ totals: { ...TOTALS, error: 8, dismissed: 1 }, error_groups: [{ ...GROUP, count: 8, paths: [] }] });
 }
 
 function record(index: number, partial: Partial<RecordSummary> = {}): RecordSummary {
@@ -76,6 +76,7 @@ function record(index: number, partial: Partial<RecordSummary> = {}): RecordSumm
     status: 'ok',
     error_node_id: null,
     error_code: null,
+    error_path: null,
     ...partial,
   };
 }

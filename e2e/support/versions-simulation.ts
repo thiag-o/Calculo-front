@@ -270,7 +270,7 @@ export class VersionsSimulation extends SimulationDismissals {
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??
-          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
+          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), components: {}, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
         );
       case 'GET /v1/executions/{id}/output':
         return denied('executions.view') ?? execution((stored) => this.output(this.settled(stored)));

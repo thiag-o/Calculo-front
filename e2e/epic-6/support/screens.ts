@@ -213,7 +213,7 @@ export async function copyWorkflow(
   const id = await workflowId(page, apiOrigin, from);
   const draft = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${id}/draft`);
   expect(draft.status, `ler o rascunho de ${from}`).toBe(200);
-  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name } satisfies Schemas['NewWorkflow']);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
   expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
   const workflow = created.body as Schemas['Workflow'];
   try {

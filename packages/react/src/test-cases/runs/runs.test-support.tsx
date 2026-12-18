@@ -77,7 +77,7 @@ export function withWarning(withTrace = true): TestResult {
   return {
     ...passed(CONFIGURATOR_TEST.name, CONFIGURATOR_TEST.id, 'configurator', withTrace),
     record_status: 'ok_with_warnings',
-    warnings: [{ node_id: 'calc_pontos_base', code: 'null_result', message: 'fator é nulo: o ponto-base ficou vazio e foi usado 0.', values: {} }],
+    warnings: [{ node_id: 'calc_pontos_base', path: null, code: 'null_result', message: 'fator é nulo: o ponto-base ficou vazio e foi usado 0.', values: {} }],
   };
 }
 
@@ -127,7 +127,7 @@ export function errorResult(): TestResult {
     outcome: 'failed',
     fields: [{ name: 'pontos', expected: '150.00', obtained: null, equal: false }],
     record_status: 'error',
-    error: { node_id: 'calc_pontos_base', code: 'division_by_zero', message: 'Divisão por zero em quantidade / fator.', values: { fator: '0.00' } },
+    error: { node_id: 'calc_pontos_base', path: null, code: 'division_by_zero', message: 'Divisão por zero em quantidade / fator.', values: { fator: '0.00' } },
     trace: null,
   };
 }

@@ -152,7 +152,7 @@ export function analyze(definition: Definition): Analysis {
     dependencies.push({ node_id: node.id, reads: [...reads].filter((name) => known.has(name)).sort() });
   });
 
-  return { problems, symbols, dependencies, order: order(definition, symbols, dependencies), groups: [] };
+  return { problems, symbols, dependencies, order: order(definition, symbols, dependencies), groups: [], components: [] };
 }
 
 /** Topological order, the tie broken by the position in `root.nodes`; empty with a cycle. */
@@ -281,7 +281,7 @@ export function runUnit(definition: Definition, analysis: Analysis, inputs: Read
         warnings: [],
         error: message,
       });
-      failure = { node_id: id, ...message, values: {} };
+      failure = { node_id: id, path: null, ...message, values: {} };
     }
   }
 

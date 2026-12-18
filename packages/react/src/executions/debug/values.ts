@@ -72,7 +72,7 @@ function knownValues(trace: ExecutionRecordTrace): Map<string, Value> {
   const values = new Map<string, Value>();
   for (const input of trace.inputs) values.set(input.variable, input.value);
   for (const node of traceNodes(trace.nodes).values()) {
-    const given = node.type === 'group' ? { ...node.inputs, ...node.outputs } : node.values;
+    const given = node.type === 'group' ? { ...node.inputs, ...node.outputs } : node.type === 'component' ? {} : node.values;
     for (const [name, value] of Object.entries(given)) values.set(name, value);
   }
   return values;
@@ -104,6 +104,6 @@ export function blockInputs(nodeId: string, trace: ExecutionRecordTrace, analysi
 /** What a block gave in this record: a group, its Output; any other node, its outputs. Nothing when it did not run. */
 export function blockOutputs(node: TraceNode | undefined): NamedValue[] {
   if (!node) return [];
-  const given = node.type === 'group' ? node.outputs : node.values;
+  const given = node.type === 'group' ? node.outputs : node.type === 'component' ? {} : node.values;
   return Object.entries(given).map(([name, value]) => ({ name, value }));
 }

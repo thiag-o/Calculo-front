@@ -13,8 +13,8 @@ const TRACES = [...OPERATOR_PERMISSIONS, 'traces.view'];
 /** A custom role without `traces.view` (the initial Operator has it since the D173 of the back). */
 const WITHOUT_TRACES = ['workflows.view', 'executions.view', 'executions.trigger'];
 
-const GROUP = { node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow' as const, count: 2 };
-const KEY_GROUP = { node_id: null, node_name: null, code: 'null_record_key' as const, count: 1 };
+const GROUP = { node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow' as const, count: 2, paths: [] };
+const KEY_GROUP = { node_id: null, node_name: null, code: 'null_record_key' as const, count: 1, paths: [] };
 
 const RUN = completed({
   id: ID,
@@ -25,7 +25,7 @@ const RUN = completed({
 });
 
 function summary(resultKey: string | null, nota: string): Schemas['ExecutionRecordSummary'] {
-  return { result_key: resultKey, record_key: { nota_id: nota }, status: 'error', error_node_id: 'calc_pontos', error_code: 'numeric_overflow' };
+  return { result_key: resultKey, record_key: { nota_id: nota }, status: 'error', error_node_id: 'calc_pontos', error_code: 'numeric_overflow', error_path: null };
 }
 
 const FIRST = 'a'.repeat(64);

@@ -23,7 +23,7 @@ afterEach(() => {
 type Trace = Schemas['UnitRunTrace'];
 
 const DRAFT = groupedDraft(true);
-const ANALYSIS: Schemas['Analysis'] = { problems: [], symbols: DRAFT.symbols, dependencies: DRAFT.dependencies, order: DRAFT.order, groups: DRAFT.groups };
+const ANALYSIS: Schemas['Analysis'] = { problems: [], symbols: DRAFT.symbols, dependencies: DRAFT.dependencies, order: DRAFT.order, groups: DRAFT.groups, components: DRAFT.components };
 
 /** The record that failed in Pontos, inside the group Pontuação (collapsed in the definition); Bônus did not run. */
 const TRACE: Trace = {
@@ -50,7 +50,7 @@ const TRACE: Trace = {
   outputs: {},
   input_hash: 'sha256:75165c8bcd4ca4',
   output_hash: null,
-  error: { node_id: 'calc_pontos', code: 'numeric_overflow', message: 'O resultado passou do limite.', values: { fator: '0.1500', valor_item: '1500.00' } },
+  error: { node_id: 'calc_pontos', path: null, code: 'numeric_overflow', message: 'O resultado passou do limite.', values: { fator: '0.1500', valor_item: '1500.00' } },
   warnings: [],
 };
 
