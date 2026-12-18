@@ -3183,7 +3183,8 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - o combobox das variáveis visíveis (a partir dos `symbols` da análise) e dos `@parametros` escalares;
   - a nota do `feeds_source`;
   - as saídas com o nome editável e a última desabilitada com o motivo;
-  - o item nas Camadas.
+  - o item nas Camadas;
+  - (D239, da F215) o aviso "sem versão" no painel da instância: o texto da API ("Publique … e escolha a versão aqui.") e o **Abrir componente**. A F215 só deixa o nó "sem versão" selecionado depois da componentização.
 - Aceite: testes:
   - do diálogo (a busca "pontuacao" com o envio do `?name`, a escolha criando a instância na v1 com as 5 ligações automáticas e as 2 saídas);
   - da ligação automática que não liga quando o tipo não bate;
@@ -3194,6 +3195,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - de renomear uma saída;
   - da última saída desabilitada com o motivo;
   - do item nas Camadas;
+  - do aviso "sem versão" no painel, com o **Abrir componente** (D239);
   - dos quatro estados da lista de componentes;
   - da navegação por teclado no diálogo e no combobox;
   - e os testes do painel de propriedades e das Camadas (épicos 4, 5, 8 e 9) seguem verdes.
