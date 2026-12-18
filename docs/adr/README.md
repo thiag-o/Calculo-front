@@ -124,8 +124,9 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0102](0102-texto-do-422-vem-do-campo-e-nao-do-detail.md) | Texto do `422` pelo campo (`error.fields.<campo>`), não pelo `detail` genérico (complementa 0008) | aceita, revisar no checkpoint | 2026-12-16 |
 | [0103](0103-segmented-choice-copiado-em-workflows-como-divida.md) | `SegmentedChoice` copiado em `workflows/list` como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003, segue a 0098) | aceita, revisar no checkpoint | 2026-12-18 |
 | [0104](0104-navegacao-do-componente-por-contexto-no-editor.md) | O editor recebe a navegação para o componente por contexto (`ComponentNavigationProvider`), não por prop (segue a 0050) | aceita, revisar no checkpoint | 2026-12-18 |
-| [0105](0105-canvas-importa-component-instance-e-editor-le-workflows-pelo-index.md) | O canvas importa `component-instance`, e o editor lê de `workflows` só os ganchos de leitura, pelo `index.ts` (complementa 0059) | aceita, revisar no checkpoint (complementada por 0106) | 2026-12-18 |
+| [0105](0105-canvas-importa-component-instance-e-editor-le-workflows-pelo-index.md) | O canvas importa `component-instance`, e o editor lê de `workflows` só os ganchos de leitura, pelo `index.ts` (complementa 0059) | aceita, revisar no checkpoint (complementada por 0106 e 0107) | 2026-12-18 |
 | [0106](0106-groups-e-menu-do-no-importam-componentize-e-resultado-no-draft.md) | `groups` e o menu do nó importam `component-instance/componentize` direto, e o resultado da componentização fica no `DraftEditorProvider` (complementa 0105 e 0042) | aceita, revisar no checkpoint | 2026-12-18 |
+| [0107](0107-propriedades-da-instancia-importam-pecas-de-properties-por-arquivo.md) | O painel da instância importa as peças de `properties/` por arquivo, e o `PropertiesPanel` importa `component-instance/properties`, sem ciclo (complementa 0105 e 0047) | aceita, revisar no checkpoint | 2026-12-18 |
 
 ## Pendentes (sem ADR ainda)
 
