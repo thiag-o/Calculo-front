@@ -3007,7 +3007,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`, épico 12, e Contratos, "Componentes: workflow função (épico 12)"). Elas cobrem o workflow função, o esquema 7, a instância com versão fixada, a interface tipada, a execução por expansão, o trace aninhado, a componentização, o aviso de versão nova, os nomes qualificados nos testes e as referências entre workflows. O contrato é o da B292. As decisões do front foram propostas pela sessão global em 2026-12-10. As marcadas "Qn" seguem as decisões Q1 a Q4 do épico 12, tomadas pela global (D127-global no plano global).
 
 - **E12-22, onde fica cada coisa:**
-  - `editor/components/` (novo), com cinco subpastas:
+  - `editor/component-instance/` (novo), com cinco subpastas:
     - `node/`: o nó do componente no canvas, recolhido e expandido;
     - `properties/`: as propriedades da instância;
     - `insert/`: o diálogo **Inserir componente**;
@@ -3150,7 +3150,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F213 · O nó do componente no canvas: recolhido, expandido e Abrir componente**
 - dep: F210
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/components/node/` (novo), `packages/react/src/editor/components/index.ts` (novo), `packages/react/src/editor/canvas/` (menos `run-values/` e `CanvasToolbar.tsx`; em `NodeMenu.tsx` só o **Abrir componente**), `packages/react/src/editor/definition/` (só ler e gravar o nó `component` e a ordem dele no grafo), `packages/react/src/editor/index.ts` (só exportar o que o `module/` precisa)
+- arquivos: `packages/react/src/editor/component-instance/node/` (novo), `packages/react/src/editor/component-instance/index.ts` (novo), `packages/react/src/editor/canvas/` (menos `run-values/` e `CanvasToolbar.tsx`; em `NodeMenu.tsx` só o **Abrir componente**), `packages/react/src/editor/definition/` (só ler e gravar o nó `component` e a ordem dele no grafo), `packages/react/src/editor/index.ts` (só exportar o que o `module/` precisa)
 - Fazer (E12-25):
   - o nó no grafo e no layout, como um nó do tamanho de um bloco quando recolhido;
   - as portas da interface e as arestas para as variáveis ligadas e para quem usa as saídas;
@@ -3158,6 +3158,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - **Expandir**, com a consulta `['workflows', id, 'versions', n, 'definition']` e os nós só para leitura, sem seleção para editar nem arrastar para dentro;
   - **Abrir componente** no menu do nó, pela navegação do `module/`;
   - o nó marcado com problema.
+  - (D229) a pasta das instâncias de componente é `packages/react/src/editor/component-instance/`, com as mesmas subpastas, porque a ADR 0003 proíbe pasta `components` em qualquer nível. Vale para a F213 até a F216 e para quem cita esse caminho;
 - Aceite: testes:
   - do nó recolhido com o exemplo do contrato (o nome, `pontuacao@v1`, as 5 portas de entrada e as 2 de saída, a cor da categoria e a borda contínua);
   - do "sem versão";
@@ -3172,7 +3173,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F214 · Propriedades da instância e Inserir componente**
 - dep: F213
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/components/properties/` (novo), `packages/react/src/editor/components/insert/` (novo), `packages/react/src/editor/components/index.ts` (só exportar), `packages/react/src/editor/properties/PropertiesPanel.tsx` (só o roteamento para a instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só o **Inserir componente**), `packages/react/src/editor/layers/` (só o item do componente e o **Inserir componente** do menu "Adicionar")
+- arquivos: `packages/react/src/editor/component-instance/properties/` (novo), `packages/react/src/editor/component-instance/insert/` (novo), `packages/react/src/editor/component-instance/index.ts` (só exportar), `packages/react/src/editor/properties/PropertiesPanel.tsx` (só o roteamento para a instância), `packages/react/src/editor/canvas/CanvasToolbar.tsx` (só o **Inserir componente**), `packages/react/src/editor/layers/` (só o item do componente e o **Inserir componente** do menu "Adicionar")
 - Fazer (E12-26):
   - o diálogo **Inserir componente**, com a busca, os itens e a criação da instância (a ligação pelo mesmo nome quando o tipo é compatível, por uma função pura testada à parte);
   - o painel com as três seções;
@@ -3198,7 +3199,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F215 · Componentizar um grupo**
 - dep: F213
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/components/componentize/` (novo), `packages/react/src/editor/groups/GroupProperties.tsx` e `packages/react/src/editor/groups/actions.ts` (só o **Componentizar**), `packages/react/src/editor/groups/messages.ts` (só os textos novos), `packages/react/src/editor/canvas/NodeMenu.tsx` (só o **Componentizar** no menu do grupo), `packages/react/src/editor/draft/` (só recarregar o rascunho depois da componentização com a revisão nova)
+- arquivos: `packages/react/src/editor/component-instance/componentize/` (novo), `packages/react/src/editor/groups/GroupProperties.tsx` e `packages/react/src/editor/groups/actions.ts` (só o **Componentizar**), `packages/react/src/editor/groups/messages.ts` (só os textos novos), `packages/react/src/editor/canvas/NodeMenu.tsx` (só o **Componentizar** no menu do grupo), `packages/react/src/editor/draft/` (só recarregar o rascunho depois da componentização com a revisão nova)
 - Fazer (E12-27):
   - o botão nas propriedades e no menu, desabilitado com os motivos;
   - o diálogo, com a prévia da interface tirada do Input derivado que o editor já tem;
@@ -3221,7 +3222,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F216 · O aviso de versão nova: Simular com a v2 e Atualizar para a v2**
 - dep: F214
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/components/version-notice/` (novo), `packages/react/src/editor/components/properties/` (só a faixa), `packages/react/src/editor/components/node/` (só o badge), `packages/react/src/editor/layers/` (só o ponto azul), `packages/react/src/executions/simulation/` (só o `component_versions` e a linha da troca), `packages/react/src/executions/index.ts` (só exportar, se mudar)
+- arquivos: `packages/react/src/editor/component-instance/version-notice/` (novo), `packages/react/src/editor/component-instance/properties/` (só a faixa), `packages/react/src/editor/component-instance/node/` (só o badge), `packages/react/src/editor/layers/` (só o ponto azul), `packages/react/src/executions/simulation/` (só o `component_versions` e a linha da troca), `packages/react/src/executions/index.ts` (só exportar, se mudar)
 - Fazer (E12-28):
   - o badge, a faixa (a versão nova com a data, o autor e a mensagem, pela lista de versões) e o ponto nas Camadas;
   - **Simular com a v2**, que abre o diálogo do E11-16 com o `component_versions` (o tipo da prop no `executions`, a abertura pelo `module/`);
