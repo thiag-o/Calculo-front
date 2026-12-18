@@ -3277,12 +3277,13 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F219 · Testes e descrição com componentes**
 - dep: F210
 - modelo: sonnet
-- arquivos: `packages/react/src/test-cases/cases/` (só o autocomplete com os nomes qualificados e a sugestão como ação), `packages/react/src/workflows/description/` (só o passo do componente com o link e a seção das entradas da função)
+- arquivos: `packages/react/src/test-cases/cases/` (só o autocomplete com os nomes qualificados e a sugestão como ação), `packages/react/src/workflows/description/` (só o passo do componente e a seção das entradas da função), `packages/react/src/formula/test-line/` (`completions.ts`, `language.ts`, `TestLineEditor.tsx` e os testes deles: só o autocomplete qualificado, o mapa de nomes e a ação da sugestão), `packages/react/src/workflows/Workflows.tsx` (só o que a descrição precisar), `packages/react/src/workflows/description/index.ts` (só exportar)
 - Fazer (E12-31): o autocomplete pelos `names.inputs` com o caminho do componente como detalhe; a ação da sugestão; o passo e a seção na descrição.
+  - (D243) o `TestLineEditor` recebe um mapa de `component_path` (id) para nome, montado por quem o usa em `test-cases/cases/` a partir dos nós de instância da definição do rascunho. O `formula` não importa o `editor`. O detalhe do autocomplete mostra o nome ("Pontuação"), e sem nome no mapa mostra o id. Na descrição, o nome da função aparece em mono, sem link: o segmento `link` com `workflow_id` fica para o épico 13, porque muda o contrato;
 - Aceite: testes:
   - do autocomplete ("grp_" sugere `grp_pontuacao.fator`, com "Pontuação" como detalhe);
   - da sugestão do `test_unknown_input` aplicada pela ação;
-  - da descrição da "— componente" com o passo e o link, e da função com "Entradas do componente";
+  - da descrição da "— componente" com o passo e o nome da função em mono, sem link (D243), e da função com "Entradas do componente";
   - do diff com a frase da versão;
   - e os testes dos testes em linha e da descrição (épico 10) seguem verdes.
 
