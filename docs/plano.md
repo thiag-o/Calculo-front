@@ -3022,7 +3022,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - `editor/unit-run/`: o trace aninhado do Calcular.
   - `workflows/list/`: o tipo no **Novo workflow**, o badge "Função" e o filtro.
   - `workflows/overview/`: a interface e o "Usado em" da função, e as ações de lote escondidas.
-  - `workflows/components/` (novo): a lista de componentes e a interface de uma versão. É usado pelo `editor` pelo `module/` (render prop, como a ADR 0062), ou pela API direto (`api/`), sem o `editor` importar `workflows`.
+  - `workflows/tenant-functions/` (novo): a lista de componentes e a interface de uma versão. É usado pelo `editor` pelo `module/` (render prop, como a ADR 0062), ou pela API direto (`api/`), sem o `editor` importar `workflows`.
   - `workflows/versions/`: as ações de lote escondidas na tela da versão de uma função.
   - `executions/simulation/`: o `component_versions` do diálogo **Simular** do rascunho.
   - `executions/records/` e `executions/detail/`: o nó do componente e o `path` na gaveta e nos grupos de erro.
@@ -3240,11 +3240,12 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F217 · Visão geral da função: Interface e Usado em**
 - dep: F211
 - modelo: sonnet
-- arquivos: `packages/react/src/workflows/components/` (novo: a interface, os usos e a lista de componentes usada pela render prop), `packages/react/src/workflows/overview/` (só as seções **Interface** e **Usado em** da função), `packages/react/src/workflows/index.ts` (só exportar)
+- arquivos: `packages/react/src/workflows/tenant-functions/` (novo: a interface, os usos e a lista de componentes usada pela render prop), `packages/react/src/workflows/overview/` (só as seções **Interface** e **Usado em** da função), `packages/react/src/workflows/index.ts` (só exportar)
 - Fazer (E12-29 e a lista da E12-26 pelo lado de `workflows`):
   - as consultas `['components', filtros]`, `['workflows', id, 'versions', n, 'interface']` e `['workflows', id, 'usages']`;
   - as seções da Visão geral;
   - os componentes exportados para o `module/` passar ao editor.
+  - (D234) a pasta é `packages/react/src/workflows/tenant-functions/`, porque a ADR 0003 proíbe pasta `components` em qualquer nível, como na D229;
 - Aceite: testes:
   - da **Interface** com o exemplo (5 entradas com os tipos e "busca em fonte" na `categoria`, e 2 saídas) e sem versão publicada;
   - do **Usado em** com a cópia na v1 e o badge da versão antiga quando a última é a 2, e do vazio;
