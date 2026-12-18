@@ -2999,6 +2999,7 @@ As decisões E11-1 a E11-14 (modos, simulação sem arquivo, diff contra as entr
 - Também, no modo real (F226): a comparação com o `expected_reprocessing.csv` da B277; o "Com erros" na spec da auditoria depois de ignorar 1 dos 2 registros com erro; e vigiar a captura `epic10-version-diff-light-1440`, que falhou uma vez por pixels com a máquina carregada.
   - (F227, D75) os 3 e2e do teto por cliente, que só rodam no simulado, têm a prova no modo real na integração do CK11: uma chave nascida por reprocessamento, com a cascata e o ajuste;
   - (D76) o portão fecha com o simulado, como no F184. A prova do modo real (`debug.spec.ts:32,48,76`, a data da gaveta, o `expected_reprocessing.csv` e o "Com erros" da auditoria) entra na integração do CK11, que sobe as duas frentes com o back final do épico;
+- (D216) a posse do portão inclui `e2e/support/contract.ts`, só para copiar os exemplos novos do contrato do back. É o caso do `StorageUnavailable` (503, B279), que faz falhar o `contract-examples.spec.ts:28`. Nenhuma outra mudança nesse arquivo.
 - Aceite: o mesmo da F184, com as telas do épico 11 provadas pelo `pnpm e2e:visual`.
 
 ### Épico 12 — Componentes (workflow função)
