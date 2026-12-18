@@ -24857,6 +24857,13 @@ const EXAMPLES_BASE = {
       'files[3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e72]': 'O arquivo passa do limite de 20 MB.',
     },
   },
+  StorageUnavailable: {
+    type: 'about:blank',
+    title: 'Armazenamento fora do ar',
+    status: 503,
+    detail: 'O armazenamento está fora do ar. Tente de novo em instantes.',
+    code: 'storage_unavailable',
+  },
 } satisfies Record<string, unknown>;
 
 export const EXAMPLES = EXAMPLES_BASE;
