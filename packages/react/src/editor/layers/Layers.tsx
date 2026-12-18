@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { textClasses } from '../../design-system';
+import { Button, Menu, textClasses } from '../../design-system';
 import { useBlockRemoval } from '../canvas';
 import { useAnnouncement } from '../canvas/announcement';
+import { INSERT_COMPONENT_ACTION, InsertComponentDialog } from '../component-instance';
 import { WORKFLOW_ITEM, sameItem, useDraftEditor, type EditorItem, type WorkflowDefinition } from '../draft';
 import { isGroup, type DefinitionNode } from '../groups';
 import { useProblemCounts, type ProblemCounts } from '../problems';
-import { AlertIcon, ChevronDownIcon, ChevronRightIcon } from './icons';
+import { AlertIcon, ChevronDownIcon, ChevronRightIcon, PlusIcon } from './icons';
 import './layers.css';
 
 type RowKind =
@@ -229,6 +230,9 @@ export function Layers() {
   // stop follows the selection instead.
   const [focused, setFocused] = useState<{ key: string; item: EditorItem } | null>(null);
   const [announcement, setAnnouncement] = useAnnouncement();
+  // Adicionar › Inserir componente (E12-26): the dialog that lists the components, opened from this panel.
+  const [inserting, setInserting] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const tree = useRef<HTMLUListElement>(null);
   const rowElement = (key: string) => tree.current?.querySelector<HTMLElement>(`[data-key="${key}"]`) ?? null;
   const removal = useBlockRemoval({
@@ -321,6 +325,19 @@ export function Layers() {
 
   return (
     <div className="fc-layers">
+      {readOnly ? null : (
+        <div className="fc-layers-toolbar">
+          <Menu
+            align="start"
+            trigger={
+              <Button ref={addButton} variant="ghost" size="small" icon={<PlusIcon size={14} />}>
+                Adicionar
+              </Button>
+            }
+            items={[{ label: INSERT_COMPONENT_ACTION, onSelect: () => setInserting(true) }]}
+          />
+        </div>
+      )}
       <ul ref={tree} className="fc-layers-tree" role="tree" aria-label="Camadas">
         {visible.map((row) => {
           const expanded = row.hasChildren ? !collapsed.has(row.key) : undefined;
@@ -375,6 +392,7 @@ export function Layers() {
         {announcement}
       </div>
       {removal.dialog}
+      {inserting && !readOnly ? <InsertComponentDialog onClose={() => setInserting(false)} focusOnClose={() => addButton.current} /> : null}
     </div>
   );
 }

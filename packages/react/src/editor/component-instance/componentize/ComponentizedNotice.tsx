@@ -1,4 +1,5 @@
 import { Button, Notice } from '../../../design-system';
+import { useWorkflow } from '../../../workflows';
 import type { ComponentNode } from '../../definition';
 import { useDraftEditor } from '../../draft';
 import { OPEN_COMPONENT_ACTION } from '../node/messages';
@@ -12,14 +13,17 @@ export interface ComponentizedNoticeProps {
 }
 
 /**
- * "Publique Pontuação da campanha e escolha a versão aqui." with **Abrir componente** (E12-27): in the properties of the
- * component that a group just became, until a version is chosen. Nothing for any other instance. **Abrir componente** leads to
- * the editor of the function, where it is published (without a navigation from the module, the action is not offered).
+ * "Publique Pontuação da campanha e escolha a versão aqui." with **Abrir componente** (E12-27, D245): in the properties of any
+ * instance without a version (just componentized, or inserted before the function was published). The name is the one of the
+ * componentization when this node came from it, else the workflow's. **Abrir componente** leads to the editor of the function,
+ * where it is published (without a navigation from the module, the action is not offered).
  */
 export function ComponentizedNotice({ node }: ComponentizedNoticeProps) {
   const { componentized } = useDraftEditor();
   const navigation = useComponentNavigation();
-  if (!componentized || componentized.nodeId !== node.id || node.ref.version !== null) return null;
+  const workflow = useWorkflow(node.ref.workflow_id);
+  if (node.ref.version !== null) return null;
+  const name = componentized?.nodeId === node.id ? componentized.name : (workflow.data?.name ?? node.name);
   return (
     <Notice
       type="warning"
@@ -31,7 +35,7 @@ export function ComponentizedNotice({ node }: ComponentizedNoticeProps) {
         ) : undefined
       }
     >
-      {publishFirstText(componentized.name)}
+      {publishFirstText(name)}
     </Notice>
   );
 }

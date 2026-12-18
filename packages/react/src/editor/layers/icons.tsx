@@ -48,3 +48,13 @@ export function ChevronDownIcon({ size }: { size?: number }) {
     </Svg>
   );
 }
+
+/** Lucide "plus": **Adicionar**. */
+export function PlusIcon({ size }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </Svg>
+  );
+}

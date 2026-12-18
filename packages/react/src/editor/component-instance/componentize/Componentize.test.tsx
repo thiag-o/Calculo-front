@@ -37,6 +37,8 @@ function api(answer: () => Response) {
       calls.draft += 1;
       return json(componentizedDraft());
     }
+    // The name the workflow has on the server: the notice of a node just componentized must not use it, it uses the componentization's.
+    if (request.method === 'GET' && url.pathname === `/v1/workflows/${FUNCTION_ID}`) return json({ id: FUNCTION_ID, name: 'Nome lido do servidor', kind: 'function' });
     return null;
   };
   return { calls, handler };
@@ -313,8 +315,22 @@ describe('Componentizar: o menu do nó do grupo', () => {
 });
 
 describe('ComponentizedNotice', () => {
-  it('não aparece para uma instância que já tem versão nem sem a componentização feita aqui', () => {
-    renderWithDraft(<ComponentizedNotice node={componentizedNode()} />, { draft: componentizedDraft() });
+  it('aparece para uma instância sem versão inserida sem componentizar antes, com o nome que o servidor dá à função e o Abrir componente', async () => {
+    const openEditor = vi.fn();
+    const { user } = renderWithDraft(
+      <ComponentNavigationProvider navigation={{ openVersion: vi.fn(), openEditor }}>
+        <ComponentizedNotice node={componentizedNode()} />
+      </ComponentNavigationProvider>,
+      { draft: componentizedDraft(), api: api(() => json({})).handler as NonNullable<Parameters<typeof renderWithDraft>[1]>['api'] },
+    );
+    expect(await screen.findByText('Publique Nome lido do servidor e escolha a versão aqui.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Abrir componente' }));
+    expect(openEditor).toHaveBeenCalledWith(FUNCTION_ID);
+  });
+
+  it('não aparece para uma instância que já tem versão', () => {
+    const node = componentizedNode();
+    renderWithDraft(<ComponentizedNotice node={{ ...node, ref: { ...node.ref, version: 1 } }} />, { draft: componentizedDraft() });
     expect(screen.queryByText(/Publique/)).not.toBeInTheDocument();
   });
 });

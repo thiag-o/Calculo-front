@@ -8,6 +8,11 @@
   padding: var(--fc-space-8) 0;
 }
 
+.fc-layers-toolbar {
+  display: flex;
+  padding: 0 var(--fc-space-8) var(--fc-space-4);
+}
+
 .fc-layers-tree {
   margin: 0;
   padding: 0 var(--fc-space-8);
@@ -94,7 +99,8 @@
   background-color: var(--fc-cat-state);
 }
 
-.fc-layers-category[data-kind='group'] {
+.fc-layers-category[data-kind='group'],
+.fc-layers-category[data-kind='component'] {
   background-color: var(--fc-cat-group);
 }
 

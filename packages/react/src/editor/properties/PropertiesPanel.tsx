@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ComponentProperties } from '../component-instance/properties';
 import { useDraftEditor } from '../draft';
 import { CalculationProperties } from './CalculationProperties';
 import { locateNode, type DecisionTableNode, type GroupNode, type SourceBlockNode, type StateBlockNode } from './definition';
@@ -25,6 +26,7 @@ export interface PropertiesPanelProps extends WorkflowPropertiesProps {
 /**
  * The Propriedades panel: the form of the selected item, wherever the node is (also inside groups). Nothing selected shows
  * the workflow settings; the inputs, the output, each Calculation, Decision Table, Fonte, Estado and group have their own form.
+ * A component instance has its own form too (E12-26), which the panel mounts itself: it needs nothing from the editor screen.
  * With a batch source, the Entradas item is the Fonte do lote bar and shows its properties.
  */
 export function PropertiesPanel({ decisionTable, sourceBlock, group, stateBlock, batchSource, renderFilters }: PropertiesPanelProps) {
@@ -42,6 +44,7 @@ export function PropertiesPanel({ decisionTable, sourceBlock, group, stateBlock,
     if (node?.type === 'source') return <>{sourceBlock?.(node) ?? null}</>;
     if (node?.type === 'group') return <>{group?.(node) ?? null}</>;
     if (node?.type === 'state') return <>{stateBlock?.(node) ?? null}</>;
+    if (node?.type === 'component') return <ComponentProperties key={node.id} node={node} />;
   }
   return <WorkflowProperties renderFilters={renderFilters} />;
 }

@@ -1,0 +1,74 @@
+/*
+ * Editor › component instance › Inserir componente (estilos.md §7.2, §7.6 and §14): the search and the list of components,
+ * each item a button with two lines and the counts. Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-insert-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+}
+
+.fc-insert-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background-color: var(--fc-background-100);
+}
+
+.fc-insert-list > li + li {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-insert-item {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-2);
+  width: 100%;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border: 0;
+  background: transparent;
+  color: var(--fc-text);
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  transition: background-color 150ms ease-out;
+}
+
+.fc-insert-item:hover {
+  background-color: var(--fc-hover);
+}
+
+.fc-insert-item:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--fc-background-100),
+    inset 0 0 0 4px var(--fc-focus);
+}
+
+.fc-insert-item[aria-disabled='true'] {
+  cursor: default;
+}
+
+.fc-insert-item[aria-busy='true'] {
+  background-color: var(--fc-active);
+}
+
+.fc-insert-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fc-space-4) var(--fc-space-12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-insert-item {
+    transition: none;
+  }
+}

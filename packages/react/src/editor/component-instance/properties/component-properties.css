@@ -1,0 +1,74 @@
+/*
+ * Editor › component instance › properties (estilos.md §7.2, §8 and §14): the three sections of the panel, one row per input
+ * of the interface and one per output. Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-component-properties-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: var(--fc-space-12) 0 0;
+  border: 0;
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-component-properties-title {
+  margin: 0;
+}
+
+.fc-component-properties-workflow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fc-space-8);
+  min-height: 28px;
+}
+
+.fc-component-input-list,
+.fc-component-output-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-component-input,
+.fc-component-output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-component-input-head,
+.fc-component-output-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-component-output-head {
+  align-items: center;
+}
+
+.fc-component-input-type {
+  flex: none;
+}
+
+/* The row already says which input it is: the label of the combobox stays for the screen reader. */
+.fc-component-variable .fc-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
