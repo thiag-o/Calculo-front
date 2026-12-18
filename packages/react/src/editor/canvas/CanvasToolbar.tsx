@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../design-system';
+import { useDraftEditor } from '../draft';
 import { GROUP_ACTION } from '../groups';
 import type { SourceMode } from '../sources';
 import type { NewBlockKind } from './graph';
@@ -39,13 +40,16 @@ export interface CanvasToolbarProps {
  * square (a toolbar in WAI-ARIA: one Tab stop, the arrows go between the buttons), and Agrupar, with the group square.
  */
 export function CanvasToolbar({ onAdd, onAddSource, onAddState, compact, onGroup, groupReason }: CanvasToolbarProps) {
+  // A workflow função has no Estado block (E12-24).
+  const isFunction = useDraftEditor().definition.kind === 'function';
+  const kinds = isFunction ? KINDS.filter((kind) => kind !== 'state') : KINDS;
   const [current, setCurrent] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     const next =
-      event.key === 'Home' ? 0 : event.key === 'End' ? KINDS.length - 1 : step === 0 ? null : (current + step + KINDS.length) % KINDS.length;
+      event.key === 'Home' ? 0 : event.key === 'End' ? kinds.length - 1 : step === 0 ? null : (current + step + kinds.length) % kinds.length;
     if (next === null) return;
     event.preventDefault();
     setCurrent(next);
@@ -65,7 +69,7 @@ export function CanvasToolbar({ onAdd, onAddSource, onAddState, compact, onGroup
   return (
     <div className="fc-canvas-toolbar">
       <div className="fc-canvas-tools" role="toolbar" aria-label="Incluir bloco" aria-orientation="horizontal" onKeyDown={onKeyDown}>
-        {KINDS.map((kind, index) => {
+        {kinds.map((kind, index) => {
           const square = <span className="fc-canvas-category" data-kind={kind} aria-hidden="true" />;
           const common = {
             ref: (element: HTMLButtonElement | null) => {

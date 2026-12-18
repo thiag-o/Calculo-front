@@ -173,7 +173,7 @@ function LoadedEditor({
   const editor = useRef<HTMLElement>(null);
   const session = useSession();
   const workflow = useWorkflow(draft.workflow_id);
-  const { readOnly, save, revision } = useDraftEditor();
+  const { definition, readOnly, save, revision } = useDraftEditor();
   const counts = useProblemCounts();
   const tests = useDraftTests();
   // The version just sent from here ("Versão 2 enviada para revisão."), until the next save.
@@ -228,6 +228,7 @@ function LoadedEditor({
           onOpenWorkflows={onOpenWorkflows}
           onOpenExecution={onOpenExecution}
           readOnly={readOnly}
+          kind={definition.kind}
           basedOnVersion={workflow.data?.published_version?.number ?? null}
           onRunTests={() => void tests.runner.runTests()}
           runningTests={tests.runner.isRunning}

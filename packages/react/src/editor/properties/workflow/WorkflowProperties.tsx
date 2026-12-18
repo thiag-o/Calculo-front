@@ -128,33 +128,36 @@ export function WorkflowProperties({ renderFilters }: WorkflowPropertiesProps) {
           }}
         />
       </fieldset>
-      <fieldset ref={records} className="fc-properties-group">
-        <legend className="fc-properties-group-title">Registros</legend>
-        <SegmentedControl
-          label="Origem dos valores"
-          options={ORIGIN_OPTIONS}
-          value={origin}
-          path={originProblems.length > 0 ? INPUTS_PATH : null}
-          problems={originProblems}
-          onChange={chooseOrigin}
-        />
-        <Text as="p" variant="label-12" emphasis="secondary" className="fc-properties-workflow-note">
-          {origin === 'declared' ? DECLARED_INPUTS_NOTE : source === null ? CHOOSE_DATASET_NOTE : BATCH_SOURCE_NOTE}
-        </Text>
-        {source !== null ? (
-          <BatchSourceFields source={source} renderFilters={renderFilters} />
-        ) : choosing ? (
-          <DatasetSearch
-            value={null}
-            path={null}
-            autoFocus
-            onChoose={(dataset) => {
-              setChoosing(false);
-              change((current) => withBatchSource(current, dataset.id));
-            }}
+      {/* A workflow função has no records of its own: its values come from the inputs (E12-24). */}
+      {definition.kind === 'function' ? null : (
+        <fieldset ref={records} className="fc-properties-group">
+          <legend className="fc-properties-group-title">Registros</legend>
+          <SegmentedControl
+            label="Origem dos valores"
+            options={ORIGIN_OPTIONS}
+            value={origin}
+            path={originProblems.length > 0 ? INPUTS_PATH : null}
+            problems={originProblems}
+            onChange={chooseOrigin}
           />
-        ) : null}
-      </fieldset>
+          <Text as="p" variant="label-12" emphasis="secondary" className="fc-properties-workflow-note">
+            {origin === 'declared' ? DECLARED_INPUTS_NOTE : source === null ? CHOOSE_DATASET_NOTE : BATCH_SOURCE_NOTE}
+          </Text>
+          {source !== null ? (
+            <BatchSourceFields source={source} renderFilters={renderFilters} />
+          ) : choosing ? (
+            <DatasetSearch
+              value={null}
+              path={null}
+              autoFocus
+              onChoose={(dataset) => {
+                setChoosing(false);
+                change((current) => withBatchSource(current, dataset.id));
+              }}
+            />
+          ) : null}
+        </fieldset>
+      )}
       <ParametersSection />
       <ExecutionSection />
       <Dialog

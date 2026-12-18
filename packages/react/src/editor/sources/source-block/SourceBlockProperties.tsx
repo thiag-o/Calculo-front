@@ -33,6 +33,7 @@ import {
   ROW_LIMIT_LABEL,
   ROW_LIMIT_MESSAGE,
   SOURCE_TITLE,
+  sourceModes,
 } from './labels';
 import { SourceLinks } from './SourceLinks';
 import { SourceOrdering } from './SourceOrdering';
@@ -64,8 +65,6 @@ export interface SourceBlockPropertiesProps {
   node: SourceNode;
 }
 
-// Linear | Múltiplo | Filtro, in this order (estilos §7.2; E8-18).
-const MODE_OPTIONS = (['linear', 'multiple', 'filter'] as const).map((value) => ({ value, label: MODE_LABELS[value] }));
 const CURRENT_RECORD_OPTIONS = (['exclude', 'include'] as const).map((value) => ({ value, label: CURRENT_RECORD_LABELS[value] }));
 const EXISTS_OPTIONS = [
   { value: 'exists', label: EXISTS_LABELS.exists },
@@ -159,6 +158,8 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
     else setAwaitingMode(mode);
   }
 
+  // Linear | Múltiplo | Filtro, in this order (estilos §7.2; E8-18); a workflow função has no Filtro (E12-24).
+  const modeOptions = sourceModes(definition.kind, node.mode).map((value) => ({ value, label: MODE_LABELS[value] }));
   const names = sourceNameCounts(definition);
   // "Registro atual" only does something over the batch source's dataset (Contratos, `CurrentRecordPolicy`).
   const overBatchSource = definition.root.batch_source?.dataset_id === node.dataset_id;
@@ -228,7 +229,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
         <SegmentedControl
           label="Modo"
           scope={node.name}
-          options={MODE_OPTIONS}
+          options={modeOptions}
           value={node.mode}
           path={path('mode')}
           problems={fieldProblems('mode')}

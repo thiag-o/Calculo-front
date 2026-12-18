@@ -8,6 +8,7 @@ import {
   CONFLICT_MESSAGE,
   CONFLICT_REASON,
   CONFLICT_TITLE,
+  FUNCTION_REASON,
   NO_BATCH_SOURCE_REASON,
   PREVIEW_LABEL,
   RUN_PREVIEW_LABEL,
@@ -64,8 +65,11 @@ export function PreviewPanel() {
   );
   const stale = draftChanged || parametersOutdated;
 
+  const isFunction = definition.kind === 'function';
   let disabledReason: string | undefined;
-  if (counts.total > 0) disabledReason = problemsReason(counts.total);
+  // A workflow função has no batch source to read (E12-24): the reason comes before any other.
+  if (isFunction) disabledReason = FUNCTION_REASON;
+  else if (counts.total > 0) disabledReason = problemsReason(counts.total);
   else if (!definition.root.batch_source) disabledReason = NO_BATCH_SOURCE_REASON;
   else if (save.status === 'conflict' || conflict) disabledReason = CONFLICT_REASON;
 
@@ -135,7 +139,9 @@ export function PreviewPanel() {
         icon={<TableIcon />}
         title="Nenhuma prévia ainda"
         description={
-          definition.root.batch_source
+          isFunction
+            ? 'A função roda como componente. Digite as entradas na aba Calcular para ver o resultado.'
+            : definition.root.batch_source
             ? 'Clique em Rodar prévia para ver as contagens de cada bloco Fonte e os registros de exemplo de cada grupo.'
             : 'A prévia lê os registros da fonte do lote. Escolha a fonte do lote no painel do workflow.'
         }

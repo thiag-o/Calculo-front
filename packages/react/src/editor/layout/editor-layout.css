@@ -292,6 +292,16 @@
 
 /* Versions and tests in the bar (E10-26; estilos.md §3, §9 and §14) */
 
+/* "Função · roda como componente": secondary text in the place of "Executar lote" (E12-24). */
+.fc-editor-function-note {
+  flex: none;
+  font-family: var(--fc-font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fc-text-secondary);
+  white-space: nowrap;
+}
+
 /* "baseado na v1": the version in mono-13, secondary. */
 .fc-editor-based-on {
   flex: none;

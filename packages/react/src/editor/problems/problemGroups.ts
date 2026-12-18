@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useDraftEditor, type EditorItem, type WorkflowDefinition, type WorkflowProblem } from '../draft';
 
 /** What a group of problems belongs to: a block (by its type), the inputs, the output or the workflow settings. */
-export type ProblemOwnerKind = 'calculation' | 'decision_table' | 'inputs' | 'output' | 'workflow';
+export type ProblemOwnerKind = 'calculation' | 'decision_table' | 'component' | 'inputs' | 'output' | 'workflow';
 
 export interface ProblemGroup {
   /** Stable key of the group (`node:calc_pontos`, `inputs`, `parameter:1`…). */
@@ -117,15 +117,16 @@ export function groupProblems(
 function owner(item: EditorItem, current: WorkflowDefinition, analyzed: WorkflowDefinition): Pick<ProblemGroup, 'kind' | 'title'> {
   switch (item.type) {
     case 'inputs':
-      return { kind: 'inputs', title: 'Entradas' };
+      return { kind: 'inputs', title: current.kind === 'function' ? 'Entradas do componente' : 'Entradas' };
     case 'output':
-      return { kind: 'output', title: 'Saída' };
+      return { kind: 'output', title: current.kind === 'function' ? 'Saídas do componente' : 'Saída' };
     case 'workflow':
       return { kind: 'workflow', title: 'Workflow' };
     case 'node': {
       const find = (definition: WorkflowDefinition) => findNode(definition.root.nodes, item.id);
       const node = find(current) ?? find(analyzed);
-      return { kind: node?.type === 'decision_table' ? 'decision_table' : 'calculation', title: node?.name || item.id };
+      const kind = node?.type === 'decision_table' ? 'decision_table' : node?.type === 'component' ? 'component' : 'calculation';
+      return { kind, title: node?.name || item.id };
     }
   }
 }

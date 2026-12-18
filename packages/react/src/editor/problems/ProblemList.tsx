@@ -9,6 +9,7 @@ import './problems.css';
 const kindLabel: Record<ProblemOwnerKind, string | null> = {
   calculation: 'Cálculo',
   decision_table: 'Tabela de Decisão',
+  component: 'Componente',
   inputs: null,
   output: null,
   workflow: null,

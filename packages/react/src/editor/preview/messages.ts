@@ -17,6 +17,8 @@ export const ROOT_GROUP_NAME = 'Workflow';
 export const CONFLICT_TITLE = 'Este rascunho mudou em outra aba ou por outra pessoa';
 export const CONFLICT_MESSAGE = 'Recarregue o rascunho para rodar a prévia. O que você mudou aqui depois do último salvamento não é mantido.';
 export const CONFLICT_REASON = 'Recarregue o rascunho para rodar a prévia';
+/** Why "Rodar prévia" is disabled in a workflow função (E12-24): the preview reads the batch source, which a function lacks. */
+export const FUNCTION_REASON = 'Um workflow função não tem fonte de registros. Use Calcular com as entradas.';
 export const NO_BATCH_SOURCE_REASON = 'Escolha a fonte do lote para rodar a prévia';
 
 const UNKNOWN_MESSAGE = 'Não foi possível rodar a prévia agora. Tente de novo em instantes.';

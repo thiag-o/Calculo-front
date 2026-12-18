@@ -1,24 +1,28 @@
 import { useId } from 'react';
 import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Notice, Select, textClasses } from '../../../design-system';
+import { useDraftEditor } from '../../draft';
 import { SegmentedControl } from '../../properties';
 import { variableOptionLabel } from '../filters/FilterList';
-import { DIRECTION_OPTIONS, MODE_LABELS, ORDER_HELP_MULTIPLE } from './labels';
+import { DIRECTION_OPTIONS, MODE_LABELS, ORDER_HELP_MULTIPLE, sourceModes } from './labels';
 import { NO_PAIR_MESSAGE, type LinkPair, type NewSourceChoices } from './newSource';
 import type { CatalogVariable, SourceMode } from './sourceNode';
 import './source-block.css';
 
-// Linear | Múltiplo | Filtro, the same order as in the properties (estilos §7.2; E8-18).
-const MODE_OPTIONS = (['linear', 'multiple', 'filter'] as const).map((value) => ({ value, label: MODE_LABELS[value] }));
 
 export interface SourceModeChoiceProps {
   value: SourceMode;
   onChange: (mode: SourceMode) => void;
 }
 
-/** The mode of a new Fonte block, in the "Incluir bloco Fonte" dialog. */
+/**
+ * The mode of a new Fonte block, in the "Incluir bloco Fonte" dialog: Linear | Múltiplo | Filtro, the same order as in the
+ * properties (estilos §7.2; E8-18). A workflow função has no Filtro (E12-24).
+ */
 export function SourceModeChoice({ value, onChange }: SourceModeChoiceProps) {
-  return <SegmentedControl label="Modo" options={MODE_OPTIONS} value={value} onChange={onChange} />;
+  const { definition } = useDraftEditor();
+  const options = sourceModes(definition.kind, value).map((mode) => ({ value: mode, label: MODE_LABELS[mode] }));
+  return <SegmentedControl label="Modo" options={options} value={value} onChange={onChange} />;
 }
 
 export interface NewSourceLinkFieldsProps {

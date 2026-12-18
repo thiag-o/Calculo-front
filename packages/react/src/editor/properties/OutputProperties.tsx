@@ -8,6 +8,9 @@ import { indexOfItem, itemKey } from './itemIdentity';
 import { DUPLICATE_OUTPUT_FIELD_MESSAGE, NAME_RULE_MESSAGE, NAME_TOOLTIP, READ_ONLY_REASON, duplicateWarning, scopedName } from './labels';
 import { OUTPUT_PATH, ofPresentItems, otherProblems, outputFieldPath, problemsAt } from './problemPaths';
 
+/** The note under the title of the Output of a workflow função (E12-24): a component hands out linear values only. */
+const FUNCTION_OUTPUT_NOTE = 'Só saída linear.';
+
 const NO_VARIABLE_REASON = 'Declare uma entrada ou crie um bloco para ter uma variável para a saída';
 
 /** The linear variables of the analysis (inputs and block outputs): what an output field can show. */
@@ -17,11 +20,13 @@ function linearSymbols(symbols: readonly DraftSymbol[]): DraftSymbol[] {
 
 /**
  * The output fields of the workflow: a name and the linear variable each one shows. Each field is known by its object (ADR
- * 0044): its problems follow it while the analysis of a move, an inclusion or a removal is on the way.
+ * 0044): its problems follow it while the analysis of a move, an inclusion or a removal is on the way. In a workflow função the
+ * Output is the "Saídas do componente", with the note "Só saída linear." (E12-24).
  */
 export function OutputProperties() {
   const { definition, analyzedDefinition, problems, symbols, readOnly, change } = useDraftEditor();
   const fields = definition.root.output.fields;
+  const isFunction = definition.kind === 'function';
   const variables = linearSymbols(symbols);
   const list = useRef<HTMLOListElement>(null);
 
@@ -66,7 +71,8 @@ export function OutputProperties() {
 
   return (
     <PropertiesFrame
-      title="Saída"
+      title={isFunction ? 'Saídas do componente' : 'Saída'}
+      subtitle={isFunction ? FUNCTION_OUTPUT_NOTE : undefined}
       category="output"
       action={fields.length > 0 ? addButton : undefined}
       problems={ofPresentItems(otherProblems(problems, OUTPUT_PATH, shown), present)}
@@ -75,7 +81,9 @@ export function OutputProperties() {
         <EmptyState
           icon={<ListIcon />}
           title="Nenhum campo de saída"
-          description="Escolha as variáveis que o workflow entrega em cada registro."
+          description={
+            isFunction ? 'Escolha as variáveis que o componente entrega.' : 'Escolha as variáveis que o workflow entrega em cada registro.'
+          }
           action={addButton}
         />
       ) : (

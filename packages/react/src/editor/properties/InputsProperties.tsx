@@ -133,7 +133,7 @@ export function InputsProperties() {
 
   return (
     <PropertiesFrame
-      title="Entradas"
+      title={definition.kind === 'function' ? 'Entradas do componente' : 'Entradas'}
       category="source"
       action={inputs.length > 0 ? addButton : undefined}
       problems={ofPresentItems(otherProblems(problems, INPUTS_PATH, shown), present)}
@@ -142,7 +142,11 @@ export function InputsProperties() {
         <EmptyState
           icon={<ListIcon />}
           title="Nenhuma entrada declarada"
-          description="Declare os valores que o workflow recebe em cada registro."
+          description={
+            definition.kind === 'function'
+              ? 'Declare os valores que o componente recebe de quem o usa.'
+              : 'Declare os valores que o workflow recebe em cada registro.'
+          }
           action={addButton}
         />
       ) : (

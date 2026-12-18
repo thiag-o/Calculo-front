@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Schemas } from '../../api';
 import { Badge, Button } from '../../design-system';
 import { TriggerExecution } from '../../executions';
 import { useSession } from '../../session';
@@ -8,6 +9,9 @@ import { ProblemCounter } from '../problems';
 import { ArrowLeftIcon } from './icons';
 import { SimulateDraft, type SimulateDraftProps } from './SimulateDraft';
 import { SubmitForReview, type SubmitForReviewProps } from './SubmitForReview';
+
+/** In place of **Executar lote** in the bar of a workflow função (E12-24): it runs as a component, never by itself. */
+export const FUNCTION_NOTE = 'Função · roda como componente';
 
 export interface EditorBarProps {
   /** The workflow whose draft is open: "Executar lote" runs it. */
@@ -19,6 +23,11 @@ export interface EditorBarProps {
   /** Opens the workflow list (the "Workflows" of the path). Without it, the path shows the word only. */
   onOpenWorkflows?: () => void;
   readOnly: boolean;
+  /**
+   * The type of the workflow (E12-24). In a `function` the bar has no **Executar lote** nor **Simular**, and the note
+   * "Função · roda como componente" takes the place of the first. Default: `batch`.
+   */
+  kind?: Schemas['WorkflowKind'];
   /** "● N problemas": opens the Problems tab. */
   onOpenProblems: () => void;
   /**
@@ -55,6 +64,7 @@ export function EditorBar({
   onBack,
   onOpenWorkflows,
   readOnly,
+  kind = 'batch',
   onOpenProblems,
   onOpenExecution,
   basedOnVersion,
@@ -64,6 +74,7 @@ export function EditorBar({
   submit,
 }: EditorBarProps) {
   const canViewExecutions = useSession().hasPermission(EXECUTIONS_VIEW_PERMISSION);
+  const isFunction = kind === 'function';
   const [created, setCreated] = useState<'batch' | 'simulation' | null>(null);
   return (
     <>
@@ -112,7 +123,8 @@ export function EditorBar({
           {created === 'batch' ? 'Lote criado' : 'Simulação criada'}. Você não tem permissão para acompanhar as execuções.
         </span>
       ) : null}
-      {onOpenExecution ? (
+      {isFunction ? <span className="fc-editor-function-note">{FUNCTION_NOTE}</span> : null}
+      {!isFunction && onOpenExecution ? (
         <TriggerExecution
           workflowId={workflowId}
           // The executions of the overlap note open their panel, which takes `executions.view`.
@@ -125,7 +137,7 @@ export function EditorBar({
           Rodar testes
         </Button>
       ) : null}
-      {simulate && onOpenExecution ? (
+      {!isFunction && simulate && onOpenExecution ? (
         <SimulateDraft
           {...simulate}
           onSimulated={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('simulation'))}

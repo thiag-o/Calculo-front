@@ -12,7 +12,8 @@ import './parameters.css';
 /**
  * The Parâmetros section of the workflow panel (E6-17): the run parameters, used as `@nome` in the filters, formulas and
  * Decision Tables, with "Adicionar parâmetro". Each parameter is known by its object (ADR 0044): its problems follow it
- * while the analysis of an inclusion or a removal is on the way. A removal can be undone with Ctrl Z.
+ * while the analysis of an inclusion or a removal is on the way. A removal can be undone with Ctrl Z. A workflow função has no
+ * parameters (E12-1, E12-24): the section is not there.
  */
 export function ParametersSection() {
   const { definition, analyzedDefinition, problems, readOnly, change } = useDraftEditor();
@@ -28,6 +29,8 @@ export function ParametersSection() {
   const full = parameters.length >= PARAMETERS_MAX;
   const addReason = readOnly ? READ_ONLY_REASON : full ? `O workflow aceita até ${PARAMETERS_MAX} parâmetros.` : undefined;
   const own = sectionProblems(problems);
+
+  if (definition.kind === 'function') return null;
 
   function add() {
     change((current) => updateParameters(current, (all) => [...all, newParameter(current)]));

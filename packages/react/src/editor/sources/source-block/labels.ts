@@ -4,6 +4,15 @@ import type { CurrentRecordPolicy, Dataset, MultipleRowsPolicy, NoItemsPolicy, N
 
 export const SOURCE_TITLE = 'Fonte';
 
+/**
+ * The modes a Fonte block can be in a workflow of that type (E12-24): a workflow função has no Filtro, which filters the
+ * records of the batch. A block already in the Filtro mode (a problem, `filter_in_function`) keeps it listed, to be changed.
+ */
+export function sourceModes(kind: 'batch' | 'function', current?: SourceMode): readonly SourceMode[] {
+  const all: readonly SourceMode[] = ['linear', 'multiple', 'filter'];
+  return kind === 'function' ? all.filter((mode) => mode !== 'filter' || mode === current) : all;
+}
+
 export const MODE_LABELS: Readonly<Record<SourceMode, string>> = { linear: 'Linear', filter: 'Filtro', multiple: 'Múltiplo' };
 
 /** The Filtro checks whether the row exists: EXISTE (`exists: true`) or NÃO EXISTE (`false`). */

@@ -42,6 +42,9 @@ export function ExecutionSection() {
   // A draft of an older form (the real API served it) lacks the settings: the contract's defaults show in their place.
   const settings = currentSettings(definition);
 
+  // A workflow função does not run by itself (E12-24): there is no limit of errors nor pre-validation of a batch.
+  if (definition.kind === 'function') return null;
+
   function set(changed: Partial<RunSettings>, mergeKey?: string) {
     change((current) => ({ ...current, settings: { ...current.settings, ...currentSettings(current), ...changed } }), mergeKey ? { mergeKey } : undefined);
   }
