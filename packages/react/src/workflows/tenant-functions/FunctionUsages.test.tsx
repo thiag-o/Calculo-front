@@ -107,4 +107,18 @@ describe('Usado em', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByText('Pontuação')).toBeInTheDocument();
   });
+  it('409 workflow_busy: mostra a mensagem da API e "Tentar de novo" lê de novo', async () => {
+    const busy = 'Outra operação está mexendo no workflow. Tente de novo em instantes.';
+    api.respond(ROUTE, problem(409, 'workflow_busy', { detail: busy }), json(USAGES));
+    const { user } = renderScreen(<FunctionUsages workflowId={FUNCTION_ID} />);
+
+    const note = await screen.findByRole('alert');
+    expect(note).toHaveTextContent('Não foi possível carregar os usos');
+    expect(note).toHaveTextContent(busy);
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByText('Pontuação')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(api.callsTo(ROUTE)).toHaveLength(2);
+  });
 });
