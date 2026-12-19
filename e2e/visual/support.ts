@@ -287,6 +287,8 @@ export interface InspectOptions {
   capture?: 'compare' | 'save';
   /** Areas that vary between runs (dates, ids, times), painted over in the comparison. Only with `compare`. */
   mask?: Locator[];
+  /** Only this part of the page goes into the comparison (the checks below still look at the whole page). */
+  clip?: { x: number; y: number; width: number; height: number };
 }
 
 /** Compares (or saves) the capture and runs the checks on what is on screen. */
@@ -298,7 +300,7 @@ export async function inspect(page: Page, name: string, theme: Theme, width: num
     await page.screenshot({ path: path.join(SCREENSHOTS, file) });
   } else {
     // Soft: a changed screen does not hide the other captures nor the checks below.
-    await expect.soft(page, `${label}: diferença de pixels contra o baseline`).toHaveScreenshot(file, { mask: options.mask ?? [] });
+    await expect.soft(page, `${label}: diferença de pixels contra o baseline`).toHaveScreenshot(file, { mask: options.mask ?? [], ...(options.clip ? { clip: options.clip } : {}) });
   }
 
   expect.soft(await horizontalOverflow(page), `${label}: barra de rolagem horizontal`).toBe(0);
