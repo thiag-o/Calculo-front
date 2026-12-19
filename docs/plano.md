@@ -3357,7 +3357,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D233, ressalva da conferência da F211) uma função aberta pela URL na rota de execuções do workflow não mostra as abas Execuções e Agendamentos: mostra o texto "Um workflow função não roda sozinho; ele roda como componente." e o link para a Visão geral. Teste da URL direta;
   - (D240, achado da verificação da F212) na função, as Camadas e o canvas chamam o Input e o Output da raiz de "Entradas do componente" e "Saídas do componente", como as propriedades já fazem. O lote continua com "Entradas" e "Saída". Testes dos dois tipos nas Camadas e no canvas;
   - (D255, da F218) o componente que falhou abre sozinho também quando outro registro muda o nó com falha, com o canvas já aberto, e não só quando o nó é montado. Quem fechou o componente à mão não o vê reabrir para a mesma falha. Primeiro, o teste que reproduz;
-  - (D267, da F216) os outros mocks da análise do rascunho devolvem todos os campos obrigatórios do contrato, com `components: []` quando não há instância. A resposta vem de um único ajudante tipado pelo contrato, para um campo novo quebrar o typecheck, e não um teste sob carga;
+  - (D267, da F216) os outros mocks da análise do rascunho devolvem todos os campos obrigatórios do contrato, com `components: []` quando não há instância. A resposta vem de um único ajudante tipado pelo contrato, para um campo novo quebrar o typecheck, e não um teste sob carga. O teste da D267 que espera a análise ganha um limite de 5 s, porque a análise só é pedida 400 ms depois da edição;
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
