@@ -7,7 +7,7 @@
 // In real mode the function is also calculated with the typed inputs, reading the factor from the Excel (the simulation does not
 // read the Excel of a function: that step runs only there).
 import { suffix } from '../epic-2/support/screens';
-import { canvas, properties } from '../epic-4/support/screens';
+import { calculate, canvas, openUnitRun, properties } from '../epic-4/support/screens';
 import { canvasNode, openBottomTab, openWorkflowEditor, shownValue, typeRecordKey, unitRunForm } from '../epic-5/support/screens';
 import { fixPeriod } from '../epic-6/support/screens';
 import { DATA_MONTH } from '../epic-7/support/campaign';
@@ -50,6 +50,21 @@ test('a função é publicada pelo fluxo do épico 10, a instância escolhe a v1
   });
 
   await signInAfterApi(page, epic12, copy.apiOrigin, 'configurator');
+
+  // Only the real backend reads the Excel inside a function: the simulation runs a function over its typed inputs and does not
+  // read a Fonte block there, so this step runs in real mode alone (roteiro 4).
+  if (epic12.mode === 'real') {
+    await test.step('Calcular a função com as entradas digitadas lê o fator do Excel', async () => {
+      await page.goto(`/workflows/${made.functionId}/editor`);
+      const form = await openUnitRun(page);
+      const inputs: Record<string, string> = { categoria: 'A', valor_item: '300.00', quantidade: '2', uf: 'PE', teto_pontos_item: '150.00' };
+      for (const [name, value] of Object.entries(inputs)) await form.getByRole('textbox', { name, exact: true }).fill(value);
+      expect((await calculate(page, form)).status(), 'calcular a função').toBe(200);
+      // fator 0.05 (category A, from the sheet) × 300.00 × 2 units, rule 4 of the multiplier (1.10): the "PE com 2 unidades" test, 16,50.
+      await expect(shownValue(form.getByRole('region', { name: 'Saídas' }), 'pontos')).toHaveText('16,50');
+    });
+  }
+
   await openWorkflowEditor(page, copy.name);
 
   await test.step('na cópia, a instância escolhe a v1 e o problema "sem versão" some', async () => {
