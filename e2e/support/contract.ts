@@ -25066,12 +25066,12 @@ const EXAMPLES_BASE = {
     problems: [
       {
         code: 'unknown_variable',
-        message: 'valor_iten não existe. Você quis dizer valor_item?',
+        message: 'valor_iten não existe neste ponto do fluxo. Você quis dizer valor_item?',
         path: 'root.nodes[5].nodes[2].expression',
         node_id: 'calc_pontos_base',
-        start: null,
-        end: null,
-        suggestion: null,
+        start: 6,
+        end: 16,
+        suggestion: 'valor_item',
       },
     ],
   },
@@ -28912,6 +28912,31 @@ const EXAMPLES_BASE = {
     status: 503,
     detail: 'O armazenamento está fora do ar. Tente de novo em instantes.',
     code: 'storage_unavailable',
+  },
+  FunctionInUse: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Este workflow função é usado por outros workflows. Tire os componentes antes de apagá-lo.',
+    code: 'function_in_use',
+  },
+  ComponentizationBreaksDraft: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Este grupo não pode virar componente sem mudanças: o workflow ficaria com problemas.',
+    code: 'componentization_breaks_draft',
+    problems: [
+      {
+        code: 'link_to_calculated',
+        message: 'categoria é calculada no fluxo: ligue Src_fator só por variáveis lidas de uma fonte.',
+        path: 'root.nodes[1].links[0].variable',
+        node_id: 'src_fator',
+        start: null,
+        end: null,
+        suggestion: null,
+      },
+    ],
   },
 } satisfies Record<string, unknown>;
 
