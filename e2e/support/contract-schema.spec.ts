@@ -94,6 +94,18 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     }
   });
 
+  test('o rascunho de uma função pode vir sem parameters, sem batch_source e sem os settings dos defaults; o de um lote não', () => {
+    const draft = clone(EXAMPLES.DraftEmpty) as {
+      definition: { kind: string; parameters?: unknown; settings: Record<string, unknown>; root: { batch_source?: unknown } };
+    };
+    delete draft.definition.parameters;
+    expect(contract.violations('GET', DRAFT, 200, JSON_TYPE, draft), 'lote sem parameters').not.toEqual([]);
+    draft.definition.kind = 'function';
+    delete draft.definition.root.batch_source;
+    for (const key of ['error_limit_percent', 'trace_level', 'pre_validation_alert_percent']) delete draft.definition.settings[key];
+    expect(contract.violations('GET', DRAFT, 200, JSON_TYPE, draft), 'função sem parameters').toEqual([]);
+  });
+
   test('os exemplos das execuções passam; uma execução ou um registro fora do esquema são recusados', () => {
     const execution = '/v1/executions/6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01';
     const executions = [

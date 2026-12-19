@@ -27,6 +27,7 @@ import { API_ROUTES, isApiCall } from './simulated-api';
 import { describe, describeMarkdown } from './versions-campaign';
 import { type Execution, type StoredVersion, type StoredWorkflow, type StoredExecution, type Caller, type RouteResponse, type ReceivedCall, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, markdown, isMultipart, readJson } from './versions-simulation-http';
+import { onTheWire } from './versions-simulation-wire';
 import { datasetBody, qualifiedInputsOf, variableTypesOf } from './versions-simulation-engine';
 import { SimulationComponents } from './versions-simulation-components';
 
@@ -137,8 +138,15 @@ export class VersionsSimulation extends SimulationComponents {
   /** `line-analysis`: the names of the campaign; what the instances of the draft read inside come qualified (epic 12). */
   private lineAnalysis(workflow: StoredWorkflow): Schemas['TestLineAnalysis'] {
     const base = structuredClone(EXAMPLES.TestLineAnalysis) as Schemas['TestLineAnalysis'];
-    const { plain, qualified } = qualifiedInputsOf(workflow.draft.definition, this.world());
-    return { problems: [], names: { ...base.names, inputs: [...base.names.inputs.filter((input) => !plain.includes(input.name)), ...qualified] } };
+    const { plain, qualified, hiddenOutputs } = qualifiedInputsOf(workflow.draft.definition, this.world());
+    return {
+      problems: [],
+      names: {
+        ...base.names,
+        inputs: [...base.names.inputs.filter((input) => !plain.includes(input.name)), ...qualified],
+        outputs: base.names.outputs.filter((output) => !hiddenOutputs.includes(output.name)),
+      },
+    };
   }
 
   private handle(route: string, ids: string[], url: URL, request: Request, caller: Caller): RouteResponse {
@@ -242,7 +250,7 @@ export class VersionsSimulation extends SimulationComponents {
       case 'GET /v1/workflows/{id}/versions/{number}':
         return denied('workflows.view') ?? version((stored) => json(200, stored.body));
       case 'GET /v1/workflows/{id}/versions/{number}/definition':
-        return denied('workflows.view') ?? version((stored) => json(200, { draft_revision: stored.body.draft_revision, definition: stored.definition } satisfies Schemas['WorkflowVersionDefinition']));
+        return denied('workflows.view') ?? version((stored) => json(200, { draft_revision: stored.body.draft_revision, definition: onTheWire(stored.definition) } satisfies Schemas['WorkflowVersionDefinition']));
       case 'GET /v1/workflows/{id}/versions/{number}/test-results':
         return denied('workflows.view') ?? version((stored) => json(200, { ...stored.run, results: stored.run.results.map((result) => ({ ...result, trace: null })) }));
       case 'POST /v1/workflows/{id}/versions/{number}/test-runs':
@@ -288,7 +296,7 @@ export class VersionsSimulation extends SimulationComponents {
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??
-          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), components: this.frozenComponents(stored), definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
+          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), components: this.frozenComponents(stored), definition: onTheWire(stored.definition) } satisfies Schemas['ExecutionDefinition']),
         );
       case 'GET /v1/executions/{id}/output':
         return denied('executions.view') ?? execution((stored) => this.output(this.settled(stored)));

@@ -4,7 +4,7 @@ import type { ParameterValues } from '../epic-7/support/engine';
 import type { Schemas } from './contract';
 import { REPEATED_EXCEL_FILE_ID, REPEATED_FACTORS, asCampaignFactors } from './failures-campaign';
 import type { Definition } from './versions-simulation-model';
-import { componentizeTrace, expand, failedNode, projectAnalysis, usageOf, usesComponents, type ResolveFunction } from './components-simulation-expand';
+import { componentizeTrace, expand, failedNode, instancesOf, projectAnalysis, sourceOutputs, usageOf, usesComponents, type ResolveFunction } from './components-simulation-expand';
 import { analysisOf as engineAnalysis, previewOf as enginePreview, unitRunOf as engineUnitRun, runBatch as engineBatch } from '../epic-7/support/engine';
 
 // The epic 7 engine reads only its own catalog: the "— falhas" is read over the sheet of the campaign (failures-campaign.ts).
@@ -20,23 +20,46 @@ export interface ComponentWorld {
 }
 
 type Source = Schemas['WorkflowDefinition'];
+// An instance without a version has no interface to read (the Q1 rule): it keeps the name of its function and nothing else, so it expands to nothing.
+const pinned: (world: ComponentWorld) => ResolveFunction = (world) => (workflowId, version) => {
+  const found = world.resolve(workflowId, version);
+  if (!found || version !== null) return found;
+  return { ...found, definition: { ...found.definition, root: { ...found.definition.root, inputs: [], nodes: [], output: { fields: [] } } } };
+};
 const expansionOf = (definition: Source, world: ComponentWorld | undefined) =>
-  world && usesComponents(definition) ? { world, expansion: expand(definition, world.resolve, world.overrides) } : null;
+  world && usesComponents(definition) ? { world, expansion: expand(definition, pinned(world), world.overrides) } : null;
 
-export const analysisOf = (definition: Source, world?: ComponentWorld) => {
+/** What the back says of a function that has no output: `function_without_output`. */
+const withoutOutput = (definition: Source): Schemas['WorkflowProblem'][] =>
+  definition.kind === 'function' && definition.root.output.fields.length === 0
+    ? [{ code: 'function_without_output', message: 'A função precisa de uma saída.', path: 'root.output', node_id: null, start: null, end: null, suggestion: null }]
+    : [];
+
+export const analysisOf = (definition: Source, world?: ComponentWorld): Schemas['Analysis'] => {
   const expanded = expansionOf(definition, world);
-  if (!expanded) return engineAnalysis(asCampaignFactors(definition));
-  const usages = usageOf(definition, expanded.world.latest, expanded.world.nameOf);
-  return projectAnalysis(engineAnalysis(asCampaignFactors(expanded.expansion.definition)), definition, expanded.expansion, usages);
+  const analysis = expanded
+    ? projectAnalysis(engineAnalysis(asCampaignFactors(expanded.expansion.definition)), definition, expanded.expansion, usageOf(definition, expanded.world.latest, expanded.world.nameOf))
+    : engineAnalysis(asCampaignFactors(definition));
+  return { ...analysis, problems: [...analysis.problems, ...withoutOutput(definition)] };
 };
 /**
  * What a test line can name in a workflow that uses components (`TestLineInput`): what the instances read inside comes qualified
  * (`grp_pontuacao.fator`) with the path of the instance, and the plain name of that read is no longer there. The caller replaces
- * these in the names it already has.
+ * these in the names it already has. An instance without a version has no interface: what its function would read and give is
+ * out of the names (`hidden`, the outputs it gave) and nothing qualified takes its place.
  */
-export function qualifiedInputsOf(definition: Source, world: ComponentWorld): { plain: string[]; qualified: Schemas['TestLineInput'][] } {
+export function qualifiedInputsOf(
+  definition: Source,
+  world: ComponentWorld,
+): { plain: string[]; qualified: Schemas['TestLineInput'][]; hiddenOutputs: string[] } {
   const expanded = expansionOf(definition, world);
-  if (!expanded) return { plain: [], qualified: [] };
+  if (!expanded) return { plain: [], qualified: [], hiddenOutputs: [] };
+  const unpinned = instancesOf(definition).filter(({ node }) => node.ref.version === null);
+  const hiddenReads = unpinned.flatMap(({ node }) => {
+    const draft = world.resolve(node.ref.workflow_id, null);
+    return draft ? sourceOutputs(draft.definition.root.nodes) : [];
+  });
+  const hiddenOutputs = unpinned.flatMap(({ node }) => node.outputs.map((output) => output.name));
   const symbols = engineAnalysis(asCampaignFactors(expanded.expansion.definition)).symbols;
   const reads = expanded.expansion.instances.flatMap((instance) =>
     instance.reads.map((read) => {
@@ -44,18 +67,66 @@ export function qualifiedInputsOf(definition: Source, world: ComponentWorld): { 
       return { read, input: { name: `${instance.id}.${read}`, component_path: [instance.id], type: symbol?.type ?? 'text', scale: symbol?.scale ?? null, cardinality: 'linear' as const, fields: [] } };
     }),
   );
-  return { plain: reads.map((each) => each.read), qualified: reads.map((each) => each.input) };
+  return { plain: [...reads.map((each) => each.read), ...hiddenReads], qualified: reads.map((each) => each.input), hiddenOutputs };
 }
 export const previewOf = (definition: Source, values: ParameterValues, size: number, world?: ComponentWorld) =>
   enginePreview(asCampaignFactors(expansionOf(definition, world)?.expansion.definition ?? definition), values, size);
+
+type Trace = Schemas['UnitRunTrace'];
+type Node = Source['root']['nodes'][number];
+
+const nodeNamed = (nodes: readonly Node[], id: string): Node | undefined => {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const inner = node.type === 'group' ? nodeNamed(node.nodes, id) : undefined;
+    if (inner) return inner;
+  }
+  return undefined;
+};
+
+/** The values a trace knows by name: what entered the record and what each block gave. */
+function knownValues(trace: Trace): Map<string, Schemas['Value']> {
+  const known = new Map(trace.inputs.map((input) => [input.variable, input.value]));
+  const walk = (nodes: readonly Trace['nodes'][number][]) => {
+    for (const node of nodes) {
+      if ('values' in node) Object.entries(node.values).forEach(([name, value]) => known.set(name, value));
+      if (node.type === 'group' || node.type === 'component') walk(node.nodes as Trace['nodes']);
+    }
+  };
+  walk(trace.nodes);
+  return known;
+}
+
+/**
+ * The failure as the back words it: the division by zero names the block ("Divisão por zero em Pontos.") and carries the values
+ * the block reads at the moment it failed (the epic 5 engine gives the short text and no values).
+ */
+function explainedFailure(trace: Trace, definition: Source): Trace {
+  const { error } = trace;
+  if (!error || error.code !== 'division_by_zero' || error.node_id === null) return trace;
+  const node = nodeNamed(definition.root.nodes, error.node_id);
+  if (node?.type !== 'calculation') return trace;
+  const known = knownValues(trace);
+  const reads = [...new Set(node.expression.replace(/"[^"]*"/g, '').match(/[A-Za-z_][A-Za-z0-9_.]*/g) ?? [])];
+  const values = Object.fromEntries(reads.flatMap((name) => {
+      const value = known.get(name);
+      return value === undefined ? [] : [[name, value]];
+    }));
+  return { ...trace, error: { ...error, message: `Divisão por zero em ${node.name}.`, values } };
+}
+
 export const unitRunOf = (definition: Source, values: ParameterValues, key: Readonly<Record<string, unknown>>, world?: ComponentWorld) => {
   const expanded = expansionOf(definition, world);
-  const trace = engineUnitRun(asCampaignFactors(expanded?.expansion.definition ?? definition), values, key);
+  const expandedDefinition = expanded?.expansion.definition ?? definition;
+  const raw = engineUnitRun(asCampaignFactors(expandedDefinition), values, key);
+  const trace = raw && explainedFailure(raw, expandedDefinition);
   return trace && expanded ? componentizeTrace(trace, expanded.expansion.instances) : trace;
 };
 export const runBatch = (definition: Source, values: ParameterValues, tenantId: string, workflowId: string, world?: ComponentWorld) => {
   const expanded = expansionOf(definition, world);
-  const batch = engineBatch(asCampaignFactors(expanded?.expansion.definition ?? definition), values, tenantId, workflowId);
+  const expandedDefinition = expanded?.expansion.definition ?? definition;
+  const raw = engineBatch(asCampaignFactors(expandedDefinition), values, tenantId, workflowId);
+  const batch = { ...raw, records: raw.records.map((record) => (record.trace ? { ...record, trace: explainedFailure(record.trace, expandedDefinition) } : record)) };
   if (!expanded) return batch;
   const { instances } = expanded.expansion;
   return {

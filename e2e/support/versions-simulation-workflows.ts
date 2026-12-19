@@ -8,6 +8,7 @@ import type { Definition, StoredWorkflow, Caller, RouteResponse } from './versio
 import { json, problem, readJson, isObject, iso } from './versions-simulation-http';
 import { analysisOf, previewOf, unitRunOf } from './versions-simulation-engine';
 import { SimulationAudit } from './versions-simulation-audit';
+import { onTheWire } from './versions-simulation-wire';
 
 const NAME_MAX = 200;
 
@@ -120,7 +121,7 @@ export class SimulationWorkflows extends SimulationAudit {
 
   protected draftBody(workflow: StoredWorkflow): Schemas['Draft'] {
     const { draft } = workflow;
-    return { workflow_id: workflow.id, revision: draft.revision, definition: draft.definition, ...analysisOf(draft.definition, this.world()), updated_at: iso(draft.updatedAt), updated_by: draft.updatedBy };
+    return { workflow_id: workflow.id, revision: draft.revision, definition: onTheWire(draft.definition), ...analysisOf(draft.definition, this.world()), updated_at: iso(draft.updatedAt), updated_by: draft.updatedBy };
   }
 
   protected saveDraft(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {

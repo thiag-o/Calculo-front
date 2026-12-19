@@ -9,6 +9,7 @@ import { runTests, withMultiplier } from './versions-campaign';
 import type { Definition, StoredExecution, StoredWorkflow, StoredVersion, Caller, RouteResponse, Version } from './versions-simulation-model';
 import { json, problem, readJson, iso } from './versions-simulation-http';
 import { analysisOf } from './versions-simulation-engine';
+import { onTheWire } from './versions-simulation-wire';
 import { SimulationDismissals } from './versions-simulation-dismissals';
 
 type Node = Definition['root']['nodes'][number];
@@ -227,7 +228,7 @@ export class SimulationComponents extends SimulationDismissals {
         const found = world.resolve(node.ref.workflow_id, overrides.get(node.id) ?? node.ref.version);
         if (!found || found.number === null) return [];
         const types = analysisOf(found.definition).symbols.filter((symbol) => (symbol.origin === 'batch_source' || symbol.origin === 'source') && symbol.type !== null);
-        return [[node.id, { workflow_id: found.workflowId, workflow_name: found.name, version: found.number, definition: found.definition, variable_types: Object.fromEntries(types.map((symbol) => [symbol.name, { type: symbol.type!, scale: symbol.scale }])) }]];
+        return [[node.id, { workflow_id: found.workflowId, workflow_name: found.name, version: found.number, definition: onTheWire(found.definition), variable_types: Object.fromEntries(types.map((symbol) => [symbol.name, { type: symbol.type!, scale: symbol.scale }])) }]];
       }),
     );
   }

@@ -92,7 +92,8 @@ function versionViolations(name: string, body: unknown): string[] {
   const settings = isObject(definition.settings) ? definition.settings : {};
   const problems: string[] = [];
   if (definition.schema_version !== 7) problems.push(`${name}: /definition/schema_version deve ser 7, e não ${String(definition.schema_version)}`);
-  if (!Array.isArray(definition.parameters)) problems.push(`${name}: /definition/parameters deve vir sempre (a gravação o escreve)`);
+  // A workflow function may come without `parameters`: the real API leaves it out of a new one (D324, ensaio do épico 12).
+  if (definition.parameters === undefined ? definition.kind !== 'function' : !Array.isArray(definition.parameters)) problems.push(`${name}: /definition/parameters deve vir sempre (a gravação o escreve)`);
   // The settings may be absent: the real API still serves the legacy form (D44, B193), and the editor reads their defaults.
   // Present, they must be text.
   for (const key of ['error_limit_percent', 'trace_level', 'pre_validation_alert_percent']) {

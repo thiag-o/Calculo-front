@@ -6,7 +6,7 @@ import { EXAMPLES, type Schemas } from './contract';
 import { expectedOf, runTests } from './versions-campaign';
 import { type TestCase, type TestRun, type ConfigurationEvent, type TestChange, type StoredVersion, type StoredWorkflow, type Caller, type RouteResponse, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, readJson, readMultipartFile, isObject, iso } from './versions-simulation-http';
-import { unitRunOf } from './versions-simulation-engine';
+import { analysisOf, unitRunOf } from './versions-simulation-engine';
 import { SimulationWorkflows } from './versions-simulation-workflows';
 
 /** The input types of the campaign a test line may give (for the problems of a line of the import file). */
@@ -25,6 +25,9 @@ export class SimulationTests extends SimulationWorkflows {
     const revision = readJson(request)?.revision;
     if (typeof revision !== 'number') return problem(EXAMPLES.InvalidData);
     if (revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
+    // The back refuses to run the tests over a draft with problems: `409 draft_has_problems`, with the problems.
+    const { problems } = analysisOf(workflow.draft.definition, this.world());
+    if (problems.length > 0) return problem({ ...EXAMPLES.SourceRemovedFromCatalog, detail: 'Corrija os problemas do rascunho e tente de novo.', problems });
     return json(200, runTests(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true));
   }
 
