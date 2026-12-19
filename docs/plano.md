@@ -3319,9 +3319,9 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - o Auditor vê o componente, a interface e o "Usado em" só para leitura.
 
 **F221 · Testes ponta a ponta do épico 12**
-- dep: F220, F222, F232
+- dep: F220, F232
 - modelo: sonnet
-- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/executions/debug/debug.test-support.tsx` e `packages/react/src/executions/debug/RecordDebug.navigation.test.tsx` (só a resposta da análise, D284), `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/debug/BlockPanel.tsx` e `packages/react/src/executions/debug/ComponentBlocks.tsx`, com os testes deles (só a lista nula na Entrada, D285), `packages/react/src/editor/component-instance/componentize/ComponentizeDialog.tsx` e o teste dele (só o erro do grupo, D287)
+- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
   - **Componentizar** o grupo "Pontuação" da "— para componentizar": a função nova, o nó "sem versão" e o problema;
@@ -3338,21 +3338,19 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
     - a componentização acontece numa cópia da "— para componentizar" criada pelo teste, para não mudar a do `prepare-local`;
     - a v2 da função é publicada numa cópia da "Pontuação da campanha", também criada pelo teste e com uma cópia da "— componente" apontando para ela, ou pelo helper de publicação do épico 10;
     - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
-  - (D284, da F232) os dois mocks da análise em `executions/debug/` passam a usar o ajudante único da D267, com `components: []`;
-  - (D285, da B320 do back) na **Depurar**, uma lista com o valor nulo na Entrada de um grupo ou de uma instância mostra "Os itens só ficam guardados no nível de trace completo.", o texto que a gaveta do registro já usa, e não um traço. Uma lista vazia continua como lista vazia, e uma variável comum nula continua com o traço. Teste dos três casos;
-  - (D287, da B300 do back) no diálogo **Componentizar**, um `422 invalid_data` com erro no campo `group_id` mostra o texto desse campo ("O grupo tem 51 saídas, e um componente aceita até 50."), e não só a mensagem geral. Teste do caso;
+  - (D288, da F222) o `README.md` deixa de mandar rodar `pnpm build` antes do e2e: o comando reconstrói sozinho quando o `dist` está mais velho que o código;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
 **F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles
+- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles, `packages/react/src/executions/failure-retry/messages.ts` e `FailureRetryDialog.test.tsx` (só o título "Arquivos demais", D288), `packages/react/src/states/adjustment/AdjustValueDialog.tsx` e `messages.ts`, com o teste (só o **Ajustar valor** desabilitado, D75, D288)
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
   - (F228, revisão de React) o título "só alguns registros" do 409 em `executions/reprocessing/messages.ts` não aparece quando o pedido já era do período inteiro; o título "Arquivos demais" só para o erro de quantidade em `files`. Teste em cada caso;
   - (F228) o `e2e/epic-6/preview-and-calculate.spec.ts:15` falhou uma vez por tempo, sob carga, e passou sozinho: tornar a espera dele estável, sem aumentar o tempo-limite geral.
   - (F227, D75) depois de um `409 execution_not_applied` no ajuste, o botão **Ajustar valor** fica desabilitado enquanto a condição durar, com o texto da API visível. Teste do caso.
   - (F227) os três médios da revisão de React (`relatorios/F227-verificacao.md`): o **Simular cascata** não leva de volta ao Estado depois que a pessoa saiu da página; dois cliques seguidos abrem a simulação da última chave clicada, e não a da última resposta; o foco não cai no começo da página quando o botão some depois de um 409. Cada um com teste que falha antes;
-  - (F227) a falha de rede mostra a mensagem em pt-BR, nunca "Failed to fetch"; `aria-busy` no botão enquanto simula; o aviso de `kept_records` escrito num lugar só;
+  - (F227) a falha de rede mostra a mensagem em pt-BR, nunca "Failed to fetch"; `aria-busy` no botão enquanto simula; o aviso de `kept_records` continua nas duas verticais, para não criar dependência nova entre elas (D288): as 4 frases são testadas por extenso nos dois lados, e um comentário em cada função aponta para a outra;
   - (F227) os testes instáveis sob carga listados em `relatorios/F227-verificacao.md`: tornar a espera de cada um estável, sem aumentar o tempo-limite geral.
   - (F201) o `pnpm e2e` rodou contra um `packages/react/dist` velho e deu 13 falhas falsas: o comando passa a reconstruir o pacote antes, ou para com uma mensagem clara quando o `dist` estiver mais velho que o código.
   - (D202 do back) o novo `503 storage_unavailable` das rotas que leem o trace mostra a mensagem do back em pt-BR, com um "Tentar de novo" que refaz a mesma chamada. A tela do reprocessamento continua no estado em que estava. Um teste por tela que lê o trace;
@@ -3373,9 +3371,21 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D277, da F220) **Simular com a v2** aparece para quem tem `simulations.run`, como o **Simular** da barra. Sem `executions.view`, a simulação é criada e aparece o mesmo aviso da barra, sem abrir o painel. Complemento na ADR 0108. Teste com e sem `executions.view`, e sem `simulations.run`, quando o botão não aparece;
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
 
+**F233 · Manutenção do épico 12: restos das telas e testes instáveis (achados médios e baixos)**
+- dep: F222, F232
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/debug/debug.test-support.tsx` e `packages/react/src/executions/debug/RecordDebug.navigation.test.tsx` (só a resposta da análise, D284), `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/debug/BlockPanel.tsx` e `packages/react/src/executions/debug/ComponentBlocks.tsx`, com os testes deles (só a lista nula na Entrada, D285), `packages/react/src/editor/component-instance/componentize/ComponentizeDialog.tsx` e o teste dele (só o erro do grupo, D287), `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/` e `packages/react/src/executions/comparison/` (só o 503 do trace, D288), `packages/react/src/module/sessionData.test.tsx` e `packages/react/src/states/statement/Statement.test.tsx` (só a espera instável, D288)
+- Fazer (dividida da F221 pela D288, para ela ficar só com os testes ponta a ponta; roda em paralelo com ela, sem arquivos em comum):
+  - (D284, da F232) os dois mocks da análise em `executions/debug/` passam a usar o ajudante único da D267, com `components: []`;
+  - (D285, da B320 do back) na **Depurar**, uma lista com o valor nulo na Entrada de um grupo ou de uma instância mostra "Os itens só ficam guardados no nível de trace completo.", o texto que a gaveta do registro já usa, e não um traço. Uma lista vazia continua como lista vazia, e uma variável comum nula continua com o traço. Teste dos três casos;
+  - (D287, da B300 do back) no diálogo **Componentizar**, um `422 invalid_data` com erro no campo `group_id` mostra o texto desse campo ("O grupo tem 51 saídas, e um componente aceita até 50."), e não só a mensagem geral. Teste do caso;
+  - (D288, da F222) o `503 storage_unavailable` em `executions/diff/`, `failure-retry/`, `dismissals/` e `comparison/`: primeiro, um teste por tela que mostra o que acontece hoje. Onde faltar, a tela mostra a mensagem da API com **Tentar de novo**, que refaz a mesma chamada, sem perder o que a pessoa preencheu. Onde já funciona, fica só o teste;
+  - (D288, da F222) a espera de `module/sessionData.test.tsx` e de `states/statement/Statement.test.tsx` fica estável sob carga, sem aumentar o limite geral. O relatório diz a causa de cada uma, ou que ela não foi reproduzida;
+- Aceite: um teste por item; `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build` verdes.
+
 **F223 · Portão do épico 12**
 - tipo: portao
-- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232
+- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233
 - modelo: sonnet
 - Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`.
 
