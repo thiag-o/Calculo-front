@@ -14560,7 +14560,8 @@ export interface operations {
              *       Calcular do rascunho;
              *     - `trace_lacks_values`: o trace guardado está no nível `minimal`, ou
              *       falta nele o valor de uma entrada, de uma saída ou de um campo de
-             *       item (chave ausente ou valor malformado);
+             *       item (chave ausente ou valor malformado), ou a definição guardada
+             *       não traz os componentes que ela usa;
              *     - `trace_lacks_items`: com um Múltiplo, o trace guardou só a contagem
              *       dos itens (`standard`);
              *     - `record_not_ok`: o registro não chegou ao fim.
