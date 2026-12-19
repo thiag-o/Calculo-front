@@ -14,6 +14,7 @@ import {
   VERSION_CHANGED_CODES,
   SENDING_REASON,
   originVersionNote,
+  isStorageUnavailable,
   needsWholePeriod,
   pendingExecutionOf,
   readErrorMessage,
@@ -226,6 +227,10 @@ export function ReprocessDialog({
               pending && onOpenExecution ? (
                 <Button size="small" onClick={() => openPending(pending.id)}>
                   Abrir reprocessamento pendente
+                </Button>
+              ) : isStorageUnavailable(reprocess.error) ? (
+                <Button size="small" onClick={() => send(keys)}>
+                  Tentar de novo
                 </Button>
               ) : keys !== null && needsWholePeriod(reprocess.error) ? (
                 <Button size="small" onClick={reprocessWholePeriod}>

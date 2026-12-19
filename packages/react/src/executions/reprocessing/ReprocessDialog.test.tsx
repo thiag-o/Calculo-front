@@ -268,6 +268,34 @@ describe('Reprocessar: o diálogo', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Não foi possível reprocessar');
   });
 
+  it('com o armazenamento fora do ar (503 storage_unavailable), mostra o texto da API e o diálogo fica como estava; Tentar de novo manda o mesmo pedido', async () => {
+    const down = 'O armazenamento está fora do ar. Tente de novo em instantes.';
+    const created = execution({ mode: 'reprocessing' });
+    api.respond(REPROCESS, problem(503, 'storage_unavailable', { detail: down }), json(created, 202));
+    const { user, onClose, onReprocessed } = renderDialog({ resultKeys: ['rk_1', 'rk_2'], version: 3 });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Só os 2 selecionados');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível reprocessar');
+    expect(alert).toHaveTextContent(down);
+    // Nothing moved: the dialog is open, the choice is the same and nothing says the period is the whole one.
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onReprocessed).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('Só os 2 selecionados')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Reprocessar todos os registros' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Tentar de novo' }));
+
+    await waitFor(() => expect(onReprocessed).toHaveBeenCalledWith(created));
+    const calls = api.callsTo(REPROCESS);
+    expect(calls).toHaveLength(2);
+    expect(await bodyOf(calls[1]!)).toEqual(await bodyOf(calls[0]!));
+    expect(await bodyOf(calls[1]!)).toEqual({ version: 3, result_keys: ['rk_1', 'rk_2'] });
+  });
+
   it('o reprocessing_pending sem onOpenExecution mostra só o texto, sem o link', async () => {
     api.respond(REPROCESS, problem(409, 'reprocessing_pending', { detail: 'Já existe um pendente.', pending_execution: { id: ORIGIN_ID, created_at: '2026-12-10T14:00:00Z' } }));
     const { user } = renderDialog();

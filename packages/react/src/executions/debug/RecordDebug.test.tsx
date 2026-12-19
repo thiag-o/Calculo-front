@@ -234,6 +234,23 @@ describe('Depurar: os quatro estados', () => {
     expect(onBack).toHaveBeenCalled();
   });
 
+  it('com o armazenamento fora do ar (503 storage_unavailable), mostra o texto da API e Tentar de novo lê o mesmo registro de novo', async () => {
+    const down = 'O armazenamento está fora do ar. Tente de novo em instantes.';
+    const { user, api } = setUpDebug({ record: problem(503, 'storage_unavailable', { detail: down }) });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível abrir o registro');
+    expect(alert).toHaveTextContent(down);
+    const route = `GET /v1/executions/${failedRecord().execution_id}/records/${KEYS[1]}`;
+    api.respond(route, json(failedRecord()));
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('button', { name: 'Bloco Pontos' })).toBeInTheDocument();
+    const calls = api.callsTo(route);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.url).toBe(calls[0]!.url);
+  });
+
   it('vazio e sucesso: sem bloco, o painel pede um; com bloco, mostra os valores', async () => {
     const { user } = setUpDebug();
     const side = await opened();

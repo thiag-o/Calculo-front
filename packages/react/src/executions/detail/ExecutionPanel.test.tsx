@@ -168,6 +168,22 @@ describe('Painel da execução: estados', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
   });
 
+  it('com o armazenamento fora do ar (503 storage_unavailable), mostra o texto da API e Tentar de novo lê a mesma execução de novo', async () => {
+    const down = 'O armazenamento está fora do ar. Tente de novo em instantes.';
+    api.respond(GET, problem(503, 'storage_unavailable', { detail: down }), json(withId()));
+    const { user } = renderPanel();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível carregar a execução');
+    expect(alert).toHaveTextContent(down);
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pontuação de exemplo' })).toBeInTheDocument();
+    const calls = api.callsTo(GET);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.url).toBe(calls[0]!.url);
+  });
+
   it('awaiting_source: avisa da espera pela fonte e marca a fase em que parou', async () => {
     api.respond(GET, json(withId({ status: 'awaiting_source', started_at: '2026-11-21T15:00:05Z', total_records: 2400, progress: { chunks_done: 2, records_done: 1000 } })));
     renderPanel();

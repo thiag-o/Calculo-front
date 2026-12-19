@@ -93,6 +93,14 @@ export function pendingExecutionOf(error: unknown): Schemas['PendingExecution'] 
   return pending && typeof pending.id === 'string' ? pending : null;
 }
 
+/**
+ * Whether the storage of the files (S3) is down (`503 storage_unavailable`, D202): nothing was created and the reprocessing stays
+ * as it was, so the same request can be sent again.
+ */
+export function isStorageUnavailable(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'storage_unavailable';
+}
+
 /** The title of the refusals that only a reprocessing of the whole period gets past (D179, D183). */
 const WHOLE_PERIOD_TITLE = 'Não dá para reprocessar só alguns registros';
 
