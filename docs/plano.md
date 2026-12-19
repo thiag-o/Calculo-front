@@ -3339,6 +3339,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
     - a v2 da função é publicada numa cópia da "Pontuação da campanha", também criada pelo teste e com uma cópia da "— componente" apontando para ela, ou pelo helper de publicação do épico 10;
     - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
   - (D288, da F222) o `README.md` deixa de mandar rodar `pnpm build` antes do e2e: o comando reconstrói sozinho quando o `dist` está mais velho que o código;
+  - (D298, da F232) a barra do canvas pelo teclado, em `e2e/visual/canvas-toolbar.spec.ts`, nas três posições (à esquerda a 1440 px, no centro a 1280 px e acima da marca a 800 px): Tab chega à barra, as setas andam entre os blocos, Tab segue para **Agrupar** e **Inserir componente**, e o foco aparece inteiro, sem corte nem nada por cima. Só o teste: se ele achar um defeito, a frente avisa a global;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
 **F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
