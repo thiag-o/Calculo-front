@@ -37,3 +37,7 @@ O código fica agrupado **pelo que faz**, e não pelo tipo técnico. Em `src/` n
 | `notifications` | Sino |
 
 A lista é o ponto de partida. Cada vertical nova entra com uma linha nesta tabela.
+
+## Erro ao desenhar uma tela
+
+O módulo tem dois limites de erro do React (vertical `module`, pasta `error-boundary/`). Um fica em volta do conteúdo de cada tela: se ela falha ao desenhar, o menu (ou as abas) continua, e no lugar da tela aparece "Não foi possível mostrar esta tela." com **Tentar de novo**; mudar de tela também sai do erro. O outro fica em volta do módulo inteiro: um erro fora da área de conteúdo nunca chega à página do sistema que hospeda. O erro vai uma vez para o `console.error` (é o próprio React que registra); nada dele aparece na tela.

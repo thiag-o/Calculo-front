@@ -1,7 +1,7 @@
 // Visual proof of the error in place of a screen (F237, project `visual`, simulated mode), in each theme and at the three widths: the
-// Home draws with a recent workflow the API sent as `null` (the kind of answer that took the whole page down in the epic 12 rehearsal),
-// so the screen fails while it draws. The menu stays and the message takes the place of the screen. Same checks as screens.spec.ts
-// (scroll bar, text contrast, menu).
+// Home draws with a call that throws, a stand-in for the TypeError that took the whole page down in the epic 12 rehearsal (a broken API
+// body is not an option: the fixture checks every response against the contract). The menu stays and the message takes the place of the
+// screen. Same checks as screens.spec.ts (scroll bar, text contrast, menu).
 import { signInButton, submitSignIn } from '../support/screens';
 import { THEMES, VIEWPORT_HEIGHT, WIDTHS, expect, inspect, test } from './support';
 
@@ -12,16 +12,13 @@ for (const theme of THEMES) {
 
       test('uma tela que falha ao desenhar mostra a mensagem e o menu continua', async ({ page, api }) => {
         test.setTimeout(120_000);
-        // The preflight and the other calls go on to the simulation; only the GET of the list answers the broken body.
-        await page.route(/\/v1\/workflows(\?|$)/, (route) => {
-          const request = route.request();
-          if (request.method() !== 'GET') return route.fallback();
-          return route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            headers: { 'access-control-allow-origin': request.headers().origin ?? '', 'access-control-allow-credentials': 'true', vary: 'Origin' },
-            body: JSON.stringify({ items: [null], next_cursor: null }),
-          });
+        // The date of the recent workflows ("há 2 h") is worked out while the Home draws: on that route, that call fails, as a bug of the screen would.
+        await page.addInitScript(() => {
+          const getDate = Date.prototype.getDate;
+          Date.prototype.getDate = function (this: Date) {
+            if (window.location.pathname.endsWith('/home')) throw new TypeError("Cannot read properties of undefined (reading 'name')");
+            return getDate.call(this);
+          };
         });
         await page.goto('/sign-in');
         await expect(signInButton(page)).toBeVisible({ timeout: 30_000 });
