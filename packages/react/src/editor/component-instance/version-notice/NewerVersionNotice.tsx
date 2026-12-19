@@ -6,6 +6,7 @@ import { useWorkflow } from '../../../workflows';
 import type { ComponentNode } from '../../definition';
 import { READ_ONLY_REASON, useDraftEditor } from '../../draft';
 import { updateNode } from '../../groups';
+import { useComponentVersions } from '../properties/queries';
 import { withVersion } from '../properties/linking';
 import { NewerVersionBadge } from './NewerVersionBadge';
 import {
@@ -38,7 +39,7 @@ export interface NewerVersionNoticeProps {
  * itself. The notice blocks nothing and is not a problem of the analysis.
  */
 export function NewerVersionNotice({ node }: NewerVersionNoticeProps) {
-  const newer = useNewerVersion(node.ref.workflow_id, node.ref.version);
+  const newer = useNewerVersion(node.id, node.ref.version);
   const [updatedTo, setUpdatedTo] = useState<number | null>(null);
   if (newer === null) return updatedTo !== null && node.ref.version === updatedTo ? <Updated version={updatedTo} /> : null;
   return <Notice node={node} newer={newer} onUpdated={setUpdatedTo} />;
@@ -61,11 +62,15 @@ function Notice({
   node,
   newer,
   onUpdated,
-}: NewerVersionNoticeProps & { newer: NonNullable<ReturnType<typeof useNewerVersion>>; onUpdated: (version: number) => void }) {
+}: NewerVersionNoticeProps & { newer: number; onUpdated: (version: number) => void }) {
   const { workflowId, change, readOnly, problems, save } = useDraftEditor();
   const session = useSession();
   const simulation = useComponentSimulation();
   const workflow = useWorkflow(node.ref.workflow_id);
+  // The date, the author and the message come from the list of versions. While it loads, or if it fails, the strip says the
+  // version it already knows (from the analysis) and keeps both actions: nothing waits for the list.
+  const versions = useComponentVersions(node.ref.workflow_id);
+  const details = versions.data?.find((version) => version.number === newer) ?? null;
   const simulateButton = useRef<HTMLButtonElement>(null);
   const [simulating, setSimulating] = useState(false);
   const name = workflow.data?.name ?? (node.name || node.id);
@@ -74,13 +79,13 @@ function Notice({
   return (
     <section className="fc-newer-notice" aria-label={NOTICE_LABEL}>
       <div className="fc-newer-notice-text">
-        <NewerVersionBadge workflowId={node.ref.workflow_id} version={node.ref.version} />
+        <NewerVersionBadge nodeId={node.id} version={node.ref.version} />
         <Text as="p" variant="copy-14" className="fc-newer-notice-line">
-          {newerVersionText(name, newer)}
+          {newerVersionText(name, newer, details)}
         </Text>
-        {newer.message ? (
+        {details?.message ? (
           <Text as="p" variant="copy-14" emphasis="secondary" className="fc-newer-notice-line">
-            {versionMessageText(newer.message)}
+            {versionMessageText(details.message)}
           </Text>
         ) : null}
       </div>
@@ -92,7 +97,7 @@ function Notice({
             disabledReason={simulateReason(problems.length, save.status)}
             onClick={() => setSimulating(true)}
           >
-            {simulateWithText(newer.number)}
+            {simulateWithText(newer)}
           </Button>
         ) : null}
         <Button
@@ -100,17 +105,17 @@ function Notice({
           variant="primary"
           disabledReason={readOnly ? READ_ONLY_REASON : undefined}
           onClick={() => {
-            onUpdated(newer.number);
-            change((current) => updateNode(current, node.id, (item) => (item.type === 'component' ? withVersion(item, newer.number) : item)));
+            onUpdated(newer);
+            change((current) => updateNode(current, node.id, (item) => (item.type === 'component' ? withVersion(item, newer) : item)));
           }}
         >
-          {updateToText(newer.number)}
+          {updateToText(newer)}
         </Button>
       </div>
       {simulating && simulation ? (
         <SimulationDialog
           workflowId={workflowId}
-          target={{ kind: 'draft', componentSwaps: [{ nodeId: node.id, name: node.name || node.id, from: node.ref.version, to: newer.number }] }}
+          target={{ kind: 'draft', componentSwaps: [{ nodeId: node.id, name: node.name || node.id, from: node.ref.version, to: newer }] }}
           focusOnClose={simulateButton}
           onClose={() => setSimulating(false)}
           onSimulated={(execution) => {

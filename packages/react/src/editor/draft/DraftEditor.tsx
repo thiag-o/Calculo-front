@@ -11,6 +11,7 @@ import {
   type Dependency,
   type Draft,
   type GroupInterface,
+  type ComponentUsage,
   type DraftSymbol,
   type WorkflowDefinition,
   type WorkflowProblem,
@@ -99,6 +100,12 @@ export interface DraftEditorValue {
    */
   groups: readonly GroupInterface[];
   /**
+   * The component instances of the analysis (`components` of the same analysis or save), by `node_id`: the function, the pinned
+   * `version`, the `latest_version` and `newer_available`. The badge and the dot of a new version read it, never the list of
+   * versions. An instance added after the analysis has no entry yet.
+   */
+  components: readonly ComponentUsage[];
+  /**
    * The definition those problems were found in. Their `path` (`root.nodes[1]…`) and positions refer to it, not to
    * `definition`, while the analysis of the latest change has not come back.
    */
@@ -176,6 +183,7 @@ interface AnalysisResult {
   dependencies: readonly Dependency[];
   order: readonly string[];
   groups: readonly GroupInterface[];
+  components: readonly ComponentUsage[];
 }
 
 function itemExists(definition: WorkflowDefinition, item: EditorItem): boolean {
@@ -234,6 +242,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
     dependencies: draft.dependencies,
     order: draft.order,
     groups: draft.groups,
+    components: draft.components,
   }));
   /** The local version on screen (the `live.version` of the last render). */
   const [version, setVersion] = useState(restoredVersion);
@@ -283,7 +292,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
     setResult((current) => (next.version >= current.version ? next : current));
   }, []);
 
-  const { problems: draftProblems, symbols: draftSymbols, dependencies: draftDependencies, order: draftOrder, groups: draftGroups } = draft;
+  const { problems: draftProblems, symbols: draftSymbols, dependencies: draftDependencies, order: draftOrder, groups: draftGroups, components: draftComponents } = draft;
   useEffect(() => {
     if (!followAnalysis || !live.current.readOnly) return;
     setResult((current) =>
@@ -291,11 +300,12 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
       current.symbols === draftSymbols &&
       current.dependencies === draftDependencies &&
       current.order === draftOrder &&
-      current.groups === draftGroups
+      current.groups === draftGroups &&
+      current.components === draftComponents
         ? current
-        : { ...current, problems: draftProblems, symbols: draftSymbols, dependencies: draftDependencies, order: draftOrder, groups: draftGroups },
+        : { ...current, problems: draftProblems, symbols: draftSymbols, dependencies: draftDependencies, order: draftOrder, groups: draftGroups, components: draftComponents },
     );
-  }, [followAnalysis, draftProblems, draftSymbols, draftDependencies, draftOrder, draftGroups]);
+  }, [followAnalysis, draftProblems, draftSymbols, draftDependencies, draftOrder, draftGroups, draftComponents]);
 
   const clearTimers = useCallback(() => {
     if (saveTimer.current !== null) clearTimeout(saveTimer.current);
@@ -339,6 +349,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
           dependencies: saved.dependencies,
           order: saved.order,
           groups: saved.groups,
+          components: saved.components,
         });
         // "Salvo há…" counts from this browser's clock: a server clock a little ahead would show "há 2 min" right away.
         setSave({ status: state.version === version ? 'saved' : 'pending', savedAt: new Date().toISOString(), error: null });
@@ -470,6 +481,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
         dependencies: fresh.dependencies,
         order: fresh.order,
         groups: fresh.groups,
+        components: fresh.components,
       });
       setSave({ status: 'saved', savedAt: fresh.updated_at, error: null });
       setSelection((current) => (itemExists(fresh.definition, current.item) ? current : { item: WORKFLOW_ITEM, field: null }));
@@ -508,6 +520,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
         dependencies: analysis.data.dependencies,
         order: analysis.data.order,
         groups: analysis.data.groups,
+        components: analysis.data.components,
       });
     }
   }, [analysis.data, analysisTarget, applyResult]);
@@ -547,6 +560,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
       dependencies: result.dependencies,
       order: result.order,
       groups: result.groups,
+      components: result.components,
       analyzedDefinition: result.definition,
       problemsOutdated: result.version !== version,
       analysisFailed,

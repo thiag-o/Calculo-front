@@ -15,6 +15,8 @@ export type DraftSymbol = Schemas['Symbol'];
 export type Dependency = Schemas['Dependency'];
 /** The derived Input, the Output and the inner order of a group, from the analysis (E5-5). */
 export type GroupInterface = Schemas['GroupInterface'];
+/** An instance of a component in the analysis: the pinned version, the latest one and whether a newer is available (E12-11). */
+export type ComponentUsage = Schemas['ComponentUsage'];
 /** The problems and the symbols of a definition (generated from the contract). */
 export type Analysis = Schemas['Analysis'];
 

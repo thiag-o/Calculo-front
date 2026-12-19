@@ -20,18 +20,22 @@ export function updateToText(version: number): string {
 /** The accessible name of the region of the notice. */
 export const NOTICE_LABEL = 'Versão nova do componente';
 
-export interface NewerVersionInfo {
-  number: number;
+/** What the list of versions tells about the new one; `null` while it loads, if it failed or if it does not have the number. */
+export interface NewerVersionDetails {
   message: string;
   published_at: string | null;
   published_by: { name: string } | null;
 }
 
-/** "Há uma versão nova de Pontuação da campanha: v2, publicada em 09/12 por Ana." (the date and the author when the API gives them). */
-export function newerVersionText(name: string, version: NewerVersionInfo): string {
-  const day = dayMonth(version.published_at);
-  const published = [day ? `publicada em ${day}` : 'publicada', version.published_by ? `por ${version.published_by.name}` : null].filter(Boolean).join(' ');
-  return `Há uma versão nova de ${name}: v${version.number}, ${published}.`;
+/**
+ * "Há uma versão nova de Pontuação da campanha: v2, publicada em 09/12 por Ana." With the details (the list of versions) the date
+ * and the author come in; without them (loading, failed) it stays "Há uma versão nova de Pontuação da campanha: v2.".
+ */
+export function newerVersionText(name: string, version: number, details: NewerVersionDetails | null): string {
+  if (details === null) return `Há uma versão nova de ${name}: v${version}.`;
+  const day = dayMonth(details.published_at);
+  const published = [day ? `publicada em ${day}` : 'publicada', details.published_by ? `por ${details.published_by.name}` : null].filter(Boolean).join(' ');
+  return `Há uma versão nova de ${name}: v${version}, ${published}.`;
 }
 
 /** "Mensagem: Teto por categoria". */

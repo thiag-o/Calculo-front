@@ -8,6 +8,7 @@ import { useDraftEditor } from '../../draft';
 import { Layers } from '../../layers/Layers';
 import { PropertiesPanel } from '../../properties/PropertiesPanel';
 import {
+  FUNCTION_ID,
   INSTANCE_ID,
   componentDraft,
   instance,
@@ -34,13 +35,32 @@ const DRAFT_PROBLEM: Schemas['WorkflowProblem'] = {
   suggestion: null,
 };
 
+/** What the analysis says about the instance: the pinned version and the latest one (`newer_available` follows them). */
+function usage(version: number | null, latest: number | null): Schemas['ComponentUsage'] {
+  return {
+    node_id: INSTANCE_ID,
+    workflow_id: FUNCTION_ID,
+    workflow_name: 'pontuacao',
+    version,
+    latest_version: latest,
+    newer_available: version !== null && latest !== null && latest > version,
+  };
+}
+
+/** The instance pinned to `version` in a draft whose analysis knows `latest`. */
+function draftWith(version: number | null, latest: number | null, changes: Partial<Schemas['Draft']> = {}): Schemas['Draft'] {
+  return componentDraft(instance({ ref: { workflow_id: FUNCTION_ID, version } }), { components: [usage(version, latest)], ...changes });
+}
+
 interface Options extends InstanceApiOptions {
   draft?: Schemas['Draft'];
   readOnly?: boolean;
   permissions?: readonly string[];
   /** The way the module gives to open the panel; `null` is the editor without the provider. */
   simulation?: ComponentSimulation | null;
-  panels?: 'properties' | 'canvas' | 'layers';
+  panels?: 'properties' | 'canvas' | 'layers' | 'all';
+  /** What the analysis answers to a change (its `components`); the draft's by default. */
+  analysisComponents?: Schemas['ComponentUsage'][];
 }
 
 /** Saves right away (what the bar does before "Calcular"), so the test can see the `PUT`. */
@@ -54,11 +74,12 @@ function Flush() {
 }
 
 function render({
-  draft = componentDraft(),
+  draft = draftWith(1, 2),
   readOnly = false,
   permissions = ['workflows.view', 'workflows.edit', 'simulations.run'],
   simulation = { openExecution: vi.fn() },
   panels = 'properties',
+  analysisComponents,
   ...api
 }: Options = {}) {
   const answers = instanceApi(api);
@@ -68,6 +89,16 @@ function render({
     api: ((request, url) => {
       if (request.method === 'GET' && url.pathname === '/v1/session') return json(session(permissions));
       if (request.method === 'GET' && url.pathname.endsWith('/draft')) return json(draft);
+      if (request.method === 'POST' && url.pathname.endsWith('/draft/analysis')) {
+        return json({
+          problems: draft.problems,
+          symbols: draft.symbols,
+          dependencies: draft.dependencies,
+          order: draft.order,
+          groups: draft.groups,
+          components: analysisComponents ?? draft.components,
+        });
+      }
       if (request.method === 'POST' && url.pathname.endsWith('/simulations')) return json({ id: '9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e', mode: 'simulation', status: 'pending' }, 202);
       return answers(request, url);
     }) as NonNullable<RenderOptions['api']>,
@@ -75,15 +106,25 @@ function render({
   const panel = (
     <>
       <Flush />
-      {panels === 'properties' ? <PropertiesPanel /> : panels === 'canvas' ? <WorkflowCanvas /> : <Layers />}
+      {panels === 'canvas' ? <WorkflowCanvas /> : null}
+      {panels === 'layers' || panels === 'all' ? <Layers /> : null}
+      {panels === 'properties' || panels === 'all' ? <PropertiesPanel /> : null}
     </>
   );
   const rendered = renderWithDraft(simulation ? <ComponentSimulationProvider simulation={simulation}>{panel}</ComponentSimulationProvider> : panel, options);
-  if (panels === 'properties') act(() => rendered.probe.select({ type: 'node', id: INSTANCE_ID }));
+  if (panels === 'properties' || panels === 'all') act(() => rendered.probe.select({ type: 'node', id: INSTANCE_ID }));
   return { ...rendered, simulation };
 }
 
 const strip = () => screen.findByRole('region', { name: 'Versão nova do componente' });
+
+/** The reads of the list of versions of the function (not the definition or the interface of one version). */
+function listRequests(): string[] {
+  return vi
+    .mocked(fetch)
+    .mock.calls.map(([request]) => new URL((request as Request).url).pathname)
+    .filter((path) => /\/workflows\/[^/]+\/versions$/.test(path));
+}
 
 function pinned(probe: ReturnType<typeof render>['probe']) {
   const found = probe.definition.root.nodes.find((candidate) => candidate.id === INSTANCE_ID);
@@ -102,14 +143,14 @@ describe('a faixa de versão nova nas propriedades', () => {
     const notice = await strip();
 
     expect(within(notice).getByText('v2 disponível')).toBeInTheDocument();
-    expect(within(notice).getByText('Há uma versão nova de pontuacao: v2, publicada em 09/12 por Ana Souza.')).toBeInTheDocument();
+    expect(await within(notice).findByText('Há uma versão nova de pontuacao: v2, publicada em 09/12 por Ana Souza.')).toBeInTheDocument();
     expect(within(notice).getByText('Mensagem: Teto por categoria')).toBeInTheDocument();
     expect(await within(notice).findByRole('button', { name: 'Simular com a v2' })).toBeInTheDocument();
     expect(within(notice).getByRole('button', { name: 'Atualizar para a v2' })).toBeInTheDocument();
   });
 
   it('sem versão nova (a fixada é a última), a faixa não aparece', async () => {
-    render({ draft: componentDraft(instance({ ref: { workflow_id: instance().ref.workflow_id, version: 2 } })) });
+    render({ draft: draftWith(2, 2) });
     await screen.findByRole('combobox', { name: 'Versão' });
 
     expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
@@ -117,24 +158,39 @@ describe('a faixa de versão nova nas propriedades', () => {
   });
 
   it('com uma só versão publicada, a faixa não aparece', async () => {
-    render({ pinnable: ONLY_V1 });
+    render({ draft: draftWith(1, 1), pinnable: ONLY_V1 });
     await screen.findByRole('combobox', { name: 'Versão' });
 
     expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
   });
 
   it('sem versão fixada não há faixa de versão nova (quem fala é o aviso de publicar)', async () => {
-    render({ draft: componentDraft(instance({ ref: { workflow_id: instance().ref.workflow_id, version: null } })) });
+    render({ draft: draftWith(null, 2) });
     await screen.findByRole('combobox', { name: 'Versão' });
 
     expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
   });
 
-  it('se a lista de versões não carrega, a faixa não aparece e nada trava', async () => {
+  it('se a lista de versões não carrega, a faixa fica com a versão que a análise sabe, sem data, autor e mensagem, e os botões seguem', async () => {
     render({ failVersions: true });
+    const notice = await strip();
 
     expect(await screen.findByText('Não foi possível ler as versões')).toBeInTheDocument();
+    expect(within(notice).getByText('Há uma versão nova de pontuacao: v2.')).toBeInTheDocument();
+    expect(within(notice).queryByText(/Mensagem:/)).not.toBeInTheDocument();
+    expect(within(notice).getByRole('button', { name: 'Atualizar para a v2' })).not.toHaveAttribute('aria-disabled');
+    expect(await within(notice).findByRole('button', { name: 'Simular com a v2' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('a análise de uma edição traz o aviso: a faixa aparece sem recarregar o rascunho', async () => {
+    const { user } = render({ draft: draftWith(1, 1), analysisComponents: [usage(1, 2)] });
+    await screen.findByRole('combobox', { name: 'Versão' });
     expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Descrição curta (Pontuação)' }), 'Teto');
+    await user.tab();
+
+    expect(await strip()).toBeInTheDocument();
   });
 
   it('o aviso não é problema: não entra no painel de problemas', async () => {
@@ -183,6 +239,18 @@ describe('Atualizar para a v2', () => {
     await user.click(update);
     expect(pinned(probe)).toBe(1);
   });
+
+  it('o ponto das Camadas some na hora, sem esperar a análise, e o desfazer o traz de volta', async () => {
+    const { user, probe } = render({ panels: 'all' });
+    const item = await screen.findByRole('treeitem', { name: /^Pontuação/ });
+    await within(item).findByRole('img', { name: 'v2 disponível' });
+
+    await user.click(await screen.findByRole('button', { name: 'Atualizar para a v2' }));
+    expect(within(item).queryByRole('img', { name: 'v2 disponível' })).not.toBeInTheDocument();
+
+    act(() => probe.undo());
+    expect(await within(screen.getByRole('treeitem', { name: /^Pontuação/ })).findByRole('img', { name: 'v2 disponível' })).toBeInTheDocument();
+  });
 });
 
 describe('Simular com a v2', () => {
@@ -202,13 +270,13 @@ describe('Simular com a v2', () => {
       parameters: {},
       component_versions: [{ node_id: INSTANCE_ID, version: 2 }],
     });
-    // The diálogo closes and the draft keeps the version it had: the swap is only for the simulation.
+    // The dialog closes and the draft keeps the version it had: the swap is only for the simulation.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument());
     expect(await savedBodies()).toEqual([]);
   });
 
   it('com problema no rascunho vem desabilitado com o motivo e não abre o diálogo', async () => {
-    const { user } = render({ draft: componentDraft(instance(), { problems: [DRAFT_PROBLEM] }) });
+    const { user } = render({ draft: draftWith(1, 2, { problems: [DRAFT_PROBLEM] }) });
     const button = await screen.findByRole('button', { name: 'Simular com a v2' });
 
     expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -242,7 +310,7 @@ describe('Simular com a v2', () => {
         if (request.method === 'POST' && url.pathname.endsWith('/simulations')) {
           return json({ type: 'about:blank', title: 'Conflito', status: 409, code: 'draft_has_problems', detail: 'A versão 2 mudou os tipos da saída pontos.', problems: [DRAFT_PROBLEM] }, 409);
         }
-        if (url.pathname.endsWith('/draft')) return json(componentDraft());
+        if (url.pathname.endsWith('/draft')) return json(draftWith(1, 2));
         return instanceApi()(request, url) ?? new Response('rota não simulada', { status: 599 });
       }),
     );
@@ -285,7 +353,7 @@ describe('a faixa pelo teclado', () => {
   });
 });
 
-describe('o badge no nó e o ponto nas Camadas', () => {
+describe('o badge no nó e o ponto nas Camadas (vêm da análise)', () => {
   it('com a versão nova, o nó mostra o badge "v2 disponível" (ícone e texto)', async () => {
     render({ panels: 'canvas' });
     const box = await screen.findByRole('group', { name: /^Pontuação, Componente/ });
@@ -295,11 +363,10 @@ describe('o badge no nó e o ponto nas Camadas', () => {
     expect(badge.querySelector('svg')).not.toBeNull();
   });
 
-  it('sem versão nova, o nó não mostra o badge', async () => {
-    render({ panels: 'canvas', pinnable: ONLY_V1 });
+  it('sem versão nova (newer_available falso), o nó não mostra o badge', async () => {
+    render({ panels: 'canvas', draft: draftWith(1, 1) });
     const box = await screen.findByRole('group', { name: /^Pontuação, Componente/ });
 
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.includes('/versions'))).toBe(true));
     expect(within(box).queryByText(/disponível/)).not.toBeInTheDocument();
   });
 
@@ -312,10 +379,19 @@ describe('o badge no nó e o ponto nas Camadas', () => {
   });
 
   it('sem versão nova, o item não tem ponto', async () => {
-    render({ panels: 'layers', pinnable: ONLY_V1 });
+    render({ panels: 'layers', draft: draftWith(1, 1) });
     const item = await screen.findByRole('treeitem', { name: /^Pontuação/ });
 
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.includes('/versions'))).toBe(true));
     expect(within(item).queryByRole('img', { name: 'v2 disponível' })).not.toBeInTheDocument();
+  });
+
+  it('o canvas e as Camadas não fazem nenhum pedido da lista de versões', async () => {
+    render({ panels: 'canvas' });
+    await within(await screen.findByRole('group', { name: /^Pontuação, Componente/ })).findByText('v2 disponível');
+    cleanup();
+    render({ panels: 'layers' });
+    await within(await screen.findByRole('treeitem', { name: /^Pontuação/ })).findByRole('img', { name: 'v2 disponível' });
+
+    expect(listRequests()).toEqual([]);
   });
 });

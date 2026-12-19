@@ -42,8 +42,8 @@ interface Row {
   /** Position among its siblings (1…), for `aria-posinset` and `aria-setsize`. */
   position: number;
   siblings: number;
-  /** A component instance: the function and the pinned version, for the dot of a newer one (E12-28). */
-  instance?: { workflowId: string; version: number | null };
+  /** A component instance: its id and the pinned version, for the dot of a newer one (E12-28). */
+  instance?: { nodeId: string; version: number | null };
 }
 
 const KIND_TEXT: Partial<Record<RowKind, string>> = {
@@ -160,7 +160,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
         item,
         own: true,
         problems: counts.byNode.get(node.id) ?? 0,
-        ...(node.type === 'component' ? { instance: { workflowId: node.ref.workflow_id, version: node.ref.version } } : {}),
+        ...(node.type === 'component' ? { instance: { nodeId: node.id, version: node.ref.version } } : {}),
         hasChildren: inside.length > 0 || fields.length > 0,
         // On the first level, Entradas comes first; inside a group, the count starts again.
         position: parent === null ? index + 2 : index + 1,
@@ -382,7 +382,7 @@ export function Layers() {
               {hasSquare(row) ? <span className="fc-layers-category" data-kind={row.kind} aria-hidden="true" /> : null}
               <span className={`fc-layers-label ${textClasses({ variant: 'mono-13' })}`}>{row.label}</span>
               {KIND_TEXT[row.kind] ? <span className="fc-layers-visually-hidden">, {KIND_TEXT[row.kind]}</span> : null}
-              {row.instance ? <NewerVersionDot workflowId={row.instance.workflowId} version={row.instance.version} /> : null}
+              {row.instance ? <NewerVersionDot nodeId={row.instance.nodeId} version={row.instance.version} /> : null}
               {row.problems > 0 ? (
                 <span className="fc-layers-problem" role="img" aria-label={problemsText(row.problems)}>
                   <AlertIcon size={14} />

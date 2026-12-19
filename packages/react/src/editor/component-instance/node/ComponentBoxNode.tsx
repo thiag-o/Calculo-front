@@ -111,7 +111,7 @@ export const ComponentBoxNode = memo(function ComponentBoxNode({ id, data, selec
         <ComponentReference workflowId={workflowId} version={version} />
         <span className="fc-component-kind">{COMPONENT_KIND_LABEL}</span>
       </div>
-      <NewerVersionBadge workflowId={workflowId} version={version} />
+      <NewerVersionBadge nodeId={id} version={version} />
       {reads.length > 0 ? (
         <ul className="fc-component-ports" aria-label="Entradas do componente">
           {reads.map((port) => (

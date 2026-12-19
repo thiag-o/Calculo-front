@@ -6,4 +6,4 @@ export { NewerVersionNotice } from './NewerVersionNotice';
 export type { NewerVersionNoticeProps } from './NewerVersionNotice';
 export { ComponentSimulationProvider, useComponentSimulation } from './simulation';
 export type { ComponentSimulation, ComponentSimulationProviderProps } from './simulation';
-export { latestVersion, useNewerVersion } from './newerVersion';
+export { useNewerVersion } from './newerVersion';
