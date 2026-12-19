@@ -183,6 +183,7 @@ for (const theme of THEMES) {
           expectTwoLines(measures, label);
           expectNothingCut(measures, label);
           expectPanelsWhole(measures, label);
+          await expectPlainName(page, label);
           for (const name of ['Executar lote', 'Rodar testes', 'Simular', 'Enviar para revisão']) {
             expect(measures.items.map((item) => item.name), `${label}: o botão "${name}" está na barra`).toContain(name);
           }
@@ -211,6 +212,116 @@ for (const theme of THEMES) {
       expectOneLine(measures, '1440px');
       expectNothingCut(measures, '1440px');
       expectPanelsWhole(measures, '1440px');
+      await expectPlainName(page, '1440px');
     });
   });
 }
+
+// --- The long name (D317, F235) -----------------------------------------------------------------------------------------------------
+
+/** A workflow name of 130 characters (the " e2e " is what marks a copy made by a test). */
+const LONG_NAME = `${'Campanha com um nome muito longo para provar que ele encolhe na barra do editor sem empurrar o estado e os botões e2e '}`.padEnd(129, 'x') + 'Z';
+
+/** The narrowest the name may get: it shrinks with an ellipsis, it never disappears. */
+const MIN_NAME_WIDTH = 96;
+
+/** The name in the bar: how wide it is, whether the text is cut and whether it is a stop of the Tab order. */
+async function measureName(page: Page): Promise<{ box: Box; clientWidth: number; scrollWidth: number; ellipsis: string; tabIndex: string | null; trigger: string | null }> {
+  return page.locator('.fc-editor-crumb-current').evaluate((name) => {
+    const rect = name.getBoundingClientRect();
+    return {
+      box: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+      clientWidth: name.clientWidth,
+      scrollWidth: name.scrollWidth,
+      ellipsis: getComputedStyle(name).textOverflow,
+      tabIndex: name.getAttribute('tabindex'),
+      trigger: name.getAttribute('data-state'),
+    };
+  });
+}
+
+/** A short name stays as it was: not a stop of the Tab order and not the trigger of a tooltip (a tooltip trigger carries `data-state`). */
+async function expectPlainName(page: Page, label: string): Promise<void> {
+  const name = await measureName(page);
+  expect(name.tabIndex, `${label}: o nome curto não é uma parada do Tab`).toBeNull();
+  expect(name.trigger, `${label}: o nome curto não abre tooltip`).toBeNull();
+  expect(name.scrollWidth, `${label}: o nome curto cabe inteiro`).toBeLessThanOrEqual(name.clientWidth);
+}
+
+test.describe('barra do editor, nome de 130 caracteres, tema claro', () => {
+  test('o nome encolhe com reticências, vai inteiro no tooltip e no leitor de tela, e "Rascunho", "baseado na vN", o salvamento e os botões ficam na janela a 900, 1180 e 1440 px', async ({ page, epic12 }) => {
+    test.setTimeout(300_000);
+    expect(LONG_NAME).toHaveLength(130);
+    const { copy, made } = await preparePublishedPair(page, epic12, LONG_NAME);
+    await publishFunctionV2(page, epic12, copy.apiOrigin, made.functionId);
+    await signInAfterApi(page, epic12, copy.apiOrigin, 'admin');
+    await page.setViewportSize({ width: 900, height: VIEWPORT_HEIGHT });
+    await page.goto(`/workflows/${copy.id}/editor`);
+    const bar = page.locator('.fc-editor-bar');
+    await expect(bar.getByRole('button', { name: 'Enviar para revisão', exact: true })).toBeVisible();
+    await expect(bar.getByText('baseado na v2', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Salvando/)).toHaveCount(0);
+    const name = page.locator('.fc-editor-crumb-current');
+    // For the screen reader the name is whole, in the path.
+    await expect(page.getByRole('navigation', { name: 'Você está em' })).toContainText(LONG_NAME);
+    await expect(name).toHaveText(LONG_NAME);
+
+    for (const width of [900, 1180, 1440]) {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      const label = `${width}px, nome longo`;
+      // The layout settles on a signal: the name is cut (or not) and the bar knows it, the Tab stop and the tooltip trigger follow the cut.
+      await expect
+        .poll(async () => {
+          const item = await measureName(page);
+          return (item.scrollWidth > item.clientWidth) === (item.tabIndex === '0') && (item.tabIndex === '0') === (item.trigger !== null);
+        }, { message: `${label}: a barra sabe se o nome está cortado` })
+        .toBe(true);
+      const shown = await measureName(page);
+      const isCut = shown.scrollWidth > shown.clientWidth;
+      // At 900 and 1180px the 130 characters do not fit: they are cut with an ellipsis. At 1440px they may just fit, and then nothing is cut.
+      if (width < 1440) expect(isCut, `${label}: o nome encolheu`).toBe(true);
+      expect(shown.ellipsis, `${label}: o nome corta com reticências`).toBe('ellipsis');
+      expect(shown.clientWidth, `${label}: o nome não encolhe até sumir`).toBeGreaterThanOrEqual(MIN_NAME_WIDTH);
+
+      const measures = await measure(page);
+      expectNothingCut(measures, label);
+      expectPanelsWhole(measures, label);
+      expect(measures.start.right, `${label}: o grupo do nome termina dentro da janela`).toBeLessThanOrEqual(measures.window.width + EPSILON);
+      // "Rascunho", "baseado na vN" and the state of the save are in sight: they are in the window, in the bar.
+      for (const [what, locator] of [
+        ['"Rascunho"', bar.getByText('Rascunho', { exact: true })],
+        ['"baseado na v2"', bar.getByText('baseado na v2', { exact: true })],
+        ['o estado do salvamento', bar.locator('.fc-editor-save')],
+      ] as const) {
+        const box = await locator.boundingBox();
+        expect(box, `${label}: ${what} está na tela`).not.toBeNull();
+        expect(box!.x, `${label}: ${what} não passa da borda esquerda`).toBeGreaterThanOrEqual(-EPSILON);
+        expect(box!.x + box!.width, `${label}: ${what} não passa da borda direita (${width}px)`).toBeLessThanOrEqual(width + EPSILON);
+      }
+      expect(await measureName(page).then((item) => item.box.right), `${label}: o nome termina antes da borda direita`).toBeLessThanOrEqual(width);
+
+      if (!isCut) {
+        // A name that fits is plain text: no tooltip, no extra stop of the Tab order.
+        await name.hover();
+        expect(await measureName(page).then((item) => item.trigger), `${label}: o nome inteiro não abre tooltip`).toBeNull();
+        continue;
+      }
+      // The whole name is in the tooltip, by the pointer and by the keyboard.
+      await name.hover();
+      await expect(page.locator('.fc-tooltip')).toHaveText(LONG_NAME);
+      // The pointer leaves for the middle of the page (steps: the tooltip closes by what the pointer crosses on the way).
+      await page.mouse.move(width / 2, VIEWPORT_HEIGHT - 100, { steps: 10 });
+      await expect(page.locator('.fc-tooltip')).toHaveCount(0);
+      // By the keyboard it is one stop of the Tab order, right after "Workflows", and the tooltip opens with the focus.
+      await bar.getByRole('button', { name: 'Workflows', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(name, `${label}: o Tab vai do caminho ao nome`).toBeFocused();
+      await expect(page.locator('.fc-tooltip')).toHaveText(LONG_NAME);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.fc-tooltip')).toHaveCount(0);
+      await page.keyboard.press('Tab');
+      await expect(name, `${label}: o nome é uma parada só`).not.toBeFocused();
+      await expect(bar.locator(':focus'), `${label}: depois do nome vem o resto da barra`).toHaveCount(1);
+    }
+  });
+});

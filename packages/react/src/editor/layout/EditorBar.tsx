@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Schemas } from '../../api';
-import { Badge, Button } from '../../design-system';
+import { Badge, Button, Tooltip } from '../../design-system';
 import { TriggerExecution } from '../../executions';
 import { useSession } from '../../session';
 import { EXECUTIONS_VIEW_PERMISSION } from '../../workflows';
@@ -51,6 +51,42 @@ export interface EditorBarProps {
   submit?: SubmitForReviewProps;
 }
 
+/** The narrowest the name of the workflow gets in the bar, in px: it shrinks with an ellipsis, it does not disappear. */
+const NAME_FLOOR = 96;
+
+/**
+ * The name of the workflow in the path. When the bar has no room for it the name shrinks with an ellipsis (down to {@link NAME_FLOOR},
+ * estilos.md §15) and only then it is the trigger of a tooltip with the whole name, and a stop of the Tab order so that the keyboard
+ * reaches the tooltip: a name that fits is plain text, with no tooltip and no extra Tab stop, and no floor. The whole name is in the
+ * text for the screen reader either way. The floor stays once the name was cut, so that a name between the floor and nothing does not
+ * flip back and forth.
+ */
+function CurrentName({ name }: { name: string }) {
+  const [element, setElement] = useState<HTMLSpanElement | null>(null);
+  const [cut, setCut] = useState(false);
+  const [floor, setFloor] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    setFloor(undefined);
+    if (!element) return;
+    const measure = () => {
+      const isCut = element.scrollWidth > element.clientWidth;
+      setCut(isCut);
+      if (isCut) setFloor((current) => current ?? Math.min(NAME_FLOOR, element.scrollWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element, name]);
+  const text = (
+    <span ref={setElement} className="fc-editor-crumb-current" aria-current="page" tabIndex={cut ? 0 : undefined} style={floor ? { minWidth: floor } : undefined}>
+      {name}
+    </span>
+  );
+  return cut ? <Tooltip content={name}>{text}</Tooltip> : text;
+}
+
 /**
  * The editor bar (E4-20, E10-26; estilos.md §9 and §16): ←, the path (Workflows / name), the "Rascunho" badge and "baseado na
  * v1" (the published version, in mono), "Só leitura" without `workflows.edit`, the clickable "● N problemas", "Salvo há…" and,
@@ -90,7 +126,7 @@ export function EditorBar({
           label="Voltar para a visão geral"
           onClick={onBack}
         />
-        <nav aria-label="Você está em">
+        <nav className="fc-editor-crumb-nav" aria-label="Você está em">
           <ol className="fc-editor-crumb">
             <li>
               {onOpenWorkflows ? (
@@ -105,9 +141,7 @@ export function EditorBar({
               <span className="fc-editor-crumb-separator" aria-hidden="true">
                 /
               </span>
-              <span className="fc-editor-crumb-current" aria-current="page">
-                {workflowName ?? 'Workflow'}
-              </span>
+              <CurrentName name={workflowName ?? 'Workflow'} />
             </li>
           </ol>
         </nav>

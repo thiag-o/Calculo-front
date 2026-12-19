@@ -225,6 +225,12 @@
   flex: none;
 }
 
+/* The path gives way to the rest of the bar: the name shrinks (ellipsis, down to the floor the component sets), "Workflows" never does. */
+.fc-editor-crumb-nav {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .fc-editor-crumb {
   display: flex;
   align-items: center;
@@ -243,6 +249,11 @@
   align-items: center;
   gap: var(--fc-space-6);
   min-width: 0;
+}
+
+.fc-editor-crumb li:first-child,
+.fc-editor-crumb-separator {
+  flex: none;
 }
 
 .fc-editor-crumb-separator {
