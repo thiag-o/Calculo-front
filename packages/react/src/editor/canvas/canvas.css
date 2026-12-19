@@ -351,15 +351,16 @@
 
 /* The mark is 24px high at 12px from the corner: the lifted toolbar clears it by 8px. */
 .fc-canvas .fc-canvas-toolbar-panel-lifted {
-  bottom: 32px;
+  bottom: var(--fc-space-32);
 }
 
-.fc-canvas .fc-canvas-toolbar-panel > * {
+.fc-canvas-toolbar {
+  flex-wrap: wrap;
+  /* The panel lets the pointer through; the toolbar, its only child, takes it back. */
   pointer-events: auto;
   max-width: 100%;
 }
 
-.fc-canvas-toolbar,
 .fc-canvas-tools {
   flex-wrap: wrap;
 }
