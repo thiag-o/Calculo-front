@@ -270,6 +270,9 @@ function errorGroups(records: readonly BatchRecord[], definition: Definition): S
     const key = `${record.errorNodeId ?? ''}:${record.errorCode}`;
     const group = groups.get(key) ?? { node_id: record.errorNodeId, node_name: record.errorNodeId ? (names.get(record.errorNodeId) ?? null) : null, code: record.errorCode, count: 0, paths: [] };
     group.count += 1;
+    // A failure inside a component brings its internal path (epic 12): the distinct ones, instance first.
+    const path = record.trace?.error?.path ?? null;
+    if (path && !group.paths.some((each) => each.join('/') === path.join('/'))) group.paths.push([...path]);
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => b.count - a.count);

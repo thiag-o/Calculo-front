@@ -198,3 +198,55 @@ export function rule4Changes(mode: Epic12['mode']): ChangedRecord[] {
     .filter((row) => row[2] === 'changed')
     .map((row) => ({ key: { nota_id: row[0] ?? '', item_seq: row[1] ?? '' }, before: row[3] ?? '', after: row[4] ?? '' }));
 }
+
+// --- A function that fails inside ---------------------------------------------------------------------------------------------
+
+/** The function's last block: its formula divides by `quantidade - 2`, so the records with 2 units fail inside it (`division_by_zero`). */
+export const FAILING_BLOCK = 'calc_pontos';
+const FAILING_SUFFIX = ' / (quantidade - 2)';
+
+/** Writes the failing formula in the draft of the function through the API (the function has to keep its tests out: it would not pass them). */
+export async function breakFunction(page: Page, apiOrigin: string, functionId: string): Promise<void> {
+  const read = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${functionId}/draft`);
+  expect(read.status, 'ler o rascunho da função').toBe(200);
+  const draft = read.body as Schemas['Draft'];
+  const change = (nodes: readonly Node[]): Node[] =>
+    nodes.map((node) => {
+      if (node.type === 'calculation' && node.id === FAILING_BLOCK) return { ...node, expression: `(${node.expression})${FAILING_SUFFIX}` };
+      return node.type === 'group' ? { ...node, nodes: change(node.nodes) } : node;
+    });
+  const nodes = change(draft.definition.root.nodes);
+  expect(JSON.stringify(nodes), `a função tem o bloco ${FAILING_BLOCK}`).toContain(FAILING_SUFFIX);
+  const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${functionId}/draft`, {
+    revision: draft.revision,
+    definition: { ...draft.definition, root: { ...draft.definition.root, nodes } },
+  } satisfies Schemas['DraftUpdate']);
+  expect(saved.status, `gravar a fórmula que falha (${String(saved.code)})`).toBe(200);
+}
+
+/** The error limit of the copy at 100%: the batch ends "Com erros" instead of being aborted by the records that fail. */
+export async function allowAllErrors(page: Page, apiOrigin: string, workflowId: string): Promise<void> {
+  const read = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${workflowId}/draft`);
+  const draft = read.body as Schemas['Draft'];
+  const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflowId}/draft`, {
+    revision: draft.revision,
+    definition: { ...draft.definition, settings: { ...draft.definition.settings, error_limit_percent: '100' } },
+  } satisfies Schemas['DraftUpdate']);
+  expect(saved.status, `gravar o limite de erro (${String(saved.code)})`).toBe(200);
+}
+
+/**
+ * A copy componentized whose function fails inside for the records of 2 units: the function (without tests) and the copy are
+ * published, the copy pinned to the v1, and a batch of February 2026 ran on it (some records fail inside the component).
+ */
+export async function prepareFailingPair(page: Page, epic12: Epic12, name: string): Promise<PublishedPair> {
+  const copy = await prepareComponentizeCopy(page, epic12, name);
+  const made = await componentizeThroughApi(page, copy, `${GROUP_NAME} falha e2e ${name.split(' ').at(-1) ?? ''}`);
+  await breakFunction(page, copy.apiOrigin, made.functionId);
+  await publishSavedDraft(page, copy.apiOrigin, made.functionId, 'Pontuação que falha (e2e)');
+  await pinInstance(page, copy, GROUP_ID, 1);
+  await allowAllErrors(page, copy.apiOrigin, copy.id);
+  const copyVersion = await publishSavedDraft(page, copy.apiOrigin, copy.id, 'Cópia com o componente que falha (e2e)');
+  const batch = await runBatchThroughApi(page, copy.apiOrigin, copy.id, copyVersion);
+  return { copy, made, copyVersion, batch };
+}
