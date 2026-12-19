@@ -1905,7 +1905,7 @@ As decisões E7-1 a E7-19, o esquema na versão 4, a pré-validação, a sobrepo
   - (F127) o foco não vai ao `body` quando "Carregar mais registros" some na última página: ele vai para a última linha carregada ou para o título da tabela;
   - (F127) a troca de filtro e a paginação são anunciadas por um `role="status"` sempre montado, inclusive "Nenhum registro"; o Notice de erro da primeira página também é anunciado;
   - (F127) o erro `invalid_data` do filtro oferece "Ver as divergências" (volta ao filtro padrão), e não só "Tentar de novo";
-  - (F127) sem `aria-label` no `<dl>` (o mesmo padrão do `RecordTraceDrawer` fica para o épico 14);
+  - (F127) sem `aria-label` no `<dl>` (o mesmo padrão do `RecordTraceDrawer` fica para o épico 15);
   - (F127) testes que faltam: cursor com troca de filtro e resposta tardia, `invalid_cursor`, erro em "Carregar mais" e a gaveta só com `simulations.run`.
   - (F130) a sondagem de 30 s fica pausada enquanto houver um "marcar como lido" pendente, para não desfazer o "lido" otimista;
   - (F130) o `invalidate` do `onSettled` não retoma a sondagem com a lista em erro; só "Tentar de novo" retoma (ADR 0067);
@@ -3378,3 +3378,282 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 - dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232
 - modelo: sonnet
 - Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`.
+
+### Épico 13 — Dependências e execução composta
+
+A especificação está no plano do back (`../backend/docs/plano.md`, Contratos, "Dependências e execução composta (épico 13)", blocos C1 a C11 e o roteiro da campanha). **A** é o workflow de origem e **B** o que usa o resultado dele. As decisões E13-1 a E13-30, em forma curta:
+
+*Como B aponta para A*
+- **E13-1, declarada uma vez, usada por apelido:** `dependencies[]` na definição (esquema 8); a fonte do lote e os blocos Fonte usam o resultado por `dependency`, no lugar do `dataset_id`.
+- **E13-2, versão fixada (negócio):** B guarda o número da versão de A, `published` ou `superseded`. Publicar a v2 de A não muda B.
+- **E13-3, colunas:** as saídas de A e as variáveis da chave do registro de A, com id UUID5 que não muda de uma versão para outra.
+- **E13-4, a junção é a de hoje:** ligação, filtro, ordem, `no_match`, `no_items` e `row_limit`, com a semântica do `apply_query` do catálogo.
+- **E13-5, parâmetros:** um `@parametro` de B ou um valor fixo; o obrigatório sem mapeamento é problema; o opcional usa o padrão de A, resolvido com o `now` de B; os valores permitidos de A são conferidos no disparo.
+
+*Grafo e limites*
+- **E13-6, ciclo:** "contém" e "depende" juntos, pelo id do workflow, sobre as versões fixadas.
+- **E13-7, índice:** a relação `depends_on` em `workflow_references`, com `node_id` = `dep:<apelido>`.
+- **E13-8, limites:** 10 dependências diretas, 5 níveis e 30 origens. As 30 são contadas por soma e sem expandir os caminhos, como os 100 componentes da D282.
+- **E13-9, função não depende:** workflow função não declara dependência, e um grupo que usa uma não é componentizado.
+
+*Disparo e reuso*
+- **E13-10, mesmo escopo (negócio):** mesmo workflow, mesma versão e mesmos parâmetros, com o resultado na validade. Com data relativa ancorada em `now`, só no mesmo dia do negócio.
+- **E13-11, o que serve (negócio):** lote terminado (com ou sem erros), reprocessamento confirmado, reprocessar falhas e a filha `dependency`. A simulação de uma versão só serve a outra simulação, ao Calcular e à Prévia.
+- **E13-12, a filha entrega quando isso é o normal (negócio):** versão publicada e escopo ainda sem entrega → lote normal, com o CSV de A; senão, modo `dependency`, que só calcula.
+- **E13-13, A com Estado (negócio):** não roda no modo `dependency` num lote real; o disparo é recusado com `409 dependency_needs_execution`.
+- **E13-14, plano inteiro no disparo:** numa transação, com as travas de escopo em ordem fixa; reaproveita, se junta a uma igual em andamento ou cria a filha.
+
+*Pai, filhas e falhas*
+- **E13-15, `awaiting_dependencies`:** o pai espera fora do worker e é acordado quando a origem termina.
+- **E13-16, A falha (negócio):** o pai fica `aborted` com `dependency_failed`, sem ler fonte, sem registros e sem entrega.
+- **E13-17, cancelar:** cancela as filhas que ele disparou e que mais ninguém espera.
+- **E13-18, registro `blocked` (negócio):** quando a fonte alcançaria um registro de A com erro; compara só pelas colunas da chave de A. `ignored`, `filtered` e dispensado contam como ausentes.
+- **E13-19, limite de erro (negócio):** `blocked` soma com `error`.
+- **E13-20, destravar (negócio):** primeiro se resolve A; depois **Reprocessar falhas** em B relê `error` e `blocked`.
+
+*Área intermediária*
+- **E13-21, o que é guardado:** Parquet por chunk, só quando alguém depende de A ou a execução é uma filha.
+- **E13-22, prazo:** criptografado com a chave do tenant, 7 dias, com limpeza; um resultado em uso não é apagado.
+- **E13-23, expirado:** antes do disparo, A roda de novo; arquivo que sumiu no meio aborta com `dependency_result_unavailable`.
+
+*Simulação, Calcular, Prévia e agendamento*
+- **E13-24, simulação (negócio):** a árvore inteira não entrega.
+- **E13-25, Calcular e Prévia:** nunca disparam A; sem resultado, `409 dependency_result_missing`.
+- **E13-26, agendamento:** igual ao disparo, sem usuário; uma recusa vira "Não disparou".
+
+*Acesso e avisos*
+- **E13-27, permissões:** as de hoje.
+- **E13-28, auditoria:** sem evento novo; cada execução guarda a origem usada e como.
+- **E13-29, tenants:** RLS forçado nas tabelas novas; id de outro tenant é "não existe".
+- **E13-30, um alerta só:** a filha que falha com o pai esperando não toca o sino; a que espera decisão toca.
+
+Decisões só do front, aceitas junto com as do back:
+
+- **E13-40, onde fica cada coisa:**
+  - `editor/dependencies/` (novo): a seção **Dependências** das propriedades do workflow, com as consultas dela (`queries.ts`), e as subpastas:
+    - `parameters/`: como cada parâmetro de A é preenchido;
+    - `origin/`: a escolha entre **Dataset** e **Resultado de workflow**, usada pela fonte do lote e pelos blocos Fonte;
+    - `version-notice/`: o aviso de versão nova;
+    - `missing-result/`: a falta de resultado no Calcular e na Prévia.
+  - `executions/plan/` (novo): o plano das origens nos diálogos **Executar lote** e **Simular**.
+  - `executions/dependency-tree/` (novo): a seção **Dependências** do painel da execução.
+  - O resto entra nas pastas que já existem. O `editor` usa o `executions` e o `workflows` só pelo `index.ts` deles, como o aviso de versão nova do componente já faz. O `executions` não importa o `editor`. Motivo: ADR 0003.
+- **E13-41, o painel Dependências:** é uma seção das propriedades do workflow, depois de "Parâmetros". Cada item mostra o apelido, o nome do workflow, a versão e os parâmetros. Sem nenhuma, o texto é "Nenhuma dependência. Adicione uma para usar o resultado de outro workflow." Na função, a seção não aparece (E13-9).
+- **E13-42, Adicionar dependência:** um diálogo com a busca de workflows de lote com versão publicada (`GET /v1/workflows?kind=batch`). O próprio workflow aparece desabilitado, com o motivo "Um workflow não pode depender dele mesmo." A escolha usa a versão publicada. O apelido sugerido é a primeira palavra do nome, sem acento, em minúsculas e única; a pessoa pode trocar.
+- **E13-43, parâmetros:** ao adicionar, cada parâmetro de A com um parâmetro de B de mesmo nome e de tipo compatível (C3) já vem ligado. O resto fica vazio, e o problema da API aponta o que falta.
+- **E13-44, a origem de uma fonte:** um controle segmentado "Dataset" e "Resultado de workflow". Trocar com ligações, filtros, ordem ou saídas preenchidos pede a confirmação de hoje da troca de dataset. As colunas vêm em dois grupos, "Chave do registro" e "Saídas".
+- **E13-45, versão nova:** o mesmo desenho do componente (E12-28): badge, faixa e **Atualizar para a v2**. Sem **Simular com a v2**: simule depois de atualizar o rascunho.
+- **E13-46, o plano antes de disparar:** o diálogo mostra uma linha por origem. Se o plano falhar ou demorar, o disparo continua possível, porque o servidor resolve tudo de novo. Só um item `blocked` desabilita o botão.
+- **E13-47, falta de resultado:** a tela mostra a mensagem da API e, para quem tem `simulations.run`, o botão **Simular**, que abre o diálogo da versão de A já com os parâmetros. Nada dispara sozinho.
+- **E13-48, "Bloqueado":** a palavra "bloqueado" com o ponto `decision` (estilos §7.5). Conta no limite de erro, então entra na seleção de registros, no **Ignorar com justificativa** e no **Reprocessar falhas**, junto com o erro.
+- **E13-49, o modo `dependency`:** na lista de execuções e no painel, o texto é "Cálculo para outro workflow". Terminada, a execução mostra "Sem entrega". Não tem **Baixar CSV**, **Reprocessar** nem **Reprocessar falhas**.
+- **E13-50, mensagens:** os textos dos erros e dos problemas vêm da API, sem cópia no front. Os textos daqui são só os da própria tela.
+
+**F240 · Tipos da API do épico 13**
+- tipo: contrato
+- dep: B340, F223
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts` e o spec dele. Pela D47, só para o ajuste mínimo de tipo do contrato novo, também os componentes e testes que o `pnpm typecheck` apontar: os mapas exaustivos de estado, modo e motivo da execução, de status do registro, de códigos de problema e de tipo de segmento, com rótulo provisório; e o `dataset_id` que pode ser nulo.
+- Fazer:
+  - gerar os tipos do contrato da B340 (`pnpm generate:api`);
+  - recopiar os exemplos do contrato para o contrato simulado do e2e, com o `schema_version` 8, os `dependencies` e os exemplos novos;
+  - um `dataset_id` nulo cai no ramo "sem dataset" de hoje até a F243 e a F244. Não mascarar nada com `?? []`;
+  - (D47) fora das pastas de tipos, o ajuste é só de tipo, sem comportamento novo. O relatório lista os arquivos tocados e os rótulos provisórios.
+- Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 12 verde no simulado.
+
+**F241 · Editor: painel Dependências e Adicionar dependência**
+- dep: F240
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/` (novo: `DependenciesSection.tsx`, `DependencyItem.tsx`, `AddDependencyDialog.tsx`, `queries.ts`, `messages.ts`, `index.ts` e os testes; sem as subpastas das outras tarefas), `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a seção), `packages/react/src/editor/problems/problemGroups.ts` e o teste dele (só os códigos novos e para onde cada um leva), `packages/react/src/editor/draft/` (só expor os `dependencies` da análise), `packages/react/src/editor/definition/` (só o apelido e a dependência na definição), `packages/react/src/editor/index.ts` (só exportar, se precisar), e os ajudantes de teste do editor que montam a definição ou a análise (só os campos novos)
+- Fazer (E13-41, E13-42, E13-50; C1 a C3):
+  - a lista, o diálogo **Adicionar dependência**, a troca de versão (só `published` e `superseded`), o apelido editável e **Remover dependência**;
+  - renomear o apelido troca também o `dependency` de toda fonte que o usa, dentro de grupos inclusive, numa edição só, com um desfazer só. Apelido inválido ou repetido não é gravado e mostra o motivo no campo: "Use letras sem acento, números e sublinhado, começando por letra." ou "Este apelido já foi usado.";
+  - remover uma dependência em uso pede confirmação, com os nomes dos blocos que a usam. As fontes ficam com o apelido, e a análise acusa `unknown_dependency`;
+  - com 10 dependências, o botão fica desabilitado com "O máximo é 10 dependências.";
+  - `useResultInterface(workflowId, version)` e `useOriginWorkflows(search)`, com os erros e o **Tentar de novo**;
+  - cada item mostra os problemas com `path` em `dependencies[n]`. No painel de problemas, o clique leva ao item. `dependency_cycle`, `dependency_depth_exceeded` e `dependency_total_exceeded` aparecem no item e uma vez só na lista;
+  - sem `workflows.edit`, tudo fica só para leitura, com o motivo de hoje.
+- Aceite: testes:
+  - de adicionar a "— origem" (a busca, o item com o badge da versão, a definição salva com `alias` "campanha", `version` 1 e os parâmetros vazios nesta tarefa);
+  - do próprio workflow desabilitado com o motivo, e dos quatro estados da lista (carregando, erro, vazia e cheia);
+  - de renomear o apelido com uma fonte do lote e uma fonte dentro de um grupo usando, e um desfazer só;
+  - de remover em uso e de remover sem uso;
+  - de um problema de cada tipo de `path`, com o texto da API, e do clique no painel de problemas;
+  - da função sem a seção;
+  - da navegação por teclado no diálogo, com o foco de volta no botão;
+  - e os testes das propriedades do workflow seguem verdes.
+
+**F242 · Editor: os parâmetros da origem**
+- dep: F241
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/parameters/` (novo), `packages/react/src/editor/dependencies/DependencyItem.tsx` e `packages/react/src/editor/dependencies/AddDependencyDialog.tsx`, com os testes deles (só o lugar da seção no item e a ligação automática ao adicionar)
+- Fazer (E13-43; C1 a C3):
+  - uma linha por parâmetro da interface de A, com o nome, o tipo e "obrigatório" ou "opcional"; o opcional vazio mostra "Usa o padrão de {workflow}.";
+  - cada linha aceita um `@parametro` de B ou um valor digitado do tipo. Para data, também `@periodo.inicio` e `@periodo.fim`. A lista mostra só os compatíveis pela regra da C3, numa função pura testada à parte;
+  - a ligação automática pelo mesmo nome, só ao adicionar e ao trocar de versão (nesta, só para o parâmetro que ainda não tem valor);
+  - um parâmetro gravado que a versão não tem continua na lista, com o problema da API e o botão **Remover**;
+  - usa o campo de valor que os filtros já têm (`editor/sources/filters/`, pelo que ele exporta), sem mudar essa pasta. Se faltar uma exportação, a tarefa cria o campo em `parameters/`.
+- Aceite: testes:
+  - adicionar a "— origem" num workflow com `@periodo` já liga `periodo` ← `@periodo`; com um `@periodo` de texto, não liga;
+  - inteiro em decimal aparece; decimal de 3 casas em decimal de 2 não aparece;
+  - limpar o `periodo` mostra "Preencha o parâmetro periodo de Campanha de referência — origem. Ele é obrigatório.", o texto da API;
+  - digitar um valor de cada tipo e o envio na forma da C1;
+  - trocar de versão mantém o que estava preenchido;
+  - o teclado na lista de sugestões.
+
+**F243 · Editor: o resultado de workflow nos blocos Fonte**
+- dep: F241
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/origin/` (novo), `packages/react/src/editor/sources/source-block/`, `packages/react/src/editor/sources/filters/` (só aceitar as colunas do resultado e os dois grupos), `packages/react/src/editor/canvas/NewSourceDialog.tsx` e `packages/react/src/editor/canvas/blocks.ts`, com os testes deles (só criar a fonte com `dependency`)
+- Fazer (E13-44; C1, C2, C8):
+  - o controle de origem, que recebe a fonte e devolve `{dataset_id}` ou `{dependency}`, nunca os dois. Em "Resultado de workflow", a lista traz os apelidos declarados, com o nome e a versão. Sem nenhum, o texto é "Nenhuma dependência declarada." com **Adicionar dependência**, que abre o diálogo da F241 e já escolhe a nova;
+  - um hook único, `useSourceColumns(source)`, com as colunas do dataset ou da interface do resultado na mesma forma, para ligação, filtro, ordem e saída. As colunas do resultado vêm nos grupos "Chave do registro" e "Saídas", nessa ordem. Uma chave e uma saída de mesmo nome aparecem nos dois grupos;
+  - vale nos três modos. Trocar de origem usa o `DatasetChangeDialog` de hoje, com o texto "As ligações, os filtros, a ordem e as saídas desta fonte serão apagados.";
+  - trocar a versão da dependência não apaga nada, porque os ids das colunas não mudam. Uma coluna que sumiu mostra o nome gravado, se houver, ou "coluna removida", com o problema `unknown_result_column`;
+  - os textos de ajuda que dizem "linha do dataset" dizem "linha do resultado" quando a origem é um resultado.
+- Aceite: testes:
+  - montar o bloco `itens` do roteiro (Múltiplo, `nota_id` → `nota_id`, ordem `item_seq`, saída `pontos`), com a definição salva igual à da C1, e `dataset_id` nulo;
+  - o mesmo pelo **Incluir bloco Fonte**, nos três modos;
+  - trocar de Dataset para Resultado com e sem preenchimento, cancelar e desfazer;
+  - dois apelidos para a mesma origem;
+  - a interface que falha ao carregar, com **Tentar de novo**, sem perder o que está gravado;
+  - e os testes das fontes com dataset seguem verdes.
+
+**F244 · Editor: o resultado de workflow na fonte do lote**
+- dep: F243
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/sources/batch-source/`
+- Fazer (E13-44; C1, C8): a mesma escolha na fonte do lote, pelo controle e pelo hook da F243. Escolher um resultado sugere como chave do lote as colunas "Chave do registro", na ordem delas. A barra da fonte do lote mostra "Resultado de {workflow} · v1". O filtro por data relativa, a ordem e a chave trabalham com as colunas do resultado.
+- Aceite: testes: a fonte do lote pela dependência `campanha`, com a chave (`nota_id`, `item_seq`) sugerida e a definição salva; trocar de origem com confirmação; a barra com o nome e a versão; o problema `unknown_dependency` no campo; a fonte do lote com dataset igual a antes.
+
+**F245 · Editor: versão nova da dependência, canvas e Camadas**
+- dep: F242, F244
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/version-notice/` (novo), `packages/react/src/editor/dependencies/DependencyItem.tsx` e o teste dele (só a faixa e o badge), `packages/react/src/editor/canvas/graph.ts` e `packages/react/src/editor/canvas/nodes.tsx`, com os testes deles (só o nome da origem no bloco Fonte e na fonte do lote) `[CONFERIR DEPOIS DO CK12]`, `packages/react/src/editor/layers/` (só o nome da origem e o ponto) `[CONFERIR DEPOIS DO CK12]`
+- Fazer (E13-45; C3):
+  - o badge "v2 disponível" e a faixa no item da dependência, com a data, o autor e a mensagem da versão, pela lista de versões. Vem do `newer_available` e do `latest_version` da análise, sem buscar versões fora da faixa;
+  - **Atualizar para a v2** é uma edição normal do rascunho, com o desfazer. O aviso some na hora, comparando com a versão gravada;
+  - no canvas e nas Camadas, uma fonte que usa um resultado mostra "{apelido} · v1" no lugar do nome do dataset, e o ponto azul quando há versão nova, com o nome acessível "v2 disponível".
+- Aceite: testes: a faixa com `newer_available` verdadeiro e a ausência com falso; **Atualizar para a v2** com o salvamento e o desfazer; o canvas e as Camadas sem nenhum pedido da lista de versões; a fonte com dataset igual a antes; o leitor de tela lê a origem no nome do bloco.
+
+**F246 · Calcular e Prévia: falta de resultado e registro bloqueado**
+- dep: F241, F247
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/missing-result/` (novo), `packages/react/src/editor/unit-run/`, `packages/react/src/editor/preview/`, `packages/react/src/editor/canvas/run-values/messages.ts` (só a palavra "bloqueado")
+- Fazer (E13-47, E13-48; C4, C5):
+  - o `409 dependency_result_missing` no **Calcular** (do rascunho e da versão) e na **Prévia** mostra a mensagem da API, o nome da origem, a versão e os parâmetros;
+  - o botão **Simular** abre o `SimulationDialog` na versão da origem, com `initialParameters` do corpo do erro. Sem `simulations.run`, o botão não aparece, e o texto completa "Peça a alguém com permissão para simular." Depois de simular, a pessoa vai ao painel da execução pelo provedor de hoje (`useComponentSimulation`); sem ele, o diálogo fecha e a tela mostra "Simulação criada. Calcule de novo quando ela terminar.";
+  - o registro bloqueado: "bloqueado", a mensagem da API, sem saídas, com o texto "Sem saídas: um registro da origem falhou.". **Salvar como teste** fica desabilitado com o motivo de hoje para um registro com erro;
+  - a Prévia conta os bloqueados e mostra a palavra na linha.
+- Aceite: testes: o `409` nas três telas, com e sem permissão; o diálogo aberto com o período preenchido e a versão certa; o foco de volta ao botão ao cancelar; a nota 1 com 94.28 e a nota 5 bloqueada, com os exemplos do contrato; a Prévia com 18 certas e 2 bloqueadas; os outros erros do Calcular e da Prévia iguais a antes.
+
+**F247 · Executar lote e Simular: o plano das origens**
+- dep: F240
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/plan/` (novo), `packages/react/src/executions/trigger/`, `packages/react/src/executions/simulation/`, `packages/react/src/executions/reprocessing/messages.ts` e o teste dele (só os dois erros novos) `[CONFERIR DEPOIS DO CK12]`, `packages/react/src/executions/index.ts` (só exportar, se mudar)
+- Fazer (E13-46; C4):
+  - `useExecutionPlan(workflowId, {mode, parameters, version})`: pede o plano quando os parâmetros estão válidos, 400 ms depois da última mudança, e descarta a resposta antiga. Na simulação com arquivo, usa o mesmo plano;
+  - a seção "Origens" no diálogo, só quando `items` não é vazio. Cada linha tem o nome, a versão e o texto da ação:
+    - `reuse`: "Reaproveita o resultado de {data e hora}." e, com falhas, "{n} registros com erro na origem.";
+    - `join`: "Já está rodando. O resultado dela será usado.";
+    - `run_and_deliver`: "Vai rodar e entregar o CSV dela.";
+    - `run_only`: "Vai rodar sem entregar.";
+    - `blocked`: a mensagem da API, como erro;
+  - com algum `blocked`, o botão fica desabilitado com essa mensagem. Enquanto o plano carrega, ou se ele falhar, o botão continua ativo; a falha mostra "Não foi possível ver as origens. O disparo continua possível." com **Tentar de novo**;
+  - os erros novos que vierem do próprio disparo, da simulação e do reprocessamento mostram o texto da API;
+  - o `SimulationDialog` ganha `initialParameters`, usado só ao abrir.
+- Aceite: testes: cada ação com o exemplo do contrato; a troca de período refaz o plano e ignora a resposta velha; `blocked` desabilita com o motivo; plano com falha não impede o disparo; um workflow sem dependência não mostra a seção; a nota de período já entregue e o **Executar mesmo assim** continuam iguais; o corpo do disparo não muda; `initialParameters` preenche o formulário; a seção é anunciada ao leitor de tela quando muda.
+
+**F248 · Painel da execução: dependências, espera, falha e cancelamento**
+- dep: F240
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/dependency-tree/` (novo), `packages/react/src/executions/detail/` (só a seção, o modo novo, a espera e a falha), `packages/react/src/executions/list/` (só o modo e o estado), `packages/react/src/executions/api/status.ts` e `packages/react/src/executions/api/execution.ts`, com os testes deles (só os valores novos)
+- Fazer (E13-15 a E13-17, E13-49; C5):
+  - "Aguardando dependências", âmbar e sem pulso, no painel, na lista e no filtro de estado. O filtro de modo ganha "Cálculos para outro workflow";
+  - a seção **Dependências**, só quando a execução tem origens ou faz parte de uma árvore:
+    - uma linha por origem: o apelido, o nome, a versão, o estado e "Disparada por esta execução", "Resultado reaproveitado" ou "Já estava rodando", com o link para a execução dela;
+    - com `unmatched_failed_records` acima de 0: "{n} registros com erro em {workflow} não puderam ser ligados a nenhum registro daqui.", como aviso;
+    - numa filha, a linha "Disparada por {workflow}", com o link;
+    - com mais de um nível, a árvore (`GET …/tree`), como lista aninhada com a execução atual marcada;
+  - enquanto a execução espera, a seção se atualiza no mesmo intervalo do painel;
+  - `dependency_failed` mostra a mensagem da API e o nome da origem que falhou, com o link; `dependency_result_unavailable`, só a mensagem;
+  - o diálogo de cancelar, com alguma origem `triggered` que ainda não terminou, acrescenta "As execuções que esta disparou, e que ninguém mais espera, também serão canceladas.";
+  - no modo `dependency`, "Sem entrega", sem **Baixar CSV**, **Reprocessar** nem **Reprocessar falhas**. **Ignorar com justificativa** continua.
+- Aceite: testes: cada valor de `how`; a árvore de 3 níveis pedida pela folha; uma execução sem dependência sem a seção e sem pedido da árvore; a espera que passa para "Calculando" sem recarregar a página; a falha com o link da origem certa; o cancelamento com e sem filha viva; o modo `dependency` sem os três botões; os filtros da lista no endereço; a árvore lida como lista pelo leitor de tela; e os testes do painel e da lista seguem verdes.
+
+**F249 · Registro bloqueado: totais, lista, gaveta, ignorar e reprocessar falhas**
+- dep: F248
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/records/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/debug/` (só o registro bloqueado) `[CONFERIR DEPOIS DO CK12]`, `packages/react/src/executions/api/records.ts` e o teste dele, `packages/react/src/executions/detail/ExecutionPanel.tsx` e o teste dele (só os totais, os grupos de erro e quando o **Reprocessar falhas** aparece)
+- Fazer (E13-18 a E13-20, E13-48; C5):
+  - o total "Bloqueados", só quando há algum, e o filtro "bloqueado", com `?status=blocked`;
+  - a gaveta do bloqueado: a mensagem da API e "Falhou em {workflow}: nota_id 5 · item_seq 3", com o link para o registro naquela execução. Com `blocked_records` acima de 1, "e mais {n}". Sem o botão **Depurar**, com o motivo "O registro parou antes do cálculo.";
+  - os bloqueados entram na seleção, no **Ignorar com justificativa** (por chave e por grupo) e no **Reprocessar falhas**, com a contagem dos dois: "2 registros: 1 com erro e 1 bloqueado";
+  - o diálogo **Reprocessar falhas**, quando há bloqueado, diz "Os bloqueados só passam se o erro já foi resolvido na origem." com o link para a execução dela;
+  - o grupo de erro `dependency_blocked` com o nome do bloco e o texto da API.
+- Aceite: testes: a execução com 18 e 2 do contrato; o filtro; a gaveta da nota 5, com o link que abre a execução de A no registro certo; **Reprocessar falhas** disponível só com bloqueados; ignorar 1 erro e 1 bloqueado juntos; o grupo; a mesma tela sem bloqueado igual a antes.
+
+**F250 · Usado em do lote, link na descrição e dataset em uso**
+- dep: F240
+- modelo: sonnet
+- arquivos: `packages/react/src/workflows/overview/` (só o **Usado em** do lote), `packages/react/src/workflows/tenant-functions/`, `packages/react/src/workflows/description/`, `packages/react/src/workflows/versions/` (só passar a navegação ao diff), `packages/react/src/workflows/Workflows.tsx` e `packages/react/src/workflows/index.ts` (só passar e exportar a navegação), `packages/react/src/catalog/datasets/DeleteDatasetDialog.tsx`, `packages/react/src/catalog/datasets/messages.ts` e `packages/react/src/catalog/datasets/queries.ts`, com os testes deles (só o `409`)
+- Fazer (C9, C10):
+  - a Visão geral do workflow de lote mostra **Usado em**, pelo mesmo componente da função, só quando há algum uso. A coluna do bloco diz "Componente {nome}" ou "Dependência {apelido}";
+  - o segmento `link` vira um link para a Visão geral do workflow, na descrição e no diff. Sem `onOpenWorkflow`, é texto. O Markdown baixado vem da API e não muda;
+  - o `409 dataset_in_use` no **Remover dataset**: a mensagem da API e a lista dos usos, com "rascunho", "versão" ou "valor inicial de estado" em cada um. Com mais de 20, "e mais {n}". O botão fica desabilitado com "O dataset está em uso".
+- Aceite: testes: o **Usado em** da "— origem" com o fechamento e o badge da versão antiga; o lote sem uso sem a seção; a função igual a antes; o link por clique e por teclado, e como texto sem a navegação; o diff da dependência; a recusa com 1 e com 21 usos; os outros erros do apagar iguais.
+
+**F251 · Integração do épico 13: módulo, interface pública, simulado e glossário**
+- dep: F241, F242, F243, F244, F245, F246, F247, F248, F249, F250
+- modelo: sonnet
+- arquivos:
+  - `packages/react/src/module/` (só a navegação e os provedores do épico 13) `[CONFERIR DEPOIS DO CK12]`;
+  - `packages/react/src/index.ts` (só o que mudar de público);
+  - `e2e/support/`: a API simulada responde a interface do resultado, a análise com `dependencies`, o plano, a execução com `dependencies` e `awaiting_dependencies`, a árvore, os registros `blocked`, o `dependency_result_missing`, os usos e o `dataset_in_use`, com os exemplos do contrato;
+  - `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`;
+  - `e2e/visual/__screenshots__/`, só para as telas que mudam pelo épico.
+- Fazer:
+  - ligar no módulo: abrir o workflow pelo link da descrição e do **Usado em**, abrir a execução da origem e o registro bloqueado dela pelo endereço, e o provedor que o **Simular** da falta de resultado usa;
+  - na API simulada, o ciclo inteiro: disparar o fechamento, a espera, a origem que termina, o fechamento com 2 bloqueados, a dispensa na origem e o **Reprocessar falhas**;
+  - trocar os rótulos provisórios da F240 que sobrarem; o relatório confirma que não ficou nenhum;
+  - os nomes novos no glossário, os mesmos da B340, e um changeset `minor`;
+  - (D258) antes de regravar uma imagem de referência, olhar o diff de **cada** captura que mudou e anotar o motivo no relatório. Uma diferença sem motivo conhecido não é regravada: vira achado, com a captura.
+- Aceite:
+  - um teste de ponta a ponta no módulo simulado: adicionar a dependência, escolher o resultado no bloco Fonte, **Executar lote** com o plano, ver a espera e os bloqueados, e destravar;
+  - as rotas novas pedidas pela URL direta, com e sem permissão;
+  - `pnpm typecheck`, `pnpm lint`, `pnpm build` e o `pnpm e2e` dos épicos 4 a 12 verdes.
+
+**F252 · Testes ponta a ponta do épico 13**
+- dep: F251, F253
+- modelo: sonnet
+- arquivos: `e2e/epic-13/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- Fazer: **todos** os fluxos do épico 13 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
+  - montar do zero um workflow que usa o resultado da "— origem", com o envio bloqueado enquanto falta o `periodo`;
+  - o **Executar lote** do fechamento: o plano, a espera, os dois terminados, 18 certos e 2 bloqueados, e o CSV;
+  - o segundo disparo com o resultado reaproveitado;
+  - o bloqueado até o registro da origem, a dispensa lá e o **Reprocessar falhas**;
+  - a v2 da origem: o aviso, **Atualizar para a v2**, o diff e o plano "Vai rodar sem entregar.";
+  - a origem que aborta; o cancelamento na espera; a simulação sem entrega;
+  - **Calcular** com e sem resultado, e o **Simular** da origem;
+  - o ciclo entre workflows; o **Usado em**; o dataset em uso;
+  - papéis: o Configurador declara; o Operador executa e vê a árvore; o Auditor vê tudo, sem **Executar lote**, **Adicionar dependência** nem **Reprocessar falhas**;
+  - as telas no `pnpm e2e:visual`, nos dois temas e nas larguras do estilos §15: o painel **Dependências** com um problema e com a versão nova; **Adicionar dependência**; o bloco Fonte com "Resultado de workflow"; o **Executar lote** com as origens; o painel da execução esperando, terminada e com falha da origem; a gaveta do bloqueado; a falta de resultado no **Calcular**; o dataset em uso.
+  - **No modo real:**
+    - cada spec cria a própria dupla de cópias da "— origem" e da "— fechamento por nota", com a v1 publicada pelo ajudante do épico 10. Motivo: o reuso depende do que já rodou no período;
+    - o `FLUXO_BACKEND_DIR` dá o `expected.csv` e o `expected_dependency.csv` para comparar os CSVs;
+    - a espera é conferida pelo estado na API e pela seção **Dependências**, e não por ver "Aguardando dependências" na tela, que pode passar rápido. O cancelamento na espera e a expiração ficam só no simulado e nos testes do back;
+    - o dataset em uso é só a recusa, que não muda dado.
+- Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 12 verdes. O modo real é exercitado no teste de integração do CK13.
+
+**F253 · Manutenção do épico 13 (achados médios e baixos)**
+- dep: F251
+- modelo: sonnet
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
+- Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
+- Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
+
+**F254 · Portão do épico 13**
+- tipo: portao
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253
+- modelo: sonnet
+- Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
