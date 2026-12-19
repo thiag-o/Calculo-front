@@ -24,6 +24,8 @@ export { RecordCanvas, type RecordCanvasProps } from './canvas/run-values/Record
 
 // How the editor goes to a component (**Abrir componente**, E12-25 and E12-32): the module wraps the editor in this provider with
 // its own navigation (the screen of a version, the editor of the function); without it the editor has no **Abrir componente**.
+// `ComponentSimulationProvider` (F216) gives the way to open the panel of the simulation started by **Simular com a v2**
+// (`/executions/:id`); without it the notice of a new version has no **Simular com a v2** (the dialog itself is the editor's).
 export { ComponentNavigationProvider, ComponentSimulationProvider } from './component-instance';
 export type {
   ComponentNavigation,
