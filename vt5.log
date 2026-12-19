@@ -1,0 +1,267 @@
+[WARN] Ignored project-level auth setting "//npm.pkg.github.com/:_authToken": environment variables are not expanded in repository-controlled registry credentials. See https://pnpm.io/npmrc
+[WARN] Unsupported engine for C:\dev\fluxo-calculo\worktrees\frontend\F232: wanted: {"node":">=26"} (current: {"node":"24.24.0","pnpm":"12.29.0"})
+
+ RUN  v5.1.0 C:/dev/fluxo-calculo/worktrees/frontend/F232/packages/react
+
+ ❯ src/module/functionExecutions.test.tsx (2 tests | 1 failed) 2202ms
+   ❯ A rota de execuções de um workflow função (2)
+     × pela URL direta não mostra as abas Execuções e Agendamentos: diz que roda como componente e leva à Visão geral 1214ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/module/functionExecutions.test.tsx > A rota de execuções de um workflow função > pela URL direta não mostra as abas Execuções e Agendamentos: diz que roda como componente e leva à Visão geral
+TestingLibraryElementError: Found multiple elements with the role "link" and name "Visão geral"
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<a[39m
+  [33mclass[39m=[32m"fc-sidebar-item"[39m
+  [33mdata-discover[39m=[32m"true"[39m
+  [33mhref[39m=[32m"/workflows/3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f"[39m
+[36m>[39m
+  [36m<span[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mclass[39m=[32m"fc-sidebar-item-icon"[39m
+  [36m>[39m
+    [36m<svg[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"fc-module-icon"[39m
+      [33mfill[39m=[32m"none"[39m
+      [33mfocusable[39m=[32m"false"[39m
+      [33mheight[39m=[32m"16"[39m
+      [33mstroke[39m=[32m"currentColor"[39m
+      [33mstroke-linecap[39m=[32m"round"[39m
+      [33mstroke-linejoin[39m=[32m"round"[39m
+      [33mstroke-width[39m=[32m"1.5"[39m
+      [33mviewBox[39m=[32m"0 0 24 24"[39m
+      [33mwidth[39m=[32m"16"[39m
+    [36m>[39m
+      [36m<rect[39m
+        [33mheight[39m=[32m"9"[39m
+        [33mrx[39m=[32m"1"[39m
+        [33mwidth[39m=[32m"7"[39m
+        [33mx[39m=[32m"3"[39m
+        [33my[39m=[32m"3"[39m
+      [36m/>[39m
+      [36m<rect[39m
+        [33mheight[39m=[32m"5"[39m
+        [33mrx[39m=[32m"1"[39m
+        [33mwidth[39m=[32m"7"[39m
+        [33mx[39m=[32m"14"[39m
+        [33my[39m=[32m"3"[39m
+      [36m/>[39m
+      [36m<rect[39m
+        [33mheight[39m=[32m"9"[39m
+        [33mrx[39m=[32m"1"[39m
+        [33mwidth[39m=[32m"7"[39m
+        [33mx[39m=[32m"14"[39m
+        [33my[39m=[32m"12"[39m
+      [36m/>[39m
+      [36m<rect[39m
+        [33mheight[39m=[32m"5"[39m
+        [33mrx[39m=[32m"1"[39m
+        [33mwidth[39m=[32m"7"[39m
+        [33mx[39m=[32m"3"[39m
+        [33my[39m=[32m"16"[39m
+      [36m/>[39m
+    [36m</svg>[39m
+  [36m</span>[39m
+  [36m<span[39m
+    [33mclass[39m=[32m"fc-sidebar-item-label"[39m
+  [36m>[39m
+    [0mVisão geral[0m
+  [36m</span>[39m
+[36m</a>[39m
+
+Ignored nodes: comments, script, style
+[36m<a[39m
+  [33mclass[39m=[32m"fc-module-link"[39m
+  [33mdata-discover[39m=[32m"true"[39m
+  [33mhref[39m=[32m"/workflows/3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f"[39m
+[36m>[39m
+  [0mVisão geral[0m
+[36m</a>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"fc-root fc-module-root"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"fc-shell"[39m
+      [36m>[39m
+        [36m<aside[39m
+          [33maria-label[39m=[32m"Menu lateral"[39m
+          [33mclass[39m=[32m"fc-sidebar"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"fc-sidebar-top"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"fc-tenant-selector-row"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33maria-label[39m=[32m"Início de Matriz"[39m
+                [33mclass[39m=[32m"fc-tenant-selector fc-tenant-selector-button fc-tenant-selector-home"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/home"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"fc-module-brand"[39m
+                  [33mfocusable[39m=[32m"false"[39m
+                  [33mheight[39m=[32m"18"[39m
+                  [33mviewBox[39m=[32m"0 0 20 20"[39m
+                  [33mwidth[39m=[32m"18"[39m
+                [36m>[39m
+                  [36m<rect[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mheight[39m=[32m"7"[39m
+                    [33mrx[39m=[32m"1.5"[39m
+                    [33mwidth[39m=[32m"7"[39m
+                    [33mx[39m=[32m"2"[39m
+                    [33my[39m=[32m"2"[39m
+                  [36m/>[39m
+                  [36m<rect[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mheight[39m=[32m"7"[39m
+                    [33mrx[39m=[32m"1.5"[39m
+                    [33mwidth[39m=[32m"7"[39m
+                    [33mx[39m=[32m"11"[39m
+                    [33my[39m=[32m"11"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M9 5.5h2.5a2 2 0 0 1 2 2V11"[39m
+                    [33mfill[39m=[32m"none"[39m
+                    [33mstroke[39m=[32m"currentColor"[39m
+                    [33mstroke-width[39m=[32m"1.6"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"fc-module-avatar fc-module-avatar-neutral"[39m
+                [36m>[39m
+                  [0mM[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"fc-tenant-selector-name"[39m
+                [36m>[39m
+                  [0mMatriz[0m
+                [36m</span>[39m
+              [36m</a>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"menu"[39m
+                [33maria-label[39m=[32m"Trocar cliente. Atual: Matriz"[39m
+                [33mclass[39m=[32m"fc-tenant-selector fc-tenant-selector-button fc-tenant-selector-switch-button"[39m
+                [33mdata-state[39m=[32m"closed"[39m
+                [33mid[39m=[32m"radix-_r_1_"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"fc-tenant-selector-switch"[39m
+                [36m>[39m
+                  [36m<svg[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"fc-module-icon"[39m
+                    [33mfill[39m=[32m"none"[39m
+                    [33mfocusable[39m=[32m"false"[39m
+                    [33mheight[39m=[32m"16"[39m
+                    [33mstroke[39m=[32m"currentColor"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"1.5"[39m
+                    [33mviewBox[39m=[32m"0 0 24 24"[39m
+                    [33mwidth[39m=[32m"16"[39m
+                  [36m>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"m7 15 5 5 5-5"[39m
+                    [36m/>[39m
+                    [36m<path[39m
+                      [33md[39m=[32m"m7 9 5-5 5 5"[39m
+                    [36m/>[39m
+                  [36m</svg>[39m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"menu"[39m
+              [33maria-label[39m=[32m"Trocar workflow. Atual: Pontuação da campanha"[39m
+              [33mclass[39m=[32m"fc-tenant-selector fc-tenant-selector-button fc-workflow-context"[39m
+              [33mdata-state[39m=[32m"closed"[39m
+              [33mid[39m=[32m"radix-_r_3_"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"fc-workflow-context-separator"[39m
+              [36m>[39m
+                [0m›[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"fc-module-icon"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mfocusable[39m=[32m"false"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"1.5"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"8"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"8"[39m
+                  [33mx[39m=[32m"3"[39m
+                  [33my[39m=[32m"3"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M7 11v4a2 2 0 0 0 2 2h4"[39m
+                [36m/>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"8"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"8"[39m
+                  [33mx[39m=[32m"13"[39m
+                  [33my[39m=[32m"13"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"fc-tenant-selector-name"[39m
+              [36m>[39m
+                [0mPontuação da campanha[0m
+              [36m</span>[39m
+ ...
+ ❯ Object.getElementError ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getElementError ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:20:35
+ ❯ getMultipleElementsFoundError ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:23:10
+ ❯ ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:55:13
+ ❯ ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/module/functionExecutions.test.tsx:64:29
+     62|     expect(screen.queryByRole('button', { name: 'Executar lote' })).no…
+     63|
+     64|     await user.click(screen.getByRole('link', { name: 'Visão geral' })…
+       |                             ^
+     65|
+     66|     expect(await screen.findByRole('heading', { level: 1, name: 'Pontu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 35 passed (36)
+   Start at  02:12:42
+   Duration  25.98s (tests 31%, import 28%, transform 26%, environment 14%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in C:\dev\fluxo-calculo\worktrees\frontend\F232\packages\react
+

@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Admin, ADMIN_TAB_PERMISSIONS, type AdminTab } from '../admin';
 import { Audit, type AuditTab, type EntityFilter } from '../audit';
 import { Catalog, CATALOG_PERMISSION, useDatasetVariables, type CatalogLocation, type CatalogTab } from '../catalog';
-import { Button } from '../design-system';
+import { Button, EmptyState, Loading } from '../design-system';
 import {
   ComponentNavigationProvider,
   ComponentSimulationProvider,
@@ -31,7 +31,7 @@ import { Reviews, REVIEWS_PATH } from '../reviews';
 import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, stateSearch, statesLocation, statesPath, type StatesLocation } from '../states';
 import { SaveAsTest, TestCases } from '../test-cases';
-import { EXECUTIONS_VIEW_PERMISSION, Workflows, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
+import { EXECUTIONS_VIEW_PERMISSION, Workflows, useWorkflow, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
 import { useKeptExecutionChoices } from './executionChoices';
 import { useModuleEvent, watchComponentization } from './events';
 import { renderTestTraceFor } from './TestTraceView';
@@ -289,7 +289,7 @@ export function RoutedWorkflows({
     const workflowId = safeDecode(testsId);
     return <TestCases key={testsId} workflowId={workflowId} onOpenExecution={open} renderTrace={renderTestTraceFor(workflowId, { kind: 'draft' })} />;
   }
-  return (
+  const screen = (
     <Workflows
       location={location}
       onLocationChange={(next) => void navigate(workflowsPath(next))}
@@ -313,6 +313,37 @@ export function RoutedWorkflows({
       )}
       renderUnsavedNotice={(props) => <UnsavedChangesNotice {...props} />}
     />
+  );
+  // The workflows executions route (`/workflows/:id/executions`) is only for a workflow of batch: a função has none (D233).
+  return executions && canViewExecutions && location.view === 'executions' ? <FunctionExecutionsGuard workflowId={location.id}>{screen}</FunctionExecutionsGuard> : screen;
+}
+
+/**
+ * The address of the executions of a workflow, opened for a workflow função: it does not run alone, so the Execuções and Agendamentos
+ * tabs do not show. The text says it runs as a component and the link goes to the Visão geral. For a batch workflow (and while the
+ * type is unknown, or if it cannot be read) the screen is the one of the route.
+ */
+function FunctionExecutionsGuard({ workflowId, children }: { workflowId: string; children: ReactNode }) {
+  const workflow = useWorkflow(workflowId);
+  if (workflow.isPending) {
+    return (
+      <div className="fc-module-page">
+        <Loading label="Carregando o workflow" rows={3} />
+      </div>
+    );
+  }
+  if (workflow.data?.kind !== 'function') return children;
+  return (
+    <div className="fc-module-page">
+      <EmptyState
+        title="Um workflow função não roda sozinho; ele roda como componente."
+        action={
+          <Link className="fc-module-link" to={workflowsPath({ view: 'overview', id: workflowId })}>
+            Visão geral
+          </Link>
+        }
+      />
+    </div>
   );
 }
 

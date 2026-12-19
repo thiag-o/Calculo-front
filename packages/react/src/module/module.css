@@ -81,3 +81,21 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* A link in the module's own screens (estilos.md §3: --fc-link, no underline, underline on hover). */
+.fc-module-link {
+  color: var(--fc-link);
+  text-decoration: none;
+}
+
+.fc-module-link:hover {
+  text-decoration: underline;
+}
+
+.fc-module-link:focus-visible {
+  border-radius: 4px;
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}
