@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Schemas } from '../../api';
 import { json, problem } from '../api/executions.test-support';
 import { KEYS, RUN, failedRecord, setUpDebug } from './debug.test-support';
 import { MAX_SEARCH_PAGES } from './useGroupNavigation';
@@ -15,6 +16,12 @@ afterEach(() => {
 
 const RECORDS = `GET /v1/executions/${RUN.id}/records`;
 const ANALYSIS = `POST /v1/workflows/${RUN.workflow_id}/draft/analysis`;
+
+/** The answer of the analysis with every field of the contract, typed by it: a new field breaks the typecheck here. The
+ *  editor's helper is not imported (this vertical cannot), so the shape stays local. */
+function emptyAnalysis(): Schemas['Analysis'] {
+  return { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] };
+}
 
 function held() {
   let release: (response: Response) => void = () => {};
@@ -76,7 +83,7 @@ describe('Depurar: a análise da definição', () => {
     expect(screen.getByRole('complementary', { name: 'Bloco selecionado' })).toBeInTheDocument();
     expect(screen.queryByText(/Não foi possível ler as ligações/)).not.toBeInTheDocument();
 
-    await act(async () => analysis.release(json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] })));
+    await act(async () => analysis.release(json(emptyAnalysis())));
     await waitFor(() => expect(canvas.last().analysis).not.toBeNull());
   });
 
@@ -91,7 +98,7 @@ describe('Depurar: a análise da definição', () => {
     expect(api.callsTo(ANALYSIS)).toHaveLength(1);
     expect(screen.getByText(/Não foi possível ler as ligações/)).toBeInTheDocument();
 
-    api.respond(ANALYSIS, json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] }));
+    api.respond(ANALYSIS, json(emptyAnalysis()));
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     await waitFor(() => expect(screen.queryByText(/Não foi possível ler as ligações/)).not.toBeInTheDocument());
     expect(canvas.last().analysis).not.toBeNull();
@@ -102,7 +109,7 @@ describe('Depurar: o foco do Tentar de novo da análise', () => {
   it('quando a análise volta e o aviso sai, o foco vai para o canvas, e não para a página', async () => {
     const { user, api } = setUpDebug({ analysis: problem(403, 'no_permission') });
     await screen.findByText(/Não foi possível ler as ligações/);
-    api.respond(ANALYSIS, json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] }));
+    api.respond(ANALYSIS, json(emptyAnalysis()));
 
     const retry = screen.getByRole('button', { name: 'Tentar de novo' });
     await user.click(retry);

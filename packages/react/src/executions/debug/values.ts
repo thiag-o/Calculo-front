@@ -124,3 +124,18 @@ export function componentTypes(component: FrozenComponent): Map<string, DataType
   for (const [name, type] of valueTypes(component.definition, [])) types.set(name, type);
   return types;
 }
+
+/**
+ * What a list shows in the Input of a group or of an instance when its value is null: the levels "minimal" and "standard" keep
+ * no items there (D285). The same sentence the drawer of the record uses for the Multiple blocks (`records/MultipleItems.tsx`,
+ * which the `records` index does not export): when one changes, change the other.
+ */
+export const LIST_NOT_KEPT_NOTE = 'Os itens só ficam guardados no nível de trace completo.';
+
+/** The names that are lists in a definition: the list of each Multiple Fonte block, in any group, and the multiple inputs it declares. */
+export function listNames(definition: Definition): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const input of definition.root.inputs) if (input.cardinality === 'multiple') names.add(input.name);
+  for (const node of definitionNodes(definition.root.nodes)) if (node.type === 'source' && node.mode === 'multiple') names.add(node.list_name);
+  return names;
+}

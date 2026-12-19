@@ -9,7 +9,7 @@ import { BATCH_SOURCE_NAME, errorPathLabel } from '../records';
 import { ComponentBlocks } from './ComponentBlocks';
 import { PickIcon } from './icons';
 import { NO_BLOCK_TEXT, NO_BLOCK_TITLE, NO_INPUTS_KNOWN } from './messages';
-import { NO_VALUE, blockInputs, blockOutputs, definitionNodes, traceNodes, valueText, valueTypes, type NamedValue, type TraceNode } from './values';
+import { LIST_NOT_KEPT_NOTE, NO_VALUE, blockInputs, blockOutputs, definitionNodes, listNames, traceNodes, valueText, valueTypes, type NamedValue, type TraceNode } from './values';
 
 type Definition = ExecutionDefinition['definition'];
 type DefinitionNode = Definition['root']['nodes'][number];
@@ -77,6 +77,7 @@ export const BlockPanel = forwardRef<HTMLElement, BlockPanelProps>(function Bloc
           node={node}
           run={traced.get(nodeId)}
           inputs={blockInputs(nodeId, trace, analysis)}
+          inputLists={inputLists(node, definition, components)}
           types={types}
           components={components}
           failure={trace.error !== null && trace.error.node_id === nodeId ? trace.error : null}
@@ -93,6 +94,7 @@ function BlockDetail({
   node,
   run,
   inputs,
+  inputLists,
   types,
   components,
   failure,
@@ -101,6 +103,8 @@ function BlockDetail({
   node: DefinitionNode;
   run: TraceNode | undefined;
   inputs: NamedValue[] | null;
+  /** The names that are lists in what the block reads (a null one says the items are not kept). */
+  inputLists: ReadonlySet<string>;
   types: ReadonlyMap<string, DataType>;
   components: ExecutionDefinition['components'];
   /** The failure of the record when it happened in this block (inside it, for a component). */
@@ -154,7 +158,7 @@ function BlockDetail({
         </Text>
       ) : null}
 
-      <Values title="Entradas" values={inputs} types={types} empty={inputs === null ? NO_INPUTS_KNOWN : 'Este bloco não lê nenhuma variável.'} />
+      <Values title="Entradas" values={inputs} types={types} lists={inputLists} empty={inputs === null ? NO_INPUTS_KNOWN : 'Este bloco não lê nenhuma variável.'} />
       <Values title="Saídas" values={outputs} types={types} empty={ran ? 'Este bloco não deu nenhuma saída.' : run?.status === 'error' ? 'Sem saídas: o bloco falhou neste registro.' : 'Sem saídas: o bloco não rodou neste registro.'} />
 
       {run?.type === 'component' ? <ComponentBlocks node={run} scope={[node.id]} components={components} failure={failure} /> : null}
@@ -180,6 +184,15 @@ function BlockDetail({
   );
 }
 
+const NO_LISTS: ReadonlySet<string> = new Set();
+
+/** The names that are lists in what a block reads: for an instance, the ones of the version of the function it froze; else the workflow's. */
+function inputLists(node: DefinitionNode, definition: Definition, components: ExecutionDefinition['components']): ReadonlySet<string> {
+  if (node.type !== 'component') return listNames(definition);
+  const frozen = components[node.id];
+  return frozen ? listNames(frozen.definition) : NO_LISTS;
+}
+
 function stateValue(value: Schemas['StateScalar'] | null, type: DataType | undefined): string {
   return value === null ? NO_VALUE : stateScalarText(value, type);
 }
@@ -194,7 +207,20 @@ function itemsText(count: number): string {
 }
 
 /** A list of named values (mono), or the sentence that says why there is none. */
-function Values({ title, values, types, empty }: { title: string; values: NamedValue[] | null; types: ReadonlyMap<string, DataType>; empty: string }) {
+function Values({
+  title,
+  values,
+  types,
+  lists = NO_LISTS,
+  empty,
+}: {
+  title: string;
+  values: NamedValue[] | null;
+  types: ReadonlyMap<string, DataType>;
+  /** The names that are lists: with a null value, the sentence says the items are not kept (D285). */
+  lists?: ReadonlySet<string>;
+  empty: string;
+}) {
   return (
     <section className="fc-debug-section" aria-label={title}>
       <Text as="h3" variant="heading-14">
@@ -203,7 +229,7 @@ function Values({ title, values, types, empty }: { title: string; values: NamedV
       {values && values.length > 0 ? (
         <dl className="fc-debug-values">
           {values.map(({ name, value }) => {
-            const text = valueText(value, types.get(name));
+            const text = value === null && lists.has(name) ? LIST_NOT_KEPT_NOTE : valueText(value, types.get(name));
             return (
               <div key={name} className="fc-debug-value">
                 <dt className="fc-debug-value-name">{name}</dt>
