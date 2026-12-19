@@ -416,7 +416,7 @@ export function renderWithDraft(panels: ReactNode, { draft = exampleDraft(), rea
       const { pathname } = url;
       if (request.method === 'POST' && pathname.endsWith('/draft/analysis')) {
         if (failAnalysis) return json({ type: 'about:blank', title: 'Erro interno', status: 500, code: 'internal_error' }, 500);
-        return json({ problems: draft.problems, symbols: draft.symbols, dependencies: draft.dependencies, order: draft.order, groups: draft.groups });
+        return json({ problems: draft.problems, symbols: draft.symbols, dependencies: draft.dependencies, order: draft.order, groups: draft.groups, components: draft.components });
       }
       if (request.method === 'PUT' && pathname.endsWith('/draft')) return json({ ...draft, revision: draft.revision + 1 });
       return new Response('rota não simulada', { status: 599 });

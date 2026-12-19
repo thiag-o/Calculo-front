@@ -61,6 +61,8 @@ interface Options extends InstanceApiOptions {
   panels?: 'properties' | 'canvas' | 'layers' | 'all';
   /** What the analysis answers to a change (its `components`); the draft's by default. */
   analysisComponents?: Schemas['ComponentUsage'][];
+  /** The analysis is answered by the shared mock of the canvas tests (`renderWithDraft`), not by this file. */
+  sharedAnalysis?: boolean;
 }
 
 /** Saves right away (what the bar does before "Calcular"), so the test can see the `PUT`. */
@@ -80,6 +82,7 @@ function render({
   simulation = { openExecution: vi.fn() },
   panels = 'properties',
   analysisComponents,
+  sharedAnalysis = false,
   ...api
 }: Options = {}) {
   const answers = instanceApi(api);
@@ -89,7 +92,7 @@ function render({
     api: ((request, url) => {
       if (request.method === 'GET' && url.pathname === '/v1/session') return json(session(permissions));
       if (request.method === 'GET' && url.pathname.endsWith('/draft')) return json(draft);
-      if (request.method === 'POST' && url.pathname.endsWith('/draft/analysis')) {
+      if (!sharedAnalysis && request.method === 'POST' && url.pathname.endsWith('/draft/analysis')) {
         return json({
           problems: draft.problems,
           symbols: draft.symbols,
@@ -199,6 +202,22 @@ describe('a faixa de versão nova nas propriedades', () => {
 
     expect(probe.definition.root.nodes).toHaveLength(2);
     expect(screen.queryByText(/1 problema/)).not.toBeInTheDocument();
+  });
+});
+
+describe('a resposta da análise de uma edição', () => {
+  it('chega com a instância na tela e o aviso continua certo, sem quebrar', async () => {
+    const { user } = render({ sharedAnalysis: true });
+    await strip();
+
+    await user.type(screen.getByRole('textbox', { name: 'Descrição curta (Pontuação)' }), 'Teto');
+    await user.tab();
+    // The analysis of the edit is asked 400 ms after it and its answer is what the screen shows next.
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.endsWith('/draft/analysis'))).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(await strip()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atualizar para a v2' })).toBeInTheDocument();
   });
 });
 
