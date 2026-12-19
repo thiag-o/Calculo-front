@@ -131,3 +131,109 @@ for (const { width, theme } of CASES) {
     });
   });
 }
+
+// The keyboard on the toolbar (D298): Tab reaches the bar, the arrows go between the blocks, Tab goes on to Agrupar and to Inserir
+// componente, and the focus shows whole. "Whole" is measured: the focus outline fits inside the canvas and nothing sits over the
+// focused button (the element at its center and near its edges is the button itself).
+const KEYBOARD_POSITIONS = [
+  { width: 1440, place: 'à esquerda' },
+  { width: 1280, place: 'centralizada' },
+  { width: 800, place: 'acima da marca' },
+] as const;
+
+/** What the page says of the focused element: its name, its box with the outline, the canvas box and who is at the points of the button. */
+async function focusMeasure(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const element = document.activeElement as HTMLElement | null;
+    const canvas = document.querySelector('.fc-canvas .react-flow')?.getBoundingClientRect();
+    if (!element || !canvas) return null;
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const reach = style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const outline = { left: rect.left - reach, right: rect.right + reach, top: rect.top - reach, bottom: rect.bottom + reach };
+    const inset = 3;
+    const points = [
+      [(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2],
+      [rect.left + inset, rect.top + inset],
+      [rect.right - inset, rect.top + inset],
+      [rect.left + inset, rect.bottom - inset],
+      [rect.right - inset, rect.bottom - inset],
+    ] as const;
+    const covered = points.filter(([x, y]) => {
+      const top = document.elementFromPoint(x!, y!);
+      return !(top && element.contains(top));
+    }).length;
+    return {
+      name: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '',
+      inToolbar: element.closest('.fc-canvas-toolbar') !== null,
+      outlineInside: outline.left >= canvas.left && outline.right <= canvas.right && outline.top >= canvas.top && outline.bottom <= canvas.bottom,
+      hasOutline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+      covered,
+      ariaDisabled: element.getAttribute('aria-disabled'),
+    };
+  });
+}
+
+for (const { width, place } of KEYBOARD_POSITIONS) {
+  test.describe(`teclado na barra do canvas, janela de ${width}px (${place})`, () => {
+    test.use({ viewport: { width, height: VIEWPORT_HEIGHT } });
+
+    test('o Tab chega na barra, as setas andam entre os blocos, o Tab segue para Agrupar e Inserir componente e o foco aparece inteiro', async ({ page, api }) => {
+      test.setTimeout(90_000);
+      await page.goto('/sign-in');
+      await signIn(page, api.account('admin'));
+      await mainNavigation(page).getByRole('link', { name: 'Workflows', exact: true }).click();
+      await page.getByRole('list', { name: 'Workflows' }).getByRole('button', { name: SAMPLE_WORKFLOW, exact: true }).click();
+      await page.locator('header').getByRole('button', { name: 'Abrir editor', exact: true }).click();
+      await expect(page.getByRole('toolbar', { name: 'Incluir bloco' })).toBeVisible();
+      // The layout settles (the resize observer measures the canvas) before the keys: the toolbar is where it stays.
+      await expect.poll(async () => (await measure(page)).markVisible).toBe(true);
+
+      const whole = async (name: string) => {
+        const focus = await focusMeasure(page);
+        expect(focus, `${width}px: o foco em ${name}`).not.toBeNull();
+        expect(focus!.name, `${width}px: quem tem o foco`).toBe(name);
+        expect(focus!.inToolbar).toBe(true);
+        expect(focus!.hasOutline, `${width}px: ${name} mostra o anel de foco`).toBe(true);
+        expect(focus!.outlineInside, `${width}px: o anel de ${name} cabe no canvas`).toBe(true);
+        expect(focus!.covered, `${width}px: nada por cima de ${name}`).toBe(0);
+        return focus!;
+      };
+
+      await test.step('o Tab chega na barra, no primeiro bloco', async () => {
+        // From an empty spot of the canvas, the next stops of the keyboard lead to the toolbar (one stop for all the block tools).
+        const box = (await page.locator('.fc-canvas .react-flow').boundingBox())!;
+        await page.mouse.click(box.x + 12, box.y + 12);
+        let reached = false;
+        for (let tab = 0; tab < 40 && !reached; tab += 1) {
+          await page.keyboard.press('Tab');
+          reached = (await focusMeasure(page))?.inToolbar === true;
+        }
+        expect(reached, `${width}px: o Tab chega na barra`).toBe(true);
+        await whole('Cálculo');
+      });
+
+      await test.step('as setas andam entre os blocos; o Fim vai ao último e o Início volta ao primeiro', async () => {
+        await page.keyboard.press('ArrowRight');
+        await whole('Tabela de Decisão');
+        await page.keyboard.press('ArrowRight');
+        await whole('Fonte');
+        await page.keyboard.press('ArrowLeft');
+        await whole('Tabela de Decisão');
+        await page.keyboard.press('End');
+        await whole('Estado');
+        await page.keyboard.press('ArrowRight');
+        await whole('Cálculo');
+      });
+
+      await test.step('o Tab segue para Agrupar (desabilitado sem seleção, mas com o foco) e depois para Inserir componente', async () => {
+        await page.keyboard.press('Tab');
+        const group = await whole('Agrupar');
+        // What the product does today: the button stays focusable, with aria-disabled and the reason, like every disabled button.
+        expect(group.ariaDisabled, 'Agrupar sem seleção fica com aria-disabled e recebe o foco').toBe('true');
+        await page.keyboard.press('Tab');
+        await whole('Inserir componente');
+      });
+    });
+  });
+}
