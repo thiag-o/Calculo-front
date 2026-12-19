@@ -11,6 +11,7 @@ import { withVersion } from '../properties/linking';
 import { NewerVersionBadge } from './NewerVersionBadge';
 import {
   NOTICE_LABEL,
+  SIMULATION_CREATED_TEXT,
   newerVersionText,
   simulateReason,
   simulateWithText,
@@ -73,6 +74,8 @@ function Notice({
   const details = versions.data?.find((version) => version.number === newer) ?? null;
   const simulateButton = useRef<HTMLButtonElement>(null);
   const [simulating, setSimulating] = useState(false);
+  // Created without `executions.view`: the panel does not open, and the notice says so (D277).
+  const [createdUnseen, setCreatedUnseen] = useState(false);
   const name = workflow.data?.name ?? (node.name || node.id);
   const canSimulate = simulation !== null && session.hasPermission(SIMULATIONS_RUN);
 
@@ -95,7 +98,10 @@ function Notice({
             ref={simulateButton}
             size="small"
             disabledReason={simulateReason(problems.length, save.status)}
-            onClick={() => setSimulating(true)}
+            onClick={() => {
+              setCreatedUnseen(false);
+              setSimulating(true);
+            }}
           >
             {simulateWithText(newer)}
           </Button>
@@ -112,6 +118,13 @@ function Notice({
           {updateToText(newer)}
         </Button>
       </div>
+      {createdUnseen ? (
+        <div role="status">
+          <Text as="span" variant="copy-14" emphasis="secondary">
+            {SIMULATION_CREATED_TEXT}
+          </Text>
+        </div>
+      ) : null}
       {simulating && simulation ? (
         <SimulationDialog
           workflowId={workflowId}
@@ -120,7 +133,8 @@ function Notice({
           onClose={() => setSimulating(false)}
           onSimulated={(execution) => {
             setSimulating(false);
-            simulation.openExecution(execution.id);
+            if (simulation.canOpenExecution) simulation.openExecution(execution.id);
+            else setCreatedUnseen(true);
           }}
         />
       ) : null}

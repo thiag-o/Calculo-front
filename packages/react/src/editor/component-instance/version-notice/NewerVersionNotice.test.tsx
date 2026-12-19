@@ -79,7 +79,7 @@ function render({
   draft = draftWith(1, 2),
   readOnly = false,
   permissions = ['workflows.view', 'workflows.edit', 'simulations.run'],
-  simulation = { openExecution: vi.fn() },
+  simulation = { openExecution: vi.fn(), canOpenExecution: true },
   panels = 'properties',
   analysisComponents,
   sharedAnalysis = false,
@@ -317,6 +317,31 @@ describe('Simular com a v2', () => {
     // The dialog closes and the draft keeps the version it had: the swap is only for the simulation.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument());
     expect(await savedBodies()).toEqual([]);
+  });
+
+  it('sem executions.view a simulação é criada, o aviso da barra aparece e o painel não abre', async () => {
+    const { user, simulation } = render({ simulation: { openExecution: vi.fn(), canOpenExecution: false } });
+    await user.click(await screen.findByRole('button', { name: 'Simular com a v2' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação');
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Simulação criada. Você não tem permissão para acompanhar as execuções.');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument());
+    expect(simulation?.openExecution).not.toHaveBeenCalled();
+    const posts = vi.mocked(fetch).mock.calls.map(([request]) => request as Request).filter((request) => request.url.endsWith('/simulations'));
+    expect(posts).toHaveLength(1);
+  });
+
+  it('com executions.view não há aviso: a simulação abre o painel', async () => {
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Simular com a v2' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação');
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument());
+    expect(screen.queryByText(/Você não tem permissão para acompanhar/)).not.toBeInTheDocument();
   });
 
   it('com problema no rascunho vem desabilitado com o motivo e não abre o diálogo', async () => {

@@ -43,6 +43,9 @@ export function versionMessageText(message: string): string {
   return `Mensagem: ${message}`;
 }
 
+/** What the notice tells when the simulation was created and the person cannot follow it (the same words as the editor bar). */
+export const SIMULATION_CREATED_TEXT = 'Simulação criada. Você não tem permissão para acompanhar as execuções.';
+
 /** The confirmation that takes the place of the notice after **Atualizar para a v2** (the focus lands on it). */
 export function updatedText(version: number): string {
   return `Atualizado para a v${version}.`;

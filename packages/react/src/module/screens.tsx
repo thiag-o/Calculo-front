@@ -278,8 +278,6 @@ export function RoutedWorkflows({
     }),
     [navigate],
   );
-  // **Simular com a v2** follows the simulation in the panel of its execution, which takes `executions.view` (like TestCases above).
-  const canOpenPanel = executions && canViewExecutions;
   const location = workflowsLocation(pathname);
   // `/workflows/:id/tests` is the module's own screen, not the workflows' one: `workflows` does not import `test-cases`.
   const [, , testsId, segment] = pathname.split('/');
@@ -301,7 +299,7 @@ export function RoutedWorkflows({
       onOpenAudit={canOpenAudit ? (id) => void navigate(`/${AUDIT_PATH}/${CONFIGURATION_SEGMENT}?entity=workflow&entity_id=${encodeURIComponent(id)}`) : undefined}
       renderEditor={(props) => (
         <div className="fc-module-fill">
-          <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation} openExecution={canOpenPanel ? openExecution : undefined}>
+          <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation} openExecution={openExecution} canOpenExecution={canViewExecutions}>
             <Editor
               {...props}
               onOpenExecution={openExecution}
@@ -320,18 +318,21 @@ export function RoutedWorkflows({
 
 /**
  * What the editor of a workflow needs from the module to work with components (E12-32): the way to open one (ADR 0104) and, with
- * a panel to go to, the way to follow the simulation **Simular com a v2** starts (ADR 0108). Without the second, the notice of a
- * new version has no **Simular com a v2**.
+ * a panel to go to, the way to follow the simulation **Simular com a v2** starts (ADR 0108). The button is offered with
+ * `simulations.run`; without `executions.view` the simulation is created and the notice says so, without opening the panel.
  */
 function ComponentRoutes({
   workflowId,
   navigation,
   openExecution,
+  canOpenExecution,
   children,
 }: {
   workflowId: string;
   navigation: ComponentNavigation;
   openExecution: ((id: string) => void) | undefined;
+  /** `executions.view`: the panel of the execution can be opened. */
+  canOpenExecution: boolean;
   children: ReactNode;
 }) {
   // **Componentizar** answers with a mutation: while this editor is open, a success tells the host app (`group_componentized`).
@@ -339,7 +340,7 @@ function ComponentRoutes({
   const emit = useModuleEvent();
   useEffect(() => watchComponentization(queryClient, workflowId, emit), [queryClient, workflowId, emit]);
   const editor = <ComponentNavigationProvider navigation={navigation}>{children}</ComponentNavigationProvider>;
-  return openExecution ? <ComponentSimulationProvider simulation={{ openExecution }}>{editor}</ComponentSimulationProvider> : editor;
+  return openExecution ? <ComponentSimulationProvider simulation={{ openExecution, canOpenExecution }}>{editor}</ComponentSimulationProvider> : editor;
 }
 
 /**

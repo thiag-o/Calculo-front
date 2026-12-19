@@ -14,9 +14,10 @@ A 0104 manda por contexto a navegação "usada em vários pontos fundos da árvo
 ## Decisão
 
 - **O `editor/component-instance/version-notice/` exporta `ComponentSimulationProvider` e `useComponentSimulation`**, e o `editor/index.ts` reexporta o provider e os tipos, como a 0104 fez com a navegação.
-- **O provider entrega só `openExecution(executionId)`.** O diálogo Simular é montado pela própria faixa, com o alvo `{ kind: 'draft', componentSwaps }`. O módulo não monta nada.
+- **O provider entrega `openExecution(executionId)` e `canOpenExecution`.** O diálogo Simular é montado pela própria faixa, com o alvo `{ kind: 'draft', componentSwaps }`. O módulo não monta nada.
 - **O `module/` (F220)** envolve o `<Editor>` com o provider, junto do `ComponentNavigationProvider`, e liga `openExecution` à mesma navegação do `onOpenExecution` do `EditorScreen`.
 - **Sem provider** (editor avulso), o botão **Simular com a v2** não aparece, e **Atualizar para a v2** continua. Sem `simulations.run`, também não aparece.
+- **Complemento (F232, D277): sem `executions.view`, o botão aparece.** O botão segue `simulations.run`, como o **Simular** da barra do editor. O `module/` entrega o provider sempre que o editor tem a rota das execuções, com `canOpenExecution: false` quando a pessoa não tem `executions.view`. Nesse caso a simulação é criada, o painel não abre e a faixa mostra o mesmo aviso da barra: "Simulação criada. Você não tem permissão para acompanhar as execuções." Antes, o módulo não entregava o provider sem `executions.view` e o botão sumia, de modo que a mesma pessoa simulava pela barra e não pela faixa.
 - **Regra que complementa a 0104:** navegação do editor a uma rota do `module/`, quando o ponto de uso é fundo e as peças do caminho não são da tarefa, também entra por contexto, mesmo sendo um ponto só. O contexto traz só a navegação, e a interface (diálogo, botão) fica no editor.
 - **Troca de versão só na simulação:** o tipo `ComponentSwap` sai por `executions/index.ts`, e o corpo leva `component_versions`. Só vale para o rascunho (`kind: 'draft'`).
 

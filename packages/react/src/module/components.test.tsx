@@ -273,8 +273,27 @@ describe('O editor no módulo: o componente (E12-32)', () => {
     await waitFor(() => expect(window.location.pathname).toBe(`/workflows/${FUNCTION_ID}/versions/1`));
   });
 
-  it('sem executions.view o painel não abre: o módulo não dá o caminho e o botão Simular com a v2 não aparece', async () => {
-    simulateEditor(['workflows.view', 'workflows.edit', 'simulations.run']);
+  it('sem executions.view a simulação é criada e o aviso da barra aparece, sem abrir o painel', async () => {
+    const api = simulateEditor(['workflows.view', 'workflows.edit', 'simulations.run']);
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoCalculo apiUrl={API} navigation="url" />);
+
+    const notice = await selectInstance(user);
+    expect(within(notice).getByRole('button', { name: 'Atualizar para a v2' })).toBeInTheDocument();
+    await user.click(await within(notice).findByRole('button', { name: 'Simular com a v2' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' }, SLOW);
+    await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação', {}, SLOW);
+    const path = window.location.pathname;
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    expect(await within(notice).findByRole('status', {}, SLOW)).toHaveTextContent('Simulação criada. Você não tem permissão para acompanhar as execuções.');
+    expect(window.location.pathname).toBe(path);
+    const posted = api.simulatedFetch.mock.calls.map(([request]) => request).filter((request) => request.method === 'POST' && request.url.endsWith('/simulations'));
+    expect(posted).toHaveLength(1);
+  });
+
+  it('sem simulations.run o botão Simular com a v2 não aparece, com ou sem executions.view', async () => {
+    simulateEditor(['workflows.view', 'workflows.edit', 'executions.view']);
     const user = userEvent.setup({ delay: null });
     render(<FluxoCalculo apiUrl={API} navigation="url" />);
 
