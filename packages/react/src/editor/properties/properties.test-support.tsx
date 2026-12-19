@@ -10,6 +10,7 @@ import { ApiProvider, createQueryClient, type Schemas } from '../../api';
 import { FluxoRoot } from '../../design-system';
 import { DraftEditorProvider, useDraftEditor, type DraftEditorValue, type EditorItem, type WorkflowDefinition } from '../draft';
 import { PropertiesPanel } from './PropertiesPanel';
+import { analysisResponse } from '../draft/analysis.test-support';
 
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {
@@ -148,7 +149,7 @@ function json(body: unknown, status = 200): Response {
  * Returns the bodies sent to each route.
  */
 export function simulateApi(
-  analysis: (definition: WorkflowDefinition) => Schemas['Analysis'] | 'pending' = () => ({ problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] }),
+  analysis: (definition: WorkflowDefinition) => Schemas['Analysis'] | 'pending' = () => analysisResponse(),
 ) {
   const bodies: { route: string; body: { definition: WorkflowDefinition } }[] = [];
   let revision = 3;

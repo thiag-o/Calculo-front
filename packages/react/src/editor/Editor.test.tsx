@@ -15,6 +15,7 @@ import {
   simulateApi,
   type SimulatedApi,
 } from './draft/editor.test-support';
+import { analysisOf } from './draft/analysis.test-support';
 
 // The editor as the module mounts it: layers, canvas, properties, the Decision Table grid and the Problemas, Prévia and Calcular tabs.
 
@@ -178,7 +179,7 @@ describe('Editor, grade da Tabela de Decisão', () => {
         ],
       }),
     );
-    api.respond(ANALYSIS_ROUTE, json({ problems: [], symbols: DRAFT.symbols }));
+    api.respond(ANALYSIS_ROUTE, json(analysisOf(DRAFT, { problems: [] })));
     const { user } = open();
     const editor = await region();
 

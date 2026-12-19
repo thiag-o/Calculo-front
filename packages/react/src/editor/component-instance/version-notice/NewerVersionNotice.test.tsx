@@ -17,6 +17,7 @@ import {
   type InstanceApiOptions,
 } from '../properties/instance.test-support';
 import { ComponentSimulationProvider, type ComponentSimulation } from '.';
+import { analysisOf } from '../../draft/analysis.test-support';
 
 afterEach(() => {
   cleanup();
@@ -93,14 +94,7 @@ function render({
       if (request.method === 'GET' && url.pathname === '/v1/session') return json(session(permissions));
       if (request.method === 'GET' && url.pathname.endsWith('/draft')) return json(draft);
       if (!sharedAnalysis && request.method === 'POST' && url.pathname.endsWith('/draft/analysis')) {
-        return json({
-          problems: draft.problems,
-          symbols: draft.symbols,
-          dependencies: draft.dependencies,
-          order: draft.order,
-          groups: draft.groups,
-          components: analysisComponents ?? draft.components,
-        });
+        return json(analysisOf(draft, { components: analysisComponents ?? draft.components }));
       }
       if (request.method === 'POST' && url.pathname.endsWith('/simulations')) return json({ id: '9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e', mode: 'simulation', status: 'pending' }, 202);
       return answers(request, url);
@@ -119,7 +113,10 @@ function render({
   return { ...rendered, simulation };
 }
 
-const strip = () => screen.findByRole('region', { name: 'Versão nova do componente' });
+/** The analysis of an edit is only asked 400 ms after it (the debounce): the waits for it get 5 s, not the 1 s default, under load (D267). */
+const ANALYSIS_WAIT = { timeout: 5000 };
+
+const strip = (options?: { timeout: number }) => screen.findByRole('region', { name: 'Versão nova do componente' }, options);
 
 /** The reads of the list of versions of the function (not the definition or the interface of one version). */
 function listRequests(): string[] {
@@ -211,7 +208,7 @@ describe('a faixa de versão nova nas propriedades', () => {
     await user.type(screen.getByRole('textbox', { name: 'Descrição curta (Pontuação)' }), 'Teto');
     await user.tab();
 
-    expect(await strip()).toBeInTheDocument();
+    expect(await strip(ANALYSIS_WAIT)).toBeInTheDocument();
   });
 
   it('o aviso não é problema: não entra no painel de problemas', async () => {
@@ -240,7 +237,7 @@ describe('a resposta da análise de uma edição', () => {
     await user.type(screen.getByRole('textbox', { name: 'Descrição curta (Pontuação)' }), 'Teto');
     await user.tab();
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Simular com a v2' })).toHaveAccessibleDescription('Resolva 1 problema para simular.'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simular com a v2' })).toHaveAccessibleDescription('Resolva 1 problema para simular.'), ANALYSIS_WAIT);
     expect(await strip()).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atualizar para a v2' })).toBeInTheDocument();
   });

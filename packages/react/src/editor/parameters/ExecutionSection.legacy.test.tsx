@@ -8,6 +8,7 @@ import { Editor } from '..';
 import { ANALYSIS_ROUTE, DRAFT_ROUTE, EDITOR_PERMISSIONS, SAVE_ROUTE, json, renderScreen, simulateApi } from '../draft/editor.test-support';
 import { DRAFT as CAMPAIGN } from '../preview/preview.test-support';
 import { choose } from '../sources/source-block/source-block.test-support';
+import { analysisOf } from '../draft/analysis.test-support';
 
 // The draft the real API served (integration of epic 6): `settings` without `error_limit_percent` and `trace_level` (the
 // legacy form, D44). The editor opens it with the defaults of the contract and, on a change, writes both settings.
@@ -32,7 +33,7 @@ beforeEach(() => {
   api.respond(DRAFT_ROUTE, json(LEGACY));
   api.respond(
     ANALYSIS_ROUTE,
-    json({ problems: [], symbols: LEGACY.symbols, dependencies: LEGACY.dependencies, order: LEGACY.order, groups: LEGACY.groups }),
+    json(analysisOf(LEGACY, { problems: [] })),
   );
   api.respond(SAVE_ROUTE, async (request) => {
     const body = (await request.clone().json()) as { definition: Schemas['WorkflowDefinition'] };

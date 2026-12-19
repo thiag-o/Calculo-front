@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { ApiProvider, createQueryClient, type Schemas } from '../../../api';
 import { FluxoRoot } from '../../../design-system';
 import { DraftEditorProvider, useDraftEditor, type EditorItem, type WorkflowDefinition } from '../../draft';
+import { analysisResponse } from '../../draft/analysis.test-support';
 
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {
@@ -183,7 +184,7 @@ export function simulateApi({ datasets = DATASETS, variables = { [ITEMS_DATASET.
       if (typeof answer === 'number') return json({ type: 'about:blank', title: 'Erro', status: answer, detail: 'Falha ao ler as variáveis.', code: 'internal_error' }, answer);
       return json({ items: answer });
     }
-    if (route.endsWith('/draft/analysis')) return json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] });
+    if (route.endsWith('/draft/analysis')) return json(analysisResponse());
     if (request.method === 'PUT' && route.endsWith('/draft')) {
       const body = JSON.parse(await request.clone().text()) as { definition: WorkflowDefinition };
       revision += 1;

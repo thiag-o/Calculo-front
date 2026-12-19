@@ -16,6 +16,8 @@ import {
   sourceDraft,
   variableId,
 } from './source-block.test-support';
+import type { Schemas } from '../../../api';
+import { analysisResponse } from '../../draft/analysis.test-support';
 import type { MultipleSourceNode } from './sourceNode';
 
 afterEach(() => {
@@ -36,7 +38,7 @@ function currentMultiple(id = 'precos'): MultipleSourceNode {
 }
 
 /** The calculation `calc_pontos` reads `categoria`, the output of the Linear "Produto". */
-const READS_CATEGORIA = { dependencies: [{ node_id: 'calc_pontos', reads: ['categoria', 'valor_item'] }] };
+const READS_CATEGORIA: Partial<Schemas['Analysis']> = { dependencies: [{ node_id: 'calc_pontos', reads: ['categoria', 'valor_item'] }] };
 
 describe('bloco Fonte no modo Múltiplo', () => {
   it('oferece Linear | Múltiplo | Filtro, nesta ordem', async () => {
@@ -209,7 +211,7 @@ describe('bloco Fonte no modo Múltiplo', () => {
     expect(currentSource().mode).toBe('linear');
 
     answer(
-      new Response(JSON.stringify({ problems: [], symbols: [], order: [], groups: [], ...READS_CATEGORIA }), {
+      new Response(JSON.stringify(analysisResponse(READS_CATEGORIA)), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),

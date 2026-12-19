@@ -8,6 +8,7 @@ import { Editor } from '../..';
 import { ANALYSIS_ROUTE, DRAFT_ROUTE, EDITOR_PERMISSIONS, json, renderScreen, simulateApi } from '../../draft/editor.test-support';
 import { DRAFT as CAMPAIGN, PREVIEW, PREVIEW_ROUTE } from '../../preview/preview.test-support';
 import { GOALS_DATASET, ITEMS_DATASET } from '../batch-source/batch-source.test-support';
+import { analysisOf } from '../../draft/analysis.test-support';
 
 // The real draft names the variable of a batch source filter by `variable` (BatchSourceFilter), and a value can be a run
 // parameter: the editor opens it, and the filters show as in the Source block (F135). The settings are complete here.
@@ -64,7 +65,7 @@ beforeEach(() => {
   api.respond(DRAFT_ROUTE, json(DRAFT));
   api.respond(
     ANALYSIS_ROUTE,
-    json({ problems: [], symbols: DRAFT.symbols, dependencies: DRAFT.dependencies, order: DRAFT.order, groups: DRAFT.groups }),
+    json(analysisOf(DRAFT, { problems: [] })),
   );
   api.respond('GET /v1/datasets', json({ items: [{ ...ITEMS_DATASET, id: ITEMS_ID, name: 'Itens da nota' }, GOALS_DATASET] }));
   api.respond(`GET /v1/datasets/${ITEMS_ID}/variables`, json({ items: VARIABLES }));

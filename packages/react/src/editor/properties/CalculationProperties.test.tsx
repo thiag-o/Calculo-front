@@ -3,6 +3,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormulaEditorProps } from '../../formula';
 import { useDraftEditor } from '../draft';
+import { analysisResponse } from '../draft/analysis.test-support';
 import { currentDefinition, exampleDraft, problem, renderPanel, simulateApi } from './properties.test-support';
 
 // The Monaco editor has its own tests (F52); here a plain field shows what the panel gives it.
@@ -152,7 +153,7 @@ describe('Propriedades do Cálculo', () => {
   });
 
   it('passa ao editor de fórmula o texto que foi analisado, até a análise nova voltar', async () => {
-    simulateApi(() => ({ problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] }));
+    simulateApi(() => analysisResponse());
     const { user } = renderPanel({ item: PONTOS });
 
     const formula = screen.getByRole('textbox', { name: 'Fórmula de Pontos' });

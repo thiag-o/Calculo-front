@@ -21,6 +21,7 @@ import {
   simulateApi,
   type SimulatedApi,
 } from './draft/editor.test-support';
+import { analysisOf } from './draft/analysis.test-support';
 
 // The editor with the epic 5 pieces, by role: the batch source, the Fonte block and the group in Propriedades, the Fonte
 // and Agrupar buttons, the Prévia tab, Calcular by record and the values on the canvas. The draft is the reference campaign
@@ -65,7 +66,7 @@ function simulateCampaign(permissions: readonly string[]) {
   api.respond(DRAFT_ROUTE, json(CAMPAIGN));
   api.respond(
     ANALYSIS_ROUTE,
-    json({ problems: [], symbols: CAMPAIGN.symbols, dependencies: CAMPAIGN.dependencies, order: CAMPAIGN.order, groups: CAMPAIGN.groups }),
+    json(analysisOf(CAMPAIGN, { problems: [] })),
   );
   api.respond(SAVE_ROUTE, async (request) => {
     const body = (await request.clone().json()) as { definition: Schemas['WorkflowDefinition'] };
@@ -145,7 +146,7 @@ describe('Editor, o Configurador monta fontes e grupos', () => {
     api.respond(DRAFT_ROUTE, json(nested));
     api.respond(
       ANALYSIS_ROUTE,
-      json({ problems: [], symbols: nested.symbols, dependencies: nested.dependencies, order: nested.order, groups: nested.groups }),
+      json(analysisOf(nested, { problems: [] })),
     );
     api.respond(SAVE_ROUTE, async (request) => {
       const body = (await request.clone().json()) as { definition: Schemas['WorkflowDefinition'] };

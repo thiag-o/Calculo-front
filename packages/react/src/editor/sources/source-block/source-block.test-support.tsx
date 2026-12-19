@@ -10,6 +10,7 @@ import { FluxoRoot } from '../../../design-system';
 import { DraftEditorProvider, useDraftEditor, type WorkflowDefinition } from '../../draft';
 import { SourceBlockProperties } from './SourceBlockProperties';
 import { findSourceNode, type FilterSourceNode, type LinearSourceNode, type MultipleSourceNode, type SourceNode } from './sourceNode';
+import { analysisResponse } from '../../draft/analysis.test-support';
 
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {
@@ -294,7 +295,7 @@ export function simulateApi({ datasets = DATASETS, variables = VARIABLES }: Cata
       if (items === undefined) return problemResponse(404, 'not_found');
       return items === 'error' ? problemResponse(500, 'internal_error') : json({ items });
     }
-    if (route.endsWith('/draft/analysis')) return json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] });
+    if (route.endsWith('/draft/analysis')) return json(analysisResponse());
     if (request.method === 'PUT' && route.endsWith('/draft')) {
       const body = JSON.parse(await request.clone().text());
       return json({ ...sourceDraft(), revision: body.revision + 1, definition: body.definition });

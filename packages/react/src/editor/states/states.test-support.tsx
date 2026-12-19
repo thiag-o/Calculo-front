@@ -13,6 +13,7 @@ import { DraftEditorProvider, useDraftEditor, type WorkflowDefinition } from '..
 import type { WorkflowState } from './queries';
 import { StateBlockProperties } from './StateBlockProperties';
 import { findStateNode, type StateNode } from './stateNode';
+import { analysisResponse } from '../draft/analysis.test-support';
 
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {
@@ -298,7 +299,7 @@ export function simulateApi({ states = [ORCAMENTO, TETO], permissions = ['workfl
     if (variables && variablesFail) return problemResponse(500, 'internal_error', 'Erro.');
     if (variables) return json({ items: VARIABLES[variables[1]!] ?? [] });
     if (route.endsWith('/draft/analysis')) {
-      return json({ problems: analysis?.(body.definition) ?? [], symbols: stateDraft().symbols, dependencies: [], order: [], groups: [] });
+      return json(analysisResponse({ problems: analysis?.(body.definition) ?? [], symbols: stateDraft().symbols }));
     }
     if (request.method === 'PUT' && route.endsWith('/draft')) return json({ ...stateDraft(), revision: body.revision + 1, definition: body.definition });
     return new Response(`rota não simulada: ${route}`, { status: 599 });

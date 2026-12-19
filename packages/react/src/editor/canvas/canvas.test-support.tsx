@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { ApiProvider, createQueryClient, type Schemas } from '../../api';
 import { FluxoRoot } from '../../design-system';
 import { DraftEditorProvider, useDraftEditor, type EditorItem, type EditorSelection, type WorkflowDefinition } from '../draft';
+import { analysisOf } from '../draft/analysis.test-support';
 
 // TanStack Query notifies the screen through setTimeout(0); a microtask works with any clock.
 notifyManager.setScheduler((callback) => queueMicrotask(callback));
@@ -416,7 +417,7 @@ export function renderWithDraft(panels: ReactNode, { draft = exampleDraft(), rea
       const { pathname } = url;
       if (request.method === 'POST' && pathname.endsWith('/draft/analysis')) {
         if (failAnalysis) return json({ type: 'about:blank', title: 'Erro interno', status: 500, code: 'internal_error' }, 500);
-        return json({ problems: draft.problems, symbols: draft.symbols, dependencies: draft.dependencies, order: draft.order, groups: draft.groups, components: draft.components });
+        return json(analysisOf(draft));
       }
       if (request.method === 'PUT' && pathname.endsWith('/draft')) return json({ ...draft, revision: draft.revision + 1 });
       return new Response('rota não simulada', { status: 599 });

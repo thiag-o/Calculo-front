@@ -18,6 +18,12 @@ const definitionWith = (scale: number): Definition =>
     root: { batch_source: null, inputs: [{ name: 'valor', cardinality: 'linear', type: 'decimal', scale }], nodes: [], output: { fields: [] } },
   }) as unknown as Definition;
 
+/** The answer of the analysis with one symbol: every field of the contract, typed by it. */
+function analysis(name: string): Schemas['Analysis'] {
+  const symbol: Schemas['Symbol'] = { name, type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null };
+  return { problems: [], symbols: [symbol], dependencies: [], order: [], groups: [], components: [] };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -31,7 +37,7 @@ describe('useDefinitionSymbols', () => {
         const body = (await request.clone().json()) as { definition: Definition };
         bodies.push(body);
         const scale = (body.definition.root.inputs[0] as { scale: number }).scale;
-        return new Response(JSON.stringify({ problems: [], symbols: [{ name: `valor_${String(scale)}` }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify(analysis(`valor_${String(scale)}`)), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }),
     );
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -44,11 +50,11 @@ describe('useDefinitionSymbols', () => {
       wrapper,
       initialProps: { definition: definitionWith(2) },
     });
-    await waitFor(() => expect(result.current).toEqual([{ name: 'valor_2' }]));
+    await waitFor(() => expect(result.current?.map((symbol) => symbol.name)).toEqual(['valor_2']));
 
     rerender({ definition: definitionWith(4) });
 
-    await waitFor(() => expect(result.current).toEqual([{ name: 'valor_4' }]));
+    await waitFor(() => expect(result.current?.map((symbol) => symbol.name)).toEqual(['valor_4']));
     expect(bodies).toHaveLength(2);
   });
 });

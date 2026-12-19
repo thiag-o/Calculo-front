@@ -18,6 +18,7 @@ import {
   sourceDraft,
   variableId,
 } from './source-block.test-support';
+import { analysisResponse } from '../../draft/analysis.test-support';
 
 afterEach(() => {
   cleanup();
@@ -42,7 +43,7 @@ function simulateApiKeepingSymbols() {
   const simulated = simulateApi();
   vi.stubGlobal('fetch', async (request: Request) => {
     if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/draft/analysis')) {
-      const body = { problems: [], symbols: sourceDraft().symbols, dependencies: [], order: [], groups: [] };
+      const body = analysisResponse({ symbols: sourceDraft().symbols });
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     return simulated(request);

@@ -6,6 +6,7 @@ import { READ_ONLY_REASON } from '../draft';
 import { currentDefinition, exampleDraft, problem, renderPanel } from '../properties/properties.test-support';
 import { DATASETS, PRODUTOS, PRODUTOS_2024, VARIABLES, variableId } from '../sources/source-block/source-block.test-support';
 import { QUERY_PARAMETER_REFUSAL } from './parameterRules';
+import { analysisResponse } from '../draft/analysis.test-support';
 
 vi.mock('../../formula', async (original) => ({ ...(await original<typeof import('../../formula')>()), FormulaEditor: () => null }));
 
@@ -41,7 +42,7 @@ function simulateApi({ analysisPending = false }: { analysisPending?: boolean } 
       if (request.method === 'GET' && variables) return json({ items: VARIABLES[variables[1]!] ?? [] });
       // With `analysisPending` the analysis of a change never comes back: what shows is what the screen decides by itself.
       if (url.pathname.endsWith('/draft/analysis')) {
-        return analysisPending ? new Promise<Response>(() => {}) : json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] });
+        return analysisPending ? new Promise<Response>(() => {}) : json(analysisResponse());
       }
       if (request.method === 'PUT' && url.pathname.endsWith('/draft')) {
         const body = JSON.parse(await request.clone().text());

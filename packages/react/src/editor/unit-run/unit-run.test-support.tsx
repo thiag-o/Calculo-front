@@ -9,6 +9,7 @@ import { ApiProvider, createQueryClient, type Schemas } from '../../api';
 import { FluxoRoot } from '../../design-system';
 import { DraftEditorProvider, useDraftEditor } from '../draft';
 import { UnitRunPanel } from './UnitRunPanel';
+import { analysisResponse } from '../draft/analysis.test-support';
 
 notifyManager.setScheduler((callback) => queueMicrotask(callback));
 
@@ -248,7 +249,7 @@ export function simulateApi() {
   const calls: { route: string; body: unknown }[] = [];
   queues.set('GET /v1/session', [json(session())]);
   queues.set(DRAFT_ROUTE, [json(DRAFT)]);
-  queues.set(ANALYSIS_ROUTE, [json({ problems: [], symbols: [] })]);
+  queues.set(ANALYSIS_ROUTE, [json(analysisResponse())]);
   const simulatedFetch = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;

@@ -5,6 +5,7 @@ import { findEntry, findGroup, findNode } from '../groups';
 import { groupedDraft, nestedDraft, ungroupedDraft, withSourceAndEmptyGroup } from '../groups/groups.test-support';
 import { renderWithDraft } from './canvas.test-support';
 import { WorkflowCanvas } from './WorkflowCanvas';
+import { analysisOf } from '../draft/analysis.test-support';
 
 afterEach(() => {
   cleanup();
@@ -86,8 +87,7 @@ describe('WorkflowCanvas: grupos', () => {
       'fetch',
       vi.fn(async (request: Request) => {
         if (request.method === 'POST' && request.url.endsWith('/draft/analysis')) {
-          const { problems, symbols, dependencies, order, groups } = analysis;
-          return new Response(JSON.stringify({ problems, symbols, dependencies, order, groups }), { headers: { 'Content-Type': 'application/json' } });
+          return new Response(JSON.stringify(analysisOf(analysis)), { headers: { 'Content-Type': 'application/json' } });
         }
         return new Response(JSON.stringify({ ...analysis, revision: 5 }), { headers: { 'Content-Type': 'application/json' } });
       }),

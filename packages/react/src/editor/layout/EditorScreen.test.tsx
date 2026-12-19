@@ -26,6 +26,7 @@ import {
 } from '../draft/editor.test-support';
 import { useApiClient, type Schemas } from '../../api';
 import { workflowDraftKey } from '../../workflows';
+import { analysisOf } from '../draft/analysis.test-support';
 
 let api: SimulatedApi;
 
@@ -171,7 +172,7 @@ describe('Editor: salvar e analisar', () => {
   });
 
   it('a análise roda 400 ms depois da última tecla, não salva, e os problemas aparecem', async () => {
-    api.respond(ANALYSIS_ROUTE, json({ problems: [TYPE_MISMATCH], symbols: DRAFT.symbols }));
+    api.respond(ANALYSIS_ROUTE, json(analysisOf(DRAFT, { problems: [TYPE_MISMATCH] })));
     await openWithFakeClock();
 
     type('categoria');
@@ -599,7 +600,7 @@ describe('Editor: análise que falha', () => {
     expect(note.closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-    api.respond(ANALYSIS_ROUTE, json({ problems: [], symbols: DRAFT.symbols }));
+    api.respond(ANALYSIS_ROUTE, json(analysisOf(DRAFT, { problems: [] })));
     type('valor_item * 3');
     await vi.waitFor(() => expect(note).not.toBeInTheDocument());
   });
@@ -616,7 +617,7 @@ describe('Editor: análise que falha (versão trocada e contador)', () => {
     const note = await screen.findByText('Não foi possível conferir a última mudança. A lista pode estar desatualizada.');
 
     // The analysis of the new version never answers: the failure of the old one must not stay over it.
-    api.respond(ANALYSIS_ROUTE, pendingResponse(() => json({ problems: [], symbols: DRAFT.symbols })).promise);
+    api.respond(ANALYSIS_ROUTE, pendingResponse(() => json(analysisOf(DRAFT, { problems: [] }))).promise);
     type('valor_item * 3');
     expect(note).not.toBeInTheDocument();
     await act(() => new Promise((resolve) => setTimeout(resolve, ANALYSIS_DELAY_MS + 100)));
@@ -634,7 +635,7 @@ describe('Editor: análise que falha (versão trocada e contador)', () => {
     type('valor_item * 2');
     expect(await screen.findByRole('button', { name: '1 problema · desatualizado' })).toBeInTheDocument();
 
-    api.respond(ANALYSIS_ROUTE, json({ problems: [TYPE_MISMATCH, TYPE_MISMATCH], symbols: DRAFT.symbols }));
+    api.respond(ANALYSIS_ROUTE, json(analysisOf(DRAFT, { problems: [TYPE_MISMATCH, TYPE_MISMATCH] })));
     type('valor_item * 3');
     expect(await screen.findByRole('button', { name: '2 problemas' })).toBeInTheDocument();
   });
@@ -978,7 +979,7 @@ describe('Editor: dependências e ordem da análise', () => {
   });
 
   it('o salvamento e o "Recarregar rascunho" também trazem as dependências e a ordem', async () => {
-    api.respond(ANALYSIS_ROUTE, pendingResponse(() => json({ problems: [], symbols: DRAFT.symbols, dependencies: [], order: [] })).promise);
+    api.respond(ANALYSIS_ROUTE, pendingResponse(() => json(analysisOf(DRAFT, { problems: [], dependencies: [], order: [] }))).promise);
     api.respond(
       SAVE_ROUTE,
       json(draftWith({ revision: 4, expression: 'valor_item', dependencies: [{ node_id: 'calc_pontos', reads: ['valor_item'] }], order: ['calc_pontos', 'td_elegibilidade'] })),

@@ -9,6 +9,7 @@ import { DraftEditorProvider, useDraftEditor, type WorkflowDefinition } from '..
 import { withNewSourceSetup } from '../sources';
 import { addBlock, newSourceBlock } from './blocks';
 import { NewSourceDialog } from './NewSourceDialog';
+import { analysisResponse } from '../draft/analysis.test-support';
 
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {
@@ -124,7 +125,7 @@ function simulateApi() {
       if (request.method === 'GET' && url.pathname === '/v1/datasets') return json({ items: [dataset(PRECOS, 'Preços'), dataset(FLAGS, 'Marcadores')] });
       const match = /^\/v1\/datasets\/([^/]+)\/variables$/.exec(url.pathname);
       if (request.method === 'GET' && match) return json({ items: VARIABLES[match[1]!] ?? [] });
-      if (url.pathname.endsWith('/draft/analysis')) return json({ problems: [], symbols: [], dependencies: [], order: [], groups: [] });
+      if (url.pathname.endsWith('/draft/analysis')) return json(analysisResponse());
       if (request.method === 'PUT' && url.pathname.endsWith('/draft')) {
         const body = JSON.parse(await request.clone().text());
         return json({ ...draft(), revision: body.revision + 1, definition: body.definition });

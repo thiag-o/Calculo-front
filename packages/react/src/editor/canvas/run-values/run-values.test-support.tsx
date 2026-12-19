@@ -13,6 +13,7 @@ import { session } from '../../unit-run/unit-run.test-support';
 // The layout React Flow needs in jsdom (measures, ResizeObserver, pointer capture).
 import { API } from '../canvas.test-support';
 import { WorkflowCanvas } from '../WorkflowCanvas';
+import { analysisOf } from '../../draft/analysis.test-support';
 
 export { session };
 
@@ -46,8 +47,7 @@ export function simulateApi(draft: Schemas['Draft']): SimulatedApi {
       const { pathname } = new URL(request.url);
       if (request.method === 'GET' && pathname === '/v1/session') return json(session());
       if (request.method === 'POST' && pathname.endsWith('/draft/analysis')) {
-        const { problems, symbols, dependencies, order, groups } = draft;
-        return json({ problems, symbols, dependencies, order, groups });
+        return json(analysisOf(draft));
       }
       if (request.method === 'PUT' && pathname.endsWith('/draft')) {
         const wait = held;
