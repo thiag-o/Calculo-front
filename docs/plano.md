@@ -3414,11 +3414,41 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - um nome de workflow muito longo (130 caracteres) encolhe na barra superior com reticências, com o nome inteiro no tooltip e para o leitor de tela. "Rascunho", "baseado na vN", o estado do salvamento e os botões ficam à vista a 900, 1180 e 1440 px;
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Nenhuma imagem existente muda, ou o relatório diz qual e por quê.
 
+**F236 · Correções do ensaio do épico 12 com o back de verdade**
+- dep: F235
+- modelo: sonnet
+- revisão: sim (react)
+- arquivos: `scripts/generate-api.mjs`, `packages/react/src/api/generated/schema.ts` (só pela geração), `packages/react/src/editor/draft/`, `packages/react/src/executions/simulation/queries.ts`, `packages/react/src/executions/trigger/queries.ts`, `packages/react/src/module/TestTraceView.tsx`, `packages/react/src/workflows/versions/queries.ts`, `packages/react/src/editor/sources/filters/RelativeDateFields.tsx`, os arquivos de `packages/react/src/` que o `pnpm typecheck` acusar com os tipos novos (só a leitura dos campos opcionais), `e2e/support/versions-simulation-*.ts`, `e2e/epic-12/`, com os testes deles
+- Fazer (D324; as provas estão em `.claude/orquestracao/frontend/relatorios/ensaio-epico-12-resultado.md`, com a numeração de lá):
+  - (item 1, grave) abrir no editor uma função recém-criada, ou nascida de Componentizar, deixa a página em branco, porque o rascunho de função vem sem `parameters`. A definição é completada num lugar só, na leitura, por uma função que o `toWrittenDefinition` também usa: `parameters` vira `[]`, `root.batch_source` vira `null`, e os três campos de `settings` recebem os padrões. Vale para todas as entradas do relatório: o rascunho, as respostas que devolvem o rascunho, a definição de uma versão e a congelada de uma execução, com as dos componentes dentro dela. Completar na leitura não muda o `schema_version`, não marca o rascunho como alterado e não dispara salvamento: um teste abre uma função nova, espera mais que o salvamento automático e confere que nenhum `PUT` saiu;
+  - (item 1, causa) o gerador de tipos deixa de marcar como obrigatório o campo opcional com valor padrão (`defaultNonNullable` desligado no `openapi-typescript`; confirme o nome da opção na versão instalada). Assim o `pnpm typecheck` acusa toda leitura sem proteção. A definição completada tem um tipo próprio, com esses campos obrigatórios, e é ele que as telas recebem. Nenhum `as` nem `!` novo para calar o erro;
+  - (item 1) `RelativeDateFields.tsx:51` trata o `anchor` ausente como o nulo, sem opção vazia na lista;
+  - (itens 1, 3, 4 e 5) a simulação do e2e responde como o back nestes pontos: a função sem `parameters` e sem `batch_source`; a função nova com o problema `function_without_output`; "Divisão por zero em Pontos." com os `values` da conta; o componente sem versão sem `pontos` e `elegivel` nos `symbols`, e o `line-analysis` sem `grp_pontuacao.fator` e sem saídas; `409 draft_has_problems` no `POST …/draft/test-runs` de um rascunho com problema. Depois só disso, e antes da correção do item 1, os testes simulados do épico 12 ficam vermelhos pelo mesmo erro do ensaio: anote a prova;
+  - (item 2) a limpeza do fim dos testes aceita o `409 function_in_use`, e apaga o workflow que usa a função antes da função, quando o teste criou os dois;
+  - (item 3) `failure-inside` espera o texto real da divisão por zero;
+  - (item 4) `qualified-tests` publica a função e fixa a v1 no componente antes de pedir a sugestão. É a regra da Q1: sem versão, o componente não tem interface para ler. A tela não muda aqui;
+  - (item 5) `new-function` acha a camada pelo nome, com ou sem o problema;
+  - (item 6) `publish-and-calculate` digita os decimais com vírgula e usa a categoria `CIM`, com `fator` 0,05 e `pontos` 16,50;
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e o e2e simulado do épico 12 verdes. O modo real é provado no portão (F223).
+
+**F237 · Um erro numa tela não apaga a página inteira**
+- dep: F235
+- modelo: sonnet
+- revisão: sim (react)
+- arquivos: `packages/react/src/module/`, `packages/react/src/shared/` (só o componente novo), `docs/` (só o README do pacote, se ele falar de erros), com os testes deles
+- Fazer (D324, do ensaio do épico 12): o pacote não tem nenhum limite de erro do React. Um erro ao desenhar uma tela desmonta tudo, e, no módulo incorporado, leva junto a página do sistema que o hospeda.
+  - um limite de erro em volta da área de conteúdo do módulo: o menu lateral continua, e no lugar da tela aparece "Não foi possível mostrar esta tela." com "Tente de novo. Se o erro continuar, fale com o suporte." e o botão **Tentar de novo**, que desenha a tela outra vez. Mudar de tela pelo menu também sai do erro;
+  - um segundo limite em volta do módulo inteiro, com a mesma mensagem, para um erro fora da área de conteúdo nunca chegar ao hospedeiro;
+  - o erro vai para o `console.error` uma vez, sem dado de registro nem corpo de resposta na mensagem da tela;
+  - acessível: a mensagem tem `role="alert"` e recebe o foco; visual no padrão do estado de erro que as telas já usam, nos dois temas;
+  - o que já foi digitado e ainda não foi salvo no editor não é prometido na mensagem, e o salvamento pendente sai como sai hoje ao fechar o editor;
+- Aceite: testes com uma tela que falha ao desenhar: o menu continua, **Tentar de novo** funciona depois que a causa some, mudar de tela sai do erro, e um componente do hospedeiro ao lado do módulo continua na página. Uma imagem nova no `pnpm e2e:visual`, nos dois temas. `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+
 **F223 · Portão do épico 12**
 - tipo: portao
-- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233, F234, F235, B323
+- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233, F234, F235, F236, F237, B323
 - modelo: sonnet
-- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global.
+- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global. (D324) O portão também repete o ensaio do épico 12 no modo real contra a `main` do back, pela nota `ensaio-epico-12-modo-real.md`, num banco e num bucket próprios e numa janela combinada com a global: os 11 testes passam, com `--trace on`. Com os traces, completa a tabela de diferenças entre a simulação e o back para as rotas que faltaram, e manda o que sobrar para a global.
 
 ### Épico 13 — Dependências e execução composta
 
@@ -3691,6 +3721,9 @@ Decisões só do front, aceitas junto com as do back:
 - modelo: sonnet
 - arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
+  - (D324, do ensaio do épico 12) na tela Testes e no editor da linha, quando o rascunho tem `component_without_version`, um aviso só: "Publique {nome do componente} e escolha a versão para usar os testes.", com **Abrir componente**. Ele aparece no lugar dos erros de nome que vêm dessa falta ("grp_pontuacao.fator não é uma entrada deste workflow."); os outros problemas da linha continuam;
+  - (D324) a lista de sugestões vazia do editor de fórmula diz "Nenhuma sugestão.", e não "No suggestions.". Confira os outros textos do Monaco que aparecem para a pessoa;
+  - (D324) a simulação do e2e fica igual ao back nas diferenças sem efeito da tabela do relatório `ensaio-epico-12-resultado.md`: `settings` da função nova, definição congelada, `error_path` dos registros, corpos da auditoria, `collapsed` do componente, `anchor` ausente e `next_cursor` fora de `GET …/test-cases`;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
