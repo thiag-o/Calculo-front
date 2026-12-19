@@ -28,6 +28,12 @@ const POST_CAP = `POST /v1/states/${CAP_ID}/adjustments`;
 
 let api: SimulatedApi;
 
+/**
+ * The first wait of a test is for the whole screen (the session, the state and its values): with the machine busy it took more than
+ * the 1 s of the default. The wait is still for the same sign on the screen, only with room to arrive (the general timeouts do not change).
+ */
+const LOADED = { timeout: 4000 };
+
 const AFTER_ADJUSTMENT = { value: '500.00', version: 50, updated_at: '2026-11-27T14:30:00Z' };
 
 function prepare(permissions: readonly string[] = OPERATOR_PERMISSIONS) {
@@ -231,7 +237,7 @@ describe('Ajustar valor de uma chave do teto', () => {
     );
     const { user } = renderScreen(<StateDetail stateId={CAP_ID} />);
 
-    const button = await screen.findByRole('button', { name: 'Ajustar valor da linha sem chave' });
+    const button = await screen.findByRole('button', { name: 'Ajustar valor da linha sem chave' }, LOADED);
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAccessibleDescription('Esta linha não tem chave.');
     await user.click(button);

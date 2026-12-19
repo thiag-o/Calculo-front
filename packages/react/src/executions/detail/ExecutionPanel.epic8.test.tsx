@@ -66,12 +66,18 @@ function multiple(partial: Partial<Schemas['SourceCount']> = {}): Schemas['Sourc
   };
 }
 
+/**
+ * The first wait of a test is for the whole screen (the session, then the execution): with the machine busy it took more than the 1 s
+ * of the default. The wait is still for the same sign on the screen, only with room to arrive (the general timeouts do not change).
+ */
+const LOADED = { timeout: 4000 };
+
 describe('Painel da execução (épico 8): Fontes com o bloco Múltiplo', () => {
   it('o exemplo do contrato: com itens, sem itens, acima do limite, média e máximo', async () => {
     api.respond(GET, json(finished({ source_counts: [multiple()] })));
     renderPanel();
 
-    const section = await screen.findByRole('region', { name: 'Fontes' });
+    const section = await screen.findByRole('region', { name: 'Fontes' }, LOADED);
     const list = within(section).getByRole('list', { name: 'Contagens de Pontuações anteriores' });
     expect(within(section).getByText('Múltiplo')).toBeInTheDocument();
     expect(dotOf(within(list).getByText('29 com itens'))).toBe('fc-status-green');
