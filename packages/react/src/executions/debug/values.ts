@@ -3,6 +3,7 @@
 import type { Schemas } from '../../api';
 import { formatApiNumber, formatDate, formatDateTime } from '../../design-system';
 import type { ExecutionDefinition, ExecutionRecordTrace } from '../api';
+import { ITEMS_ONLY_IN_FULL_NOTE } from '../records';
 
 type Value = Schemas['Value'];
 type DataType = Schemas['DataType'];
@@ -127,10 +128,9 @@ export function componentTypes(component: FrozenComponent): Map<string, DataType
 
 /**
  * What a list shows in the Input of a group or of an instance when its value is null: the levels "minimal" and "standard" keep
- * no items there (D285). The same sentence the drawer of the record uses for the Multiple blocks (`records/MultipleItems.tsx`,
- * which the `records` index does not export): when one changes, change the other.
+ * no items there (D285). The sentence is the one of the drawer of the record, kept in one place (`records/MultipleItems.tsx`).
  */
-export const LIST_NOT_KEPT_NOTE = 'Os itens só ficam guardados no nível de trace completo.';
+export const LIST_NOT_KEPT_NOTE = ITEMS_ONLY_IN_FULL_NOTE;
 
 /** The names that are lists in a definition: the list of each Multiple Fonte block, in any group, and the multiple inputs it declares. */
 export function listNames(definition: Definition): ReadonlySet<string> {

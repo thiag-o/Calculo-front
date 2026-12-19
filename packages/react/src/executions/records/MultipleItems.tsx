@@ -9,7 +9,7 @@ type TraceNode = ExecutionRecordTrace['nodes'][number];
 type TraceSourceNode = Schemas['TraceSourceNode'];
 type DefinitionNode = ExecutionDefinition['definition']['root']['nodes'][number];
 
-/** The note of the levels that do not keep the items (the standard one). */
+/** The note of the levels that do not keep the items (the standard one). The only copy: the "Depurar" screen reads it from the `records` index. */
 export const ITEMS_ONLY_IN_FULL_NOTE = 'Os itens só ficam guardados no nível de trace completo.';
 
 /** "1 item", "2 itens", "Nenhum item". */

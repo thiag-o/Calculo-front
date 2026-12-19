@@ -11,4 +11,4 @@ export { BATCH_KEY_NAME, BATCH_SOURCE_NAME, RECORD_STATUS, errorGroupLabel, erro
 export { DEBUG_LABEL, traceErrorMessage } from './messages';
 export { frozenTypeSymbols } from './frozenTypes';
 export { stateNodes, stateSymbols } from './StateTrace';
-export { blockNames } from './MultipleItems';
+export { ITEMS_ONLY_IN_FULL_NOTE, blockNames } from './MultipleItems';
