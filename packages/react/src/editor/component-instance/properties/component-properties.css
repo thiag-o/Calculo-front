@@ -60,6 +60,14 @@
   flex: none;
 }
 
+/*
+ * The hidden label below is `position: absolute`: without a positioned row it hangs from the window, outside the scroll box of the
+ * Propriedades, and the end of the document goes down with it (957px over 900 at 900px of width, D311). The row is its box.
+ */
+.fc-component-variable {
+  position: relative;
+}
+
 /* The row already says which input it is: the label of the combobox stays for the screen reader. */
 .fc-component-variable .fc-label {
   position: absolute;
