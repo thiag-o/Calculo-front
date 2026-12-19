@@ -58,3 +58,6 @@ export function publishFirstText(functionName: string): string {
 
 /** Why Componentizar waits after the function was created but the draft could not be read again: running it twice would repeat the name. */
 export const RELOAD_FIRST_REASON = 'Recarregue o rascunho antes de continuar.';
+
+/** The group gives out nothing a block inside it produces: the API refuses (`422`, field `group_id`), so the dialog says it before. */
+export const NO_OWN_OUTPUT_REASON = 'O grupo não tem nenhuma saída própria para o componente.';

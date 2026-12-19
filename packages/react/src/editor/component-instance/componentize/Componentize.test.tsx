@@ -17,6 +17,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** A symbol made inside the group (`group_id`), as the analysis gives for each output a block of the group produces. */
+function madeInside(name: string): Schemas['Symbol'] {
+  return { name, type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'calculation', node_id: 'calc_pontos', group_id: GROUP_ID, scope: null };
+}
+
+/** The example group, with a symbol made inside for each of its outputs (the preview only lists those, as the API does, D291). */
+function ownDraft(changes: Partial<Schemas['Draft']> = {}): Schemas['Draft'] {
+  const base = pontuacaoDraft();
+  const known = new Set(base.symbols.map((symbol) => symbol.name));
+  return { ...base, symbols: [...base.symbols, ...['elegivel', 'pontos'].filter((name) => !known.has(name)).map(madeInside)], ...changes };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
@@ -58,7 +70,7 @@ function renderGroup(options: Parameters<typeof renderWithDraft>[1] = {}, openEd
     <ComponentNavigationProvider navigation={{ openVersion: vi.fn(), openEditor }}>
       <Selected />
     </ComponentNavigationProvider>,
-    { draft: pontuacaoDraft(), ...options },
+    { draft: ownDraft(), ...options },
   );
   rendered.probe.select({ type: 'node', id: GROUP_ID });
   return { ...rendered, openEditor };
@@ -148,6 +160,44 @@ describe('Componentizar: o diálogo', () => {
   });
 });
 
+/** The example draft with the group giving out `outputs` (the analysis keeps the same symbols). */
+function withOutputs(outputs: string[]): Schemas['Draft'] {
+  const base = ownDraft();
+  const nodes = base.definition.root.nodes.map((node) => (node.type === 'group' ? { ...node, outputs } : node));
+  return { ...base, definition: { ...base.definition, root: { ...base.definition.root, nodes } } };
+}
+
+describe('Componentizar: as saídas da prévia (D291)', () => {
+  async function previewOf(draft: Schemas['Draft']) {
+    const { user } = renderGroup({ draft });
+    await open(user);
+    const dialog = await screen.findByRole('dialog');
+    return { user, dialog, preview: within(dialog).getByRole('region', { name: 'Interface do componente' }) };
+  }
+
+  it('uma saída que repassa uma variável de fora (categoria, lida de fora) não entra: só as produzidas dentro do grupo', async () => {
+    const { preview } = await previewOf(withOutputs(['pontos', 'categoria', 'elegivel']));
+    expect(within(preview).getByText('pontos, elegivel')).toBeInTheDocument();
+  });
+
+  it('uma saída repetida aparece uma vez, na ordem em que o grupo a entrega', async () => {
+    const { preview } = await previewOf(withOutputs(['pontos', 'elegivel', 'pontos']));
+    expect(within(preview).getByText('pontos, elegivel')).toBeInTheDocument();
+  });
+
+  it('um grupo sem saída própria diz isso na prévia e deixa Componentizar desabilitado com esse motivo, sem enviar', async () => {
+    const { user, dialog, preview } = await previewOf(withOutputs(['categoria', 'valor_item']));
+    const reason = 'O grupo não tem nenhuma saída própria para o componente.';
+    expect(within(preview).getByText(reason)).toBeInTheDocument();
+    expect(within(preview).getByText('nenhuma', { selector: '.fc-componentize-names', exact: true })).toBeInTheDocument();
+    const button = within(dialog).getByRole('button', { name: 'Componentizar' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription(reason);
+    await user.click(button);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
 describe('Componentizar: as recusas da API', () => {
   async function submitWith(answer: Response) {
     const rendered = renderGroup({ api: api(() => answer).handler });
@@ -187,6 +237,57 @@ describe('Componentizar: as recusas da API', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(detail);
   });
 
+  it('invalid_data com erro no campo group_id mostra o texto desse campo, e não só a mensagem geral (D287)', async () => {
+    const detail = 'Os dados enviados não são válidos.';
+    const field = 'O grupo tem 51 saídas, e um componente aceita até 50.';
+    const { dialog } = await submitWith(json({ type: 'about:blank', title: 'Dados inválidos', status: 422, code: 'invalid_data', detail, fields: { group_id: field } }, 422));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(field);
+    expect(within(dialog).queryByText(detail)).not.toBeInTheDocument();
+    // The dialog stays open, with what was typed.
+    expect(within(dialog).getByRole('textbox', { name: /Nome do workflow função/ })).toHaveValue('Pontuação');
+  });
+
+  it('um invalid_data sem o campo group_id continua com a mensagem da API', async () => {
+    const detail = 'Os dados enviados não são válidos.';
+    const { dialog } = await submitWith(json({ type: 'about:blank', title: 'Dados inválidos', status: 422, code: 'invalid_data', detail, fields: { outro: 'Algo.' } }, 422));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(detail);
+  });
+
+  it('componentization_breaks_draft mostra a mensagem da API e, abaixo, as mensagens de problems, na ordem e sem repetir; o que foi digitado fica (D291)', async () => {
+    const detail = 'Este grupo não pode virar componente sem mudanças: o workflow ficaria com problemas.';
+    const first = 'A variável fator não é visível aqui.';
+    const second = 'O bloco Bônus lê pontos, que o grupo não entrega.';
+    const body = {
+      type: 'about:blank',
+      title: 'Conflito',
+      status: 409,
+      code: 'componentization_breaks_draft',
+      detail,
+      problems: [problem(first), problem(second), problem(first)],
+    };
+    const { user, dialog } = await submitWith(json(body, 409));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(detail);
+    expect(within(alert).getAllByRole('listitem').map((item) => item.textContent)).toEqual([first, second]);
+    expect(within(dialog).getByRole('textbox', { name: /Nome do workflow função/ })).toHaveValue('Pontuação');
+    // What was typed stays: a second try can change it and send again.
+    await user.type(within(dialog).getByRole('textbox', { name: /Objetivo/ }), 'Pontua cada item');
+    expect(within(dialog).getByRole('textbox', { name: /Objetivo/ })).toHaveValue('Pontua cada item');
+  });
+
+  it.each([
+    ['sem a lista', undefined],
+    ['com problems que não é lista', 'texto'],
+    ['com um item sem mensagem', [{ code: 'x' }]],
+  ])('componentization_breaks_draft %s mostra só a mensagem da API', async (_case, problems) => {
+    const detail = 'Este grupo não pode virar componente sem mudanças: o workflow ficaria com problemas.';
+    const { dialog } = await submitWith(json({ type: 'about:blank', title: 'Conflito', status: 409, code: 'componentization_breaks_draft', detail, problems }, 409));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(detail);
+    expect(within(alert).queryByRole('list')).not.toBeInTheDocument();
+  });
+
   it('workflow_exists mostra o texto da API no campo do nome', async () => {
     const detail = 'Já existe um workflow com este nome.';
     const { dialog } = await submitWith(json({ type: 'about:blank', title: 'Conflito', status: 409, code: 'workflow_exists', detail }, 409));
@@ -221,7 +322,7 @@ describe('Componentizar: o botão', () => {
   });
 
   it('fica desabilitado, com o motivo, quando o rascunho tem problema', () => {
-    renderGroup({ draft: pontuacaoDraft({ problems: [problem('Esperava um número.')] }) });
+    renderGroup({ draft: ownDraft({ problems: [problem('Esperava um número.')] }) });
     const button = screen.getByRole('button', { name: 'Componentizar' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAccessibleDescription('Resolva 1 problema para componentizar.');
@@ -263,7 +364,7 @@ async function chooseByKeyboard(user: ReturnType<typeof renderGroup>['user'], la
 
 describe('Componentizar: o menu do nó do grupo', () => {
   it('está no menu do grupo, depois de Desagrupar, e não no menu de um bloco', async () => {
-    const { user } = renderWithDraft(<MenuHarness />, { draft: pontuacaoDraft() });
+    const { user } = renderWithDraft(<MenuHarness />, { draft: ownDraft() });
     await user.click(screen.getByRole('button', { name: 'Mais ações de Bônus' }));
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Componentizar' })).not.toBeInTheDocument();
@@ -275,7 +376,7 @@ describe('Componentizar: o menu do nó do grupo', () => {
 
   it('pelo teclado, abre o menu, escolhe Componentizar, preenche e envia com Enter; Esc fecha o diálogo', async () => {
     const server = api(() => json(componentizationResult(0), 201));
-    const { user, probe } = renderWithDraft(<MenuHarness />, { draft: pontuacaoDraft(), api: server.handler });
+    const { user, probe } = renderWithDraft(<MenuHarness />, { draft: ownDraft(), api: server.handler });
     const trigger = screen.getByRole('button', { name: 'Mais ações de Pontuação' });
     trigger.focus();
     await user.keyboard('{Enter}');
@@ -306,7 +407,7 @@ describe('Componentizar: o menu do nó do grupo', () => {
   });
 
   it('no menu, vem desabilitado com o motivo quando o rascunho não está salvo', async () => {
-    const { user } = renderWithDraft(<MenuHarness />, { draft: pontuacaoDraft({ problems: [problem('Esperava um número.')] }) });
+    const { user } = renderWithDraft(<MenuHarness />, { draft: ownDraft({ problems: [problem('Esperava um número.')] }) });
     await user.click(screen.getByRole('button', { name: 'Mais ações de Pontuação' }));
     const item = await screen.findByRole('menuitem', { name: /Componentizar/ });
     expect(item).toHaveAttribute('aria-disabled', 'true');
