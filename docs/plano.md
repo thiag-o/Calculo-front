@@ -3391,9 +3391,22 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D291) a prévia do diálogo lista só as saídas produzidas dentro do grupo, cada uma uma vez, como a API faz. Sem nenhuma, aparece "O grupo não tem nenhuma saída própria para o componente." e o botão fica desabilitado com esse motivo. Teste da saída que repassa uma variável de fora, da repetida e do grupo sem saída própria;
 - Aceite: um teste por item; `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build` verdes.
 
+**F234 · Manutenção do épico 12: telas estreitas, foco do Tentar de novo e testes que faltam (achados pequenos da F221 e da F233)**
+- dep: F221
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts` (D302), `packages/react/src/editor/layout/EditorBar.tsx` e `editor-layout.css` (D307), `FunctionUsages.test.tsx`, o CSS das propriedades da instância do componente e `e2e/visual/` (D311), com os testes deles
+- Fazer (D313: os itens saíram da F253, para entrar já na release 12):
+  - (D302, da F233) nos três diálogos que ganharam **Tentar de novo** no `503 storage_unavailable`, o botão continua na tela durante o reenvio, ocupado, e o foco não sai dele. Se der certo, o foco vai para onde o diálogo já o levava. Primeiro, o teste que mostra o foco de hoje;
+  - (D302) um teste por tela prova que **Tentar de novo** não aparece num erro que não seja o 503;
+  - (D302) o texto da lista nula ("Os itens só ficam guardados no nível de trace completo.") fica num lugar só, exportado por `records/index.ts` e usado por `debug/values.ts`;
+  - (D307, da F221) a barra superior do editor, quando os itens não cabem numa linha, quebra em duas: o nome e o estado em cima, as ações embaixo, alinhadas à direita. Nenhum botão fica cortado. Teste visual a 900 px, com "baseado na v2" e o estado do salvamento à vista, e a 1180 px, com "1 problema" (D313);
+  - (D311, da F221) um teste em `FunctionUsages.test.tsx` com o `409 workflow_busy`: a mensagem da API e **Tentar de novo**;
+  - (D311, da F221) a 900 px, com as propriedades da instância do componente abertas, a página não rola na horizontal (hoje, 957 px em 900). A causa provável é o rótulo oculto dos campos de variável (`.fc-label`, `position: absolute`), sem um contêiner com `position: relative`. O teste mede a largura da página, e as 6 imagens de 900 px retiradas na F221 voltam;
+- Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Os nomes das 6 imagens estão no achado 5 do relatório da F221. Uma imagem existente só muda se mostrava o botão cortado, e o relatório diz qual e por quê.
+
 **F223 · Portão do épico 12**
 - tipo: portao
-- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233
+- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233, F234, B323
 - modelo: sonnet
 - Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global.
 
@@ -3666,14 +3679,8 @@ Decisões só do front, aceitas junto com as do back:
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
 - dep: F251
 - modelo: sonnet
-- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item): `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts` (D302), `packages/react/src/editor/layout/EditorBar.tsx` e `editor-layout.css` (D307), `FunctionUsages.test.tsx`, o CSS das propriedades da instância do componente e `e2e/visual/` (D311), com os testes deles
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
-  - (D302, da F233) nos três diálogos que ganharam **Tentar de novo** no `503 storage_unavailable`, o botão continua na tela durante o reenvio, ocupado, e o foco não sai dele. Se der certo, o foco vai para onde o diálogo já o levava. Primeiro, o teste que mostra o foco de hoje;
-  - (D302) um teste por tela prova que **Tentar de novo** não aparece num erro que não seja o 503;
-  - (D302) o texto da lista nula ("Os itens só ficam guardados no nível de trace completo.") fica num lugar só, exportado por `records/index.ts` e usado por `debug/values.ts`;
-  - (D307, da F221) a barra superior do editor, quando os itens não cabem numa linha, quebra em duas: o nome e o estado em cima, as ações embaixo, alinhadas à direita. Nenhum botão fica cortado. Teste visual a 900 px, com "baseado na v2" e o estado do salvamento à vista;
-  - (D311, da F221) um teste em `FunctionUsages.test.tsx` com o `409 workflow_busy`: a mensagem da API e **Tentar de novo**;
-  - (D311, da F221) a 900 px, com as propriedades da instância do componente abertas, a página não rola na horizontal (hoje, 957 px em 900). A causa provável é o rótulo oculto dos campos de variável (`.fc-label`, `position: absolute`), sem um contêiner com `position: relative`. O teste mede a largura da página, e as 6 imagens de 900 px retiradas na F221 voltam;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
