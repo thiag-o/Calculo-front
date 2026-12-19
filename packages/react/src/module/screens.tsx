@@ -1,10 +1,21 @@
-import { useMemo, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Admin, ADMIN_TAB_PERMISSIONS, type AdminTab } from '../admin';
 import { Audit, type AuditTab, type EntityFilter } from '../audit';
 import { Catalog, CATALOG_PERMISSION, useDatasetVariables, type CatalogLocation, type CatalogTab } from '../catalog';
 import { Button } from '../design-system';
-import { Editor, RecordCanvas, UnitRunResult, UnsavedChangesNotice, VersionUnitRun, type UnitRunResultProps } from '../editor';
+import {
+  ComponentNavigationProvider,
+  ComponentSimulationProvider,
+  Editor,
+  RecordCanvas,
+  UnitRunResult,
+  UnsavedChangesNotice,
+  VersionUnitRun,
+  type ComponentNavigation,
+  type UnitRunResultProps,
+} from '../editor';
 import {
   ExecutionList,
   ExecutionPanel,
@@ -22,6 +33,7 @@ import { STATES_VIEW_PERMISSION, States, stateSearch, statesLocation, statesPath
 import { SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
 import { useKeptExecutionChoices } from './executionChoices';
+import { useModuleEvent, watchComponentization } from './events';
 import { renderTestTraceFor } from './TestTraceView';
 import { ExecutionsTabs } from './ExecutionsTabs';
 import { AdminIcon, AuditIcon, CatalogIcon, ExecutionsIcon, HomeIcon, ReviewsIcon, StatesIcon, WorkflowsIcon } from './icons';
@@ -258,6 +270,16 @@ export function RoutedWorkflows({
   // The panel remembers where it was opened from, so the standalone screen can go back there.
   const openExecution = executions ? (id: string) => void navigate(executionPath(id), { state: openedFrom(pathname) }) : undefined;
   const canOpenAudit = audit && session.hasPermission(AUDIT_VIEW_PERMISSION);
+  // **Abrir componente** goes where the module has the routes: the screen of the pinned version, or the editor of the function.
+  const componentNavigation = useMemo<ComponentNavigation>(
+    () => ({
+      openVersion: (workflowId, number) => void navigate(versionPath(workflowId, number)),
+      openEditor: (workflowId) => void navigate(workflowsPath({ view: 'editor', id: workflowId })),
+    }),
+    [navigate],
+  );
+  // **Simular com a v2** follows the simulation in the panel of its execution, which takes `executions.view` (like TestCases above).
+  const canOpenPanel = executions && canViewExecutions;
   const location = workflowsLocation(pathname);
   // `/workflows/:id/tests` is the module's own screen, not the workflows' one: `workflows` does not import `test-cases`.
   const [, , testsId, segment] = pathname.split('/');
@@ -279,19 +301,45 @@ export function RoutedWorkflows({
       onOpenAudit={canOpenAudit ? (id) => void navigate(`/${AUDIT_PATH}/${CONFIGURATION_SEGMENT}?entity=workflow&entity_id=${encodeURIComponent(id)}`) : undefined}
       renderEditor={(props) => (
         <div className="fc-module-fill">
-          <Editor
-            {...props}
-            onOpenExecution={openExecution}
-            onOpenState={canOpenStates ? (id) => void navigate(statePath(id), { state: openedFrom(pathname) }) : undefined}
-            onOpenTests={executions ? () => void navigate(`/${WORKFLOWS_PATH}/${encodeURIComponent(props.workflowId)}/${TESTS_SEGMENT}`) : undefined}
-            onOpenVersion={(number) => void navigate(versionPath(props.workflowId, number))}
-            renderTestTrace={renderTestTraceFor(props.workflowId, { kind: 'draft' })}
-          />
+          <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation} openExecution={canOpenPanel ? openExecution : undefined}>
+            <Editor
+              {...props}
+              onOpenExecution={openExecution}
+              onOpenState={canOpenStates ? (id) => void navigate(statePath(id), { state: openedFrom(pathname) }) : undefined}
+              onOpenTests={executions ? () => void navigate(`/${WORKFLOWS_PATH}/${encodeURIComponent(props.workflowId)}/${TESTS_SEGMENT}`) : undefined}
+              onOpenVersion={(number) => void navigate(versionPath(props.workflowId, number))}
+              renderTestTrace={renderTestTraceFor(props.workflowId, { kind: 'draft' })}
+            />
+          </ComponentRoutes>
         </div>
       )}
       renderUnsavedNotice={(props) => <UnsavedChangesNotice {...props} />}
     />
   );
+}
+
+/**
+ * What the editor of a workflow needs from the module to work with components (E12-32): the way to open one (ADR 0104) and, with
+ * a panel to go to, the way to follow the simulation **Simular com a v2** starts (ADR 0108). Without the second, the notice of a
+ * new version has no **Simular com a v2**.
+ */
+function ComponentRoutes({
+  workflowId,
+  navigation,
+  openExecution,
+  children,
+}: {
+  workflowId: string;
+  navigation: ComponentNavigation;
+  openExecution: ((id: string) => void) | undefined;
+  children: ReactNode;
+}) {
+  // **Componentizar** answers with a mutation: while this editor is open, a success tells the host app (`group_componentized`).
+  const queryClient = useQueryClient();
+  const emit = useModuleEvent();
+  useEffect(() => watchComponentization(queryClient, workflowId, emit), [queryClient, workflowId, emit]);
+  const editor = <ComponentNavigationProvider navigation={navigation}>{children}</ComponentNavigationProvider>;
+  return openExecution ? <ComponentSimulationProvider simulation={{ openExecution }}>{editor}</ComponentSimulationProvider> : editor;
 }
 
 /**
@@ -304,7 +352,9 @@ const TRACES_VIEW_PERMISSION = 'traces.view';
 /** The canvas of "Depurar": the frozen definition of the execution, read-only, with the values of the record (the editor draws it). */
 const renderRecordCanvas: RenderRecordCanvas = (props) => <RecordCanvas {...props} />;
 
-const renderRecordTrace: RenderRecordTrace = ({ trace, definition, symbols }) => <RecordTrace trace={trace} definition={definition} symbols={symbols} />;
+const renderRecordTrace: RenderRecordTrace = ({ trace, definition, symbols, components }) => (
+  <RecordTrace trace={trace} definition={definition} symbols={symbols} components={components} />
+);
 
 type TraceProps = Parameters<RenderRecordTrace>[0];
 type TraceSymbols = NonNullable<UnitRunResultProps['symbols']>;
@@ -319,20 +369,20 @@ function multipleNodes(nodes: TraceProps['definition']['root']['nodes'], found: 
   return found;
 }
 
-type TraceParts = Pick<TraceProps, 'trace' | 'definition'>;
+type TraceParts = Pick<TraceProps, 'trace' | 'definition' | 'components'>;
 
 /**
  * The frozen definition has no types, only the id of each variable: the types of the items come from the catalog, one
  * request per dataset (cached). A variable that left the catalog, or a catalog not read yet, leaves its item as the API wrote it.
  * One level per Múltiplo block, because a hook cannot run in a loop.
  */
-function ItemTypes({ trace, definition, nodes, symbols }: TraceParts & { nodes: readonly MultipleNode[]; symbols: TraceSymbols }) {
+function ItemTypes({ trace, definition, components, nodes, symbols }: TraceParts & { nodes: readonly MultipleNode[]; symbols: TraceSymbols }) {
   const [node, ...rest] = nodes;
-  if (node === undefined) return <UnitRunResult run={trace} definition={definition} symbols={symbols} hideState />;
-  return <DatasetTypes trace={trace} definition={definition} node={node} rest={rest} symbols={symbols} />;
+  if (node === undefined) return <UnitRunResult run={trace} definition={definition} symbols={symbols} components={components} hideState />;
+  return <DatasetTypes trace={trace} definition={definition} components={components} node={node} rest={rest} symbols={symbols} />;
 }
 
-function DatasetTypes({ trace, definition, node, rest, symbols }: TraceParts & { node: MultipleNode; rest: readonly MultipleNode[]; symbols: TraceSymbols }) {
+function DatasetTypes({ trace, definition, components, node, rest, symbols }: TraceParts & { node: MultipleNode; rest: readonly MultipleNode[]; symbols: TraceSymbols }) {
   const variables = useDatasetVariables(node.dataset_id);
   const own: TraceSymbols[number][] = [];
   for (const output of node.outputs) {
@@ -341,12 +391,12 @@ function DatasetTypes({ trace, definition, node, rest, symbols }: TraceParts & {
       own.push({ name: output.name, type: variable.type, scale: variable.scale, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id, group_id: null, scope: null });
     }
   }
-  return <ItemTypes trace={trace} definition={definition} nodes={rest} symbols={[...symbols, ...own]} />;
+  return <ItemTypes trace={trace} definition={definition} components={components} nodes={rest} symbols={[...symbols, ...own]} />;
 }
 
-function RecordTrace({ trace, definition, symbols }: TraceParts & { symbols: TraceSymbols }) {
+function RecordTrace({ trace, definition, components, symbols }: TraceParts & { symbols: TraceSymbols }) {
   const nodes = useMemo(() => multipleNodes(definition.root.nodes), [definition]);
-  return <ItemTypes trace={trace} definition={definition} nodes={nodes} symbols={symbols} />;
+  return <ItemTypes trace={trace} definition={definition} components={components} nodes={nodes} symbols={symbols} />;
 }
 
 /**

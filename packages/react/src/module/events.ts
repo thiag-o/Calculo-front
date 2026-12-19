@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
 import { executionKey } from '../executions';
 import { onSessionDataCleared } from '../session';
 import { workflowVersionKey } from '../workflows';
@@ -9,15 +10,35 @@ import { workflowVersionKey } from '../workflows';
  * - `version_published`: someone published a version in this module (**Publicar versão**, E10-35). `number` is the version.
  * - `reprocessing_confirmed`: someone confirmed a reprocessing in this module (**Confirmar entrega**, E11-26): the delivery of
  *   what changed started. `executionId` is the reprocessing, `originExecutionId` the execution it ran again.
+ * - `group_componentized`: someone turned a group into a workflow função in this module (**Componentizar**, E12-27, design §3).
+ *   `workflowId` is the workflow the group was in, `functionWorkflowId` the function created.
  */
 export type FluxoEvent =
   | { type: 'version_published'; workflowId: string; number: number }
-  | { type: 'reprocessing_confirmed'; executionId: string; originExecutionId: string; workflowId: string };
+  | { type: 'reprocessing_confirmed'; executionId: string; originExecutionId: string; workflowId: string }
+  | { type: 'group_componentized'; workflowId: string; functionWorkflowId: string };
 
 /** Reports an error the way the browser reports an uncaught one; where `reportError` does not exist, to the console. */
 function report(error: unknown): void {
   if (typeof reportError === 'function') reportError(error);
   else console.error(error);
+}
+
+/** Tells the host app. A callback that throws is reported and breaks nothing: what triggered the event must finish. */
+function announce(emit: (event: FluxoEvent) => void, event: FluxoEvent): void {
+  try {
+    emit(event);
+  } catch (error) {
+    // The host app's callback is not ours to break.
+    report(error);
+  }
+}
+
+/** How a screen inside the module tells the host app about what its own action did (set by the module root; a no-op outside it). */
+export const ModuleEventContext = createContext<(event: FluxoEvent) => void>(() => undefined);
+
+export function useModuleEvent(): (event: FluxoEvent) => void {
+  return useContext(ModuleEventContext);
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -71,15 +92,32 @@ export function watchModuleEvents(queryClient: QueryClient, emit: (event: FluxoE
     const found = versionPublished(key, data) ?? reprocessingConfirmed(key, data);
     if (found === null || announced.has(found.id)) return;
     announced.add(found.id);
-    try {
-      emit(found.event);
-    } catch (error) {
-      // The host app's callback is not ours to break: the write to the cache that triggered it must finish.
-      report(error);
-    }
+    announce(emit, found.event);
   });
   return () => {
     unsubscribe();
     forget();
   };
+}
+
+/** The answer of **Componentizar** (`ComponentizationResult`): the function created, with the count of the tests renamed. */
+function componentizedFunction(data: unknown, variables: unknown): string | null {
+  if (!isObject(data) || !isObject(data.function) || data.function.kind !== 'function' || typeof data.function.id !== 'string') return null;
+  if (typeof data.test_cases_renamed !== 'number' || !isObject(variables) || typeof variables.group_id !== 'string') return null;
+  return data.function.id;
+}
+
+/**
+ * Tells the host app that the group of the workflow open in the editor became a workflow função (E12-32): the answer of
+ * **Componentizar** is a mutation, not a write to a key, so it is read from the mutation cache. `workflowId` is the one the
+ * editor has open (the answer does not say it). Only a success counts; a `409` componentized nothing. Returns the function that
+ * stops watching, for when the editor leaves the screen.
+ */
+export function watchComponentization(queryClient: QueryClient, workflowId: string, emit: (event: FluxoEvent) => void): () => void {
+  return queryClient.getMutationCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    const functionWorkflowId = componentizedFunction(event.action.data, event.mutation.state.variables);
+    if (functionWorkflowId === null) return;
+    announce(emit, { type: 'group_componentized', workflowId, functionWorkflowId });
+  });
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createQueryClient, ApiProvider } from '../api';
 import { FluxoRoot, type FluxoTheme } from '../design-system';
 import { clearSessionData } from '../session';
-import { watchModuleEvents, type FluxoEvent } from './events';
+import { ModuleEventContext, watchModuleEvents, type FluxoEvent } from './events';
 import { EndSessionContext } from './sessionEnd';
 import { EndedSession } from './ModuleStates';
 import './module.css';
@@ -53,6 +53,9 @@ export function ModuleProvider({ apiUrl, token, theme, onEvent, onSessionExpired
   // What the module did that the host app wants to know (E10-35): read from the cache, so the screens need no callback for it.
   useEffect(() => watchModuleEvents(queryClient, (event) => notifyEvent.current?.(event)), [queryClient]);
 
+  // What a screen's own action did that is not a write to the cache (**Componentizar**): the screen tells it through the context.
+  const emit = useCallback((event: FluxoEvent) => notifyEvent.current?.(event), []);
+
   const end = useCallback(() => {
     const current = currentToken.current;
     // Several queries may get the 401 together: the host app is notified once per token.
@@ -75,7 +78,7 @@ export function ModuleProvider({ apiUrl, token, theme, onEvent, onSessionExpired
       <ApiProvider apiUrl={apiUrl} token={token} onSessionExpired={end}>
         <QueryClientProvider client={queryClient}>
           <EndSessionContext.Provider value={end}>
-            {ended ? <EndedSession /> : children}
+            <ModuleEventContext.Provider value={emit}>{ended ? <EndedSession /> : children}</ModuleEventContext.Provider>
           </EndSessionContext.Provider>
         </QueryClientProvider>
       </ApiProvider>
