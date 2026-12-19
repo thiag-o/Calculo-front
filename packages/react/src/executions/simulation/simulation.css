@@ -15,6 +15,20 @@
   overflow-wrap: anywhere;
 }
 
+/* The versions swapped only in this simulation (E12-28): one mono line each, in the secondary text. */
+.fc-simulation-swaps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .fc-simulation-skeleton {
   display: flex;
   flex-direction: column;

@@ -12,7 +12,7 @@ import {
   simulateApi,
   type SimulatedApi,
 } from '../api/executions.test-support';
-import { SimulationDialog, type SimulationTarget } from '.';
+import { SimulationDialog, type ComponentSwap, type SimulationTarget } from '.';
 
 const DRAFT = `GET /v1/workflows/${WORKFLOW_ID}/draft`;
 const VERSION_DEFINITION = `GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`;
@@ -35,7 +35,7 @@ function versionDefinition(parameters: Parameters<typeof savedDraft>[1] = []) {
   return json({ draft_revision: 5, definition: savedDraft(5, parameters).definition });
 }
 
-function renderDialog(target: SimulationTarget, props: { onClose?: () => void; onSimulated?: (id: string) => void } = {}) {
+function renderDialog(target: SimulationTarget, props: { onClose?: () => void; onSimulated?: (id: string) => void; componentSwaps?: readonly ComponentSwap[] } = {}) {
   const onClose = props.onClose ?? vi.fn();
   const onSimulated = props.onSimulated ?? vi.fn();
   const view = renderScreen(
@@ -50,7 +50,7 @@ function renderDialog(target: SimulationTarget, props: { onClose?: () => void; o
 }
 
 async function openDraft(props: Parameters<typeof renderDialog>[1] = {}) {
-  const view = renderDialog({ kind: 'draft' }, props);
+  const view = renderDialog({ kind: 'draft', ...(props.componentSwaps ? { componentSwaps: props.componentSwaps } : {}) }, props);
   const dialog = await screen.findByRole('dialog', { name: 'Simular' });
   return { ...view, dialog };
 }
@@ -240,5 +240,60 @@ describe('Simular sem arquivo: a versão', () => {
 
     expect(await within(dialog).findByText('Este workflow não tem essa versão. Volte para a lista de versões.')).toBeInTheDocument();
     expect(simulateButton(dialog)).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Simular sem arquivo: a troca de versão de um componente (E12-28)', () => {
+  const SWAP = { nodeId: 'grp_pontuacao', name: 'Pontuação', from: 1, to: 2 };
+
+  it('mostra a linha da troca e envia {revision, parameters, component_versions} sem salvar o rascunho', async () => {
+    api.respond(DRAFT, json(savedDraft(31)));
+    const created = execution({ mode: 'simulation' });
+    api.respond(SIMULATE, json(created, 202));
+    const { user, dialog, onSimulated } = await openDraft({ componentSwaps: [SWAP] });
+
+    expect(await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação')).toBeInTheDocument();
+    await user.click(simulateButton(dialog));
+
+    await waitFor(() => expect(onSimulated).toHaveBeenCalledWith(created.id));
+    const [request] = api.callsTo(SIMULATE);
+    expect(JSON.parse(await request!.text())).toEqual({
+      revision: 31,
+      parameters: {},
+      component_versions: [{ node_id: 'grp_pontuacao', version: 2 }],
+    });
+    // The swap is never a save: the draft is only read.
+    expect(api.callsTo(`PUT /v1/workflows/${WORKFLOW_ID}/draft`)).toHaveLength(0);
+  });
+
+  it('uma instância sem versão diz "sem versão → v2"', async () => {
+    api.respond(DRAFT, json(savedDraft(31)));
+    const { dialog } = await openDraft({ componentSwaps: [{ ...SWAP, from: null }] });
+
+    expect(await within(dialog).findByText('Pontuação: sem versão → v2 só nesta simulação')).toBeInTheDocument();
+  });
+
+  it('sem troca não há linha nem component_versions no corpo', async () => {
+    api.respond(DRAFT, json(savedDraft(31)));
+    api.respond(SIMULATE, json(execution({ mode: 'simulation' }), 202));
+    const { user, dialog } = await openDraft({ componentSwaps: [] });
+    await within(dialog).findByText('Rascunho · revisão 31');
+
+    expect(within(dialog).queryByRole('list', { name: 'Versões trocadas só nesta simulação' })).not.toBeInTheDocument();
+    await user.click(simulateButton(dialog));
+    await waitFor(() => expect(api.callsTo(SIMULATE)).toHaveLength(1));
+    expect(JSON.parse(await api.callsTo(SIMULATE)[0]!.text())).toEqual({ revision: 31, parameters: {} });
+  });
+
+  it('o 409 draft_has_problems da definição trocada mostra o texto da API e não simula', async () => {
+    api.respond(DRAFT, json(savedDraft(31)));
+    api.respond(SIMULATE, problem(409, 'draft_has_problems', { problems: [draftProblem('A versão 2 não foi publicada.')] }));
+    const { user, dialog, onSimulated } = await openDraft({ componentSwaps: [SWAP] });
+    await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação');
+
+    await user.click(simulateButton(dialog));
+
+    expect(await within(dialog).findByText('Texto do servidor para draft_has_problems.')).toBeInTheDocument();
+    expect(onSimulated).not.toHaveBeenCalled();
   });
 });

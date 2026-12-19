@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, type FormEvent } from 'react';
-import { ApiError } from '../../api';
+import { ApiError, type Schemas } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
@@ -14,15 +14,32 @@ import {
   problemsReason,
   readErrorMessage,
   simulationErrorMessage,
+  swapText,
   versionTitle,
 } from './messages';
 import { useSimulateWorkflow, useSimulationDraft, useSimulationVersion } from './queries';
 import './simulation.css';
 
 const NO_PARAMETERS: readonly WorkflowParameter[] = [];
+const NO_SWAPS: readonly ComponentSwap[] = [];
 
-/** What is simulated: the saved draft (read when the dialog opens) or a version of the workflow. */
-export type SimulationTarget = { kind: 'draft' } | { kind: 'version'; number: number };
+/**
+ * The version of a component instance swapped only in this simulation (E12-28), without saving the draft: the impact of a
+ * new version. `name` is the block's, as it reads in the line "Pontuação: v1 → v2 só nesta simulação"; `from` is `null` for an
+ * instance with no version yet.
+ */
+export interface ComponentSwap {
+  nodeId: string;
+  name: string;
+  from: number | null;
+  to: number;
+}
+
+/**
+ * What is simulated: the saved draft (read when the dialog opens), with the component versions swapped for this
+ * simulation only, or a version of the workflow (the contract accepts the swaps only with the draft's `revision`).
+ */
+export type SimulationTarget = { kind: 'draft'; componentSwaps?: readonly ComponentSwap[] } | { kind: 'version'; number: number };
 
 export interface SimulationDialogProps {
   workflowId: string;
@@ -45,8 +62,10 @@ interface Source {
   parameters: readonly WorkflowParameter[];
   /** Problems of the saved draft (a version never has them). */
   problems: number;
-  /** The body without the parameters: `{revision}` or `{version}`; null while unread. */
-  body: { revision: number } | { version: number } | null;
+  /** The body without the parameters: `{revision}` (with `component_versions` when swaps were asked) or `{version}`; null while unread. */
+  body: { revision: number; component_versions?: Schemas['ComponentVersionOverride'][] } | { version: number } | null;
+  /** The swaps shown in the line "v1 → v2 só nesta simulação" (draft only). */
+  swaps: readonly ComponentSwap[];
   /** "Rascunho · revisão 31" or "Versão 2"; null while unread. */
   title: string | null;
   loadingLabel: string;
@@ -75,6 +94,7 @@ export function SimulationDialog(props: SimulationDialogProps) {
 function DraftSimulation(props: SimulationDialogProps) {
   const query = useSimulationDraft(props.workflowId);
   const draft = query.data;
+  const swaps = props.target.kind === 'draft' ? (props.target.componentSwaps ?? NO_SWAPS) : NO_SWAPS;
   return (
     <SimulationView
       {...props}
@@ -85,7 +105,13 @@ function DraftSimulation(props: SimulationDialogProps) {
         retry: () => void query.refetch(),
         parameters: draft?.definition.parameters ?? NO_PARAMETERS,
         problems: draft?.problems.length ?? 0,
-        body: draft ? { revision: draft.revision } : null,
+        body: draft
+          ? {
+              revision: draft.revision,
+              ...(swaps.length > 0 ? { component_versions: swaps.map((swap) => ({ node_id: swap.nodeId, version: swap.to })) } : {}),
+            }
+          : null,
+        swaps,
         title: draft ? draftTitle(draft.revision) : null,
         loadingLabel: 'Carregando o rascunho salvo',
         pendingReason: 'Aguarde a leitura do rascunho salvo',
@@ -110,6 +136,7 @@ function VersionSimulation(props: SimulationDialogProps & { number: number }) {
         parameters: definition?.definition.parameters ?? NO_PARAMETERS,
         problems: 0,
         body: definition ? { version: props.number } : null,
+        swaps: NO_SWAPS,
         title: versionTitle(props.number),
         loadingLabel: 'Carregando a versão',
         pendingReason: 'Aguarde a leitura da versão',
@@ -191,6 +218,13 @@ function SimulationView({
         <Text as="p" variant="heading-14" className="fc-simulation-target">
           {source.title}
         </Text>
+        {source.swaps.length > 0 ? (
+          <ul className="fc-simulation-swaps" aria-label="Versões trocadas só nesta simulação">
+            {source.swaps.map((swap) => (
+              <li key={swap.nodeId}>{swapText(swap)}</li>
+            ))}
+          </ul>
+        ) : null}
         {problems > 0 && !problemsAlreadyTold ? (
           <Notice type="warning" title={`O rascunho salvo tem ${problemCount(problems)}`}>
             Corrija-os no editor e salve antes de simular.

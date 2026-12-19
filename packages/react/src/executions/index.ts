@@ -55,7 +55,7 @@ export type { RecordCanvasRenderProps, RecordDebugProps, RenderRecordCanvas } fr
 
 // **Simular** without a file (E11-16), on the saved draft or on a version: the dialog for the editor bar and the version screen.
 export { SimulationDialog, SIMULATION_NOTE } from './simulation';
-export type { SimulationDialogProps, SimulationTarget } from './simulation';
+export type { ComponentSwap, SimulationDialogProps, SimulationTarget } from './simulation';
 
 // **Reprocessar** (E11-18): the dialog (the published version, every record of the period or the selected ones) that the
 // panel, its records and the overlap of "Executar lote" open, and its permission, for whoever shows the entry elsewhere.

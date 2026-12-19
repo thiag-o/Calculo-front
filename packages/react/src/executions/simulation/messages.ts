@@ -18,6 +18,11 @@ export function versionTitle(number: number): string {
   return `Versão ${number.toLocaleString('pt-BR')}`;
 }
 
+/** "Pontuação: v1 → v2 só nesta simulação" (E12-28): a component version swapped for this simulation only. */
+export function swapText({ name, from, to }: { name: string; from: number | null; to: number }): string {
+  return `${name}: ${from === null ? 'sem versão' : `v${from}`} → v${to} só nesta simulação`;
+}
+
 /** "1 problema", "2 problemas". */
 export function problemCount(count: number): string {
   return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
