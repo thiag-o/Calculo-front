@@ -7,6 +7,7 @@
 // - 1440px: the same bar as in 900px, which fits on one line: nothing changes (48px, one line, no photo here: the other screens at
 //   1440px already have the bar in their captures).
 import type { Page } from '@playwright/test';
+import { callApi } from '../epic-2/support/screens';
 import { signInAfterApi } from '../epic-10/support/screens';
 import { test as epic12Test, expect } from '../epic-12/support/fixtures';
 import {
@@ -240,12 +241,32 @@ async function measureName(page: Page): Promise<{ box: Box; clientWidth: number;
   });
 }
 
-/** A short name stays as it was: not a stop of the Tab order and not the trigger of a tooltip (a tooltip trigger carries `data-state`). */
+/** The tooltip opens 300ms after the pointer (about 18 frames): the frames it is watched for, with room to spare. */
+const TOOLTIP_FRAMES = 45;
+
+/** Whether a tooltip showed up in the page over the next `frames` animation frames. */
+async function tooltipSeenOverFrames(page: Page, frames: number): Promise<boolean> {
+  return page.evaluate(
+    (count) =>
+      new Promise<boolean>((resolve) => {
+        const step = (left: number) => {
+          if (document.querySelector('.fc-tooltip')) return resolve(true);
+          if (left === 0) return resolve(false);
+          requestAnimationFrame(() => step(left - 1));
+        };
+        step(count);
+      }),
+    frames,
+  );
+}
+
+/** A short name stays as it was: not a stop of the Tab order, whole in its box, and the pointer over it opens no tooltip. */
 async function expectPlainName(page: Page, label: string): Promise<void> {
   const name = await measureName(page);
   expect(name.tabIndex, `${label}: o nome curto não é uma parada do Tab`).toBeNull();
-  expect(name.trigger, `${label}: o nome curto não abre tooltip`).toBeNull();
   expect(name.scrollWidth, `${label}: o nome curto cabe inteiro`).toBeLessThanOrEqual(name.clientWidth);
+  await page.locator('.fc-editor-crumb-current').hover();
+  expect(await tooltipSeenOverFrames(page, TOOLTIP_FRAMES), `${label}: o nome curto não abre tooltip`).toBe(false);
 }
 
 test.describe('barra do editor, nome de 130 caracteres, tema claro', () => {
@@ -269,11 +290,11 @@ test.describe('barra do editor, nome de 130 caracteres, tema claro', () => {
     for (const width of [900, 1180, 1440]) {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       const label = `${width}px, nome longo`;
-      // The layout settles on a signal: the name is cut (or not) and the bar knows it, the Tab stop and the tooltip trigger follow the cut.
+      // The layout settles on a signal: the name is cut (or not) and the bar knows it, the Tab stop follows the cut.
       await expect
         .poll(async () => {
           const item = await measureName(page);
-          return (item.scrollWidth > item.clientWidth) === (item.tabIndex === '0') && (item.tabIndex === '0') === (item.trigger !== null);
+          return (item.scrollWidth > item.clientWidth) === (item.tabIndex === '0');
         }, { message: `${label}: a barra sabe se o nome está cortado` })
         .toBe(true);
       const shown = await measureName(page);
@@ -303,7 +324,7 @@ test.describe('barra do editor, nome de 130 caracteres, tema claro', () => {
       if (!isCut) {
         // A name that fits is plain text: no tooltip, no extra stop of the Tab order.
         await name.hover();
-        expect(await measureName(page).then((item) => item.trigger), `${label}: o nome inteiro não abre tooltip`).toBeNull();
+        expect(await tooltipSeenOverFrames(page, TOOLTIP_FRAMES), `${label}: o nome inteiro não abre tooltip`).toBe(false);
         continue;
       }
       // The whole name is in the tooltip, by the pointer and by the keyboard.
@@ -323,5 +344,117 @@ test.describe('barra do editor, nome de 130 caracteres, tema claro', () => {
       await expect(name, `${label}: o nome é uma parada só`).not.toBeFocused();
       await expect(bar.locator(':focus'), `${label}: depois do nome vem o resto da barra`).toHaveCount(1);
     }
+  });
+});
+
+// --- The bar stays quiet at any width, with any name (F235, attempt 2) ---------------------------------------------------------------
+// Measuring whether the name is cut must not change what is measured: a name shorter than the floor of the name once made the bar flip
+// between cut and not cut with no end (React error 185, the editor blank). Here the bar is crossed from 1440px to 400px and back, with
+// names of 4, 8, 12, 20 and 130 characters, with "baseado na v2" and with "1 problema": at each stop the editor is on screen, the
+// console has no error and the bar has no DOM mutation once it settled.
+
+const NAMES_BY_LENGTH = ['Camp', 'Campanha', 'Campanha 123', 'Campanha de vendas 2', LONG_NAME];
+const SWEEP_WIDTHS = [1440, 1180, 900, 700, 600, 500, 400];
+/** Animation frames without a mutation in the bar that mean it is quiet. */
+const QUIET_FRAMES = 6;
+
+/** How many DOM mutations the bar had over the next `frames` animation frames. */
+async function barMutations(page: Page, frames: number): Promise<number> {
+  return page.evaluate(
+    (count) =>
+      new Promise<number>((resolve) => {
+        const bar = document.querySelector('.fc-editor-bar');
+        if (!bar) return resolve(-1);
+        let mutations = 0;
+        const observer = new MutationObserver((records) => {
+          mutations += records.length;
+        });
+        observer.observe(bar, { subtree: true, childList: true, attributes: true, characterData: true });
+        const step = (left: number) => {
+          if (left === 0) {
+            observer.disconnect();
+            resolve(mutations);
+          } else requestAnimationFrame(() => step(left - 1));
+        };
+        step(count);
+      }),
+    frames,
+  );
+}
+
+/** The editor is on screen at this width, the console has no error and the bar settles to zero mutations. */
+async function expectQuietBar(page: Page, errors: string[], label: string): Promise<void> {
+  await expect(page.locator('.fc-editor-bar').getByRole('button', { name: 'Enviar para revisão', exact: true }), `${label}: o editor está na tela`).toBeVisible();
+  await expect.poll(() => barMutations(page, QUIET_FRAMES), { message: `${label}: a barra assenta, sem mutações` }).toBe(0);
+  expect(errors, `${label}: nenhum erro no console`).toEqual([]);
+}
+
+for (const scenario of ['v2', 'problem'] as const) {
+  test.describe(`barra do editor, nomes de 4 a 130 caracteres, ${scenario === 'v2' ? '"baseado na v2"' : '"1 problema"'}, de 1440 a 400 px e de volta`, () => {
+    test('em cada largura o editor aparece, o console fica sem erro e a barra fica quieta', async ({ page, epic12 }) => {
+      test.setTimeout(600_000);
+      const errors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text().slice(0, 200));
+      });
+      page.on('pageerror', (error) => errors.push(error.message.slice(0, 200)));
+      let workflowId: string;
+      let apiOrigin: string;
+      if (scenario === 'v2') {
+        const { copy, made } = await preparePublishedPair(page, epic12, `Campanha barra quieta v2 visual e2e ${scenario}`);
+        await publishFunctionV2(page, epic12, copy.apiOrigin, made.functionId);
+        workflowId = copy.id;
+        apiOrigin = copy.apiOrigin;
+      } else {
+        const copy = await prepareComponentizeCopy(page, epic12, `Campanha barra quieta problema visual e2e ${scenario}`);
+        await componentizeThroughApi(page, copy, 'Pontuação barra');
+        workflowId = copy.id;
+        apiOrigin = copy.apiOrigin;
+      }
+      await signInAfterApi(page, epic12, apiOrigin, 'admin');
+      for (const name of NAMES_BY_LENGTH) {
+        // The copy is named for the test (" e2e " in the name); here it takes the name of the case.
+        const renamed = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflowId}`, { name, objective: null });
+        expect(renamed.status, `renomear para ${name.length} caracteres`).toBe(200);
+        await page.setViewportSize({ width: 1440, height: VIEWPORT_HEIGHT });
+        await page.goto(`/workflows/${workflowId}/editor`);
+        const bar = page.locator('.fc-editor-bar');
+        await expect(bar.getByRole('button', { name: 'Enviar para revisão', exact: true })).toBeVisible();
+        if (scenario === 'v2') await expect(bar.getByText('baseado na v2', { exact: true })).toBeVisible();
+        else await expect(bar.getByRole('button', { name: '1 problema', exact: true })).toBeVisible();
+        await expect(page.getByText(/Salvando/)).toHaveCount(0);
+        for (const width of [...SWEEP_WIDTHS, ...[...SWEEP_WIDTHS].reverse().slice(1)]) {
+          await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+          await expectQuietBar(page, errors, `${name.length} caracteres, ${width}px`);
+        }
+      }
+    });
+  });
+}
+
+test.describe('barra do editor, o foco no nome cortado', () => {
+  test('quando a janela alarga e o nome passa a caber, o foco continua no nome', async ({ page, epic12 }) => {
+    test.setTimeout(300_000);
+    const { copy, made } = await preparePublishedPair(page, epic12, LONG_NAME);
+    await publishFunctionV2(page, epic12, copy.apiOrigin, made.functionId);
+    await signInAfterApi(page, epic12, copy.apiOrigin, 'admin');
+    await page.setViewportSize({ width: 900, height: VIEWPORT_HEIGHT });
+    await page.goto(`/workflows/${copy.id}/editor`);
+    const bar = page.locator('.fc-editor-bar');
+    await expect(bar.getByRole('button', { name: 'Enviar para revisão', exact: true })).toBeVisible();
+    await expect(page.getByText(/Salvando/)).toHaveCount(0);
+    const name = page.locator('.fc-editor-crumb-current');
+    await expect.poll(async () => (await measureName(page)).tabIndex, { message: 'a 900px o nome está cortado, é uma parada do Tab' }).toBe('0');
+    await bar.getByRole('button', { name: 'Workflows', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(name).toBeFocused();
+    // The window gets wider than the name needs: it is whole now, and the focus stays where it was.
+    await page.setViewportSize({ width: 1440, height: VIEWPORT_HEIGHT });
+    await expect.poll(async () => { const item = await measureName(page); return item.scrollWidth <= item.clientWidth; }, { message: 'a 1440px o nome cabe inteiro' }).toBe(true);
+    await expect(name, 'o foco não cai no body quando o nome passa a caber').toBeFocused();
+    // Out of the name, it is plain text again: no stop of the Tab order.
+    await page.keyboard.press('Tab');
+    await expect(name).not.toBeFocused();
+    await expect.poll(async () => (await measureName(page)).tabIndex, { message: 'sem o foco, o nome inteiro deixa de ser parada do Tab' }).toBeNull();
   });
 });

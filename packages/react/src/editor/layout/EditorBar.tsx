@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import type { Schemas } from '../../api';
 import { Badge, Button, Tooltip } from '../../design-system';
 import { TriggerExecution } from '../../executions';
@@ -53,38 +53,57 @@ export interface EditorBarProps {
 
 /** The narrowest the name of the workflow gets in the bar, in px: it shrinks with an ellipsis, it does not disappear. */
 const NAME_FLOOR = 96;
+/** What a character of the name counts for in the floor of a short name, in `ch` (below what a character takes, never above it). */
+const NAME_FLOOR_PER_CHARACTER = 0.45;
 
 /**
- * The name of the workflow in the path. When the bar has no room for it the name shrinks with an ellipsis (down to {@link NAME_FLOOR},
- * estilos.md §15) and only then it is the trigger of a tooltip with the whole name, and a stop of the Tab order so that the keyboard
- * reaches the tooltip: a name that fits is plain text, with no tooltip and no extra Tab stop, and no floor. The whole name is in the
- * text for the screen reader either way. The floor stays once the name was cut, so that a name between the floor and nothing does not
- * flip back and forth.
+ * The name of the workflow in the path. When the bar has no room for it the name shrinks with an ellipsis, down to a floor fixed by the
+ * name itself ({@link NAME_FLOOR}, or less for a short name, so that a short name never gets empty space beside it, estilos.md §15), and
+ * then it has a tooltip with the whole name and is a stop of the Tab order, so that the keyboard reaches the tooltip. A name that fits
+ * is plain text: no tooltip and no extra Tab stop. The whole name is in the text for the screen reader either way.
+ *
+ * Whether the name is cut is measured (scrollWidth over clientWidth) but never changes the layout that was measured: the floor comes
+ * from the text, the element is always the same one (the tooltip always wraps it, cut or not) and what the cut changes (the tab stop and
+ * whether the tooltip may open) takes no room. The name that has the focus stays a stop of the Tab order, so that the focus does not
+ * fall to the page when the window gets wider.
  */
 function CurrentName({ name }: { name: string }) {
-  const [element, setElement] = useState<HTMLSpanElement | null>(null);
+  const element = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
-  const [floor, setFloor] = useState<number | undefined>(undefined);
+  const [focused, setFocused] = useState(false);
   useEffect(() => {
-    setFloor(undefined);
-    if (!element) return;
-    const measure = () => {
-      const isCut = element.scrollWidth > element.clientWidth;
-      setCut(isCut);
-      if (isCut) setFloor((current) => current ?? Math.min(NAME_FLOOR, element.scrollWidth));
-    };
+    const current = element.current;
+    if (!current) return;
+    const measure = () => setCut(current.scrollWidth > current.clientWidth);
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(current);
     return () => observer.disconnect();
-  }, [element, name]);
-  const text = (
-    <span ref={setElement} className="fc-editor-crumb-current" aria-current="page" tabIndex={cut ? 0 : undefined} style={floor ? { minWidth: floor } : undefined}>
-      {name}
-    </span>
+  }, [name]);
+  // The tooltip opens on the pointer and on the focus: a name that fits says "not this one" (the tooltip honours a prevented event).
+  const keepClosed = (event: SyntheticEvent) => {
+    if (!cut) event.preventDefault();
+  };
+  return (
+    <Tooltip content={name}>
+      <span
+        ref={element}
+        className="fc-editor-crumb-current"
+        aria-current="page"
+        tabIndex={cut || focused ? 0 : undefined}
+        style={{ minWidth: `min(${NAME_FLOOR}px, ${name.length * NAME_FLOOR_PER_CHARACTER}ch)` }}
+        onPointerMove={keepClosed}
+        onFocus={(event) => {
+          setFocused(true);
+          keepClosed(event);
+        }}
+        onBlur={() => setFocused(false)}
+      >
+        {name}
+      </span>
+    </Tooltip>
   );
-  return cut ? <Tooltip content={name}>{text}</Tooltip> : text;
 }
 
 /**
