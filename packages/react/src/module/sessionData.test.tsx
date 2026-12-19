@@ -20,6 +20,15 @@ import {
 } from './module.test-support';
 import type { ScreenDefinition } from './screens';
 
+/**
+ * Each wait below ends a round trip of the whole module (the session, the tenant or the logout answered, the screen drawn again
+ * and its data asked again), and the waits that cover it passed the 1 s of `findBy` under a saturated machine (D12: 0,7 to 1,7 s
+ * alone, 4,9 s with the CPUs full). Only these calls wait longer, as the `SLOW` of `catalog/Catalog.test.tsx`; the general limit
+ * stays. Not reproduced in isolation (3 rounds with 12 and 4 with 36 busy loops passed). The 50 ms turn in the logout test is not
+ * a wait for something to happen: it gives a second clear or a refetch time to show, so the test only gets stricter with it.
+ */
+const ROUND_TRIP = { timeout: 4000 };
+
 const brunoSession: Session = {
   ...headquartersSession,
   user: { id: '00000000-0000-0000-0000-000000000002', name: 'Bruno Carvalho', email: 'bruno@exemplo.com' },
@@ -146,12 +155,12 @@ describe('dados da sessão no logout, na troca de tenant e no 401', () => {
   it('no logout, o cache e a memória ficam vazios e a tela de sessão encerrada não mostra nada do usuário', async () => {
     const api = simulatePeople();
     const { user, onSessionExpired } = renderModule();
-    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ana Beatriz Souza: opções da conta' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }, ROUND_TRIP));
 
-    expect(await screen.findByText('A sessão terminou')).toBeInTheDocument();
+    expect(await screen.findByText('A sessão terminou', {}, ROUND_TRIP)).toBeInTheDocument();
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
     expect(moduleClient!.getQueryCache().getAll()).toEqual([]);
     expect(moduleClient!.getMutationCache().getAll()).toEqual([]);
@@ -162,12 +171,12 @@ describe('dados da sessão no logout, na troca de tenant e no 401', () => {
   it('o logout limpa uma vez só, depois de a tela sair, e nenhuma consulta busca de novo e toma 401', async () => {
     const api = simulatePeople();
     const { user } = renderModule();
-    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
     const callsBefore = api.calls().length;
 
     await user.click(screen.getByRole('button', { name: 'Ana Beatriz Souza: opções da conta' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
-    expect(await screen.findByText('A sessão terminou')).toBeInTheDocument();
+    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }, ROUND_TRIP));
+    expect(await screen.findByText('A sessão terminou', {}, ROUND_TRIP)).toBeInTheDocument();
     // A few turns more: a second clear or a refetch would show up here.
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
@@ -179,15 +188,15 @@ describe('dados da sessão no logout, na troca de tenant e no 401', () => {
   it('na troca de tenant, a tela começa de novo e busca os dados do tenant novo, sem nada do anterior no cache', async () => {
     const api = simulatePeople();
     const { user } = renderModule();
-    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
     await user.type(field(), 'rascunho na Matriz');
     expect(api.dataCalls()).toBe(1);
 
     const selector = screen.getByRole('button', { name: 'Trocar cliente. Atual: Matriz' });
     await user.click(selector);
-    await user.click(await screen.findByRole('menuitem', { name: BRANCH_TENANT.name }));
+    await user.click(await screen.findByRole('menuitem', { name: BRANCH_TENANT.name }, ROUND_TRIP));
 
-    expect(await screen.findByText(`workflows de Ana Beatriz Souza em ${BRANCH_TENANT.name}`)).toBeInTheDocument();
+    expect(await screen.findByText(`workflows de Ana Beatriz Souza em ${BRANCH_TENANT.name}`, {}, ROUND_TRIP)).toBeInTheDocument();
     // Fetched again in the new tenant (the simulated answer is instant, so the remounted screen may ask once more).
     expect(api.dataCalls()).toBeGreaterThan(1);
     // The screen started over: the local state of the previous tenant is gone.
@@ -204,19 +213,19 @@ describe('dados da sessão no logout, na troca de tenant e no 401', () => {
   it('quando a sessão expira (401), o cache e a memória ficam vazios, e com o token novo a tela busca de novo', async () => {
     const api = simulatePeople();
     const { onSessionExpired, changeToken } = renderModule('token-ana');
-    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
 
     api.expire('token-ana');
     await act(() => moduleClient!.refetchQueries({ queryKey: ['workflows'] }));
 
-    expect(await screen.findByText('A sessão terminou')).toBeInTheDocument();
+    expect(await screen.findByText('A sessão terminou', {}, ROUND_TRIP)).toBeInTheDocument();
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(moduleClient!.getQueryCache().getAll()).toEqual([]));
+    await waitFor(() => expect(moduleClient!.getQueryCache().getAll()).toEqual([]), ROUND_TRIP);
     expect(clearedWith).toContain(undefined);
 
     const callsBefore = api.dataCalls();
     changeToken('token-bruno');
-    expect(await screen.findByText('workflows de Bruno Carvalho em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Bruno Carvalho em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
     expect(api.dataCalls()).toBe(callsBefore + 1);
     expect(renders.some((line) => line.startsWith('Bruno') && line.includes('Ana'))).toBe(false);
   });
@@ -224,12 +233,12 @@ describe('dados da sessão no logout, na troca de tenant e no 401', () => {
   it('dois usuários seguidos no mesmo módulo: o segundo não vê dado nem anotação do primeiro', async () => {
     const api = simulatePeople();
     const { user, changeToken } = renderModule('token-ana');
-    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Ana Beatriz Souza em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
     await user.type(field(), 'anotação da Ana');
 
     changeToken('token-bruno');
 
-    expect(await screen.findByText('workflows de Bruno Carvalho em Matriz')).toBeInTheDocument();
+    expect(await screen.findByText('workflows de Bruno Carvalho em Matriz', {}, ROUND_TRIP)).toBeInTheDocument();
     expect(field()).toHaveValue('');
     expect(screen.queryByText(/Ana Beatriz/)).not.toBeInTheDocument();
     expect(clearedWith).toEqual(['Matriz']);

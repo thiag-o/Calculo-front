@@ -39,6 +39,13 @@ const table = () => within(screen.getByRole('region', { name: 'Tabela do extrato
 const rows = () => within(table()).getAllByRole('row').slice(1);
 /** The row of a version: the first cell has the version number. */
 const versionRow = (version: number) => rows().find((row) => within(row).getAllByRole('cell')[0]!.textContent === String(version))!;
+/**
+ * The wait of the table with its 49 rows: the answer, the render of 49 x 8 cells and the query of each row by role (the slow one
+ * of Testing Library) all happen inside one poll, and under a saturated machine (D12: 0,7 to 1,7 s alone, 4,9 s with the CPUs
+ * full) that passes the 1 s of `waitFor`. Only this call waits longer, as the `SLOW` of `catalog/Catalog.test.tsx`; the
+ * general limit stays. Not reproduced in isolation (3 rounds with 12 and 4 with 36 busy loops passed).
+ */
+const TABLE_WAIT = { timeout: 4000 };
 const queriesTo = (route: string) => api.callsTo(route).map((request) => new URL(request.url).searchParams);
 
 describe('extrato do orçamento', () => {
@@ -46,7 +53,7 @@ describe('extrato do orçamento', () => {
     api.respond(BUDGET_STATEMENT, page(firstExecutionStatement()));
     renderScreen(<Statement state={budget()} onOpenExecution={() => {}} />);
 
-    await waitFor(() => expect(rows()).toHaveLength(49));
+    await waitFor(() => expect(rows()).toHaveLength(49), TABLE_WAIT);
     const headers = within(table()).getAllByRole('columnheader').map((header) => header.textContent);
     expect(headers).toEqual(['Versão', 'Origem', 'Registro', 'Antes', 'Depois', 'Quando', 'Quem', 'Motivo']);
     // Newest first.
