@@ -21,6 +21,7 @@ import {
   targetCount,
   type DismissTarget,
 } from './messages';
+import { isStorageUnavailable } from '../reprocessing/messages';
 import { useDismissRecords, type DismissalResult } from './queries';
 import './dismissals.css';
 
@@ -83,6 +84,10 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    send();
+  }
+
+  function send() {
     if (sending || reason) return;
     dismiss.mutate(dismissalBody(target, trimmed), {
       // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) closes nothing (ADR 0015).
@@ -145,7 +150,18 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
           <FieldMessage id={countId}>{`${length}/${JUSTIFICATION_MAX_LENGTH} caracteres`}</FieldMessage>
         </div>
         {failure && !fieldError ? (
-          <Notice type="error" title={failure.title}>
+          <Notice
+            type="error"
+            title={failure.title}
+            actions={
+              // The storage was down (D202): nothing was dismissed, so the same request (same justification) goes again.
+              isStorageUnavailable(dismiss.error) ? (
+                <Button size="small" loading={sending} onClick={send}>
+                  Tentar de novo
+                </Button>
+              ) : undefined
+            }
+          >
             {failure.message}
             {refused > 0 ? ` ${refusedText(refused, target.kind === 'keys' && onRefused !== undefined)}` : ''}
           </Notice>
