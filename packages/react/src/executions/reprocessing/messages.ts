@@ -111,17 +111,20 @@ export interface ReprocessErrorMessage {
   message: string;
 }
 
-/** What went wrong with the reprocessing, by `code` (ADR 0008); the text is the one of the API (E11-18). */
-export function reprocessErrorMessage(error: unknown): ReprocessErrorMessage {
+/**
+ * What went wrong with the reprocessing, by `code` (ADR 0008); the text is the one of the API (E11-18). `onlySome` says the
+ * request chose records: only then the refusal that asks for the whole period is titled "só alguns registros".
+ */
+export function reprocessErrorMessage(error: unknown, onlySome: boolean): ReprocessErrorMessage {
   const title = 'Não foi possível reprocessar';
   if (!(error instanceof ApiError)) return { title, message: UNKNOWN_MESSAGE };
   // The text of the `422` is the one of the field: the `detail` is the generic "Alguns dados enviados estão inválidos".
   if (error.code === 'invalid_data' && error.fields.result_keys !== undefined) {
-    return { title: WHOLE_PERIOD_TITLE, message: error.fields.result_keys };
+    return { title: onlySome ? WHOLE_PERIOD_TITLE : title, message: error.fields.result_keys };
   }
   switch (error.code) {
     case 'previous_values_unavailable':
-      return { title: WHOLE_PERIOD_TITLE, message: error.message };
+      return { title: onlySome ? WHOLE_PERIOD_TITLE : title, message: error.message };
     case PENDING_CODE:
       return { title: 'Já existe um reprocessamento pendente', message: error.message };
     case 'version_not_published':

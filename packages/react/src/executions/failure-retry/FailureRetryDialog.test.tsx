@@ -278,11 +278,29 @@ describe('Reprocessar falhas: o diálogo', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
 
     const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Arquivos demais');
     expect(alert).toHaveTextContent('Envie até 20 arquivos.');
     expect(alert).not.toHaveTextContent('Alguns dados enviados estão inválidos.');
     expect(within(dialog).getByText(/vendas-corrigido\.xlsx · /)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Vendas' })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('o 422 de files que não é a quantidade mostra o texto do campo sem o título "Arquivos demais"', async () => {
+    api.respond(
+      RETRY,
+      problem(422, 'invalid_data', { detail: 'Alguns dados enviados estão inválidos.', fields: { files: 'Não foi possível ler o formulário enviado.' } }),
+    );
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    await user.upload(within(dialog).getByLabelText('Arquivo corrigido de Vendas (.xlsx)'), xlsx());
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível ler o formulário enviado.');
+    expect(alert).toHaveTextContent('Não foi possível reprocessar as falhas');
+    expect(alert).not.toHaveTextContent('Arquivos demais');
   });
 
   it.each([

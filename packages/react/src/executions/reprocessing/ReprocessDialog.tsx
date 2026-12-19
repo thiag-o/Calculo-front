@@ -94,7 +94,7 @@ export function ReprocessDialog({
   const keysReason = keys === null ? undefined : selectionReason(keys.length);
 
   const unreadTitle = origin === undefined ? 'Não foi possível ler a execução de origem' : 'Não foi possível ler a versão publicada';
-  const failure = reprocess.error ? reprocessErrorMessage(reprocess.error) : null;
+  const failure = reprocess.error ? reprocessErrorMessage(reprocess.error, keys !== null) : null;
   const pending = pendingExecutionOf(reprocess.error);
 
   function submit(event: FormEvent<HTMLFormElement>) {

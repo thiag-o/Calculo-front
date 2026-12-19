@@ -228,6 +228,46 @@ describe('Reprocessar: o diálogo', () => {
     expect(within(dialog).queryByRole('button', { name: 'Reprocessar todos os registros' })).not.toBeInTheDocument();
   });
 
+  it('com registros escolhidos, o título do 409 previous_values_unavailable fala de reprocessar só alguns registros', async () => {
+    api.respond(REPROCESS, problem(409, 'previous_values_unavailable', { detail: 'Os valores anteriores não estão mais disponíveis.' }));
+    const { user } = renderDialog({ resultKeys: ['rk_1'] });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Só o registro selecionado');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não dá para reprocessar só alguns registros');
+  });
+
+  it('sem registros escolhidos, o título do 409 previous_values_unavailable não fala de "só alguns registros"', async () => {
+    api.respond(REPROCESS, problem(409, 'previous_values_unavailable', { detail: 'Os valores anteriores não estão mais disponíveis.' }));
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Versão 1 (publicada)');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível reprocessar');
+    expect(alert).not.toHaveTextContent('só alguns registros');
+  });
+
+  it('depois de Reprocessar todos os registros, uma nova recusa não fala de "só alguns registros"', async () => {
+    const detail = 'Os valores anteriores não estão mais disponíveis.';
+    api.respond(REPROCESS, problem(409, 'previous_values_unavailable', { detail }), problem(409, 'previous_values_unavailable', { detail }));
+    const { user } = renderDialog({ resultKeys: ['rk_1'] });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
+    await within(dialog).findByText('Só o registro selecionado');
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar' }));
+    await within(dialog).findByRole('alert');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar todos os registros' }));
+
+    await waitFor(() => expect(api.callsTo(REPROCESS)).toHaveLength(2));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).not.toHaveTextContent('só alguns registros'));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Não foi possível reprocessar');
+  });
+
   it('o reprocessing_pending sem onOpenExecution mostra só o texto, sem o link', async () => {
     api.respond(REPROCESS, problem(409, 'reprocessing_pending', { detail: 'Já existe um pendente.', pending_execution: { id: ORIGIN_ID, created_at: '2026-12-10T14:00:00Z' } }));
     const { user } = renderDialog();

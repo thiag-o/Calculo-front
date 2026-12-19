@@ -65,6 +65,9 @@ export function fileProblem(file: Pick<File, 'name' | 'size'>): string | undefin
   return undefined;
 }
 
+/** The text of the API for the 21st file ("Envie até 20 arquivos."); the contract gives no code of its own for it. */
+const TOO_MANY_FILES = /^Envie até \d+ arquivos\.$/;
+
 export interface FailureRetryErrorMessage {
   title: string;
   message: string;
@@ -78,9 +81,10 @@ export function retryErrorMessage(error: unknown): FailureRetryErrorMessage {
   if (error.status === 413 && error.code !== 'file_too_large') {
     return { title: 'Arquivo grande demais', message: `O arquivo passa do tamanho máximo aceito (${MAX_FILE_MB} MB).` };
   }
-  // The text of the `422` of the limit is the one of the field `files`: the `detail` is the generic "Alguns dados enviados estão inválidos".
+  // The text of the `422` of `files` is the one of the field: the `detail` is the generic "Alguns dados enviados estão inválidos".
+  // The field also carries the unreadable form, so only the count refusal ("Envie até 20 arquivos.") is titled "Arquivos demais".
   if (error.code === 'invalid_data' && error.fields.files !== undefined) {
-    return { title: 'Arquivos demais', message: error.fields.files };
+    return { title: TOO_MANY_FILES.test(error.fields.files) ? 'Arquivos demais' : title, message: error.fields.files };
   }
   switch (error.code) {
     case 'previous_values_unavailable':
