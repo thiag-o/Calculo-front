@@ -3227,11 +3227,13 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F216 · O aviso de versão nova: Simular com a v2 e Atualizar para a v2**
 - dep: F214
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/component-instance/version-notice/` (novo), `packages/react/src/editor/component-instance/properties/` (só a faixa), `packages/react/src/editor/component-instance/node/` (só o badge), `packages/react/src/editor/layers/` (só o ponto azul), `packages/react/src/executions/simulation/` (só o `component_versions` e a linha da troca), `packages/react/src/executions/index.ts` (só exportar, se mudar)
+- arquivos: `packages/react/src/editor/component-instance/version-notice/` (novo), `packages/react/src/editor/component-instance/properties/` (só a faixa), `packages/react/src/editor/component-instance/node/` (só o badge), `packages/react/src/editor/layers/` (só o ponto azul), `packages/react/src/executions/simulation/` (só o `component_versions` e a linha da troca), `packages/react/src/executions/index.ts` (só exportar, se mudar), `packages/react/src/editor/draft/` (só expor os `components` da análise, D264), `packages/react/src/editor/component-instance/index.ts` e `packages/react/src/editor/index.ts` (só exportar, D264)
 - Fazer (E12-28):
   - o badge, a faixa (a versão nova com a data, o autor e a mensagem, pela lista de versões) e o ponto nas Camadas;
   - **Simular com a v2**, que abre o diálogo do E11-16 com o `component_versions` (o tipo da prop no `executions`, a abertura pelo `module/`);
   - **Atualizar para a v2**, que é uma edição normal do rascunho, com o desfazer.
+  - (D264) o aviso vem do `newer_available` e do `latest_version` dos `components` da análise, que o `useDraftEditor()` passa a expor ao lado do `groups`. O badge e o ponto não buscam a lista de versões; só a faixa busca, para a data, o autor e a mensagem. Logo depois de **Atualizar**, o aviso some comparando o `latest_version` com a versão atual da instância, sem esperar a análise nova. Teste: o canvas e as Camadas sem nenhum pedido da lista de versões;
+  - (D264) o ponto azul nas Camadas fica, com o nome acessível "v2 disponível". A exceção está no §12 do `docs/estilos.md`;
 - Aceite: testes:
   - da faixa e do badge com `newer_available` verdadeiro, e da ausência deles com falso;
   - de **Simular com a v2** (o envio `{revision, parameters, component_versions: [{node_id, version: 2}]}`, a linha da troca e a navegação ao painel);
@@ -3309,6 +3311,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D241, da B294) recopiar os exemplos do contrato do back que mudaram no épico 12 para `e2e/support/contract.ts` e os simulados. O primeiro é o `AnalysisComponentProblems`, que perdeu o `uf` dos `reads` pela D53. O segundo é o `UnitRunComponentError`, com a mensagem do motor (D251). O teste de paridade do contrato fica verde;
   - (D249, da F218) `module/screens.tsx` repassa `components` à gaveta de valores, e um teste do módulo mostra os valores do componente na gaveta;
   - (D258, da F214) antes de regravar as imagens de referência, a tarefa olha o diff de **cada** captura que mudou e anota no relatório o motivo (os botões "Inserir componente" e "Adicionar", a visão de componentes ou outra tarefa do épico). A F214 deixou 42 testes com diferença, e só 2 foram olhados. Uma diferença sem motivo conhecido não é regravada: vira achado, com a captura;
+  - (D264, da F216) o `module/` envolve o `<Editor>` com o `ComponentSimulationProvider`, com o `openExecution` levando a `/executions/:id`. Sem ele, o botão **Simular com a v2** não aparece. Teste do módulo: o botão aparece, envia e leva ao painel da execução;
 - Aceite:
   - um teste de ponta a ponta no módulo simulado: componentizar o grupo da campanha, publicar a função, escolher a v1 na instância, **Calcular** um registro com o trace aninhado, ver o aviso da v2, **Simular com a v2** e **Atualizar para a v2**;
   - `pnpm build` verde;
