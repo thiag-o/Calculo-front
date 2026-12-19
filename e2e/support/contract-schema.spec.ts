@@ -72,7 +72,7 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     expect(contract.violations('POST', UNIT_RUNS, 200, 'text/plain', 'ok')).toHaveLength(1);
   });
 
-  test('o rascunho do GET e do PUT em versão 6 passa; uma definição fora da versão 6 é recusada', () => {
+  test('o rascunho do GET e do PUT em versão 7 passa; uma definição fora da versão 7 é recusada', () => {
     for (const method of ['GET', 'PUT']) {
       for (const draft of [EXAMPLES.DraftEmpty, EXAMPLES.Draft, EXAMPLES.DraftWithSources]) {
         expect(contract.violations(method, DRAFT, 200, JSON_TYPE, draft), `${method} ${draft.revision}`).toEqual([]);

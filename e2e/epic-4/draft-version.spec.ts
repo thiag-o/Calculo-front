@@ -1,12 +1,12 @@
-// Epic 4 · the draft is always read in version 6: a definition saved in version 2 (with no `parameters` and no new
-// `settings` fields) comes back from the PUT and from the next GET in 6, with the parameters empty and the settings at
+// Epic 4 · the draft is always read in version 7: a definition saved in version 2 (with no `parameters` and no new
+// `settings` fields) comes back from the PUT and from the next GET in 7, with the parameters empty and the settings at
 // their defaults (both modes; the simulated answers are also checked against the contract by the fixture).
 import { callApi, suffix } from '../epic-2/support/screens';
 import { expect, test } from './support/fixtures';
 import { signInForApi, type Workflow } from './support/screens';
 import type { Schemas } from '../support/contract';
 
-test('um rascunho gravado em versão 2 volta em versão 6, no PUT e no GET seguinte', async ({ page, epic4 }) => {
+test('um rascunho gravado em versão 2 volta em versão 7, no PUT e no GET seguinte', async ({ page, epic4 }) => {
   const apiOrigin = await signInForApi(page, epic4.account('admin'));
   const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name: `Versão 3 e2e ${suffix()}` });
   expect(created.status, 'criar o workflow pela API').toBe(201);
