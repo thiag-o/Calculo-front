@@ -54,6 +54,7 @@ export const EVENT_KINDS: readonly ConfigurationEventKind[] = [
   { type: 'workflow_test_cases_imported', label: 'Testes importados', tone: 'gray' },
   { type: 'execution_records_dismissed', label: 'Registros ignorados', tone: 'gray' },
   { type: 'execution_reprocessing_confirmed', label: 'Reprocessamento confirmado', tone: 'gray' },
+  { type: 'workflow_group_componentized', label: 'Grupo componentizado', tone: 'gray' },
 ];
 
 const BY_TYPE = new Map<string, ConfigurationEventKind>(EVENT_KINDS.map((kind) => [kind.type, kind]));

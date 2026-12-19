@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigurationEvents } from '.';
@@ -80,7 +82,12 @@ describe('Auditoria › Configuração: lista', () => {
   it('cada tipo do contrato tem uma palavra própria, nunca o código', () => {
     const labels = EVENT_KINDS.map((kind) => kind.label);
     expect(new Set(labels).size).toBe(EVENT_KINDS.length);
-    expect(EVENT_KINDS).toHaveLength(36);
+    // The list is the contract's: the types of the generated schema, so a new type there fails this test (no list written by hand).
+    const schema = readFileSync(join(process.cwd(), 'src/api/generated/schema.ts'), 'utf8');
+    const declared = /ConfigurationEventType: ([^;]+);/.exec(schema)?.[1];
+    expect(declared, 'o tipo ConfigurationEventType no contrato gerado').toBeDefined();
+    const contractTypes = [...declared!.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+    expect(EVENT_KINDS.map((kind) => kind.type)).toEqual(contractTypes);
     for (const kind of EVENT_KINDS) expect(kind.label).not.toMatch(/_/);
   });
 
@@ -96,6 +103,55 @@ describe('Auditoria › Configuração: lista', () => {
 });
 
 describe('Auditoria › Configuração: detalhe', () => {
+  it('o grupo componentizado e o workflow função criado saem em pt-BR, com o tipo em palavra', async () => {
+    api.respond(
+      CONFIGURATION_ROUTE,
+      pageResponse([
+        event({
+          type: 'workflow_group_componentized',
+          detail: {
+            before: { group_id: 'grp_pontuacao', name: 'Pontuação' },
+            after: { node_id: 'grp_pontuacao', function_workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21', function_name: 'Pontuação da campanha', test_cases_renamed: 0 },
+          },
+        }),
+        event({
+          type: 'workflow_created',
+          detail: {
+            before: null,
+            after: { name: 'Pontuação da campanha', kind: 'function', componentized_from: { workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d22', group_id: 'grp_pontuacao' } },
+          },
+        }),
+        event({ type: 'workflow_created', detail: { before: null, after: { name: 'Campanha', kind: 'batch' } } }),
+        event({ type: 'workflow_created', detail: { before: null, after: { name: 'Outro', kind: 'extensao' } } }),
+      ]),
+    );
+    const { user } = renderConfigurationEvents();
+    await screen.findByText('Grupo componentizado');
+
+    await user.click(within(rowOf('Grupo componentizado')).getByRole('button', { name: /Ver detalhe/ }));
+    const grouped = await screen.findByRole('dialog', { name: 'Grupo componentizado' });
+    for (const label of ['Id do grupo', 'Id do bloco', 'Id da função', 'Função', 'Testes atualizados']) expect(within(grouped).getByText(label)).toBeInTheDocument();
+    expect(within(grouped).queryByText(/^(group_id|node_id|function_workflow_id|function_name|test_cases_renamed)$/)).toBeNull();
+    await user.keyboard('{Escape}');
+
+    const created = screen.getAllByText('Workflow criado');
+    expect(created).toHaveLength(3);
+    const open = async (index: number) => {
+      await user.click(within(created[index]!.closest('tr')!).getByRole('button', { name: /Ver detalhe/ }));
+      return screen.findByRole('dialog', { name: 'Workflow criado' });
+    };
+    const func = await open(0);
+    expect(within(within(func).getByText('Tipo').closest('tr')!).getByText('Função')).toBeInTheDocument();
+    expect(within(func).getByText('Componentizado de')).toBeInTheDocument();
+    expect(within(func).queryByText('kind')).toBeNull();
+    await user.keyboard('{Escape}');
+    const batch = await open(1);
+    expect(within(within(batch).getByText('Tipo').closest('tr')!).getByText('Lote')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    const unknown = await open(2);
+    expect(within(within(unknown).getByText('Tipo').closest('tr')!).getByText('extensao')).toBeInTheDocument();
+  });
+
   it('abre o detalhe do teste alterado com a justificativa em destaque e o que mudou marcado', async () => {
     api.respond(CONFIGURATION_ROUTE, pageResponse([PUBLISHED, TEST_UPDATED]));
     const { user } = renderConfigurationEvents();

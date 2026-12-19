@@ -45,7 +45,17 @@ const KEY_LABELS: Record<string, string> = {
   origin_execution_id: 'Execução de origem',
   workflow_version: 'Versão do workflow',
   counts: 'Diferenças',
+  kind: 'Tipo',
+  componentized_from: 'Componentizado de',
+  group_id: 'Id do grupo',
+  node_id: 'Id do bloco',
+  function_workflow_id: 'Id da função',
+  function_name: 'Função',
+  test_cases_renamed: 'Testes atualizados',
 };
+
+/** The type of a workflow (`kind`) in words; a value the front does not know shows as it came. */
+const KIND_LABELS: Record<string, string> = { batch: 'Lote', function: 'Função' };
 
 const HIGHLIGHTS: readonly { key: Highlight['key']; label: string }[] = [
   { key: 'justification', label: 'Justificativa' },
@@ -74,7 +84,11 @@ export function scalarText(key: string, value: unknown): string | undefined {
   if (value === undefined || value === null) return '—';
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   if (typeof value === 'number') return value.toLocaleString('pt-BR');
-  if (typeof value === 'string') return key === 'status' && Object.hasOwn(STATUS_LABELS, value) ? STATUS_LABELS[value] : value;
+  if (typeof value === 'string') {
+    if (key === 'status' && Object.hasOwn(STATUS_LABELS, value)) return STATUS_LABELS[value];
+    if (key === 'kind' && Object.hasOwn(KIND_LABELS, value)) return KIND_LABELS[value];
+    return value;
+  }
   return undefined;
 }
 

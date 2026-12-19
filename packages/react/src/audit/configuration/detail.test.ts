@@ -52,6 +52,22 @@ describe('detalhe de um evento de configuração', () => {
     ]);
   });
 
+  it('os campos da componentização têm rótulo e o tipo do workflow sai em palavra', () => {
+    expect(['kind', 'componentized_from', 'group_id', 'node_id', 'function_workflow_id', 'function_name', 'test_cases_renamed'].map(keyLabel)).toEqual([
+      'Tipo',
+      'Componentizado de',
+      'Id do grupo',
+      'Id do bloco',
+      'Id da função',
+      'Função',
+      'Testes atualizados',
+    ]);
+    expect(scalarText('kind', 'batch')).toBe('Lote');
+    expect(scalarText('kind', 'function')).toBe('Função');
+    expect(scalarText('kind', 'constructor')).toBe('constructor');
+    expect(scalarText('name', 'function')).toBe('function');
+  });
+
   it('as diferenças vêm nas palavras do resumo, sem as classes zeradas', () => {
     expect(countsText({ changed: 6, new: 0, equal: 42, not_in_result: 0, failed: 2 })).toBe('6 mudam · 42 iguais · 2 falharam');
     expect(countsText({ changed: 1, new: 0, equal: 0, not_in_result: 0, failed: 0 })).toBe('1 muda');
