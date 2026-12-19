@@ -69,6 +69,7 @@ describe('CSS dos componentes de exibição', () => {
       'markers.css',
       'menu.css',
       'notice.css',
+      'screen-error.css',
       'table.css',
       'tabs.css',
       'tooltip.css',
