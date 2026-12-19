@@ -3321,7 +3321,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F221 · Testes ponta a ponta do épico 12**
 - dep: F220, F232
 - modelo: sonnet
-- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/audit/configuration/eventTypes.ts`, `detail.ts`, `detail.test.ts` e `ConfigurationEvents.test.tsx` (da mesma pasta, D307)
+- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/audit/configuration/eventTypes.ts`, `detail.ts`, `detail.test.ts` e `ConfigurationEvents.test.tsx` (da mesma pasta, D307), `packages/react/src/api/generated/schema.ts` (só pelo `pnpm generate:api`, D310)
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
   - **Componentizar** o grupo "Pontuação" da "— para componentizar": a função nova, o nó "sem versão" e o problema;
@@ -3342,6 +3342,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D298, da F232) a barra do canvas pelo teclado, em `e2e/visual/canvas-toolbar.spec.ts`, nas três posições (à esquerda a 1440 px, no centro a 1280 px e acima da marca a 800 px): Tab chega à barra, as setas andam entre os blocos, Tab segue para **Agrupar** e **Inserir componente**, e o foco aparece inteiro, sem corte nem nada por cima. Só o teste: se ele achar um defeito, a frente avisa a global;
   - (D307, dúvida D93) em **Auditoria › Configuração**, o evento `workflow_group_componentized` aparece como "Grupo componentizado", em cinza. O teste que fixava 36 tipos passa a comparar a lista com os tipos do contrato, para um tipo novo não sumir calado;
   - (D307) o detalhe desses eventos sai em pt-BR: `kind` é "Tipo", com "Lote" ou "Função"; `componentized_from`, "Componentizado de"; `group_id`, "Id do grupo"; `node_id`, "Id do bloco"; `function_workflow_id`, "Id da função"; `function_name`, "Função"; `test_cases_renamed`, "Testes atualizados". Um valor de `kind` desconhecido aparece como veio. Um teste com cada um dos dois eventos;
+  - (D310) com a B304 na `main` do back (`6d25f24`), gerar de novo a cópia dos exemplos (`e2e/support/contract.ts`) e o `schema.ts`. O exemplo `ComponentizationDraftHasProblems` mudou para o texto real do motor, e um teste que espera o texto antigo acompanha. O `contract-examples.spec.ts` passa contra o contrato do back. Se a geração mudar um tipo, e não só textos e exemplos, a frente avisa a global;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
 **F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
@@ -3394,7 +3395,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 - tipo: portao
 - dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233
 - modelo: sonnet
-- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`.
+- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global.
 
 ### Épico 13 — Dependências e execução composta
 
