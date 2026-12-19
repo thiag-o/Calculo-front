@@ -1,5 +1,6 @@
 // D288: with the storage (S3) down, **Reprocessar falhas** answers `503 storage_unavailable` (D202): nothing was created, the dialog
 // stays open with the corrected file the person chose, shows the text of the API and **Tentar de novo** sends the same request.
+import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OPERATOR_PERMISSIONS, completed, execution, json, problem, renderScreen, simulateApi } from '../api/executions.test-support';
@@ -23,7 +24,73 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const CORRECTED = () =>
+  new File(['corrigido'], 'vendas-corrigido.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+/** The dialog with the button that opened it: the focus goes back there when it closes. */
+function Host({ onRetried }: { onRetried: () => void }) {
+  const [open, setOpen] = useState(true);
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
+  return (
+    <>
+      <button type="button" ref={setOpener}>
+        Abrir reprocessar
+      </button>
+      {open ? (
+        <FailureRetryDialog
+          execution={ORIGIN}
+          focusOnClose={() => opener}
+          onClose={() => setOpen(false)}
+          onRetried={() => {
+            setOpen(false);
+            onRetried();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 describe('Reprocessar falhas com o armazenamento fora do ar (503 storage_unavailable)', () => {
+  it('no reenvio, Tentar de novo continua na tela, ocupado e com o foco; se der certo, o foco volta a quem abriu o diálogo', async () => {
+    const api = simulateApi([...OPERATOR_PERMISSIONS, 'executions.reprocess']);
+    let answer: (response: Response) => void = () => undefined;
+    const slow = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    api.respond(RETRY, problem(503, 'storage_unavailable', { detail: DOWN }), slow);
+    const onRetried = vi.fn();
+    const { user } = renderScreen(<Host onRetried={onRetried} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    await user.upload(within(dialog).getByLabelText('Arquivo corrigido de Vendas (.xlsx)'), CORRECTED());
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+    await within(dialog).findByRole('alert');
+
+    const retry = within(dialog).getByRole('button', { name: 'Tentar de novo' });
+    await user.click(retry);
+
+    await waitFor(() => expect(api.callsTo(RETRY)).toHaveLength(2));
+    expect(retry).toBeInTheDocument();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    expect(retry).toHaveFocus();
+
+    answer(json(execution({ mode: 'failure_retry' }), 202));
+
+    await waitFor(() => expect(onRetried).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir reprocessar' })).toHaveFocus());
+  });
+
+  it('Tentar de novo só aparece no 503 storage_unavailable: noutro erro da API, não', async () => {
+    const api = simulateApi([...OPERATOR_PERMISSIONS, 'executions.reprocess']);
+    api.respond(RETRY, problem(500, 'internal_error', { detail: 'Falha no servidor.' }));
+    const { user } = renderScreen(<Host onRetried={vi.fn()} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+    await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível reprocessar as falhas');
+    expect(within(dialog).queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+  });
+
   it('mostra o texto da API, mantém o arquivo corrigido e Tentar de novo envia o mesmo pedido de novo', async () => {
     const api = simulateApi([...OPERATOR_PERMISSIONS, 'executions.reprocess']);
     const created = execution({ mode: 'failure_retry' });

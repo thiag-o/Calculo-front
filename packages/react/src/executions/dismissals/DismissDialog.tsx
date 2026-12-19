@@ -66,6 +66,7 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
   const [justification, setJustification] = useState('');
   const trimmed = justification.trim();
   const length = justificationLength(justification);
+  const [retryOf, setRetryOf] = useState<{ error: Error } | null>(null);
 
   useEffect(() => {
     if (!allowed && !sending) onClose();
@@ -78,18 +79,23 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
     length < JUSTIFICATION_MIN_LENGTH ? SHORT_JUSTIFICATION_REASON : length > JUSTIFICATION_MAX_LENGTH ? LONG_JUSTIFICATION_REASON : undefined;
   const reason = keysReason ?? emptyReason ?? lengthReason;
 
-  const failure = dismiss.error ? dismissErrorMessage(dismiss.error) : null;
+  // While **Tentar de novo** sends again the mutation drops its error: the one it answers stays on screen, so the button stays
+  // where the focus is (busy), and the note goes away with the answer.
+  const shownError = sending && retryOf ? retryOf.error : dismiss.error;
+  const failure = shownError ? dismissErrorMessage(shownError) : null;
   const fieldError = failure?.justification;
-  const refused = refusedKeys(dismiss.error).length;
+  const refused = refusedKeys(shownError).length;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     send();
   }
 
-  function send() {
+  function send(retried: Error | null = null) {
     if (sending || reason) return;
+    setRetryOf(retried ? { error: retried } : null);
     dismiss.mutate(dismissalBody(target, trimmed), {
+      onSettled: () => setRetryOf(null),
       // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) closes nothing (ADR 0015).
       onSuccess: (result, _body, mark) => {
         if (isSameSessionData(queryClient, mark)) onDismissed(result);
@@ -155,8 +161,8 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
             title={failure.title}
             actions={
               // The storage was down (D202): nothing was dismissed, so the same request (same justification) goes again.
-              isStorageUnavailable(dismiss.error) ? (
-                <Button size="small" loading={sending} onClick={send}>
+              isStorageUnavailable(shownError) ? (
+                <Button size="small" loading={sending} onClick={() => send(dismiss.error)}>
                   Tentar de novo
                 </Button>
               ) : undefined

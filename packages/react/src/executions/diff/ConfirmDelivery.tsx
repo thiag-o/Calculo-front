@@ -103,6 +103,10 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
   const outdatedNote = useRef<HTMLDivElement>(null);
   const cancelFailedNote = useRef<HTMLDivElement>(null);
   const sending = confirm.isPending;
+  // While **Tentar de novo** sends again the mutation drops its error: the one it answers stays on screen, so the button stays
+  // where the focus is (busy), and the note goes away with the answer.
+  const [retryOf, setRetryOf] = useState<{ error: Error } | null>(null);
+  const shownError = sending && retryOf ? retryOf.error : confirm.error;
   const counts = execution.diff_summary ?? NO_COUNTS;
   const deadline = execution.confirmation ? shortDateTime(execution.confirmation.expires_at) : '';
   const title = deadline ? `Aguardando confirmação · confirme até ${deadline}` : 'Aguardando confirmação';
@@ -139,11 +143,13 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
     confirm.reset();
   }
 
-  function send() {
+  function send(retried: Error | null = null) {
     if (sending) return;
     const mark = sessionDataMark(queryClient);
     setRefusal(null);
+    setRetryOf(retried ? { error: retried } : null);
     confirm.mutate(undefined, {
+      onSettled: () => setRetryOf(null),
       onSuccess: () => {
         if (isSameSessionData(queryClient, mark)) setOpen(false);
       },
@@ -218,26 +224,26 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
               <DialogClose>
                 <Button disabledReason={sending ? CONFIRMING_REASON : undefined}>Voltar</Button>
               </DialogClose>
-              <Button variant="primary" loading={sending} onClick={send}>
+              <Button variant="primary" loading={sending} onClick={() => send()}>
                 Confirmar entrega
               </Button>
             </>
           }
         >
-          {confirm.isError ? (
+          {shownError ? (
             <Notice
               type="error"
               title={CONFIRM_FAILED_TITLE}
               actions={
                 // The storage was down (D202): nothing changed, so the same confirmation can be sent again.
-                isStorageUnavailable(confirm.error) ? (
-                  <Button size="small" loading={sending} onClick={send}>
+                isStorageUnavailable(shownError) ? (
+                  <Button size="small" loading={sending} onClick={() => send(confirm.error)}>
                     Tentar de novo
                   </Button>
                 ) : undefined
               }
             >
-              {confirmErrorMessage(confirm.error)}
+              {confirmErrorMessage(shownError)}
             </Notice>
           ) : null}
         </Dialog>

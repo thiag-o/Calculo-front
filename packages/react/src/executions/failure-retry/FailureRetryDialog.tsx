@@ -152,8 +152,12 @@ export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecut
   // The dataset whose button gets the focus once the render that swaps its two buttons is on screen.
   const [focusDataset, setFocusDataset] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const failure = retry.error ? retryErrorMessage(retry.error) : null;
-  const pending = pendingExecutionOf(retry.error);
+  // While **Tentar de novo** sends again the mutation drops its error: the one it answers stays on screen, so the button stays
+  // where the focus is (busy), and the note goes away with the answer.
+  const [retryOf, setRetryOf] = useState<{ error: Error } | null>(null);
+  const shownError = sending && retryOf ? retryOf.error : retry.error;
+  const failure = shownError ? retryErrorMessage(shownError) : null;
+  const pending = pendingExecutionOf(shownError);
 
   // The button that was pressed is gone after choosing or removing a file: the focus goes to the one that replaces it.
   useEffect(() => {
@@ -185,10 +189,12 @@ export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecut
     setFocusDataset(datasetId);
   }
 
-  function submit(event: { preventDefault: () => void }) {
+  function submit(event: { preventDefault: () => void }, retried: Error | null = null) {
     event.preventDefault();
     if (sending || !allowed) return;
+    setRetryOf(retried ? { error: retried } : null);
     retry.mutate(corrected, {
+      onSettled: () => setRetryOf(null),
       // An answer that arrives after the session data was cleared (sign-out, 401, tenant switch) opens nothing (ADR 0015).
       onSuccess: (created, _files, mark) => {
         if (isSameSessionData(queryClient, mark)) onRetried(created);
@@ -272,9 +278,14 @@ export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecut
                 >
                   Abrir execução
                 </Button>
-              ) : isStorageUnavailable(retry.error) ? (
+              ) : isStorageUnavailable(shownError) ? (
                 // The storage was down (D202): nothing was created, so the same send (with the files chosen) goes again.
-                <Button size="small" disabledReason={allowed ? undefined : NO_PERMISSION_MESSAGE} onClick={() => submit({ preventDefault: () => undefined })}>
+                <Button
+                  size="small"
+                  loading={sending}
+                  disabledReason={allowed ? undefined : NO_PERMISSION_MESSAGE}
+                  onClick={() => submit({ preventDefault: () => undefined }, retry.error)}
+                >
                   Tentar de novo
                 </Button>
               ) : undefined

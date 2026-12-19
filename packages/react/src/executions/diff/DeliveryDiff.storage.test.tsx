@@ -131,4 +131,48 @@ describe('Diferenças com o armazenamento fora do ar (503 storage_unavailable)',
     await waitFor(() => expect(api.callsTo(CONFIRM)).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+
+  it('no reenvio, Tentar de novo da confirmação continua na tela, ocupado e com o foco; se der certo, o foco vai para onde o diálogo o leva', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const slow = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const { api, user } = setUp((routes) => {
+      routes.respond(DIFF, json(DIFF_SUMMARY));
+      routes.respond(DIFF_RECORDS, json({ items: [], next_cursor: null }));
+      routes.respond(CONFIRM, down(), slow);
+    });
+    await user.click(await screen.findByRole('button', { name: 'Confirmar entrega' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Entregar 312 registros com a revisão nova?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar entrega' }));
+    await within(dialog).findByRole('alert');
+
+    const retry = within(dialog).getByRole('button', { name: 'Tentar de novo' });
+    await user.click(retry);
+
+    await waitFor(() => expect(api.callsTo(CONFIRM)).toHaveLength(2));
+    expect(retry).toBeInTheDocument();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    expect(retry).toHaveFocus();
+
+    answer(json(reprocessing({ status: 'delivering' })));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // The band went away with the status: the focus goes to the title of the panel, as in any confirmation that works.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveFocus());
+  });
+
+  it('Tentar de novo da confirmação só aparece no 503 storage_unavailable: noutro erro da API, não', async () => {
+    const { user } = setUp((routes) => {
+      routes.respond(DIFF, json(DIFF_SUMMARY));
+      routes.respond(DIFF_RECORDS, json({ items: [], next_cursor: null }));
+      routes.respond(CONFIRM, problem(500, 'internal_error', { detail: 'Falha no servidor.' }));
+    });
+    await user.click(await screen.findByRole('button', { name: 'Confirmar entrega' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Entregar 312 registros com a revisão nova?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar entrega' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível confirmar a entrega');
+    expect(within(dialog).queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+  });
 });

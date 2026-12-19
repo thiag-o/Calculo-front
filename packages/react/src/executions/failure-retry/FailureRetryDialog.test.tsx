@@ -191,11 +191,13 @@ describe('Reprocessar falhas: o diálogo', () => {
       target: { files: [new File(['a,b'], 'vendas.csv', { type: 'text/csv' })] },
     });
     const refusal = await within(dialog).findByRole('alert');
-    const remove = within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Vendas' });
-    expect(remove).toHaveAccessibleDescription(refusal.textContent ?? '');
+    expect(within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Vendas' })).toHaveAccessibleDescription(
+      refusal.textContent ?? '',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Reprocessar falhas' }));
     expect(await within(dialog).findByText('Não há registros com erro para reler.')).toBeInTheDocument();
-    await user.click(remove);
+    // The button is read again: it is rebuilt while the retry is sent (the disabled one has its reason).
+    await user.click(within(dialog).getByRole('button', { name: 'Remover o arquivo corrigido de Vendas' }));
     expect(failure()).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/Só dá para enviar planilhas/)).not.toBeInTheDocument();
   });
