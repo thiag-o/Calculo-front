@@ -217,4 +217,19 @@ describe('Layers', () => {
     expect(items()).toEqual(['1 Entradas', '1 Saída']);
     expect(item('Entradas')).not.toHaveAttribute('aria-expanded');
   });
+
+  it('num workflow função, a raiz se chama Entradas do componente e Saídas do componente', () => {
+    const draft = exampleDraft();
+    draft.definition = { ...draft.definition, kind: 'function' };
+    renderWithDraft(<Layers />, { draft });
+    expect(items().filter((row) => row.startsWith('1 Entradas') || row.startsWith('1 Saída'))).toEqual(['1 Entradas do componente', '1 Saídas do componente']);
+    expect(screen.queryByRole('treeitem', { name: 'Entradas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('treeitem', { name: 'Saída' })).not.toBeInTheDocument();
+  });
+
+  it('num workflow de lote, a raiz continua com Entradas e Saída', () => {
+    renderWithDraft(<Layers />);
+    expect(item('Entradas')).toBeInTheDocument();
+    expect(item('Saída')).toBeInTheDocument();
+  });
 });

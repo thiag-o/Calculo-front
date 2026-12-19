@@ -432,4 +432,22 @@ describe('WorkflowCanvas', () => {
     expect(screen.getByRole('button', { name: 'Aumentar zoom' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cálculo' })).not.toHaveTextContent('Cálculo');
   });
+
+  it('num workflow função, as barras da raiz se chamam Entradas do componente e Saídas do componente', async () => {
+    const draft = exampleDraft();
+    draft.definition = { ...draft.definition, kind: 'function' };
+    await renderCanvas({ draft });
+    const inputs = node('Entradas do componente');
+    const output = node('Saídas do componente');
+    expect(within(inputs).getByText('Entradas do componente')).toBeInTheDocument();
+    expect(within(output).getByText('Saídas do componente')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Entradas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Saída' })).not.toBeInTheDocument();
+  });
+
+  it('num workflow de lote, as barras da raiz continuam Entradas e Saída', async () => {
+    await renderCanvas();
+    expect(within(node('Entradas')).getByText('Entradas')).toBeInTheDocument();
+    expect(within(node('Saída')).getByText('Saída')).toBeInTheDocument();
+  });
 });

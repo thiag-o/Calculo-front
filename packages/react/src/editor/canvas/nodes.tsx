@@ -24,6 +24,8 @@ export interface BlockData extends Record<string, unknown> {
 export interface InputsBarData extends Record<string, unknown> {
   rows: InputRow[];
   problems: number;
+  /** The title of the bar: "Entradas", or "Entradas do componente" in a workflow função (D240). */
+  title?: string;
   /** The batch source of the workflow: its bar takes the place of the Entradas one (E5-17). */
   batchSource?: BatchSource | null;
   /** The symbols of the analysis, for the type of each variable the batch source brings. */
@@ -33,6 +35,8 @@ export interface InputsBarData extends Record<string, unknown> {
 export interface OutputBarData extends Record<string, unknown> {
   rows: OutputRow[];
   problems: number;
+  /** The title of the bar: "Saída", or "Saídas do componente" in a workflow função (D240). */
+  title?: string;
 }
 
 export type BlockNodeType = Node<BlockData, 'block'>;
@@ -140,7 +144,7 @@ export const InputsBarNode = memo(function InputsBarNode({ data, selected }: Nod
     <div className="fc-canvas-bar" data-bar="inputs" data-selected={selected ? 'true' : undefined}>
       <div className="fc-canvas-bar-head">
         <span className="fc-canvas-category" data-kind="inputs" aria-hidden="true" />
-        <span className="fc-canvas-bar-title">Entradas</span>
+        <span className="fc-canvas-bar-title">{data.title ?? 'Entradas'}</span>
         <ProblemMark count={data.problems} />
       </div>
       {data.rows.length > 0 ? (
@@ -166,7 +170,7 @@ export const OutputBarNode = memo(function OutputBarNode({ data, selected }: Nod
     <div className="fc-canvas-bar" data-bar="output" data-selected={selected ? 'true' : undefined}>
       <div className="fc-canvas-bar-head">
         <span className="fc-canvas-category" data-kind="output" aria-hidden="true" />
-        <span className="fc-canvas-bar-title">Saída</span>
+        <span className="fc-canvas-bar-title">{data.title ?? 'Saída'}</span>
         <ProblemMark count={data.problems} />
       </div>
       {data.rows.length > 0 ? (

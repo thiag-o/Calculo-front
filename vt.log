@@ -1,0 +1,15 @@
+[WARN] Ignored project-level auth setting "//npm.pkg.github.com/:_authToken": environment variables are not expanded in repository-controlled registry credentials. See https://pnpm.io/npmrc
+[WARN] Unsupported engine for C:\dev\fluxo-calculo\worktrees\frontend\F232: wanted: {"node":">=26"} (current: {"node":"24.24.0","pnpm":"12.29.0"})
+
+ RUN  v5.1.0 C:/dev/fluxo-calculo/worktrees/frontend/F232/packages/react
+
+
+ Test Files  36 passed (36)
+      Tests  323 passed (323)
+   Start at  01:56:06
+   Duration  174.93s (import 38%, environment 30%, tests 27%, transform 4%)
+
+Environment  jsdom was created 36 times · 196.74s total, 30% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

@@ -217,6 +217,10 @@ function definitionPosition(position: Position, parent: string | undefined): Pos
 function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   const { definition, symbols, dependencies, groups, problems, selection, select, change, readOnly } = useDraftEditor();
   const counts = useProblemCounts();
+  // A workflow função calls its root Input and Output "Entradas do componente" and "Saídas do componente" (D240).
+  const isFunction = definition.kind === 'function';
+  const inputsTitle = isFunction ? 'Entradas do componente' : 'Entradas';
+  const outputTitle = isFunction ? 'Saídas do componente' : 'Saída';
   const flow = useReactFlow();
   const store = useReactFlowStoreApi();
   const frame = useRef<HTMLDivElement>(null);
@@ -334,13 +338,13 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       id: INPUTS_ID,
       type: 'inputs',
       position: { x: ix, y: iy },
-      data: { rows: graph.inputs, problems: inputsProblems, batchSource, symbols },
+      data: { rows: graph.inputs, problems: inputsProblems, batchSource, symbols, title: inputsTitle },
       selected: selectedId === INPUTS_ID,
       selectable: false,
       measured: measured.get(INPUTS_ID),
       draggable: false,
       deletable: false,
-      ariaLabel: batchSource ? 'Fonte do lote' : 'Entradas',
+      ariaLabel: batchSource ? 'Fonte do lote' : inputsTitle,
       domAttributes: { 'aria-current': selectedId === INPUTS_ID ? 'true' : undefined },
     }));
     const blockViews = new Map(graph.blocks.map((view) => [view.block.id, view]));
@@ -430,13 +434,13 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       id: OUTPUT_ID,
       type: 'output',
       position: { x: ox, y: oy },
-      data: { rows: graph.output, problems: outputProblems },
+      data: { rows: graph.output, problems: outputProblems, title: outputTitle },
       selected: selectedId === OUTPUT_ID,
       selectable: false,
       measured: measured.get(OUTPUT_ID),
       draggable: false,
       deletable: false,
-      ariaLabel: 'Saída',
+      ariaLabel: outputTitle,
       domAttributes: { 'aria-current': selectedId === OUTPUT_ID ? 'true' : undefined },
     }));
     return [inputs, ...nodes, output];
@@ -444,6 +448,8 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     graph,
     counts,
     definition.root.batch_source,
+    inputsTitle,
+    outputTitle,
     problems,
     symbols,
     selectedId,
@@ -463,8 +469,8 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
 
   const builtEdges = useMemo<Edge[]>(() => {
     const names = new Map<string, string>([
-      [INPUTS_ID, 'Entradas'],
-      [OUTPUT_ID, 'Saída'],
+      [INPUTS_ID, inputsTitle],
+      [OUTPUT_ID, outputTitle],
     ]);
     for (const view of graph.blocks) names.set(view.block.id, view.block.name || view.block.id);
     for (const view of graph.groups) names.set(view.group.id, view.group.name || view.group.id);
@@ -496,7 +502,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         ariaLabel: linkLabel(link.name, source, target),
       }));
     });
-  }, [graph.blocks, graph.groups, graph.components, graph.links, selectedId]);
+  }, [graph.blocks, graph.groups, graph.components, graph.links, selectedId, inputsTitle, outputTitle]);
   const edges = useStableList(edgeCache.current, builtEdges);
 
   const nodeElement = (id: string) => frame.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`) ?? null;

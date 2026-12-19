@@ -80,6 +80,8 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
   const rows: Row[] = [];
   const { inputs, nodes, output, batch_source: batchSource } = definition.root;
   const top = 2 + nodes.length;
+  // A workflow função calls its root Input and Output "Entradas do componente" and "Saídas do componente", as the properties do (D240).
+  const isFunction = definition.kind === 'function';
   const inputsItem: EditorItem = { type: 'inputs' };
   const outputItem: EditorItem = { type: 'output' };
 
@@ -89,7 +91,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
     parent: null,
     kind: 'inputs',
     // With a batch source, the bar of the canvas is the Fonte do lote and brings the variables it names (E5-17).
-    label: batchSource ? 'Fonte do lote' : 'Entradas',
+    label: batchSource ? 'Fonte do lote' : isFunction ? 'Entradas do componente' : 'Entradas',
     item: inputsItem,
     own: true,
     problems: counts.inputs,
@@ -191,7 +193,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
     level: 1,
     parent: null,
     kind: 'output',
-    label: 'Saída',
+    label: isFunction ? 'Saídas do componente' : 'Saída',
     item: outputItem,
     own: true,
     problems: counts.output,
