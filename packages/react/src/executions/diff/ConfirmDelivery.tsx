@@ -6,7 +6,7 @@ import { isSameSessionData, sessionDataMark } from '../../session';
 import { useCancelExecution, type Execution } from '../api';
 import { shortDateTime } from '../list/format';
 import { confirmDescription, confirmTitle } from './labels';
-import { pendingExecutionOf } from '../reprocessing/messages';
+import { isStorageUnavailable, pendingExecutionOf } from '../reprocessing/messages';
 import {
   CANCELLING_PENDING_REASON,
   CONFIRMING_REASON,
@@ -225,7 +225,18 @@ export function AwaitingConfirmation({ execution, canConfirm, cancelAction, onRe
           }
         >
           {confirm.isError ? (
-            <Notice type="error" title={CONFIRM_FAILED_TITLE}>
+            <Notice
+              type="error"
+              title={CONFIRM_FAILED_TITLE}
+              actions={
+                // The storage was down (D202): nothing changed, so the same confirmation can be sent again.
+                isStorageUnavailable(confirm.error) ? (
+                  <Button size="small" loading={sending} onClick={send}>
+                    Tentar de novo
+                  </Button>
+                ) : undefined
+              }
+            >
               {confirmErrorMessage(confirm.error)}
             </Notice>
           ) : null}
