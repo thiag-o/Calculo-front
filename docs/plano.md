@@ -3319,9 +3319,9 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - o Auditor vê o componente, a interface e o "Usado em" só para leitura.
 
 **F221 · Testes ponta a ponta do épico 12**
-- dep: F220, F232
+- dep: F220, F222, F232
 - modelo: sonnet
-- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/executions/debug/debug.test-support.tsx` e `packages/react/src/executions/debug/RecordDebug.navigation.test.tsx` (só a resposta da análise, D284)
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
   - **Componentizar** o grupo "Pontuação" da "— para componentizar": a função nova, o nó "sem versão" e o problema;
@@ -3338,6 +3338,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
     - a componentização acontece numa cópia da "— para componentizar" criada pelo teste, para não mudar a do `prepare-local`;
     - a v2 da função é publicada numa cópia da "Pontuação da campanha", também criada pelo teste e com uma cópia da "— componente" apontando para ela, ou pelo helper de publicação do épico 10;
     - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
+  - (D284, da F232) os dois mocks da análise em `executions/debug/` passam a usar o ajudante único da D267, com `components: []`;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
 **F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
@@ -3358,7 +3359,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F232 · Manutenção do épico 12: editor, componentes e módulo (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/layers/` (só os nomes da raiz na função), `packages/react/src/editor/canvas/` (só os nomes da raiz na função e a barra), `packages/react/src/editor/component-instance/node/VersionContent.tsx` e o teste dele (só o expandir automático, D255), `packages/react/src/editor/component-instance/version-notice/` (só o botão sem `executions.view`, D277), `packages/react/src/module/` (só o provedor da simulação sem `executions.view`, D277, e a rota de execuções da função, D233), os arquivos de teste e de apoio de `packages/react/src/editor/`, `packages/react/src/module/` e `packages/react/src/workflows/` que simulam `POST …/draft/analysis` (só a resposta da análise, D267), `e2e/epic-4/draft-version.spec.ts` e `e2e/support/contract-schema.spec.ts` (só o texto "versão 6", D227), `packages/react/src/workflows/tenant-functions/FunctionUsages.tsx` e o teste dele (só o uso sem versão, D272), `e2e/visual/__screenshots__/` (só as telas do editor que mudarem, com o motivo de cada uma no relatório, como na D258), `docs/adr/0108-*.md` (só o complemento da D277)
+- arquivos: `packages/react/src/editor/layers/` (só os nomes da raiz na função), `packages/react/src/editor/canvas/` (só os nomes da raiz na função e a barra), `packages/react/src/editor/component-instance/node/VersionContent.tsx` e o teste dele (só o expandir automático, D255), `packages/react/src/editor/component-instance/version-notice/` (só o botão sem `executions.view`, D277), `packages/react/src/module/` (só o provedor da simulação sem `executions.view`, D277, e a rota de execuções da função, D233), os arquivos de teste e de apoio de `packages/react/src/editor/`, `packages/react/src/module/` e `packages/react/src/workflows/` que simulam `POST …/draft/analysis` (só a resposta da análise, D267), `e2e/epic-4/draft-version.spec.ts` e `e2e/support/contract-schema.spec.ts` (só o texto "versão 6", D227), `packages/react/src/workflows/tenant-functions/FunctionUsages.tsx` e o teste dele (só o uso sem versão, D272), `e2e/visual/__screenshots__/` (só as telas do editor que mudarem, com o motivo de cada uma no relatório, como na D258), `docs/adr/0108-*.md` (só o complemento da D277), `e2e/visual/canvas-toolbar.spec.ts` (novo, só as medidas da barra e da marca em cada largura, D284)
 - Fazer (dividida da F222 pela D277, para respeitar o limite de 15 itens; roda em paralelo com ela, sem arquivos em comum):
   - (D227, baixo da F210) os três títulos e comentários de teste que ainda dizem "versão 6" passam a dizer "versão 7", sem mudar asserção;
   - (D233, ressalva da conferência da F211) uma função aberta pela URL na rota de execuções do workflow não mostra as abas Execuções e Agendamentos: mostra o texto "Um workflow função não roda sozinho; ele roda como componente." e o link para a Visão geral. Teste da URL direta;
