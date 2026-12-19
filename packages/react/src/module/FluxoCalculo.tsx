@@ -6,6 +6,7 @@ import { ModuleLoading, ModuleError, NoScreens } from './ModuleStates';
 import { EmbeddedLayout } from './embedded/EmbeddedLayout';
 import { FullScreen } from './FullScreen';
 import type { FluxoEvent } from './events';
+import { ModuleBoundary, ScreenBoundary } from './error-boundary';
 import { ModuleProvider } from './ModuleProvider';
 import { ModuleRouter, type FluxoNavigation } from './router/ModuleRouter';
 import { ForgetExecutionChoices } from './executionChoices';
@@ -59,15 +60,18 @@ export interface FluxoModuleProps extends Omit<FluxoCalculoProps, 'screen'> {
 
 /**
  * The module with the given screens: the internal provider (root, API, cache and session end) and, inside it, the
- * router and the mode layout (shell or embedded).
+ * router and the mode layout (shell or embedded). Two error boundaries: one around everything (an error never reaches the
+ * host app) and one around the content of each screen (the menu stays).
  */
 export function FluxoModule({ apiUrl, token, screen, theme, navigation, onEvent, onSessionExpired, commandPalette, screens }: FluxoModuleProps) {
   const embedded = token !== undefined;
   const navigationMode: FluxoNavigation = navigation ?? (embedded ? 'memory' : 'url');
   return (
-    <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
-      <ModuleContent embedded={embedded} navigation={navigationMode} screen={screen} screens={screens} commandPalette={commandPalette === true} />
-    </ModuleProvider>
+    <ModuleBoundary theme={theme}>
+      <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
+        <ModuleContent embedded={embedded} navigation={navigationMode} screen={screen} screens={screens} commandPalette={commandPalette === true} />
+      </ModuleProvider>
+    </ModuleBoundary>
   );
 }
 
@@ -127,7 +131,7 @@ function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: M
             <Route
               key={definition.id}
               path={definition.nested ? `${definition.path}/*` : definition.path}
-              element={definition.content}
+              element={<ScreenBoundary>{definition.content}</ScreenBoundary>}
             />
           ))}
           {sections.map((group) => (
@@ -145,7 +149,9 @@ function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: M
             <Route
               key={`full-${definition.id}`}
               path={definition.fullScreenPath}
-              element={<FullScreen embedded={embedded}>{definition.content}</FullScreen>}
+              element={<FullScreen embedded={embedded}>
+                <ScreenBoundary>{definition.content}</ScreenBoundary>
+              </FullScreen>}
             />
           ) : null,
         )}

@@ -13,6 +13,8 @@ export { Loading, Skeleton } from './Loading';
 export type { LoadingProps, SkeletonProps } from './Loading';
 export { Notice } from './Notice';
 export type { NoticeProps, NoticeType } from './Notice';
+export { ScreenError } from './ScreenError';
+export type { ScreenErrorProps } from './ScreenError';
 export { Dialog, DialogClose } from './Dialog';
 export type { DialogProps, DialogCloseProps } from './Dialog';
 export { Menu } from './Menu';

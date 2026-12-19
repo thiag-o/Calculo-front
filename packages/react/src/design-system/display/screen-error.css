@@ -1,0 +1,14 @@
+/*
+ * ScreenError (the error in place of a screen, estilos.md §7.7 and §14): the look is the Notice's (notice.css); here only the
+ * focus ring of the message, which takes the focus when it appears. Only fc- classes and --fc-* variables (ADR 0002).
+ */
+
+.fc-screen-error-message:focus {
+  outline: none;
+}
+
+.fc-screen-error-message:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}

@@ -21,10 +21,11 @@ export type {
   FieldMessageType,
   ButtonVariant,
 } from './form';
-export { Notice, Card, Loading, Dialog, Tooltip, Skeleton, EmptyState, DialogClose, Menu, Badge, Status, Table, Tabs } from './display';
+export { Notice, Card, Loading, Dialog, Tooltip, Skeleton, EmptyState, DialogClose, Menu, Badge, Status, Table, Tabs, ScreenError } from './display';
 export type {
   MenuAction,
   NoticeProps,
+  ScreenErrorProps,
   CardProps,
   LoadingProps,
   TableColumn,
