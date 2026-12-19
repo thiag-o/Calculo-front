@@ -25,7 +25,8 @@ export function readTraceExecutions(error: unknown): TraceExecution[] {
  */
 export function simulateErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'no_permission') return NO_SIMULATE_PERMISSION_MESSAGE;
-  return error instanceof Error ? error.message : UNKNOWN_MESSAGE;
+  // An error that is not of the API (the browser's own, like "Failed to fetch") never shows its English text.
+  return error instanceof ApiError ? error.message : UNKNOWN_MESSAGE;
 }
 
 /** The refusals that trying again does not change: the text of the API stays and **Simular de novo** goes away. */

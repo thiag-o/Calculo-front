@@ -1,6 +1,6 @@
 // The "Estado" section of a confirmed reprocessing (E11-24): the proposal of the global state with **Ver proposta**, the
 // cascade running and the failed one, and the changed keys of the per-key state with **Simular cascata** on each.
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import { OPERATOR_PERMISSIONS, completed, json, problem, renderScreen, simulateApi, type SimulatedApi } from '../api/executions.test-support';
@@ -234,6 +234,108 @@ describe('Seção Estado depois de um reprocessamento confirmado', () => {
 
     await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
     await waitFor(() => expect(onOpenState).toHaveBeenCalledWith(CEILING_ID, { cascadeId: CASCADE_ID }));
+  });
+
+  /** A response that stays open until the test releases it. */
+  function held() {
+    let release: (response: Response) => void = () => undefined;
+    const route = () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    return { route, release: (response: Response) => release(response) };
+  }
+
+  const started = (id: string, key: string) =>
+    json(cascade({ id, state_id: CEILING_ID, key: { cliente_id: key }, status: 'pending' }), 202);
+
+  it('se a pessoa sai da página antes da resposta, o Simular cascata não a leva de volta ao estado', async () => {
+    const answer = held();
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '11' } }], 1)])));
+    api.respond(START, answer.route);
+    const onOpenState = vi.fn();
+    const { user } = renderPanel({ onOpenState });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+    await waitFor(() => expect(api.callsTo(START)).toHaveLength(1));
+    cleanup();
+    await act(async () => {
+      answer.release(started(CASCADE_ID, '11'));
+    });
+
+    expect(onOpenState).not.toHaveBeenCalled();
+  });
+
+  it('dois cliques seguidos em chaves diferentes abrem a simulação da última chave clicada, mesmo que a outra responda por último', async () => {
+    const first = held();
+    const second = held();
+    const FIRST_ID = '9f0a1b2c-3d4e-4f5a-9b6c-7d8e9f0a1b01';
+    const SECOND_ID = '9f0a1b2c-3d4e-4f5a-9b6c-7d8e9f0a1b02';
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '10' } }, { key: { cliente_id: '11' } }], 2)])));
+    api.respond(START, first.route, second.route);
+    const onOpenState = vi.fn();
+    const { user } = renderPanel({ onOpenState });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 10' }));
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+    await waitFor(() => expect(api.callsTo(START)).toHaveLength(2));
+    // The answer of the key clicked last comes first; the one of the first click comes last.
+    await act(async () => {
+      second.release(started(SECOND_ID, '11'));
+    });
+    await act(async () => {
+      first.release(started(FIRST_ID, '10'));
+    });
+
+    await waitFor(() => expect(onOpenState).toHaveBeenCalled());
+    expect(onOpenState).toHaveBeenCalledTimes(1);
+    expect(onOpenState).toHaveBeenCalledWith(CEILING_ID, { cascadeId: SECOND_ID });
+  });
+
+  it('enquanto simula, o botão da chave avisa aria-busy; depois volta ao normal', async () => {
+    const answer = held();
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '11' } }], 1)])));
+    api.respond(START, answer.route);
+    const { user } = renderPanel({ onOpenState: vi.fn() });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' })).not.toHaveAttribute('aria-busy', 'true');
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+
+    const busy = await within(section).findByRole('button', { name: 'Simular cascata da chave cliente_id 11' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).toHaveTextContent('Simulando a cascata…');
+  });
+
+  it('depois do 409 que tira o botão, o foco vai para o texto da API, e não para o começo da página', async () => {
+    const detail = 'Este reprocessamento já foi refeito por outro.';
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '11' } }], 1)])));
+    api.respond(START, json({ type: 'about:blank', title: 'Conflito', status: 409, detail, code: 'execution_not_applied' }, 409));
+    const { user } = renderPanel({ onOpenState: vi.fn() });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+
+    const alert = await within(section).findByRole('alert');
+    expect(alert).toHaveTextContent(detail);
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it('com a rede fora do ar, mostra o aviso em português e nunca "Failed to fetch"', async () => {
+    api.respond(GET, json(reprocessed([ceiling([{ key: { cliente_id: '11' } }], 1)])));
+    api.respond(START, () => Promise.reject(new TypeError('Failed to fetch')));
+    const { user } = renderPanel({ onOpenState: vi.fn() });
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    await user.click(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' }));
+
+    const alert = await within(section).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível falar com o servidor');
+    expect(alert).not.toHaveTextContent('Failed to fetch');
+    // A network failure passes: the same key can be tried again.
+    expect(within(section).getByRole('button', { name: 'Simular cascata da chave cliente_id 11' })).toBeEnabled();
   });
 
   it('mais de 100 chaves: a lista traz as 100 e diz quantas ficaram de fora', async () => {

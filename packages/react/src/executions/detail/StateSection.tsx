@@ -2,7 +2,7 @@
 // confirmed reprocessing, what it changed (E11-24, `state_reprocessing`): the proposal of the global state and the changed keys.
 // The values come from the API, only formatted (E4-24); the type of the state is read from the shape of the value.
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
 import { Badge, Button, Notice, Text } from '../../design-system';
 import { useSession } from '../../session';
@@ -295,36 +295,32 @@ function Proposal({ item, onOpenState }: ReprocessedStateProps) {
   );
 }
 
+/** What a refusal that is not of the API says (the network down, a failure of the browser): never its English text. */
+const SIMULATE_FAILED_MESSAGE = 'Não foi possível simular agora. Tente de novo em instantes.';
+
+type StateKey = Schemas['StateKey'];
+
 /**
- * **Simular cascata** of one changed key: starts the cascade from this reprocessing (`from_execution_id` is the execution
- * itself, with no `before_value`: it comes from the statement) and opens the simulation. A refusal that trying again will not
- * change (`execution_not_applied`, `cascade_needs_trace`) shows the text of the API and takes the button away.
+ * **Simular cascata** of one changed key: the line, the button and what came of the last try. The button stays in the page while
+ * it simulates (`aria-busy`); a refusal that trying again will not change (`execution_not_applied`, `cascade_needs_trace`) takes
+ * it away and the focus goes to the text of the API, so it does not fall to the start of the page.
  */
 function ChangedKey({
-  item,
-  entry,
-  executionId,
-  onOpenState,
+  text,
+  pending,
+  error,
+  onSimulate,
 }: {
-  item: ReprocessingItem;
-  entry: NonNullable<ReprocessingItem['keys_changed']>[number];
-  executionId: string;
-  onOpenState: (stateId: string, target?: StateTarget) => void;
+  text: string;
+  pending: boolean;
+  error: unknown;
+  onSimulate: () => void;
 }) {
-  const client = useApiClient();
-  const text = recordKeyText(entry.key);
-  const simulate = useMutation({
-    mutationFn: () =>
-      dataOrError(
-        client.POST('/v1/states/{id}/cascade-simulations', {
-          params: { path: { id: item.state_id } },
-          body: { from_execution_id: executionId, key: entry.key },
-        }),
-      ),
-    onSuccess: (simulation) => onOpenState(item.state_id, { cascadeId: simulation.id }),
-  });
-  const error = simulate.error;
   const final = error instanceof ApiError && FINAL_CASCADE_CODES.has(error.code);
+  const message = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (final) message.current?.focus();
+  }, [final]);
   return (
     <li className="fc-execution-state">
       <Text as="span" variant="mono-13">
@@ -335,16 +331,19 @@ function ChangedKey({
           type="button"
           className="fc-execution-link"
           aria-label={`${STATE_SECTION_TEXT.simulateCascade} da chave ${text}`}
-          disabled={simulate.isPending}
-          onClick={() => simulate.mutate()}
+          aria-busy={pending}
+          disabled={pending}
+          onClick={onSimulate}
         >
-          {simulate.isPending ? STATE_SECTION_TEXT.simulating : STATE_SECTION_TEXT.simulateCascade}
+          {pending ? STATE_SECTION_TEXT.simulating : STATE_SECTION_TEXT.simulateCascade}
         </button>
       )}
       {error ? (
-        <Text as="span" variant="label-13" emphasis="secondary" role="alert">
-          {error.message}
-        </Text>
+        <span ref={message} tabIndex={-1} role="alert">
+          <Text as="span" variant="label-13" emphasis="secondary">
+            {error instanceof ApiError ? error.message : SIMULATE_FAILED_MESSAGE}
+          </Text>
+        </span>
       ) : null}
     </li>
   );
@@ -352,6 +351,19 @@ function ChangedKey({
 
 /** The per-key state: "3 chaves mudaram" and the list (up to 100) with **Simular cascata** on each key. */
 function ChangedKeys({ item, executionId, onOpenState }: ReprocessedStateProps & { executionId: string }) {
+  const client = useApiClient();
+  // One simulation for the whole list: with two clicks in a row, the one of the key clicked last is the one that opens, whichever
+  // answer comes last (the callbacks of `mutate` only run for the last call, and not at all once the section is gone).
+  const simulate = useMutation({
+    mutationFn: (key: StateKey) =>
+      dataOrError(
+        client.POST('/v1/states/{id}/cascade-simulations', {
+          params: { path: { id: item.state_id } },
+          body: { from_execution_id: executionId, key },
+        }),
+      ),
+  });
+  const simulating = simulate.variables === undefined ? null : JSON.stringify(simulate.variables);
   const keys = item.keys_changed ?? [];
   if (item.keys_changed_count === 0 || keys.length === 0) return null;
   const hidden = item.keys_changed_count - keys.length;
@@ -361,17 +373,27 @@ function ChangedKeys({ item, executionId, onOpenState }: ReprocessedStateProps &
         {STATE_SECTION_TEXT.keysChanged(item.keys_changed_count)}
       </Text>
       <ul className="fc-execution-states" aria-label={STATE_SECTION_TEXT.changedKeysList(item.state_name)}>
-        {keys.map((entry) =>
-          onOpenState ? (
-            <ChangedKey key={JSON.stringify(entry.key)} item={item} entry={entry} executionId={executionId} onOpenState={onOpenState} />
+        {keys.map((entry) => {
+          const id = JSON.stringify(entry.key);
+          const last = id === simulating;
+          return onOpenState ? (
+            <ChangedKey
+              key={id}
+              text={recordKeyText(entry.key)}
+              pending={last && simulate.isPending}
+              error={last ? simulate.error : null}
+              onSimulate={() =>
+                simulate.mutate(entry.key, { onSuccess: (simulation) => onOpenState(item.state_id, { cascadeId: simulation.id }) })
+              }
+            />
           ) : (
-            <li key={JSON.stringify(entry.key)} className="fc-execution-state">
+            <li key={id} className="fc-execution-state">
               <Text as="span" variant="mono-13">
                 {recordKeyText(entry.key)}
               </Text>
             </li>
-          ),
-        )}
+          );
+        })}
       </ul>
       {hidden > 0 ? (
         <Text as="span" variant="label-13" emphasis="secondary">
