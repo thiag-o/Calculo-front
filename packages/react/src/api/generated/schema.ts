@@ -1112,6 +1112,8 @@ export interface paths {
          *     (épico 9, o padrão da E7-16): os estados só somem pelo próprio
          *     `DELETE`. Um workflow com alguma versão responde
          *     `409 workflow_has_versions` (épico 10): as versões são histórico.
+         *     Um workflow função usado como componente por outro workflow responde
+         *     `409 function_in_use` (épico 12): tire os componentes antes de apagá-lo.
          */
         delete: operations["delete_workflow"];
         options?: never;
@@ -3358,6 +3360,12 @@ export interface paths {
          *       `workflow_created` (com `kind` e `componentized_from`) e
          *       `workflow_group_componentized`.
          *
+         *     As saídas do componente são só as variáveis produzidas por um bloco de
+         *     dentro do grupo, cada uma uma vez: uma saída do grupo que repassa uma
+         *     variável de fora, ou que está repetida, não entra na função nem na
+         *     instância, e quem a usa depois do grupo continua a ler a variável de
+         *     fora. Sem nenhuma saída própria, `422 invalid_data` no campo `group_id`.
+         *
          *     Um grupo dentro de um workflow função também pode ser componentizado.
          *     Recusas, nesta ordem:
          *     - `revision` diferente da atual: `409 draft_conflict` (com
@@ -3370,7 +3378,11 @@ export interface paths {
          *       ou âncora de dentro dele): `409 group_uses_parameters`, com os
          *       nomes em `parameters`;
          *     - nome repetido no tenant, como na criação do workflow:
-         *       `409 workflow_exists`.
+         *       `409 workflow_exists`;
+         *     - o workflow ficaria com problemas além do `component_without_version`
+         *       da instância nova: `409 componentization_breaks_draft` (com
+         *       `problems`: primeiro os da função, depois os do rascunho), antes de
+         *       gravar qualquer coisa.
          */
         post: operations["componentize_group"];
         delete?: never;
@@ -3441,7 +3453,8 @@ export interface paths {
          *     o nó da instância (épico 12, E12-16), lidos do índice de referências
          *     entre workflows. `latest_version` é a última versão publicada do
          *     componente, para o aviso da versão antiga. Workflow de lote: `items`
-         *     vazio.
+         *     vazio. Se o índice muda nas três leituras seguidas, `409 workflow_busy`:
+         *     nada é devolvido, basta tentar de novo.
          */
         get: operations["list_workflow_usages"];
         put?: never;
@@ -4215,7 +4228,8 @@ export interface components {
          *       Pontuação."), pelo id do workflow, transitivo sobre as versões
          *       fixadas;
          *     - `component_too_deep` (grupos e instâncias somados acima de 5) e
-         *       `too_many_components` (mais de 20 instâncias no workflow).
+         *       `too_many_components` (mais de 20 instâncias no workflow, ou mais
+         *       de 100 contando as de dentro dos componentes, em todos os níveis).
          *
          *     E os do workflow função: `batch_source_in_function`,
          *     `parameter_in_function` ("Um workflow função não tem parâmetros.
@@ -4521,9 +4535,10 @@ export interface components {
          *     No workflow função (épico 12), `inputs` é a interface do componente e
          *     `output.fields` são as saídas dele. As instâncias de componente (nó
          *     `component`) vão até 20 por workflow, contando as de dentro dos grupos
-         *     (`too_many_components`), e os níveis de grupos e instâncias, somados,
-         *     até 5 (`component_too_deep`); os 200 nós contam só os nós do próprio
-         *     workflow.
+         *     (`too_many_components`), até 100 no total, contando também as de dentro
+         *     dos componentes em todos os níveis (`too_many_components`), e os
+         *     níveis de grupos e instâncias, somados, até 5 (`component_too_deep`);
+         *     os 200 nós contam só os nós do próprio workflow.
          */
         WorkflowRoot: {
             /**
@@ -5360,8 +5375,9 @@ export interface components {
          *     nada do workflow que a contém entra no componente além delas. As
          *     saídas escolhidas (`outputs`) viram variáveis do workflow, com o nome
          *     que ganham nele (entram na unicidade de nomes). Vale no grupo raiz e
-         *     nos grupos; até 20 por workflow (`too_many_components`) e, somados
-         *     aos grupos, até 5 níveis (`component_too_deep`).
+         *     nos grupos; até 20 por workflow e até 100 no total, contando as de
+         *     dentro dos componentes em todos os níveis (`too_many_components`) e,
+         *     somados aos grupos, até 5 níveis (`component_too_deep`).
          *
          *     Tipos da ligação (E12-4): o tipo da variável igual ao da entrada; um
          *     `integer` cabe numa entrada `decimal`; um `decimal` só cabe com casas
@@ -6224,7 +6240,8 @@ export interface components {
             /**
              * @description Os caminhos internos distintos dos registros do grupo (épico 12),
              *     da instância de fora para o nó de dentro (`["grp_pontuacao",
-             *     "calc_pontos"]`); vazio fora de componente.
+             *     "calc_pontos"]`); vazio fora de componente. Inclui os caminhos dos
+             *     registros já dispensados, enquanto o grupo existir.
              */
             paths: string[][];
         };
@@ -8845,7 +8862,7 @@ export interface components {
              *     máximo uma vez; fora disso, ou junto com `version`,
              *     `422 invalid_data`. A definição trocada passa pela análise: versão
              *     não publicada ou tipos que deixam de bater dão
-             *     `409 draft_has_problems`.
+             *     `409 draft_has_problems`. Uma lista vazia vale como ausente.
              */
             component_versions?: components["schemas"]["ComponentVersionOverride"][];
         };
@@ -8993,8 +9010,8 @@ export interface components {
         };
         /**
          * @description O `Problem` dos `409` da componentização. `current_revision` só vem no
-         *     `draft_conflict`; `problems`, só no `draft_has_problems`; e
-         *     `parameters`, só no `group_uses_parameters`.
+         *     `draft_conflict`; `problems`, só no `draft_has_problems` e no
+         *     `componentization_breaks_draft`; e `parameters`, só no `group_uses_parameters`.
          */
         ComponentizationConflictProblem: {
             /** @default about:blank */
@@ -9656,7 +9673,9 @@ export interface components {
          *     - `workflow_has_states` (épico 9): o workflow tem estados; apague-os
          *       antes de apagar o workflow;
          *     - `workflow_has_versions` (épico 10): o workflow tem versões e não pode
-         *       ser apagado.
+         *       ser apagado;
+         *     - `function_in_use` (épico 12): o workflow função é usado como componente
+         *       por outros workflows; tire os componentes antes de apagá-lo.
          */
         WorkflowHasExecutions: {
             headers: {
@@ -15186,7 +15205,9 @@ export interface operations {
              * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
              *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
              *     - `group_uses_parameters`: o grupo usa parâmetros (`parameters`);
-             *     - `workflow_exists`: já existe um workflow com esse nome.
+             *     - `workflow_exists`: já existe um workflow com esse nome;
+             *     - `componentization_breaks_draft`: a função nova ou o rascunho
+             *       ficariam com problemas (`problems`).
              */
             409: {
                 headers: {
@@ -15319,6 +15340,19 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
+            /**
+             * @description `workflow_busy`: o índice de referências mudou nas três leituras
+             *     seguidas; nada foi lido de forma consistente, tente de novo em
+             *     instantes.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["InvalidId"];
         };
     };
