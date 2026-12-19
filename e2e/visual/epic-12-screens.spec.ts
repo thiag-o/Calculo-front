@@ -27,25 +27,11 @@ import {
   preparePublishedPair,
   publishFunctionV2,
 } from '../epic-12/support/screens';
+import { clockAreas } from './clock-areas';
 import { FIXED_CLOCK_FIXTURES, THEMES, VIEWPORT_HEIGHT, WIDTHS, inspect } from './support';
 
 /** The epic 12 fixture with the fixed time zone and clock of the captures (ADR 0094): the relative times do not move with the hour. */
 const test = epic12Test.extend(FIXED_CLOCK_FIXTURES);
-
-/** The texts that vary at each run: dates and hours of the simulated server, the relative times and the ids. */
-function clockAreas(page: Page): Locator[] {
-  return [
-    page.getByText(/\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}/),
-    page.getByText(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/),
-    page.getByText(/\d{2}\/\d{2} às \d{2}:\d{2}/),
-    page.getByText(/\d{2}\/\d{2} \d{2}:\d{2}/),
-    page.getByText(/publicada em \d{2}\/\d{2}/),
-    page.getByText(/há (instantes|\d)/),
-    page.getByText(/ontem \d{2}:\d{2}/),
-    page.locator('time'),
-    page.locator('[title]').filter({ hasText: /^(Execução )?[0-9a-f]{8}$/ }),
-  ];
-}
 
 /** The areas of `clockAreas` that do not touch the open dialog: a mask is painted over everything, also over the dialog. */
 async function outside(page: Page, dialog: Locator): Promise<{ mask: Locator[] }> {
@@ -71,18 +57,17 @@ async function saved(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Enviar para revisão', exact: true })).toBeEnabled();
 }
 
-/** The height of the bar of the editor (estilos §8). */
-const EDITOR_BAR_HEIGHT = 48;
-
 /**
- * Below 1440px the bar of the editor can run past the right edge and cut "Enviar para revisão" (a defect of the bar, F253's); whether
- * it does depends on the texts the bar has at that moment (the save, the problems). A capture that is about something else must not
- * show that cut as the right look, and must not depend on it: from 1440px down the capture leaves the bar out and keeps the rest of
- * the page, whatever the bar says. Nothing in the page is changed; the other checks still look at the whole page.
+ * Below 1440px these captures are about something else than the bar of the editor: they keep the rest of the page and leave the bar
+ * out (the bar has its own photos, `editor-bar.spec.ts`). The cut is at the bottom edge of the bar, wherever it is: 48px when the
+ * bar fits on a line, taller when it wraps in two (estilos §15, F234). Nothing in the page is changed; the other checks still look at
+ * the whole page.
  */
 async function withoutBarBelow1440(page: Page): Promise<{ clip?: { x: number; y: number; width: number; height: number } }> {
   const size = page.viewportSize()!;
-  return size.width < 1440 ? { clip: { x: 0, y: EDITOR_BAR_HEIGHT, width: size.width, height: size.height - EDITOR_BAR_HEIGHT } } : {};
+  if (size.width >= 1440) return {};
+  const barBottom = await page.locator('.fc-editor-bar').evaluate((bar) => Math.round(bar.getBoundingClientRect().bottom));
+  return { clip: { x: 0, y: barBottom, width: size.width, height: size.height - barBottom } };
 }
 
 for (const theme of THEMES) {

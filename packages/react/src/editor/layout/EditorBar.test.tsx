@@ -69,6 +69,27 @@ function openEditor(permissions: string[], onOpenExecution?: (id: string) => voi
 
 const bar = () => screen.getByRole('banner');
 
+describe('Editor: a barra em dois grupos (estilos §15)', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('o nome e o estado ficam num grupo e as ações noutro, para as ações descerem juntas quando a barra não cabe numa linha', async () => {
+    openEditor(['workflows.view', 'executions.view', 'executions.trigger', 'versions.submit'], vi.fn());
+
+    const header = await screen.findByRole('banner');
+    await screen.findByText('Rascunho');
+    const groups = Array.from(header.children);
+    expect(groups.map((group) => group.className)).toEqual(['fc-editor-bar-start', 'fc-editor-bar-actions']);
+    const [start, actions] = groups as [HTMLElement, HTMLElement];
+    expect(within(start).getByRole('navigation', { name: 'Você está em' })).toBeInTheDocument();
+    expect(within(start).getByText('Rascunho')).toBeInTheDocument();
+    expect(within(start).queryByRole('button', { name: 'Executar lote' })).not.toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Executar lote' })).toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Rodar testes' })).toBeInTheDocument();
+  });
+});
+
 describe('Editor: Executar lote na barra', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();

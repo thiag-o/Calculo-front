@@ -78,72 +78,78 @@ export function EditorBar({
   const [created, setCreated] = useState<'batch' | 'simulation' | null>(null);
   return (
     <>
-      <Button
-        className="fc-editor-back"
-        variant="ghost"
-        size="small"
-        iconOnly
-        icon={<ArrowLeftIcon size={14} />}
-        label="Voltar para a visão geral"
-        onClick={onBack}
-      />
-      <nav aria-label="Você está em">
-        <ol className="fc-editor-crumb">
-          <li>
-            {onOpenWorkflows ? (
-              <button type="button" className="fc-editor-crumb-link" onClick={onOpenWorkflows}>
-                Workflows
-              </button>
-            ) : (
-              <span className="fc-editor-crumb-text">Workflows</span>
-            )}
-          </li>
-          <li>
-            <span className="fc-editor-crumb-separator" aria-hidden="true">
-              /
-            </span>
-            <span className="fc-editor-crumb-current" aria-current="page">
-              {workflowName ?? 'Workflow'}
-            </span>
-          </li>
-        </ol>
-      </nav>
-      <Badge>Rascunho</Badge>
-      {basedOnVersion != null ? <span className="fc-editor-based-on">{`baseado na v${basedOnVersion}`}</span> : null}
-      {readOnly ? (
-        <>
-          <Badge>Só leitura</Badge>
-          <span className="fc-visually-hidden">{READ_ONLY_REASON}</span>
-        </>
-      ) : null}
-      <ProblemCounter onOpen={onOpenProblems} />
-      <SaveIndicator />
-      {created ? (
-        <span role="status" className="fc-editor-triggered">
-          {created === 'batch' ? 'Lote criado' : 'Simulação criada'}. Você não tem permissão para acompanhar as execuções.
-        </span>
-      ) : null}
-      {isFunction ? <span className="fc-editor-function-note">{FUNCTION_NOTE}</span> : null}
-      {!isFunction && onOpenExecution ? (
-        <TriggerExecution
-          workflowId={workflowId}
-          // The executions of the overlap note open their panel, which takes `executions.view`.
-          onOpenExecution={canViewExecutions ? onOpenExecution : undefined}
-          onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('batch'))}
+      {/* Two groups: where the work is (name and state) and what can be done (the actions). When they do not fit on one line the
+          actions go below, to the right (estilos.md §15). */}
+      <div className="fc-editor-bar-start">
+        <Button
+          className="fc-editor-back"
+          variant="ghost"
+          size="small"
+          iconOnly
+          icon={<ArrowLeftIcon size={14} />}
+          label="Voltar para a visão geral"
+          onClick={onBack}
         />
-      ) : null}
-      {onRunTests ? (
-        <Button className="fc-editor-bar-action" loading={runningTests} onClick={onRunTests}>
-          Rodar testes
-        </Button>
-      ) : null}
-      {!isFunction && simulate && onOpenExecution ? (
-        <SimulateDraft
-          {...simulate}
-          onSimulated={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('simulation'))}
-        />
-      ) : null}
-      {submit ? <SubmitForReview {...submit} /> : null}
+        <nav aria-label="Você está em">
+          <ol className="fc-editor-crumb">
+            <li>
+              {onOpenWorkflows ? (
+                <button type="button" className="fc-editor-crumb-link" onClick={onOpenWorkflows}>
+                  Workflows
+                </button>
+              ) : (
+                <span className="fc-editor-crumb-text">Workflows</span>
+              )}
+            </li>
+            <li>
+              <span className="fc-editor-crumb-separator" aria-hidden="true">
+                /
+              </span>
+              <span className="fc-editor-crumb-current" aria-current="page">
+                {workflowName ?? 'Workflow'}
+              </span>
+            </li>
+          </ol>
+        </nav>
+        <Badge>Rascunho</Badge>
+        {basedOnVersion != null ? <span className="fc-editor-based-on">{`baseado na v${basedOnVersion}`}</span> : null}
+        {readOnly ? (
+          <>
+            <Badge>Só leitura</Badge>
+            <span className="fc-visually-hidden">{READ_ONLY_REASON}</span>
+          </>
+        ) : null}
+        <ProblemCounter onOpen={onOpenProblems} />
+        <SaveIndicator />
+      </div>
+      <div className="fc-editor-bar-actions">
+        {created ? (
+          <span role="status" className="fc-editor-triggered">
+            {created === 'batch' ? 'Lote criado' : 'Simulação criada'}. Você não tem permissão para acompanhar as execuções.
+          </span>
+        ) : null}
+        {isFunction ? <span className="fc-editor-function-note">{FUNCTION_NOTE}</span> : null}
+        {!isFunction && onOpenExecution ? (
+          <TriggerExecution
+            workflowId={workflowId}
+            // The executions of the overlap note open their panel, which takes `executions.view`.
+            onOpenExecution={canViewExecutions ? onOpenExecution : undefined}
+            onTriggered={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('batch'))}
+          />
+        ) : null}
+        {onRunTests ? (
+          <Button className="fc-editor-bar-action" loading={runningTests} onClick={onRunTests}>
+            Rodar testes
+          </Button>
+        ) : null}
+        {!isFunction && simulate && onOpenExecution ? (
+          <SimulateDraft
+            {...simulate}
+            onSimulated={(execution) => (canViewExecutions ? onOpenExecution(execution.id) : setCreated('simulation'))}
+          />
+        ) : null}
+        {submit ? <SubmitForReview {...submit} /> : null}
+      </div>
     </>
   );
 }

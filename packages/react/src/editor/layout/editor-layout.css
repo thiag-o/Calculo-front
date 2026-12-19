@@ -24,26 +24,54 @@
 .fc-editor-frame {
   display: grid;
   flex: 1 1 auto;
-  grid-template-rows: 48px auto minmax(0, 1fr) 220px;
+  grid-template-rows: minmax(48px, auto) auto minmax(0, 1fr) 220px;
   grid-template-areas: 'bar' 'notices' 'middle' 'bottom';
   min-height: 0;
   min-width: 0;
 }
 
 .fc-editor-frame[data-bottom='collapsed'] {
-  grid-template-rows: 48px auto minmax(0, 1fr) 40px;
+  grid-template-rows: minmax(48px, auto) auto minmax(0, 1fr) 40px;
 }
 
-/* Bar: 48px, padding 0 12px, gap 8px, divider below. */
+/*
+ * Bar: 48px, padding 0 12px, gap 8px, divider below. When the name, the state and the actions do not fit on one line (a narrow module,
+ * "baseado na v2", the state of the save, "1 problema") the actions wrap below, to the right: it is two lines tall, never a button cut
+ * (estilos.md §15). The row of the frame grows with it; the panels below take what is left.
+ */
 .fc-editor-bar {
   grid-area: bar;
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--fc-space-8);
+  row-gap: var(--fc-space-4);
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--fc-space-6) var(--fc-space-12);
+  border-bottom: 1px solid var(--fc-border);
+}
+
+/* Back, path, badges, problems and the state of the save. It takes the whole line when the actions wrap; the name gives way (ellipsis). */
+.fc-editor-bar-start {
+  display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: var(--fc-space-8);
   min-width: 0;
-  padding: 0 var(--fc-space-12);
-  border-bottom: 1px solid var(--fc-border);
+}
+
+/* The actions, at the right edge; if they do not fit on a line of their own they wrap, still at the right. */
+.fc-editor-bar-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--fc-space-8);
+  min-width: 0;
+  margin-left: auto;
 }
 
 .fc-editor-notices {
