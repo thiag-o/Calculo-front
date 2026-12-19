@@ -3321,7 +3321,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F221 · Testes ponta a ponta do épico 12**
 - dep: F220, F232
 - modelo: sonnet
-- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/audit/configuration/eventTypes.ts`, `detail.ts`, `detail.test.ts` e `ConfigurationEvents.test.tsx` (da mesma pasta, D307)
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
   - **Componentizar** o grupo "Pontuação" da "— para componentizar": a função nova, o nó "sem versão" e o problema;
@@ -3340,6 +3340,8 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
     - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
   - (D288, da F222) o `README.md` deixa de mandar rodar `pnpm build` antes do e2e: o comando reconstrói sozinho quando o `dist` está mais velho que o código;
   - (D298, da F232) a barra do canvas pelo teclado, em `e2e/visual/canvas-toolbar.spec.ts`, nas três posições (à esquerda a 1440 px, no centro a 1280 px e acima da marca a 800 px): Tab chega à barra, as setas andam entre os blocos, Tab segue para **Agrupar** e **Inserir componente**, e o foco aparece inteiro, sem corte nem nada por cima. Só o teste: se ele achar um defeito, a frente avisa a global;
+  - (D307, dúvida D93) em **Auditoria › Configuração**, o evento `workflow_group_componentized` aparece como "Grupo componentizado", em cinza. O teste que fixava 36 tipos passa a comparar a lista com os tipos do contrato, para um tipo novo não sumir calado;
+  - (D307) o detalhe desses eventos sai em pt-BR: `kind` é "Tipo", com "Lote" ou "Função"; `componentized_from`, "Componentizado de"; `group_id`, "Id do grupo"; `node_id`, "Id do bloco"; `function_workflow_id`, "Id da função"; `function_name`, "Função"; `test_cases_renamed`, "Testes atualizados". Um valor de `kind` desconhecido aparece como veio. Um teste com cada um dos dois eventos;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
 **F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
@@ -3663,11 +3665,12 @@ Decisões só do front, aceitas junto com as do back:
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
 - dep: F251
 - modelo: sonnet
-- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item): `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts`, com os testes deles (D302)
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item): `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts` (D302), `packages/react/src/editor/layout/EditorBar.tsx` e `editor-layout.css` (D307), com os testes deles
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
   - (D302, da F233) nos três diálogos que ganharam **Tentar de novo** no `503 storage_unavailable`, o botão continua na tela durante o reenvio, ocupado, e o foco não sai dele. Se der certo, o foco vai para onde o diálogo já o levava. Primeiro, o teste que mostra o foco de hoje;
   - (D302) um teste por tela prova que **Tentar de novo** não aparece num erro que não seja o 503;
   - (D302) o texto da lista nula ("Os itens só ficam guardados no nível de trace completo.") fica num lugar só, exportado por `records/index.ts` e usado por `debug/values.ts`;
+  - (D307, da F221) a barra superior do editor, quando os itens não cabem numa linha, quebra em duas: o nome e o estado em cima, as ações embaixo, alinhadas à direita. Nenhum botão fica cortado. Teste visual a 900 px, com "baseado na v2" e o estado do salvamento à vista;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
