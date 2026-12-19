@@ -3404,9 +3404,19 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (D311, da F221) a 900 px, com as propriedades da instância do componente abertas, a página não rola na horizontal (hoje, 957 px em 900). A causa provável é o rótulo oculto dos campos de variável (`.fc-label`, `position: absolute`), sem um contêiner com `position: relative`. O teste mede a largura da página, e as 6 imagens de 900 px retiradas na F221 voltam;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Os nomes das 6 imagens estão no achado 5 do relatório da F221. Uma imagem existente só muda se mostrava o botão cortado, e o relatório diz qual e por quê.
 
+**F235 · Manutenção do épico 12: a página do editor não rola e o nome longo encolhe**
+- dep: F234
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/layout/EditorBar.tsx`, `packages/react/src/editor/layout/editor-layout.css`, `packages/react/src/editor/properties/properties.css`, `packages/react/src/editor/parameters/parameters.css`, `packages/react/src/editor/component-instance/properties/component-properties.css`, `e2e/visual/`
+- Fazer (D317, da F234; os dois defeitos são antigos):
+  - com o editor aberto, o documento nunca é mais alto nem mais largo que a janela, e a roda do mouse não leva a uma área em branco (hoje, 3267 px numa janela de 900). A correção é na raiz: cada painel do editor que rola por dentro passa a ser a caixa posicionada dos rótulos ocultos (`position: relative` no contêiner de rolagem), em vez de uma correção por campo. A regra da F234 na linha da variável sai, se a da raiz já a cobrir;
+  - o teste mede `scrollHeight` e `scrollWidth` do documento contra a janela, a 900 e a 1440 px de largura e com 900 px de altura, com as propriedades do workflow (com vários parâmetros), de um bloco, de um grupo e da instância de componente abertas, com as Camadas e com o painel do Calcular;
+  - um nome de workflow muito longo (130 caracteres) encolhe na barra superior com reticências, com o nome inteiro no tooltip e para o leitor de tela. "Rascunho", "baseado na vN", o estado do salvamento e os botões ficam à vista a 900, 1180 e 1440 px;
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Nenhuma imagem existente muda, ou o relatório diz qual e por quê.
+
 **F223 · Portão do épico 12**
 - tipo: portao
-- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233, F234, B323
+- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233, F234, F235, B323
 - modelo: sonnet
 - Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global.
 
