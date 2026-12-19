@@ -1,6 +1,6 @@
 # 0090. Eventos do módulo para o hospedeiro saem do `QueryCache`, e `version_published` é o primeiro
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0110](0110-evento-de-mutacao-do-editor-pelo-cache-de-mutacoes.md))
 - **Data:** 2026-12-06
 - **Quem decidiu:** orquestração (tarefa F181)
 - **Relacionadas:** design.md §3; ADRs 0015, 0049, 0062, 0088; `packages/react/src/module/events.ts`, `packages/react/src/module/ModuleProvider.tsx`, `packages/react/src/workflows/versions/queries.ts`
