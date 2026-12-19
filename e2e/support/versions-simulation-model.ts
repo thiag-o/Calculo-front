@@ -33,6 +33,8 @@ export interface StoredReferenceFile {
 
 export interface StoredWorkflow {
   id: string;
+  /** `function` is a workflow function (epic 12); a seeded workflow leaves it out and is a batch one. */
+  kind?: Schemas['WorkflowKind'];
   name: string;
   objective: string | null;
   createdAt: number;

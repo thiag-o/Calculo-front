@@ -10,7 +10,7 @@ import { simulationNow } from './simulation-clock';
 import { PREPARE_LOCAL_MESSAGE, VERSIONS_WORKFLOW, VERSIONS_WORKFLOW_ID, runTests, seedTestCases, versionsDefinition } from './versions-campaign';
 import type { Definition, UserRef, TestCase, Version, Notification, ConfigurationEvent, StoredVersion, StoredWorkflow, StoredExecution } from './versions-simulation-model';
 import { iso } from './versions-simulation-http';
-import { analysisOf } from './versions-simulation-engine';
+import { analysisOf, type ComponentWorld } from './versions-simulation-engine';
 
 /** Who created the seeded workflow in the backend: `prepare-local`, with the demonstration Admin. */
 const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', name: 'Administradora Demonstração' };
@@ -128,6 +128,25 @@ export class SimulationState {
   /** The tests of a workflow (the seeded one by default) as the API has them now (a copy). */
   testList(workflowId: string = VERSIONS_WORKFLOW_ID): TestCase[] {
     return structuredClone(this.workflows.find((each) => each.id === workflowId)?.tests ?? []);
+  }
+
+  /** What the engine needs to run instances of components (epic 12): the versions of the functions as they are now. */
+  protected world(overrides?: ReadonlyMap<string, number>): ComponentWorld {
+    return {
+      overrides,
+      resolve: (workflowId, number) => {
+        const owner = this.workflows.find((each) => each.id === workflowId);
+        if (!owner) return undefined;
+        if (number === null) return { workflowId, name: owner.name, number: null, definition: owner.draft.definition };
+        const stored = owner.versions.find((each) => each.body.number === number);
+        return stored ? { workflowId, name: owner.name, number, definition: stored.definition } : undefined;
+      },
+      latest: (workflowId) => {
+        const owner = this.workflows.find((each) => each.id === workflowId);
+        return owner ? (this.published(owner)?.body.number ?? null) : null;
+      },
+      nameOf: (workflowId) => this.workflows.find((each) => each.id === workflowId)?.name,
+    };
   }
 
   protected seeded(): StoredWorkflow {

@@ -23,6 +23,10 @@ export interface Versions {
   versions(): Schemas['WorkflowVersion'][];
   /** The tests of the workflow as the API has them now. */
   tests(): Schemas['TestCase'][];
+  /** The id of the workflow the flow created (a function from Componentizar) by its name. */
+  workflowIdNamed(name: string): string;
+  /** "Someone published a new version of the function": the next number, published at once with the multiplier of rule 4 changed. */
+  publishFunctionVersion(workflowId: string, message: string, multiplier: string): number;
 }
 
 const OTHERS: Record<Exclude<VersionsAccount, 'admin'>, LoginCredentials & { name: string; role: string }> = {
@@ -55,6 +59,8 @@ export const test = base.extend<{ versions: Versions }>({
         saved: () => simulation.savedDefinition(),
         versions: () => simulation.versionList(),
         tests: () => simulation.testList(),
+        workflowIdNamed: (name) => simulation.workflowIdNamed(name),
+        publishFunctionVersion: (workflowId, message, multiplier) => simulation.publishFunctionVersionWithMultiplier(workflowId, message, multiplier),
       });
 
       const unexpected = [...session.unexpected, ...simulation.unexpected];

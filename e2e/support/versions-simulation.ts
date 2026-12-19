@@ -28,7 +28,7 @@ import { describe, describeMarkdown } from './versions-campaign';
 import { type Execution, type StoredVersion, type StoredWorkflow, type StoredExecution, type Caller, type RouteResponse, type ReceivedCall, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, markdown, isMultipart, readJson } from './versions-simulation-http';
 import { datasetBody, variableTypesOf } from './versions-simulation-engine';
-import { SimulationDismissals } from './versions-simulation-dismissals';
+import { SimulationComponents } from './versions-simulation-components';
 
 export type { ReceivedCall } from './versions-simulation-model';
 export type { VersionsSimulationOptions } from './versions-simulation-state';
@@ -38,9 +38,9 @@ const CSRF_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RESULT_KEY = /^[0-9a-f]{64}$/;
 
-const KNOWN_ROUTES = ['workflows', 'formula-language', 'datasets', 'notifications', 'schedules', 'versions', 'executions', 'audit', 'states'];
+const KNOWN_ROUTES = ['workflows', 'formula-language', 'datasets', 'notifications', 'schedules', 'versions', 'executions', 'audit', 'states', 'components'];
 
-export class VersionsSimulation extends SimulationDismissals {
+export class VersionsSimulation extends SimulationComponents {
   readonly unexpected: string[] = [];
   readonly calls: ReceivedCall[] = [];
 
@@ -226,8 +226,10 @@ export class VersionsSimulation extends SimulationDismissals {
       case 'POST /v1/workflows/{id}/reference-files/{file_id}/simulations':
         return denied('simulations.run') ?? workflow((stored) => this.simulate(stored, second, request, caller));
       // --- Versions ---
-      case 'GET /v1/workflows/{id}/versions':
-        return denied('workflows.view') ?? workflow((stored) => json(200, { items: this.versionsOf(stored), next_cursor: null } satisfies Schemas['WorkflowVersionList']));
+      case 'GET /v1/workflows/{id}/versions': {
+        const statuses = url.searchParams.getAll('status');
+        return denied('workflows.view') ?? workflow((stored) => json(200, { items: this.versionsOf(stored).filter((each) => statuses.length === 0 || statuses.includes(each.status)), next_cursor: null } satisfies Schemas['WorkflowVersionList']));
+      }
       case 'POST /v1/workflows/{id}/versions':
         return denied('versions.submit') ?? workflow((stored) => this.submit(stored, request, caller));
       case 'GET /v1/workflows/{id}/versions/{number}':
@@ -258,6 +260,15 @@ export class VersionsSimulation extends SimulationDismissals {
         return denied('workflows.view') ?? workflow((stored) => markdown(describeMarkdown(stored.draft.definition, draftTarget(stored), stored)));
       case 'GET /v1/workflows/{id}/draft/diff':
         return denied('workflows.view') ?? workflow((stored) => json(200, this.draftDiff(stored)));
+      // --- Epic 12: workflow function and components ---
+      case 'POST /v1/workflows/{id}/draft/componentizations':
+        return denied('workflows.edit') ?? workflow((stored) => this.componentize(stored, request, caller));
+      case 'GET /v1/components':
+        return denied('workflows.view') ?? this.components(url);
+      case 'GET /v1/workflows/{id}/versions/{number}/interface':
+        return denied('workflows.view') ?? version((stored, owner) => this.interfaceRoute(owner, stored));
+      case 'GET /v1/workflows/{id}/usages':
+        return denied('workflows.view') ?? workflow((stored) => this.usages(stored));
       case 'GET /v1/versions':
         return denied('workflows.view') ?? this.tenantVersions(url);
       // --- Executions (the batch on the published version, the simulation) ---
@@ -270,7 +281,7 @@ export class VersionsSimulation extends SimulationDismissals {
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??
-          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), components: {}, definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
+          json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), components: this.frozenComponents(stored), definition: stored.definition } satisfies Schemas['ExecutionDefinition']),
         );
       case 'GET /v1/executions/{id}/output':
         return denied('executions.view') ?? execution((stored) => this.output(this.settled(stored)));

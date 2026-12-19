@@ -4,15 +4,52 @@ import type { ParameterValues } from '../epic-7/support/engine';
 import type { Schemas } from './contract';
 import { REPEATED_EXCEL_FILE_ID, REPEATED_FACTORS, asCampaignFactors } from './failures-campaign';
 import type { Definition } from './versions-simulation-model';
+import { componentizeTrace, expand, failedNode, projectAnalysis, usageOf, usesComponents, type ResolveFunction } from './components-simulation-expand';
 import { analysisOf as engineAnalysis, previewOf as enginePreview, unitRunOf as engineUnitRun, runBatch as engineBatch } from '../epic-7/support/engine';
 
 // The epic 7 engine reads only its own catalog: the "— falhas" is read over the sheet of the campaign (failures-campaign.ts).
-export const analysisOf = (definition: Schemas['WorkflowDefinition']) => engineAnalysis(asCampaignFactors(definition));
-export const previewOf = (definition: Schemas['WorkflowDefinition'], values: ParameterValues, size: number) => enginePreview(asCampaignFactors(definition), values, size);
-export const unitRunOf = (definition: Schemas['WorkflowDefinition'], values: ParameterValues, key: Readonly<Record<string, unknown>>) =>
-  engineUnitRun(asCampaignFactors(definition), values, key);
-export const runBatch = (definition: Schemas['WorkflowDefinition'], values: ParameterValues, tenantId: string, workflowId: string) =>
-  engineBatch(asCampaignFactors(definition), values, tenantId, workflowId);
+// A definition with component instances (epic 12) is run as the group of the version each instance points to: with a `world`,
+// the definition is expanded first and the answer written back as the API gives it (components-simulation-expand.ts).
+
+/** What the simulation knows of the functions: where to find a version, the latest published one and the name, and the swapped versions of a simulation. */
+export interface ComponentWorld {
+  resolve: ResolveFunction;
+  latest(workflowId: string): number | null;
+  nameOf(workflowId: string): string | undefined;
+  overrides?: ReadonlyMap<string, number>;
+}
+
+type Source = Schemas['WorkflowDefinition'];
+const expansionOf = (definition: Source, world: ComponentWorld | undefined) =>
+  world && usesComponents(definition) ? { world, expansion: expand(definition, world.resolve, world.overrides) } : null;
+
+export const analysisOf = (definition: Source, world?: ComponentWorld) => {
+  const expanded = expansionOf(definition, world);
+  if (!expanded) return engineAnalysis(asCampaignFactors(definition));
+  const usages = usageOf(definition, expanded.world.latest, expanded.world.nameOf);
+  return projectAnalysis(engineAnalysis(asCampaignFactors(expanded.expansion.definition)), definition, expanded.expansion, usages);
+};
+export const previewOf = (definition: Source, values: ParameterValues, size: number, world?: ComponentWorld) =>
+  enginePreview(asCampaignFactors(expansionOf(definition, world)?.expansion.definition ?? definition), values, size);
+export const unitRunOf = (definition: Source, values: ParameterValues, key: Readonly<Record<string, unknown>>, world?: ComponentWorld) => {
+  const expanded = expansionOf(definition, world);
+  const trace = engineUnitRun(asCampaignFactors(expanded?.expansion.definition ?? definition), values, key);
+  return trace && expanded ? componentizeTrace(trace, expanded.expansion.instances) : trace;
+};
+export const runBatch = (definition: Source, values: ParameterValues, tenantId: string, workflowId: string, world?: ComponentWorld) => {
+  const expanded = expansionOf(definition, world);
+  const batch = engineBatch(asCampaignFactors(expanded?.expansion.definition ?? definition), values, tenantId, workflowId);
+  if (!expanded) return batch;
+  const { instances } = expanded.expansion;
+  return {
+    ...batch,
+    records: batch.records.map((record) => ({
+      ...record,
+      errorNodeId: failedNode(record.errorNodeId, instances),
+      trace: record.trace ? componentizeTrace(record.trace, instances) : record.trace,
+    })),
+  };
+};
 
 /**
  * The types of the catalog variables frozen with the execution (E11-1): every variable the batch source and the Fonte blocks

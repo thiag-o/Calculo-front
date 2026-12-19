@@ -6,11 +6,14 @@ import { CONFIRMATION_DAYS, executionDiffOf } from './reprocessing-simulation';
 import type { Definition, StoredWorkflow, StoredExecution, Caller, RouteResponse } from './versions-simulation-model';
 import { json, problem, readJson, iso, versionNotPublished } from './versions-simulation-http';
 import { SimulationDiffs } from './versions-simulation-diff';
+import { analysisOf } from './versions-simulation-engine';
+import { instancesOf } from './components-simulation-expand';
 
 export class SimulationReprocessings extends SimulationDiffs {
   /** "Simular" without a file (E11): the draft by `revision` or a version by `version`, with the diff against the deliveries. */
   protected simulateWithoutFile(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
+    if (workflow.kind === 'function') return problem(EXAMPLES.FunctionNotRunnable);
     let definition: Definition;
     let revision: number;
     let versionNumber: number | null = null;
@@ -28,13 +31,36 @@ export class SimulationReprocessings extends SimulationDiffs {
       revision = workflow.draft.revision;
     }
     if (!definition.root.batch_source) return problem(EXAMPLES.ExecutionNoBatchSource);
+    const overrides = this.overridesOf(body, definition, versionNumber === null);
+    if ('status' in overrides) return overrides;
+    const swapped = overrides.size > 0 ? analysisOf(definition, this.world(overrides)).problems : [];
+    if (swapped.length > 0) return problem({ ...EXAMPLES.ExecutionDraftHasProblems, problems: swapped });
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
-    const execution = this.run(workflow, definition, resolved.values, caller, { mode: 'simulation', revision, version: versionNumber, file: null });
+    const execution = this.run(workflow, definition, resolved.values, caller, { mode: 'simulation', revision, version: versionNumber, file: null, overrides: overrides.size > 0 ? overrides : undefined });
     execution.scope = execution.records;
     execution.diff = executionDiffOf(workflow.id, execution.records, execution.records, this.deliveries, this.scopeHash(execution.records));
     execution.body.diff_summary = execution.diff.counts;
     return json(202, execution.body);
+  }
+
+  /**
+   * `component_versions` of a simulation (E12-11): only with `revision`, each `node_id` an instance of this workflow's own draft,
+   * none repeated, up to 20; anything else is `invalid_data`. The versions swapped, by node id.
+   */
+  protected overridesOf(body: Record<string, unknown> | null | undefined, definition: Definition, onDraft: boolean): ReadonlyMap<string, number> | RouteResponse {
+    const sent = body?.component_versions;
+    if (sent === undefined || sent === null) return new Map<string, number>();
+    const own = new Set(instancesOf(definition).map(({ node }) => node.id));
+    const invalid = problem({ ...EXAMPLES.InvalidData, fields: { component_versions: 'Troque só instâncias do próprio workflow, sem repetir, até 20.' } });
+    if (!onDraft || !Array.isArray(sent) || sent.length > 20) return invalid;
+    const swapped = new Map<string, number>();
+    for (const each of sent as unknown[]) {
+      const item = each as { node_id?: unknown; version?: unknown } | null;
+      if (typeof item?.node_id !== 'string' || typeof item.version !== 'number' || !own.has(item.node_id) || swapped.has(item.node_id)) return invalid;
+      swapped.set(item.node_id, item.version);
+    }
+    return swapped;
   }
 
   /** **Reprocessar** (E11-4): the published version over the period of a finished execution; it waits for the confirmation. */

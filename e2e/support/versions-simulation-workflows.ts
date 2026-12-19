@@ -10,6 +10,14 @@ import { SimulationAudit } from './versions-simulation-audit';
 
 const NAME_MAX = 200;
 
+const EMPTY_FUNCTION_DEFINITION: Definition = {
+  schema_version: 7,
+  kind: 'function',
+  settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
+  parameters: [],
+  root: { batch_source: null, inputs: [], nodes: [], output: { fields: [] } },
+};
+
 const EMPTY_DEFINITION: Definition = {
   schema_version: 7,
   kind: 'batch',
@@ -21,7 +29,9 @@ const EMPTY_DEFINITION: Definition = {
 export class SimulationWorkflows extends SimulationAudit {
   protected list(url: URL): RouteResponse {
     const name = url.searchParams.get('name')?.trim().toLocaleLowerCase('pt-BR') ?? '';
+    const kind = url.searchParams.get('kind');
     const items = this.workflows
+      .filter((each) => kind === null || (each.kind ?? 'batch') === kind)
       .filter((each) => each.name.toLocaleLowerCase('pt-BR').includes(name))
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map((each) => this.summary(each));
@@ -29,21 +39,24 @@ export class SimulationWorkflows extends SimulationAudit {
   }
 
   protected create(request: Request, caller: Caller): RouteResponse {
-    const sent = readJson(request)?.name;
+    const body = readJson(request);
+    const sent = body?.name;
+    const kind = body?.kind === 'function' ? 'function' : 'batch';
     const name = typeof sent === 'string' ? sent.trim() : '';
     if (name === '' || name.length > NAME_MAX) return problem({ ...EXAMPLES.InvalidData, fields: { name: 'Informe um nome de 1 a 200 caracteres.' } });
     if (this.workflows.some((each) => each.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) return problem(EXAMPLES.WorkflowExists);
     const at = this.now();
-    const definition = structuredClone(EMPTY_DEFINITION);
+    const definition = structuredClone(kind === 'function' ? EMPTY_FUNCTION_DEFINITION : EMPTY_DEFINITION);
     const created: StoredWorkflow = {
       id: randomUUID(),
+      kind,
       name,
       objective: null,
       createdAt: at,
       createdBy: caller.user,
       updatedAt: at,
       updatedBy: caller.user,
-      draft: { revision: 1, definition, analysis: analysisOf(definition), updatedAt: at, updatedBy: caller.user },
+      draft: { revision: 1, definition, analysis: analysisOf(definition, this.world()), updatedAt: at, updatedBy: caller.user },
       versions: [],
       tests: [],
       changes: [],
@@ -82,7 +95,7 @@ export class SimulationWorkflows extends SimulationAudit {
       id: workflow.id,
       name: workflow.name,
       objective: workflow.objective,
-      kind: 'batch',
+      kind: workflow.kind ?? 'batch',
       updated_at: iso(workflow.updatedAt),
       updated_by: workflow.updatedBy,
       draft: {
@@ -106,7 +119,7 @@ export class SimulationWorkflows extends SimulationAudit {
 
   protected draftBody(workflow: StoredWorkflow): Schemas['Draft'] {
     const { draft } = workflow;
-    return { workflow_id: workflow.id, revision: draft.revision, definition: draft.definition, ...draft.analysis, updated_at: iso(draft.updatedAt), updated_by: draft.updatedBy };
+    return { workflow_id: workflow.id, revision: draft.revision, definition: draft.definition, ...analysisOf(draft.definition, this.world()), updated_at: iso(draft.updatedAt), updated_by: draft.updatedBy };
   }
 
   protected saveDraft(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
@@ -115,7 +128,7 @@ export class SimulationWorkflows extends SimulationAudit {
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(EXAMPLES.InvalidData);
     if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
     const at = this.now();
-    workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analysisOf(definition), updatedAt: at, updatedBy: caller.user };
+    workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analysisOf(definition, this.world()), updatedAt: at, updatedBy: caller.user };
     workflow.updatedAt = at;
     workflow.updatedBy = caller.user;
     return json(200, this.draftBody(workflow));
@@ -123,7 +136,7 @@ export class SimulationWorkflows extends SimulationAudit {
 
   protected analysis(request: Request): RouteResponse {
     const definition = readJson(request)?.definition;
-    return isDefinition(definition) ? json(200, analysisOf(definition)) : problem(EXAMPLES.InvalidData);
+    return isDefinition(definition) ? json(200, analysisOf(definition, this.world())) : problem(EXAMPLES.InvalidData);
   }
 
   /** The checks shared by the preview and "Calcular" on the draft: the revision saved now, without problems. */
@@ -145,7 +158,7 @@ export class SimulationWorkflows extends SimulationAudit {
     if (!definition.root.batch_source) return problem(EXAMPLES.NoBatchSource);
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
-    return json(200, previewOf(definition, resolved.values, size));
+    return json(200, previewOf(definition, resolved.values, size, this.world()));
   }
 
   protected draftUnitRun(workflow: StoredWorkflow, request: Request): RouteResponse {
@@ -160,7 +173,7 @@ export class SimulationWorkflows extends SimulationAudit {
     if (!isObject(key) || !definition.root.batch_source) return problem(EXAMPLES.InvalidData);
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
-    const trace = unitRunOf(definition, resolved.values, key);
+    const trace = unitRunOf(definition, resolved.values, key, this.world());
     return trace ? json(200, trace) : problem(EXAMPLES.RecordNotFound);
   }
 }
@@ -171,7 +184,7 @@ function isDefinition(value: unknown): value is Definition {
   const definition = value as Partial<Definition>;
   return (
     definition.schema_version === 7 &&
-    definition.kind === 'batch' &&
+    (definition.kind === 'batch' || definition.kind === 'function') &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
     Array.isArray(definition.root?.output?.fields)

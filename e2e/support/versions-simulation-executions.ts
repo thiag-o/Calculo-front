@@ -18,6 +18,7 @@ export class SimulationExecutions extends SimulationNotifications {
   protected trigger(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
     if (body && 'revision' in body) return problem({ ...EXAMPLES.InvalidData, fields: { revision: 'Este campo não é aceito.' } });
+    if (workflow.kind === 'function') return problem(EXAMPLES.FunctionNotRunnable);
     const published = this.published(workflow);
     if (!published) return problem(EXAMPLES.NoPublishedVersion);
     if (typeof body?.version !== 'number') return problem({ ...EXAMPLES.InvalidData, fields: { version: 'Informe o número da versão publicada.' } });
@@ -77,13 +78,15 @@ export class SimulationExecutions extends SimulationNotifications {
       version: number | null;
       file: StoredReferenceFile | null;
       only?: ReadonlySet<string>;
+      /** "Simular com a v2" (E12-11): the version each instance runs in this simulation, by the node id of the instance. */
+      overrides?: ReadonlyMap<string, number>;
       /** A failure retry with `fatores.xlsx` in place of the repeated sheet: the items of the repeated category find one row. */
       corrected?: boolean;
     },
   ): StoredExecution {
     const definition = structuredClone(source);
     const repeated = readsRepeatedFactors(definition);
-    const calculated = runBatch(definition, values, caller.tenantId, workflow.id).records;
+    const calculated = runBatch(definition, values, caller.tenantId, workflow.id, this.world(origin.overrides)).records;
     const all = repeated && !origin.corrected ? calculated.map(withRepeatedFactor) : calculated;
     // A reprocessing by key and a failure retry run only the keys they were asked for.
     const only = origin.only;
@@ -106,7 +109,7 @@ export class SimulationExecutions extends SimulationNotifications {
         workflow_name: workflow.name,
         draft_revision: origin.revision,
         workflow_version: origin.version,
-        component_overrides: null,
+        component_overrides: origin.overrides ? [...origin.overrides].map(([node_id, version]) => ({ node_id, version })) : null,
         mode: origin.mode,
         status: totals.error > 0 ? 'completed_with_errors' : 'completed',
         abort_reason: null,
