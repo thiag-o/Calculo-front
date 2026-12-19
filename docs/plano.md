@@ -3435,13 +3435,15 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 - dep: F235
 - modelo: sonnet
 - revisão: sim (react)
-- arquivos: `packages/react/src/module/FluxoCalculo.tsx`, `packages/react/src/module/error-boundary/` (novo), `packages/react/src/module/shell/` e `packages/react/src/module/screens.tsx` (só para ligar o limite de erro), `packages/react/src/design-system/` (só o componente novo), `packages/react/README.md` (se ele falar de erros), `e2e/visual/` (só a imagem nova), com os testes deles
+- arquivos: `packages/react/src/module/FluxoCalculo.tsx`, `packages/react/src/module/error-boundary/` (novo), `packages/react/src/module/shell/` e `packages/react/src/module/screens.tsx` (só para ligar o limite de erro), `packages/react/src/design-system/` (só o componente novo), `packages/react/README.md` (se ele falar de erros), `e2e/visual/` (só a imagem nova), com os testes deles, `packages/react/src/module/standalone/` (D325)
 - Fazer (D324, do ensaio do épico 12): o pacote não tem nenhum limite de erro do React. Um erro ao desenhar uma tela desmonta tudo, e, no módulo incorporado, leva junto a página do sistema que o hospeda.
   - um limite de erro em volta da área de conteúdo do módulo: o menu lateral continua, e no lugar da tela aparece "Não foi possível mostrar esta tela." com "Tente de novo. Se o erro continuar, fale com o suporte." e o botão **Tentar de novo**, que desenha a tela outra vez. Mudar de tela pelo menu também sai do erro;
   - um segundo limite em volta do módulo inteiro, com a mesma mensagem, para um erro fora da área de conteúdo nunca chegar ao hospedeiro;
   - o erro vai para o `console.error` uma vez, sem dado de registro nem corpo de resposta na mensagem da tela;
   - acessível: a mensagem tem `role="alert"` e recebe o foco; visual no padrão do estado de erro que as telas já usam, nos dois temas;
   - o que já foi digitado e ainda não foi salvo no editor não é prometido na mensagem, e o salvamento pendente sai como sai hoje ao fechar o editor;
+  - (D325) as telas avulsas exportadas para o hospedeiro (`<Home>`, `<Admin>`, `<Audit>`, `<Catalog>`, `<Workflows>`, `<Executions>`, `<States>` e `<Reviews>`) têm a mesma proteção. Como não há menu em volta, um limite por tela basta. Teste que percorre todas as telas exportadas, para uma nova sem proteção deixar o teste vermelho;
+  - (D325) **Tentar de novo** descarta as respostas do servidor guardadas em memória para as telas que já fecharam, e então busca tudo de novo. A sessão, o tenant escolhido e as respostas em uso por outra tela aberta (o sino, por exemplo) ficam. Se o salvamento do editor ainda está saindo, a busca espera ele terminar, para não abrir a revisão anterior. Teste com uma resposta ruim seguida de uma boa: a tela volta;
 - Aceite: testes com uma tela que falha ao desenhar: o menu continua, **Tentar de novo** funciona depois que a causa some, mudar de tela sai do erro, e um componente do hospedeiro ao lado do módulo continua na página. Uma imagem nova no `pnpm e2e:visual`, nos dois temas. `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
 
 **F223 · Portão do épico 12**
@@ -3724,6 +3726,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D324, do ensaio do épico 12) na tela Testes e no editor da linha, quando o rascunho tem `component_without_version`, um aviso só: "Publique {nome do componente} e escolha a versão para usar os testes.", com **Abrir componente**. Ele aparece no lugar dos erros de nome que vêm dessa falta ("grp_pontuacao.fator não é uma entrada deste workflow."); os outros problemas da linha continuam;
   - (D324) a lista de sugestões vazia do editor de fórmula diz "Nenhuma sugestão.", e não "No suggestions.". Confira os outros textos do Monaco que aparecem para a pessoa;
   - (D324) a simulação do e2e fica igual ao back nas diferenças sem efeito da tabela do relatório `ensaio-epico-12-resultado.md`: `settings` da função nova, definição congelada, `error_path` dos registros, corpos da auditoria, `collapsed` do componente, `anchor` ausente e `next_cursor` fora de `GET …/test-cases`;
+  - (D325, da F237) `<SignIn>` e `<ResetPassword>` ganham o mesmo limite de erro das telas avulsas, com a mensagem e o **Tentar de novo**;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
