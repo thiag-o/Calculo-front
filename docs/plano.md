@@ -3435,7 +3435,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 - dep: F235
 - modelo: sonnet
 - revisão: sim (react)
-- arquivos: `packages/react/src/module/`, `packages/react/src/shared/` (só o componente novo), `docs/` (só o README do pacote, se ele falar de erros), com os testes deles
+- arquivos: `packages/react/src/module/` (menos o `TestTraceView.tsx`, da F236), `packages/react/src/design-system/` (só o componente novo), `packages/react/README.md` (se ele falar de erros), `e2e/visual/` (só a imagem nova), com os testes deles
 - Fazer (D324, do ensaio do épico 12): o pacote não tem nenhum limite de erro do React. Um erro ao desenhar uma tela desmonta tudo, e, no módulo incorporado, leva junto a página do sistema que o hospeda.
   - um limite de erro em volta da área de conteúdo do módulo: o menu lateral continua, e no lugar da tela aparece "Não foi possível mostrar esta tela." com "Tente de novo. Se o erro continuar, fale com o suporte." e o botão **Tentar de novo**, que desenha a tela outra vez. Mudar de tela pelo menu também sai do erro;
   - um segundo limite em volta do módulo inteiro, com a mesma mensagem, para um erro fora da área de conteúdo nunca chegar ao hospedeiro;
