@@ -78,8 +78,16 @@ function InnerNode({ node, scope, run }: { node: DefinitionNode; scope: readonly
 
 /** A component inside the version: it opens on its own, in this view only (the state is local, nothing is saved). */
 function NestedComponent({ node, scope, run }: { node: ComponentNode; scope: readonly string[]; run: InnerRun | undefined }) {
-  // The component that holds the failure of a run opens by itself; the others stay as they are.
-  const [expanded, setExpanded] = useState(run?.failed(scope, node.id) ?? false);
+  // The component that holds the failure of a run opens by itself, when it is mounted and also when another record changes
+  // which node failed with the canvas already open (D255); the others stay as they are. It opens once per failure: whoever
+  // closed it by hand does not see it open again while the failure stays here, only on a new one (after a record without it).
+  const failedHere = run?.failed(scope, node.id) ?? false;
+  const [expanded, setExpanded] = useState(failedHere);
+  const [wasFailedHere, setWasFailedHere] = useState(failedHere);
+  if (failedHere !== wasFailedHere) {
+    setWasFailedHere(failedHere);
+    if (failedHere) setExpanded(true);
+  }
   const name = node.name || node.id;
   const version = node.ref.version;
   return (
