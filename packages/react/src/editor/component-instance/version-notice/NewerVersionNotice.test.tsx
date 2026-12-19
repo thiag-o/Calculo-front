@@ -227,13 +227,19 @@ describe('a resposta da análise de uma edição', () => {
   it('chega com a instância na tela e o aviso continua certo, sem quebrar', async () => {
     const { user } = render({ sharedAnalysis: true });
     await strip();
+    // The mock of the canvas answers the analysis; this wrapper adds a problem to its answer, a fact that only the analysis has.
+    // It is the signal that the answer was applied: the strip reads it ("Resolva 1 problema para simular.") only after that.
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (request: Request) => {
+      const response = await answer(request);
+      if (request.method !== 'POST' || !request.url.endsWith('/draft/analysis')) return response;
+      return json({ ...(await response.json()), problems: [DRAFT_PROBLEM] });
+    });
 
     await user.type(screen.getByRole('textbox', { name: 'Descrição curta (Pontuação)' }), 'Teto');
     await user.tab();
-    // The analysis of the edit is asked 400 ms after it and its answer is what the screen shows next.
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.endsWith('/draft/analysis'))).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 100));
 
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simular com a v2' })).toHaveAccessibleDescription('Resolva 1 problema para simular.'));
     expect(await strip()).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atualizar para a v2' })).toBeInTheDocument();
   });
