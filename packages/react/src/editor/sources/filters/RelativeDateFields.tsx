@@ -12,7 +12,7 @@ export interface RelativeDateFieldsProps {
   /** The days in the definition (`"30"`), or empty. */
   days: string;
   /** The anchor in the definition: `now`, `@data_corte`, `@periodo.inicio`… */
-  anchor: string | null;
+  anchor?: string | null;
   daysPath: string | null;
   anchorPath: string | null;
   problems: { days: readonly WorkflowProblem[]; anchor: readonly WorkflowProblem[] };
@@ -48,7 +48,8 @@ export function RelativeDateFields({ scope, days, anchor, daysPath, anchorPath, 
     const references = servingReferences(definition.parameters, 'date', '=').map((reference) => ({ value: reference.text, label: reference.text }));
     const all = [{ value: NOW_ANCHOR, label: NOW_LABEL }, ...references];
     // An anchor the list does not have (a parameter removed or renamed) stays, so the select shows it and its problem.
-    if (anchor !== null && anchor !== '' && !all.some((option) => option.value === anchor)) all.push({ value: anchor, label: anchor });
+    // A missing anchor is the same as `null`: no option for it (the API leaves it out of a filter that has none).
+    if (anchor && !all.some((option) => option.value === anchor)) all.push({ value: anchor, label: anchor });
     return all;
   }, [definition.parameters, anchor]);
 

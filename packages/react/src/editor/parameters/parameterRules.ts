@@ -5,7 +5,7 @@
 // handled: a value never becomes a floating-point `number` (E4-4).
 import type { Schemas } from '../../api';
 import { DATA_TYPE_LABELS } from '../../catalog';
-import type { WorkflowDefinition } from '../draft';
+import type { CompleteDefinition } from '../draft';
 import { relativesFor as executionRelativesFor } from '../../executions';
 import { formatApiNumber, readBrazilianNumber, type SelectOption } from '../../design-system';
 
@@ -128,7 +128,7 @@ export function formatPercent(value: string): string {
 export const PARAMETER_NAME_TAKEN_MESSAGE = 'Já existe um parâmetro com este nome. Escolha outro.';
 
 /** A new parameter: a free name (`parametro_1`, `parametro_2`…), text, optional, without default nor restriction. */
-export function newParameter(definition: WorkflowDefinition): WorkflowParameter {
+export function newParameter(definition: CompleteDefinition): WorkflowParameter {
   const taken = new Set(definition.parameters.map((parameter) => parameter.name));
   let number = 1;
   while (taken.has(`parametro_${number}`)) number += 1;

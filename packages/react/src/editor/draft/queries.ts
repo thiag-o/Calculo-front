@@ -1,12 +1,21 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type ApiClient, type Schemas } from '../../api';
+import { completeDefinition, dataOrError, useApiClient, type AnsweredDefinition, type ApiClient, type CompleteDefinition, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { WORKFLOW_LISTS_KEY, workflowDraftKey, workflowKey } from '../../workflows';
 
 /** The draft of a workflow, with the problems and the symbols (generated from the contract). */
 export type Draft = Schemas['Draft'];
-/** The workflow definition kept in the draft (generated from the contract). */
-export type WorkflowDefinition = Schemas['WorkflowDefinition'];
+/** The workflow definition kept in the draft (generated from the contract): what the contract leaves optional may be missing. */
+export type WorkflowDefinition = AnsweredDefinition;
+/** The definition with what the contract leaves optional filled in: the one the editor holds and its panels read. */
+export type { CompleteDefinition };
+/** The draft as the editor receives it: its definition is complete (`completeDraft`). */
+export type CompleteDraft = Omit<Draft, 'definition'> & { definition: CompleteDefinition };
+
+/** The draft with its definition completed: the only form in which a draft read from the API reaches the editor. */
+export function completeDraft(draft: Draft): CompleteDraft {
+  return { ...draft, definition: completeDefinition(draft.definition) };
+}
 /** A problem of the definition (generated from the contract). */
 export type WorkflowProblem = Schemas['WorkflowProblem'];
 /** A variable the definition offers (generated from the contract). */
@@ -66,14 +75,14 @@ export async function draftSavesSettled(queryClient: QueryClient, workflowId: st
  * finished meanwhile) gives way to the cached one. A read that the session data left meanwhile (sign-out, `401`, tenant
  * switch, another person) is of the previous one: it is read again, now under the session in the module.
  */
-async function readDraft(queryClient: QueryClient, client: ApiClient, workflowId: string, signal: AbortSignal): Promise<Draft> {
+async function readDraft(queryClient: QueryClient, client: ApiClient, workflowId: string, signal: AbortSignal): Promise<CompleteDraft> {
   for (;;) {
     await draftSavesSettled(queryClient, workflowId);
     const started = startedSaves(queryClient, workflowId);
     const mark = sessionDataMark(queryClient);
-    const read = await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal }));
+    const read = completeDraft(await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })));
     if (startedSaves(queryClient, workflowId) !== started || !isSameSessionData(queryClient, mark)) continue;
-    const cached = queryClient.getQueryData<Draft>(workflowDraftKey(workflowId));
+    const cached = queryClient.getQueryData<CompleteDraft>(workflowDraftKey(workflowId));
     return cached && cached.workflow_id === read.workflow_id && cached.revision > read.revision ? cached : read;
   }
 }
@@ -99,7 +108,7 @@ export function useDraft(workflowId: string) {
  * Fetches the draft again, ignoring the cache ("Recarregar rascunho" after a `draft_conflict`), after the saves of the
  * workflow still running. The answer goes to the cache, under the draft key.
  */
-export function fetchDraftAgain(queryClient: QueryClient, client: ApiClient, workflowId: string): Promise<Draft> {
+export function fetchDraftAgain(queryClient: QueryClient, client: ApiClient, workflowId: string): Promise<CompleteDraft> {
   return queryClient.fetchQuery({
     queryKey: workflowDraftKey(workflowId),
     queryFn: ({ signal }) => readDraft(queryClient, client, workflowId, signal),
@@ -121,25 +130,13 @@ export function prefetchDraft(queryClient: QueryClient, client: ApiClient, workf
 /** The only version of the schema the editor writes: it reads 1 to 7, and the API refuses an older one that has what a newer one added. */
 export const DEFINITION_SCHEMA_VERSION = 7;
 
-/** The settings added by the versions 3 and 4, with the defaults of the contract. */
-const DEFAULT_ERROR_LIMIT_PERCENT = '5';
-const DEFAULT_TRACE_LEVEL = 'standard';
-const DEFAULT_PRE_VALIDATION_ALERT_PERCENT = '1';
-
 /**
- * The definition as it is written: in the current version, with `parameters` (empty when the draft had none) and the
- * settings of the versions 3 and 4 at their defaults. What is already set stays the same object (ADR 0044).
+ * The definition as it is written: the same completion the read does (`completeDefinition`: `parameters`, `root.batch_source` and
+ * the settings of the versions 3 and 4 at their defaults), in the current version. What is already set stays the same object
+ * (ADR 0044).
  */
-export function toWrittenDefinition(definition: WorkflowDefinition): WorkflowDefinition {
-  // A draft opened in an older version lacks these fields at runtime, whatever the generated type says.
-  const older: Partial<Pick<WorkflowDefinition, 'parameters'>> & { settings: Partial<WorkflowDefinition['settings']> } = definition;
-  const settings = {
-    ...definition.settings,
-    error_limit_percent: older.settings.error_limit_percent ?? DEFAULT_ERROR_LIMIT_PERCENT,
-    trace_level: older.settings.trace_level ?? DEFAULT_TRACE_LEVEL,
-    pre_validation_alert_percent: older.settings.pre_validation_alert_percent ?? DEFAULT_PRE_VALIDATION_ALERT_PERCENT,
-  };
-  return { ...definition, schema_version: DEFINITION_SCHEMA_VERSION, settings, parameters: older.parameters ?? [] };
+export function toWrittenDefinition(definition: WorkflowDefinition): CompleteDefinition {
+  return { ...completeDefinition(definition), schema_version: DEFINITION_SCHEMA_VERSION };
 }
 
 /**
@@ -155,9 +152,10 @@ export async function saveDraft(
   client: ApiClient,
   workflowId: string,
   body: Schemas['DraftUpdate'],
-): Promise<Draft> {
+): Promise<CompleteDraft> {
   const mark = sessionDataMark(queryClient);
-  const draft = await dataOrError(client.PUT('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, body: { ...body, definition: toWrittenDefinition(body.definition) } }),
+  const draft = completeDraft(
+    await dataOrError(client.PUT('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, body: { ...body, definition: toWrittenDefinition(body.definition) } })),
   );
   if (!isSameSessionData(queryClient, mark)) return draft;
   queryClient.setQueryData(workflowDraftKey(workflowId), draft);
@@ -170,7 +168,7 @@ export async function saveDraft(
 /** What to analyze: the definition at a given local version of the editor. */
 export interface AnalysisTarget {
   version: number;
-  definition: WorkflowDefinition;
+  definition: CompleteDefinition;
 }
 
 /**

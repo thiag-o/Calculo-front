@@ -429,7 +429,7 @@ function filterValue(text: string, linear: ReadonlyMap<string, Value>): Value {
 
 function passesFilter(cell: Value, filter: Schemas['SourceFilter'], linear: ReadonlyMap<string, Value>, values: ParameterValues, today: string): boolean {
   if (filter.operator === 'last_days') {
-    const anchor = anchorDate(filter.anchor, values, today);
+    const anchor = anchorDate(filter.anchor ?? null, values, today);
     const days = Number(filter.values[0] ?? '0');
     return typeof cell === 'string' && anchor !== null && cell.slice(0, 10) >= addDays(anchor, -days) && cell.slice(0, 10) < anchor;
   }

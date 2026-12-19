@@ -2,7 +2,7 @@
 // itemIdentity, which ADR 0047 keeps private there). An edited parameter passes its key to the object that replaces it, so
 // a parameter keeps its React key, its problems (found in the analysed definition) and its merge key while the analysis of
 // the latest change is on the way.
-import type { WorkflowDefinition } from '../draft';
+import type { CompleteDefinition } from '../draft';
 import type { WorkflowParameter } from './parameterRules';
 
 const keys = new WeakMap<object, number>();
@@ -31,18 +31,18 @@ export function indexOfParameter(list: readonly WorkflowParameter[] | undefined,
 
 /** The definition with the parameters changed by `apply`. */
 export function updateParameters(
-  definition: WorkflowDefinition,
+  definition: CompleteDefinition,
   apply: (parameters: readonly WorkflowParameter[]) => WorkflowParameter[],
-): WorkflowDefinition {
+): CompleteDefinition {
   return { ...definition, parameters: apply(definition.parameters) };
 }
 
 /** The definition with `parameter` (found by its key) replaced by what `apply` gives; the new object keeps the key. */
 export function updateParameter(
-  definition: WorkflowDefinition,
+  definition: CompleteDefinition,
   parameter: WorkflowParameter,
-  apply: (current: WorkflowParameter, definition: WorkflowDefinition) => WorkflowParameter,
-): WorkflowDefinition {
+  apply: (current: WorkflowParameter, definition: CompleteDefinition) => WorkflowParameter,
+): CompleteDefinition {
   const index = indexOfParameter(definition.parameters, parameter);
   if (index < 0) return definition;
   const current = definition.parameters[index]!;

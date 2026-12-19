@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ApiError } from '../../api';
+import { ApiError, completeDefinition } from '../../api';
 import { pushHistory, redoHistory, startHistory, undoHistory, type History } from './history';
 import {
   fetchDraftAgain,
@@ -8,6 +8,7 @@ import {
   useDraftAnalysis,
   useDraftClients,
   type AnalysisTarget,
+  type CompleteDefinition,
   type Dependency,
   type Draft,
   type GroupInterface,
@@ -56,8 +57,8 @@ export interface ChangeOptions {
   mergeKey?: string;
 }
 
-/** A new definition, or a function that makes it from the current one. */
-export type DefinitionUpdate = WorkflowDefinition | ((current: WorkflowDefinition) => WorkflowDefinition);
+/** A new definition, or a function that makes it from the current one (the editor completes what it gets: `completeDefinition`). */
+export type DefinitionUpdate = WorkflowDefinition | ((current: CompleteDefinition) => WorkflowDefinition);
 
 /**
  * What the componentization of a group left behind (E12-27): the notices read it. The node keeps the id of the group it
@@ -79,8 +80,8 @@ export interface ComponentizedGroup {
 /** The local editing state of the draft, shared by the editor's panels (`useDraftEditor`). */
 export interface DraftEditorValue {
   workflowId: string;
-  /** The definition being edited (the local copy, ahead of the server while not saved). */
-  definition: WorkflowDefinition;
+  /** The definition being edited (the local copy, ahead of the server while not saved), complete: `parameters` and the rest are always there. */
+  definition: CompleteDefinition;
   /** The draft revision the next save goes over. */
   revision: number;
   /** The problems and the symbols of the latest analysis or save. */
@@ -109,7 +110,7 @@ export interface DraftEditorValue {
    * The definition those problems were found in. Their `path` (`root.nodes[1]…`) and positions refer to it, not to
    * `definition`, while the analysis of the latest change has not come back.
    */
-  analyzedDefinition: WorkflowDefinition;
+  analyzedDefinition: CompleteDefinition;
   /** The definition changed after the problems were found (the analysis of the latest change is on the way). */
   problemsOutdated: boolean;
   /** The analysis of the latest change failed: the problems shown are older. The next change tries again. */
@@ -177,7 +178,7 @@ interface Live {
 
 interface AnalysisResult {
   version: number;
-  definition: WorkflowDefinition;
+  definition: CompleteDefinition;
   problems: readonly WorkflowProblem[];
   symbols: readonly DraftSymbol[];
   dependencies: readonly Dependency[];
@@ -186,10 +187,10 @@ interface AnalysisResult {
   components: readonly ComponentUsage[];
 }
 
-function itemExists(definition: WorkflowDefinition, item: EditorItem): boolean {
+function itemExists(definition: CompleteDefinition, item: EditorItem): boolean {
   if (item.type !== 'node') return true;
   // At any depth: a node inside a group (inside another group) is still there.
-  const present = (nodes: WorkflowDefinition['root']['nodes']): boolean =>
+  const present = (nodes: CompleteDefinition['root']['nodes']): boolean =>
     nodes.some((node) => node.id === item.id || (node.type === 'group' && present(node.nodes)));
   return present(definition.root.nodes);
 }
@@ -229,14 +230,17 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
   const [restored] = useState(() => (unsaved && !readOnly && unsaved.workflowId === workflowId ? unsaved : null));
   const restoredVersion = restored ? 1 : 0;
 
-  const [history, setHistoryState] = useState<History<WorkflowDefinition>>(() =>
-    restored ? pushHistory(startHistory(draft.definition), restored.definition, Date.now()) : startHistory(draft.definition),
+  // The draft is completed where the editor takes it (a function new or from Componentizar comes without `parameters`): the
+  // completion is not a change, so nothing is pending and nothing is saved because of it.
+  const [startDefinition] = useState(() => completeDefinition(draft.definition));
+  const [history, setHistoryState] = useState<History<CompleteDefinition>>(() =>
+    restored ? pushHistory(startHistory(startDefinition), completeDefinition(restored.definition), Date.now()) : startHistory(startDefinition),
   );
   const historyRef = useRef(history);
   const [selection, setSelection] = useState<EditorSelection>({ item: WORKFLOW_ITEM, field: null });
   const [result, setResult] = useState<AnalysisResult>(() => ({
     version: 0,
-    definition: draft.definition,
+    definition: startDefinition,
     problems: draft.problems,
     symbols: draft.symbols,
     dependencies: draft.dependencies,
@@ -249,7 +253,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
   const [save, setSave] = useState<SaveState>({ status: restored ? 'pending' : 'saved', savedAt: draft.updated_at, error: null });
   const [reloadState, setReloadState] = useState<ReloadState>({ reloading: false, error: null });
   const [analysisTarget, setAnalysisTarget] = useState<AnalysisTarget | null>(() =>
-    restored ? { version: restoredVersion, definition: restored.definition } : null,
+    restored ? { version: restoredVersion, definition: completeDefinition(restored.definition) } : null,
   );
   const [revision, setRevision] = useState(restored ? restored.revision : draft.revision);
 
@@ -383,7 +387,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
   runSaveRef.current = runSave;
 
   const commit = useCallback(
-    (next: History<WorkflowDefinition>) => {
+    (next: History<CompleteDefinition>) => {
       if (next === historyRef.current) return;
       historyRef.current = next;
       setHistoryState(next);
@@ -414,7 +418,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
     (update: DefinitionUpdate, options: ChangeOptions = {}) => {
       if (live.current.readOnly) return;
       const current = historyRef.current;
-      const definition = typeof update === 'function' ? update(current.present) : update;
+      const definition = completeDefinition(typeof update === 'function' ? update(current.present) : update);
       commit(pushHistory(current, definition, Date.now(), options.mergeKey ?? null));
     },
     [commit],

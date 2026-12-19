@@ -22,8 +22,10 @@ if (!existsSync(contract)) {
 }
 
 mkdirSync(dirname(output), { recursive: true })
+// `--default-non-nullable=false`: a field that is optional with a default in the contract stays optional in the type (the back leaves it out
+// of the answer when it holds nothing); the screens receive it completed (editor/draft, `completeDefinition`).
 const bin = resolve(root, 'node_modules', 'openapi-typescript', 'bin', 'cli.js')
-const r = spawnSync(process.execPath, [bin, contract, '-o', output], { stdio: 'inherit', cwd: root })
+const r = spawnSync(process.execPath, [bin, contract, '-o', output, '--default-non-nullable=false'], { stdio: 'inherit', cwd: root })
 if (r.status !== 0) {
   console.error('generate:api — falha ao gerar os tipos.')
   process.exit(r.status ?? 1)

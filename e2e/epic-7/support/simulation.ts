@@ -1246,7 +1246,7 @@ export class Epic7Simulation {
         enabled: read.data.enabled,
         recurrence: read.data.recurrence,
         timezone: businessTimeZone(),
-        parameters: read.data.parameters,
+        parameters: read.data.parameters ?? {},
         draft_revision: workflow.draft.revision,
         workflow_version: workflow.published!.number,
         next_run_at: read.data.enabled ? nextRun(read.data.recurrence, new Date(now)) : null,

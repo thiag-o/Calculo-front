@@ -3,10 +3,10 @@
 // and keeps what did not change (ADR 0044).
 import type { Schemas } from '../../../api';
 import type { ComponentNode } from '../../definition';
-import type { DraftSymbol, WorkflowDefinition } from '../../draft';
+import type { DraftSymbol } from '../../draft';
 import type { ComponentInterface, ComponentInterfaceInput } from './queries';
 
-type Parameter = WorkflowDefinition['parameters'][number];
+type Parameter = Schemas['WorkflowParameter'];
 
 /** One thing an input can be linked to: a variable of the workflow, or an `@parameter`. */
 export interface Variable {

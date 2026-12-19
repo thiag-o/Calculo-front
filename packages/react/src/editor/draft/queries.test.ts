@@ -191,3 +191,65 @@ describe('resposta que chega depois de a sessão sair do módulo', () => {
     expect(queryClient.getQueryData(workflowDraftKey(DRAFT.workflow_id))).toEqual(SAVED);
   });
 });
+
+/** What the real backend answers for a new function (or one born from Componentizar): no `parameters`, no `batch_source`, two settings. */
+const NEW_FUNCTION_DRAFT: Schemas['Draft'] = {
+  ...DRAFT,
+  definition: {
+    schema_version: 7,
+    kind: 'function',
+    settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' } },
+    root: { inputs: [], nodes: [], output: { fields: [] } },
+  },
+};
+
+describe('definição completada na leitura', () => {
+  it('o rascunho de uma função sem parameters, sem batch_source e sem os três settings chega completo', async () => {
+    const api = simulateApi();
+    api.respond(DRAFT_ROUTE, json(NEW_FUNCTION_DRAFT));
+    const { queryClient } = moduleWithSession();
+
+    const draft = await fetchDraftAgain(queryClient, createApiClient({ apiUrl: API }), DRAFT.workflow_id);
+
+    expect(draft.definition.parameters).toEqual([]);
+    expect(draft.definition.root.batch_source).toBeNull();
+    expect(draft.definition.settings).toMatchObject({ error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' });
+    // The completed one is what the cache holds, so the editor never meets the incomplete one.
+    expect(queryClient.getQueryData(workflowDraftKey(DRAFT.workflow_id))).toEqual(draft);
+  });
+
+  it('completar não muda o schema_version: só a gravação o põe na versão 7', async () => {
+    const api = simulateApi();
+    api.respond(DRAFT_ROUTE, json({ ...NEW_FUNCTION_DRAFT, definition: { ...NEW_FUNCTION_DRAFT.definition, schema_version: 5 } }));
+    const { queryClient } = moduleWithSession();
+
+    const draft = await fetchDraftAgain(queryClient, createApiClient({ apiUrl: API }), DRAFT.workflow_id);
+
+    expect(draft.definition.schema_version).toBe(5);
+  });
+
+  it('um rascunho que já vem completo chega com o mesmo conteúdo', async () => {
+    const api = simulateApi();
+    api.respond(DRAFT_ROUTE, json(SAVED));
+    const { queryClient } = moduleWithSession();
+
+    const draft = await fetchDraftAgain(queryClient, createApiClient({ apiUrl: API }), DRAFT.workflow_id);
+
+    expect(draft).toEqual(SAVED);
+  });
+
+  it('a resposta do PUT de um rascunho sem parameters também chega completa ao cache', async () => {
+    setCsrfCookie('csrf-123');
+    const api = simulateApi();
+    api.respond(SAVE_ROUTE, json({ ...NEW_FUNCTION_DRAFT, revision: 4 }));
+    const { queryClient } = moduleWithSession();
+
+    const saved = await saveDraft(queryClient, createApiClient({ apiUrl: API }), DRAFT.workflow_id, { revision: 3, definition: NEW_FUNCTION_DRAFT.definition });
+
+    expect(saved.definition.parameters).toEqual([]);
+    expect(queryClient.getQueryData(workflowDraftKey(DRAFT.workflow_id))).toEqual(saved);
+    // What is written is complete too, in the version 7.
+    const [body] = api.bodiesTo(SAVE_ROUTE) as Schemas['DraftUpdate'][];
+    expect(body!.definition).toMatchObject({ schema_version: 7, parameters: [], root: { batch_source: null } });
+  });
+});

@@ -45,14 +45,14 @@ test('um parâmetro com os valores permitidos pela consulta às UFs das lojas: o
     const datasetName = epic7.mode === 'real' ? REAL_STORES_DATASET_NAME : STATE_QUERY.dataset;
     await parameter.getByRole('button', { name: new RegExp(`^${datasetName} Tabela ou view`) }).click();
     await expect(parameter.getByText('A consulta vai para o rascunho quando você escolher a variável.')).toBeVisible();
-    const saved = draftSaved(page, (definition) => definition.parameters.some((each) => each.name === STATE_PARAMETER && each.allowed_values !== null));
+    const saved = draftSaved(page, (definition) => (definition.parameters ?? []).some((each) => each.name === STATE_PARAMETER && each.allowed_values !== null));
     await chooseOption(page, parameter.getByRole('combobox', { name: `Variável (${STATE_PARAMETER})`, exact: true }), STATE_QUERY.variable);
     const definition = ((await saved).request().postDataJSON() as Schemas['DraftUpdate']).definition;
     if (epic7.mode === 'simulated') {
-      expect(definition.parameters.find((each) => each.name === STATE_PARAMETER)).toEqual(STATE_PARAMETER_DECLARATION);
+      expect((definition.parameters ?? []).find((each) => each.name === STATE_PARAMETER)).toEqual(STATE_PARAMETER_DECLARATION);
     } else {
       // The ids of the catalog are the backend's: only the shape is checked.
-      expect(definition.parameters.find((each) => each.name === STATE_PARAMETER)).toMatchObject({ type: 'text', allowed_values: { filters: [] } });
+      expect((definition.parameters ?? []).find((each) => each.name === STATE_PARAMETER)).toMatchObject({ type: 'text', allowed_values: { filters: [] } });
     }
     await expect(parameter.getByRole('group', { name: 'Filtros' })).toBeVisible();
   });

@@ -1,16 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { completeDefinition, dataOrError, useApiClient, type CompleteDefinition, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { EXECUTIONS_KEY, EXECUTION_LISTS_KEY, executionKey } from '../api';
 
 /** The body of a simulation without a file (generated from the contract): `{revision}` or `{version}`, and the parameters. */
 export type NewSimulationWithoutFile = Schemas['SimulationRequest'];
 
-/** The saved draft, as the dialog reads it (generated from the contract): its revision, parameters and problems. */
-export type SimulationDraft = Schemas['Draft'];
+/** The saved draft, as the dialog reads it (generated from the contract): its revision, parameters and problems; the definition completed. */
+export type SimulationDraft = Omit<Schemas['Draft'], 'definition'> & { definition: CompleteDefinition };
 
-/** The frozen definition of a version (generated from the contract): where the parameters of the simulation are declared. */
-export type SimulationVersionDefinition = Schemas['WorkflowVersionDefinition'];
+/** The frozen definition of a version (generated from the contract): where the parameters of the simulation are declared; the definition completed. */
+export type SimulationVersionDefinition = Omit<Schemas['WorkflowVersionDefinition'], 'definition'> & { definition: CompleteDefinition };
 
 /** Under `['executions', 'simulation-draft', workflowId]`, apart from the editor's `['workflows', id, 'draft']` (ADR 0038). */
 export function simulationDraftKey(workflowId: string) {
@@ -30,7 +30,10 @@ export function useSimulationDraft(workflowId: string) {
   const client = useApiClient();
   return useQuery({
     queryKey: simulationDraftKey(workflowId),
-    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })),
+    queryFn: async ({ signal }): Promise<SimulationDraft> => {
+      const draft = await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal }));
+      return { ...draft, definition: completeDefinition(draft.definition) };
+    },
     gcTime: 0,
     staleTime: 0,
   });
@@ -41,8 +44,10 @@ export function useSimulationVersion(workflowId: string, number: number) {
   const client = useApiClient();
   return useQuery({
     queryKey: simulationVersionKey(workflowId, number),
-    queryFn: ({ signal }) =>
-      dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal })),
+    queryFn: async ({ signal }): Promise<SimulationVersionDefinition> => {
+      const read = await dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal }));
+      return { ...read, definition: completeDefinition(read.definition) };
+    },
     staleTime: Infinity,
   });
 }

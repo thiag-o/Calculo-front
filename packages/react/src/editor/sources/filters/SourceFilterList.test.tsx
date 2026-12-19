@@ -259,6 +259,20 @@ describe('filtro do bloco Fonte com data relativa', () => {
     expect(within(kind(2)).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Valor', 'Variável']);
   });
 
+  it('um filtro de data relativa sem anchor (a API deixa a chave de fora) é o mesmo que nulo: sem opção vazia na lista', async () => {
+    simulateApi();
+    const { variable_id, operator, values } = filter('vigencia_inicio', 'last_days', ['30']);
+    const { user } = renderSource({ draft: withFilters([{ variable_id, operator, values }]) });
+    const anchor = await screen.findByRole('combobox', { name: 'Dias antes de (filtro 1)' }, SLOW);
+    expect(anchor).toHaveTextContent('Escolha a data');
+
+    await user.click(anchor);
+    const options = screen.getAllByRole('option').map((option) => option.textContent?.trim());
+    expect(options).toContain('Hoje');
+    expect(options.every((text) => text !== undefined && text !== '' && text !== 'undefined')).toBe(true);
+    expect(options).toHaveLength(new Set(options).size);
+  });
+
   it('mostra no campo os problemas dos dias, da âncora e do operador', async () => {
     simulateApi();
     renderSource({

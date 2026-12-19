@@ -54,7 +54,8 @@ export interface SourceFilterEntry {
   operator: SourceFilterOperator;
   /** Literals, parameters or the name of a variable of the record; in `last_days`, the days. */
   values: readonly string[];
-  anchor: string | null;
+  /** Missing (as the API leaves it out) is the same as `null`: no anchor. */
+  anchor?: string | null;
 }
 
 export type { RecordVariable };

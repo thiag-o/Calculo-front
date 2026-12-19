@@ -220,7 +220,8 @@ export function sameTypeFamily(a: DataType, b: DataType): boolean {
 export interface SourceFilterValue {
   operator: SourceFilterOperator;
   values: readonly string[];
-  anchor: string | null;
+  /** Missing (as the API leaves it out) is the same as `null`: no anchor. */
+  anchor?: string | null;
 }
 
 /** What the value of the filter is, read from the definition (an empty value is a fixed one, unless `chosen` says otherwise). */

@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type Schemas } from '../api';
+import { completeDefinition, dataOrError, useApiClient, type CompleteDefinition } from '../api';
 import { Button, Loading, Notice, Skeleton } from '../design-system';
 import { UnitRunResult } from '../editor';
 import type { RenderTestTrace, TestTraceArgs } from '../test-cases';
@@ -10,7 +10,7 @@ export type TestTraceTarget = { kind: 'draft' } | { kind: 'version'; number: num
 
 type Trace = TestTraceArgs['trace'];
 type DefinitionQuery = Pick<UseQueryResult<Definition>, 'isPending' | 'isFetching' | 'data' | 'refetch'>;
-type Definition = Schemas['WorkflowDefinition'];
+type Definition = CompleteDefinition;
 type Symbols = Parameters<typeof UnitRunResult>[0]['symbols'];
 
 /**
@@ -30,7 +30,8 @@ function DraftTrace({ workflowId, trace }: { workflowId: string; trace: Trace })
   const client = useApiClient();
   const query = useQuery({
     queryKey: [...workflowDraftKey(workflowId), 'test-trace'],
-    queryFn: async ({ signal }) => (await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal }))).definition,
+    queryFn: async ({ signal }) =>
+      completeDefinition((await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal }))).definition),
     staleTime: 0,
   });
   const symbols = useDefinitionSymbols(workflowId, ['test-trace'], query.data);

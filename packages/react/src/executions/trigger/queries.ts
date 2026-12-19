@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { completeDefinition, dataOrError, useApiClient, type Schemas } from '../../api';
 import { useSessionGeneration } from '../../session';
 import { EXECUTIONS_KEY } from '../api';
 
@@ -72,13 +72,15 @@ export function usePublishedDefinition(workflowId: string, number: number | unde
   const client = useApiClient();
   return useQuery({
     queryKey: versionDefinitionKey(workflowId, number ?? 0),
-    queryFn: ({ signal }) =>
-      dataOrError(
+    queryFn: async ({ signal }) => {
+      const read = await dataOrError(
         client.GET('/v1/workflows/{id}/versions/{number}/definition', {
           params: { path: { id: workflowId, number: number ?? 0 } },
           signal,
         }),
-      ),
+      );
+      return { ...read, definition: completeDefinition(read.definition) };
+    },
     enabled: number !== undefined,
     staleTime: Infinity,
   });

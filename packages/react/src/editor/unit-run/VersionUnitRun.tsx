@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Button, EmptyState, Loading, Notice, Skeleton, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom, type ParameterValue } from '../../executions';
 import { useDefinitionSymbols, useVersionDefinition } from '../../workflows';
-import type { DraftSymbol, WorkflowDefinition } from '../draft';
+import type { CompleteDefinition, DraftSymbol } from '../draft';
 import { useRunParameters } from '../preview';
 import { CalculatorIcon } from './icons';
 import { UNIT_RUN_LABEL, invalidInputs, isRecordNotFound } from './messages';
@@ -66,7 +66,7 @@ export function VersionUnitRun({ workflowId, version }: VersionUnitRunProps) {
 }
 
 interface VersionRunFormProps extends VersionUnitRunProps {
-  definition: WorkflowDefinition;
+  definition: CompleteDefinition;
   /** The symbols of the analysis of the definition, when it answered: the types of the catalog variables in the trace. */
   symbols: readonly DraftSymbol[] | undefined;
   /** The definition of the version is being read again: what "Recarregar" does when a run says the screen is out of date. */

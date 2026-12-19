@@ -8,7 +8,7 @@ import { useEffect, type ReactNode } from 'react';
 import { vi } from 'vitest';
 import { ApiProvider, createQueryClient, type Schemas } from '../../api';
 import { FluxoRoot } from '../../design-system';
-import { DraftEditorProvider, useDraftEditor, type DraftEditorValue, type EditorItem, type WorkflowDefinition } from '../draft';
+import { DraftEditorProvider, useDraftEditor, type CompleteDefinition, type DraftEditorValue, type EditorItem, type WorkflowDefinition } from '../draft';
 import { PropertiesPanel } from './PropertiesPanel';
 import { analysisResponse } from '../draft/analysis.test-support';
 
@@ -231,8 +231,8 @@ export function renderPanel({ draft = exampleDraft(), readOnly = false, item, fi
 }
 
 /** The definition on screen (the probe's). */
-export function currentDefinition(): WorkflowDefinition {
-  return JSON.parse(screen.getByRole('status', { name: 'Definição' }).textContent ?? '{}') as WorkflowDefinition;
+export function currentDefinition(): CompleteDefinition {
+  return JSON.parse(screen.getByRole('status', { name: 'Definição' }).textContent ?? '{}') as CompleteDefinition;
 }
 
 /**

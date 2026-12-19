@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
+import { ApiError, completeDefinition, dataOrError, useApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { refreshAfterVersionChange, workflowDraftKey, workflowKey, workflowVersionKey, workflowVersionListKey } from '../queries';
 
@@ -29,8 +29,10 @@ export function useVersionDefinition(workflowId: string, number: number, enabled
   return useQuery({
     queryKey: [...workflowVersionKey(workflowId, number), 'definition'],
     queryFn: async ({ signal }) =>
-      (await dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal })))
-        .definition,
+      completeDefinition(
+        (await dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal })))
+          .definition,
+      ),
     staleTime: Infinity,
     enabled,
   });

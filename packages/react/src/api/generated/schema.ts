@@ -4421,7 +4421,7 @@ export interface components {
              * @description O tipo do workflow; o padrão é `batch`.
              * @default batch
              */
-            kind: components["schemas"]["WorkflowKind"];
+            kind?: components["schemas"]["WorkflowKind"];
         };
         /** @description Corpo da alteração de workflow (substitui o nome e o objetivo). */
         WorkflowUpdate: {
@@ -4493,7 +4493,7 @@ export interface components {
              *     gravação o escreve sempre).
              * @default []
              */
-            parameters: components["schemas"]["WorkflowParameter"][];
+            parameters?: components["schemas"]["WorkflowParameter"][];
             root: components["schemas"]["WorkflowRoot"];
         };
         WorkflowSettings: {
@@ -4507,9 +4507,9 @@ export interface components {
              *     `filtered`) passa dele. Opcional (padrão `"5"`).
              * @default 5
              */
-            error_limit_percent: string;
+            error_limit_percent?: string;
             /** @default standard */
-            trace_level: components["schemas"]["TraceLevel"];
+            trace_level?: components["schemas"]["TraceLevel"];
             /**
              * @description O limite do alerta de campos vazios da pré-validação (E7-2), em
              *     percentual, como texto: de `"0"` a `"100"`, com até 2 casas. Há
@@ -4518,7 +4518,7 @@ export interface components {
              *     (padrão `"1"`).
              * @default 1
              */
-            pre_validation_alert_percent: string;
+            pre_validation_alert_percent?: string;
         };
         RoundingSettings: {
             /** @description Casas oferecidas ao declarar uma saída `decimal` nova (só o padrão da tela). */
@@ -4546,7 +4546,7 @@ export interface components {
              *     fonte do lote, o campo pode vir `null` ou ficar de fora (a gravação o omite).
              * @default null
              */
-            batch_source: components["schemas"]["BatchSource"] | null;
+            batch_source?: components["schemas"]["BatchSource"] | null;
             /** @description As entradas declaradas (E4-1), até 100. */
             inputs: (components["schemas"]["LinearInput"] | components["schemas"]["MultipleInput"])[];
             /** @description Os nós, até 200. A ordem desfaz o empate da ordem topológica. */
@@ -4851,7 +4851,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -4864,7 +4864,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -5100,7 +5100,7 @@ export interface components {
              *     a tem.
              * @default null
              */
-            anchor: string | null;
+            anchor?: string | null;
         };
         /** @description Um item da ordenação do bloco Fonte, pela variável do catálogo do próprio dataset. */
         SourceOrder: {
@@ -5476,12 +5476,12 @@ export interface components {
             /** @description A revisão do rascunho salvo que deve rodar. */
             revision: number;
             /** @default 20 */
-            sample_size: number;
+            sample_size?: number;
             /**
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -6067,7 +6067,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
             /**
@@ -6076,7 +6076,7 @@ export interface components {
              *     a execução é criada e grava `overlap_of`.
              * @default false
              */
-            confirm_overlap: boolean;
+            confirm_overlap?: boolean;
         };
         /**
          * @description O estado da execução (E6-8, E7-3): `pending` → `loading` →
@@ -6695,7 +6695,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -7028,7 +7028,7 @@ export interface components {
              *     versão publicada.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ScheduleParameter"];
             };
         };
@@ -7531,7 +7531,7 @@ export interface components {
             value: components["schemas"]["StateScalar"];
             reason: string;
             /** @default null */
-            cascade_simulation_id: string | null;
+            cascade_simulation_id?: string | null;
         };
         /** @description Um valor do estado (ou de uma chave) com a versão dele. */
         StateVersionedValue: {
@@ -7977,7 +7977,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -7988,7 +7988,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -8080,7 +8080,7 @@ export interface components {
              * @description Por que a saída esperada mudou, sem texto em branco (ADR 0121).
              * @default null
              */
-            justification: string | null;
+            justification?: string | null;
         };
         /** @description Corpo obrigatório do apagar um teste. */
         TestCaseDeletion: {
@@ -8383,7 +8383,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
         };
@@ -8851,7 +8851,7 @@ export interface components {
              * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
              * @default {}
              */
-            parameters: {
+            parameters?: {
                 [key: string]: components["schemas"]["ParameterValue"];
             };
             /**
