@@ -54,7 +54,12 @@ export function FunctionUsages({ workflowId, onOpenWorkflow }: FunctionUsagesPro
       skeletonWidth: 180,
     },
     { key: 'block', title: 'Bloco', cell: (usage) => <Text variant="mono-13">{usage.node_name}</Text>, skeletonWidth: 100 },
-    { key: 'draft', title: 'No rascunho', cell: (usage) => pinnedVersion(usage.draft_version, latest), skeletonWidth: 80 },
+    {
+      key: 'draft',
+      title: 'No rascunho',
+      cell: (usage) => (isDraftWithoutVersion(usage) ? <Text variant="label-14">{NO_VERSION_CHOSEN_TEXT}</Text> : pinnedVersion(usage.draft_version, latest)),
+      skeletonWidth: 120,
+    },
     {
       key: 'published',
       title: 'Na versão publicada',
@@ -73,6 +78,17 @@ export function FunctionUsages({ workflowId, onOpenWorkflow }: FunctionUsagesPro
       empty={<EmptyState title={NO_USAGES_TITLE} description={NO_USAGES_DESCRIPTION} />}
     />
   );
+}
+
+/** What the draft column says for a use whose block has no version yet. */
+const NO_VERSION_CHOSEN_TEXT = 'Sem versão escolhida';
+
+/**
+ * A use with no version in the draft and none in the published version is a draft with the component still without a version
+ * (the instance was inserted and no version was picked): not a workflow that does not use the component there (D272).
+ */
+function isDraftWithoutVersion(usage: WorkflowUsage): boolean {
+  return usage.draft_version === null && usage.published_version === null;
 }
 
 /** "v1", with the amber badge when the latest published version is higher. Nothing (the table shows "—") where the workflow does not pin it. */

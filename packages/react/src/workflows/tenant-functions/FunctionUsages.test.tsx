@@ -42,6 +42,29 @@ describe('Usado em', () => {
     expect(within(row).getByText('—')).toBeInTheDocument();
   });
 
+  it('um uso sem versão no rascunho e na publicada é um rascunho com o componente ainda sem versão: "Sem versão escolhida"', async () => {
+    api.respond(ROUTE, json({ latest_version: 2, items: [{ ...USAGES.items[0]!, draft_version: null, published_version: null }] }));
+    renderScreen(<FunctionUsages workflowId={FUNCTION_ID} />);
+
+    await screen.findByText('Pontuação');
+    const row = screen.getAllByRole('row')[1]!;
+    const cells = within(row).getAllByRole('cell');
+    expect(within(cells[2]!).getByText('Sem versão escolhida')).toBeInTheDocument();
+    expect(within(cells[3]!).queryByText('Sem versão escolhida')).not.toBeInTheDocument();
+    expect(within(cells[3]!).getByText('—')).toBeInTheDocument();
+  });
+
+  it('quem não usa mais o componente no rascunho, mas tem versão publicada, mostra o traço e não "Sem versão escolhida"', async () => {
+    api.respond(ROUTE, json({ latest_version: 2, items: [{ ...USAGES.items[0]!, draft_version: null, published_version: 1 }] }));
+    renderScreen(<FunctionUsages workflowId={FUNCTION_ID} />);
+
+    await screen.findByText('Pontuação');
+    const row = screen.getAllByRole('row')[1]!;
+    const cells = within(row).getAllByRole('cell');
+    expect(within(cells[2]!).getByText('—')).toBeInTheDocument();
+    expect(screen.queryByText('Sem versão escolhida')).not.toBeInTheDocument();
+  });
+
   it('o nome do workflow é um link que abre a Visão geral dele', async () => {
     api.respond(ROUTE, json(USAGES));
     const onOpenWorkflow = vi.fn();
