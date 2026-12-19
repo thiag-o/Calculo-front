@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Dialog, DialogClose, FieldMessage, Notice, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
-import { pendingExecutionOf } from '../reprocessing/messages';
+import { isStorageUnavailable, pendingExecutionOf } from '../reprocessing/messages';
 import {
   NO_PERMISSION_MESSAGE,
   SENDING_REASON,
@@ -271,6 +271,11 @@ export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecut
                   }}
                 >
                   Abrir execução
+                </Button>
+              ) : isStorageUnavailable(retry.error) ? (
+                // The storage was down (D202): nothing was created, so the same send (with the files chosen) goes again.
+                <Button size="small" disabledReason={allowed ? undefined : NO_PERMISSION_MESSAGE} onClick={() => submit({ preventDefault: () => undefined })}>
+                  Tentar de novo
                 </Button>
               ) : undefined
             }
