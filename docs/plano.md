@@ -3663,8 +3663,11 @@ Decisões só do front, aceitas junto com as do back:
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
 - dep: F251
 - modelo: sonnet
-- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item): `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts`, com os testes deles (D302)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
+  - (D302, da F233) nos três diálogos que ganharam **Tentar de novo** no `503 storage_unavailable`, o botão continua na tela durante o reenvio, ocupado, e o foco não sai dele. Se der certo, o foco vai para onde o diálogo já o levava. Primeiro, o teste que mostra o foco de hoje;
+  - (D302) um teste por tela prova que **Tentar de novo** não aparece num erro que não seja o 503;
+  - (D302) o texto da lista nula ("Os itens só ficam guardados no nível de trace completo.") fica num lugar só, exportado por `records/index.ts` e usado por `debug/values.ts`;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
