@@ -91,6 +91,8 @@ export interface InstanceApiOptions extends FunctionApiOptions {
   holdList?: Promise<void>;
   /** Holds the interface until it is released. */
   holdInterface?: Promise<void>;
+  /** Holds the list of versions until it is released (the notice of a new version while the list loads). */
+  holdVersions?: Promise<void>;
 }
 
 /** The URLs the API was asked for, with the query. */
@@ -109,6 +111,7 @@ export function instanceApi({
   failVersions = false,
   holdList,
   holdInterface,
+  holdVersions,
   ...function_
 }: InstanceApiOptions = {}): (request: Request, url: URL) => Response | Promise<Response> | null {
   const others = functionApi(function_);
@@ -136,8 +139,11 @@ export function instanceApi({
     }
     if (/^\/v1\/workflows\/[^/]+\/versions$/.test(url.pathname)) {
       requested.push(`${url.pathname}${url.search}`);
-      if (failVersions) return problem(500, 'internal_error', 'O serviço de versões está fora do ar.');
-      return json({ items: pinnable, next_cursor: null });
+      return (async () => {
+        await holdVersions;
+        if (failVersions) return problem(500, 'internal_error', 'O serviço de versões está fora do ar.');
+        return json({ items: pinnable, next_cursor: null });
+      })() as unknown as Response;
     }
     return others(request, url);
   };

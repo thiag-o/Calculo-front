@@ -185,6 +185,24 @@ describe('a faixa de versão nova nas propriedades', () => {
     expect(await within(notice).findByRole('button', { name: 'Simular com a v2' })).not.toHaveAttribute('aria-disabled');
   });
 
+  it('enquanto a lista de versões carrega, a faixa já aparece sem data, autor e mensagem, com os dois botões, e se completa quando a lista chega', async () => {
+    let release: () => void = () => {};
+    const { user } = render({ holdVersions: new Promise<void>((resolve) => (release = resolve)) });
+    const notice = await strip();
+
+    expect(within(notice).getByText('Há uma versão nova de pontuacao: v2.')).toBeInTheDocument();
+    expect(within(notice).queryByText(/Mensagem:/)).not.toBeInTheDocument();
+    expect(within(notice).getByRole('button', { name: 'Atualizar para a v2' })).not.toHaveAttribute('aria-disabled');
+    expect(await within(notice).findByRole('button', { name: 'Simular com a v2' })).not.toHaveAttribute('aria-disabled');
+
+    release();
+    expect(await within(notice).findByText('Há uma versão nova de pontuacao: v2, publicada em 09/12 por Ana Souza.')).toBeInTheDocument();
+    expect(within(notice).getByText('Mensagem: Teto por categoria')).toBeInTheDocument();
+    // Still the same strip, with the actions that were there.
+    await user.click(within(notice).getByRole('button', { name: 'Atualizar para a v2' }));
+    expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+  });
+
   it('a análise de uma edição traz o aviso: a faixa aparece sem recarregar o rascunho', async () => {
     const { user } = render({ draft: draftWith(1, 1), analysisComponents: [usage(1, 2)] });
     await screen.findByRole('combobox', { name: 'Versão' });
