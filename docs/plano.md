@@ -3340,10 +3340,10 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
     - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
-**F222 · Manutenção: acabamentos agrupados do épico 12 (achados médios e baixos)**
+**F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
 - dep: F220
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles, `packages/react/src/editor/layers/` (só os nomes da raiz na função), `packages/react/src/editor/canvas/` (só os nomes da raiz na função), `packages/react/src/editor/component-instance/node/VersionContent.tsx` e o teste dele (só o expandir automático, D255), os arquivos de teste e de apoio de `packages/react/src/` que simulam `POST …/draft/analysis` (só a resposta da análise, D267), `packages/react/src/workflows/tenant-functions/FunctionUsages.tsx` e o teste dele (só o uso sem versão, D272)
+- arquivos: `packages/react/src/executions/reprocessing/`, `packages/react/src/executions/detail/`, `packages/react/src/executions/records/` (só o 503 do trace), `packages/react/src/executions/debug/` (só o 503 do trace), `packages/react/src/states/cascade/`, `packages/react/src/states/detail/`, `e2e/epic-6/preview-and-calculate.spec.ts`, `e2e/epic-11/` (só as esperas instáveis da F227), `package.json` e `scripts/` (só o `pnpm e2e` reconstruir o pacote), e os testes de todos eles
 - Fazer (a global acrescenta itens aqui enquanto a tarefa estiver pendente): os achados médios e baixos dos verificadores e revisores das tarefas F210 a F221, um item por achado, com a tarefa de origem entre parênteses.
   - (F228, revisão de React) o título "só alguns registros" do 409 em `executions/reprocessing/messages.ts` não aparece quando o pedido já era do período inteiro; o título "Arquivos demais" só para o erro de quantidade em `files`. Teste em cada caso;
   - (F228) o `e2e/epic-6/preview-and-calculate.spec.ts:15` falhou uma vez por tempo, sob carga, e passou sozinho: tornar a espera dele estável, sem aumentar o tempo-limite geral.
@@ -3353,16 +3353,25 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - (F227) os testes instáveis sob carga listados em `relatorios/F227-verificacao.md`: tornar a espera de cada um estável, sem aumentar o tempo-limite geral.
   - (F201) o `pnpm e2e` rodou contra um `packages/react/dist` velho e deu 13 falhas falsas: o comando passa a reconstruir o pacote antes, ou para com uma mensagem clara quando o `dist` estiver mais velho que o código.
   - (D202 do back) o novo `503 storage_unavailable` das rotas que leem o trace mostra a mensagem do back em pt-BR, com um "Tentar de novo" que refaz a mesma chamada. A tela do reprocessamento continua no estado em que estava. Um teste por tela que lê o trace;
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+
+**F232 · Manutenção do épico 12: editor, componentes e módulo (achados médios e baixos)**
+- dep: F220
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/layers/` (só os nomes da raiz na função), `packages/react/src/editor/canvas/` (só os nomes da raiz na função e a barra), `packages/react/src/editor/component-instance/node/VersionContent.tsx` e o teste dele (só o expandir automático, D255), `packages/react/src/editor/component-instance/version-notice/` (só o botão sem `executions.view`, D277), `packages/react/src/module/` (só o provedor da simulação sem `executions.view`, D277, e a rota de execuções da função, D233), os arquivos de teste e de apoio de `packages/react/src/editor/`, `packages/react/src/module/` e `packages/react/src/workflows/` que simulam `POST …/draft/analysis` (só a resposta da análise, D267), os testes com "versão 6" no título ou no comentário (só o texto, D227), `packages/react/src/workflows/tenant-functions/FunctionUsages.tsx` e o teste dele (só o uso sem versão, D272), `e2e/visual/__screenshots__/` (só as telas do editor que mudarem, com o motivo de cada uma no relatório, como na D258), `docs/adr/0108-*.md` (só o complemento da D277)
+- Fazer (dividida da F222 pela D277, para respeitar o limite de 15 itens; roda em paralelo com ela, sem arquivos em comum):
   - (D227, baixo da F210) os três títulos e comentários de teste que ainda dizem "versão 6" passam a dizer "versão 7", sem mudar asserção;
   - (D233, ressalva da conferência da F211) uma função aberta pela URL na rota de execuções do workflow não mostra as abas Execuções e Agendamentos: mostra o texto "Um workflow função não roda sozinho; ele roda como componente." e o link para a Visão geral. Teste da URL direta;
   - (D240, achado da verificação da F212) na função, as Camadas e o canvas chamam o Input e o Output da raiz de "Entradas do componente" e "Saídas do componente", como as propriedades já fazem. O lote continua com "Entradas" e "Saída". Testes dos dois tipos nas Camadas e no canvas;
   - (D255, da F218) o componente que falhou abre sozinho também quando outro registro muda o nó com falha, com o canvas já aberto, e não só quando o nó é montado. Quem fechou o componente à mão não o vê reabrir para a mesma falha. Primeiro, o teste que reproduz;
   - (D267, da F216) os outros mocks da análise do rascunho devolvem todos os campos obrigatórios do contrato, com `components: []` quando não há instância. A resposta vem de um único ajudante tipado pelo contrato, para um campo novo quebrar o typecheck, e não um teste sob carga. O teste da D267 que espera a análise ganha um limite de 5 s, porque a análise só é pedida 400 ms depois da edição;
   - (D272, da B301 do back) em **Usado em**, um uso com `draft_version` e `published_version` nulos é um rascunho com o componente ainda sem versão: a coluna "No rascunho" mostra "Sem versão escolhida", em vez do traço, que fica para quem não usa o componente ali. Teste dos dois casos;
-- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes.
+  - (D277, da F220) a barra do canvas não encosta na marca "React Flow" em nenhuma faixa de largura do estilos §15: a 1440 px, a marca encobre hoje o fim de "Inserir componente". A barra deixa livre o espaço da marca, com os rótulos compactos a partir de uma largura maior, e a marca continua visível. Este item vem antes de regravar qualquer imagem. Prova no `e2e:visual`: as caixas da barra e da marca não se cruzam em cada largura, conferidas pelas medidas, e não só pela imagem;
+  - (D277, da F220) **Simular com a v2** aparece para quem tem `simulations.run`, como o **Simular** da barra. Sem `executions.view`, a simulação é criada e aparece o mesmo aviso da barra, sem abrir o painel. Complemento na ADR 0108. Teste com e sem `executions.view`, e sem `simulations.run`, quando o botão não aparece;
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
 
 **F223 · Portão do épico 12**
 - tipo: portao
-- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222
+- dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232
 - modelo: sonnet
 - Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`.
