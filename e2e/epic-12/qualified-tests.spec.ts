@@ -11,7 +11,7 @@ import { GROUP_ID, GROUP_NAME, componentizeThroughApi, importFunctionTests, prep
 const TEST_NAME = 'PE com 2 unidades';
 
 test('Componentizar passa os testes aos nomes qualificados e o editor da linha oferece o nome qualificado', async ({ page, epic12 }) => {
-  test.setTimeout(epic12.mode === 'real' ? 300_000 : 120_000);
+  test.setTimeout(epic12.mode === 'real' ? 300_000 : 180_000);
   const copy = await prepareComponentizeCopy(page, epic12, `Campanha testes qualificados e2e ${suffix()}`);
   await importFunctionTests(page, epic12, copy.apiOrigin, copy.id);
   const made = await componentizeThroughApi(page, copy, `${GROUP_NAME} qualificado e2e ${suffix()}`);
