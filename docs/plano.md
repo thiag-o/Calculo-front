@@ -3666,12 +3666,14 @@ Decisões só do front, aceitas junto com as do back:
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
 - dep: F251
 - modelo: sonnet
-- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item): `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts` (D302), `packages/react/src/editor/layout/EditorBar.tsx` e `editor-layout.css` (D307), com os testes deles
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item): `packages/react/src/executions/diff/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/comparison/`, `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/records/MultipleItems.tsx` e `packages/react/src/executions/records/index.ts` (D302), `packages/react/src/editor/layout/EditorBar.tsx` e `editor-layout.css` (D307), `FunctionUsages.test.tsx`, o CSS das propriedades da instância do componente e `e2e/visual/` (D311), com os testes deles
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
   - (D302, da F233) nos três diálogos que ganharam **Tentar de novo** no `503 storage_unavailable`, o botão continua na tela durante o reenvio, ocupado, e o foco não sai dele. Se der certo, o foco vai para onde o diálogo já o levava. Primeiro, o teste que mostra o foco de hoje;
   - (D302) um teste por tela prova que **Tentar de novo** não aparece num erro que não seja o 503;
   - (D302) o texto da lista nula ("Os itens só ficam guardados no nível de trace completo.") fica num lugar só, exportado por `records/index.ts` e usado por `debug/values.ts`;
   - (D307, da F221) a barra superior do editor, quando os itens não cabem numa linha, quebra em duas: o nome e o estado em cima, as ações embaixo, alinhadas à direita. Nenhum botão fica cortado. Teste visual a 900 px, com "baseado na v2" e o estado do salvamento à vista;
+  - (D311, da F221) um teste em `FunctionUsages.test.tsx` com o `409 workflow_busy`: a mensagem da API e **Tentar de novo**;
+  - (D311, da F221) a 900 px, com as propriedades da instância do componente abertas, a página não rola na horizontal (hoje, 957 px em 900). A causa provável é o rótulo oculto dos campos de variável (`.fc-label`, `position: absolute`), sem um contêiner com `position: relative`. O teste mede a largura da página, e as 6 imagens de 900 px retiradas na F221 voltam;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
