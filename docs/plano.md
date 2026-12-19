@@ -3321,7 +3321,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 **F221 · Testes ponta a ponta do épico 12**
 - dep: F220, F222, F232
 - modelo: sonnet
-- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/executions/debug/debug.test-support.tsx` e `packages/react/src/executions/debug/RecordDebug.navigation.test.tsx` (só a resposta da análise, D284), `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/debug/BlockPanel.tsx` e `packages/react/src/executions/debug/ComponentBlocks.tsx`, com os testes deles (só a lista nula na Entrada, D285)
+- arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`, `packages/react/src/executions/debug/debug.test-support.tsx` e `packages/react/src/executions/debug/RecordDebug.navigation.test.tsx` (só a resposta da análise, D284), `packages/react/src/executions/debug/values.ts`, `packages/react/src/executions/debug/BlockPanel.tsx` e `packages/react/src/executions/debug/ComponentBlocks.tsx`, com os testes deles (só a lista nula na Entrada, D285), `packages/react/src/editor/component-instance/componentize/ComponentizeDialog.tsx` e o teste dele (só o erro do grupo, D287)
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
   - criar um workflow função pelo **Novo workflow**, declarar as entradas e as saídas, **Calcular** com as entradas e ver a Prévia e o **Executar lote** ausentes ou desabilitados com o motivo;
   - **Componentizar** o grupo "Pontuação" da "— para componentizar": a função nova, o nó "sem versão" e o problema;
@@ -3340,6 +3340,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
     - o `FLUXO_BACKEND_DIR` dá o `expected_reprocessing.csv` para conferir as chaves da regra 4.
   - (D284, da F232) os dois mocks da análise em `executions/debug/` passam a usar o ajudante único da D267, com `components: []`;
   - (D285, da B320 do back) na **Depurar**, uma lista com o valor nulo na Entrada de um grupo ou de uma instância mostra "Os itens só ficam guardados no nível de trace completo.", o texto que a gaveta do registro já usa, e não um traço. Uma lista vazia continua como lista vazia, e uma variável comum nula continua com o traço. Teste dos três casos;
+  - (D287, da B300 do back) no diálogo **Componentizar**, um `422 invalid_data` com erro no campo `group_id` mostra o texto desse campo ("O grupo tem 51 saídas, e um componente aceita até 50."), e não só a mensagem geral. Teste do caso;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 11 verdes. O modo real é exercitado no teste de integração do CK12.
 
 **F222 · Manutenção do épico 12: execuções, Estado e testes e2e (achados médios e baixos)**
