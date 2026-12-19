@@ -13,10 +13,11 @@ import { callApi } from '../../epic-2/support/screens';
 import { signInForApi, properties, canvas } from '../../epic-4/support/screens';
 import { trackCreatedWorkflow } from '../../epic-5/support/created-workflows';
 import { workflowId } from '../../epic-6/support/screens';
-import { importTestFile, type VersionsCopy } from '../../epic-10/support/screens';
+import { decideVersion, importTestFile, setMultiplier, submitVersion, updateT1, useApiAs, type VersionsCopy } from '../../epic-10/support/screens';
+import { expectedReprocessingCsv, runBatchThroughApi } from '../../epic-11/support/screens';
 import type { Schemas } from '../../support/contract';
 import { publishFirstVersion, publishSavedDraft } from '../../support/published-version';
-import { TEST_FILE_NAME, VERSIONS_WORKFLOW, clientTestFile } from '../../support/versions-campaign';
+import { T1_JUSTIFICATION, T1_V2_POINTS, TEST_FILE_NAME, V2_MESSAGE, V2_MULTIPLIER, VERSIONS_WORKFLOW, clientTestFile, recordsChangedBy, type ChangedRecord } from '../../support/versions-campaign';
 import { expect, type Epic12 } from './fixtures';
 
 type Definition = Schemas['WorkflowDefinition'];
@@ -144,3 +145,56 @@ export const componentizeDialog = (page: Page, group: string = GROUP_NAME) => pa
 
 /** The block names as the trace lists them inside a component (the list "Blocos de Pontuação"). */
 export const insideBlocks = (form: Locator, component: string = GROUP_NAME) => form.getByRole('list', { name: `Blocos de ${component}` });
+
+// --- The second version of the function ---------------------------------------------------------------------------------------
+
+/**
+ * "Someone publishes the v2 of the function" (rule 4 of Multiplicador at 1.25): in simulated mode the hook of the simulation; in
+ * real mode the roteiro 8 through the API, by the roles (the Configurador saves the multiplier, the Aprovador changes the test of
+ * PE with the justification, the Configurador sends, the Aprovador approves and publishes: `prepareVersion2` of the epic 10).
+ * Returns the number of the version. The page ends with the API session of the last person.
+ */
+export async function publishFunctionV2(page: Page, epic12: Epic12, apiOrigin: string, functionId: string): Promise<number> {
+  if (epic12.publishFunctionVersion) return epic12.publishFunctionVersion(functionId, V2_MESSAGE, V2_MULTIPLIER);
+  await useApiAs(page, apiOrigin, epic12.account('configurator'));
+  await setMultiplier(page, apiOrigin, functionId, V2_MULTIPLIER);
+  await useApiAs(page, apiOrigin, epic12.account('approver'));
+  await updateT1(page, apiOrigin, functionId, T1_V2_POINTS, T1_JUSTIFICATION);
+  await useApiAs(page, apiOrigin, epic12.account('configurator'));
+  const sent = await submitVersion(page, apiOrigin, functionId, V2_MESSAGE);
+  await useApiAs(page, apiOrigin, epic12.account('approver'));
+  await decideVersion(page, apiOrigin, functionId, sent.number, 'approval');
+  await decideVersion(page, apiOrigin, functionId, sent.number, 'publication');
+  return sent.number;
+}
+
+/** What the copy is made of when the flow starts at the roteiro 8: the function with its v1, the copy pinned to it and published, a batch of February 2026. */
+export interface PublishedPair {
+  copy: VersionsCopy;
+  made: Componentized;
+  /** The version of the copy that holds the component, and the batch that ended on it. */
+  copyVersion: number;
+  batch: Schemas['Execution'];
+}
+
+/** A copy componentized, its function published (v1), the instance pinned to it, the copy published and a batch of February 2026 run on it. */
+export async function preparePublishedPair(page: Page, epic12: Epic12, name: string): Promise<PublishedPair> {
+  const { copy, made } = await prepareComponentizedCopy(page, epic12, name);
+  await pinInstance(page, copy, GROUP_ID, 1);
+  const copyVersion = await publishSavedDraft(page, copy.apiOrigin, copy.id, 'Cópia com o componente (e2e)');
+  const batch = await runBatchThroughApi(page, copy.apiOrigin, copy.id, copyVersion);
+  return { copy, made, copyVersion, batch };
+}
+
+/**
+ * The records the v2 changes (rule 4 of Multiplicador at 1.25), with the points before and after. In real mode they are the ones
+ * of the backend's `expected_reprocessing.csv` (the lines of class `changed`, counted by hand: B277); in simulated mode, the ones the
+ * epic 7 engine gives over the same campaign.
+ */
+export function rule4Changes(mode: Epic12['mode']): ChangedRecord[] {
+  if (mode === 'simulated') return recordsChangedBy(V2_MULTIPLIER);
+  const [, ...rows] = expectedReprocessingCsv().trim().split(/\r?\n/).map((line) => line.split(','));
+  return rows
+    .filter((row) => row[2] === 'changed')
+    .map((row) => ({ key: { nota_id: row[0] ?? '', item_seq: row[1] ?? '' }, before: row[3] ?? '', after: row[4] ?? '' }));
+}

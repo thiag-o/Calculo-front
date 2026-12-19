@@ -11,6 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMPAIGN_DEFINITION_6, DATA_MONTH } from '../epic-6/support/campaign';
 import { runBatch } from '../epic-7/support/engine';
+import { instancesOf } from './components-simulation-expand';
 import { EXAMPLES, type Schemas } from './contract';
 import type { E2EMode } from './fixtures';
 
@@ -241,8 +242,31 @@ export function diffOf(
   const after = multiplierOf(to.definition);
   const example = structuredClone(EXAMPLES.DescriptionDiffVersion2) as unknown as DescriptionDiff;
   const changed = before !== null && before !== after;
-  const changes = changed ? withMultiplierText(example.changes, after).map((change) => withBefore(change, before)) : [];
-  return { from: from?.target ?? null, to: to.target, changes, tests };
+  const multiplier = changed ? withMultiplierText(example.changes, after).map((change) => withBefore(change, before)) : [];
+  return { from: from?.target ?? null, to: to.target, changes: [...multiplier, ...componentChanges(from?.definition ?? null, to.definition)], tests };
+}
+
+/**
+ * The change of an instance whose pinned version moved (epic 12, E12-24): "Pontuação: o componente passou da v1 para a v2." The
+ * example of the contract (`DescriptionDiffComponentVersion`) with the name of the instance and the two numbers of this one.
+ */
+function componentChanges(from: Definition | null, to: Definition): DescriptionDiff['changes'] {
+  if (!from) return [];
+  const before = new Map(instancesOf(from).map(({ node }) => [node.id, node.ref.version]));
+  const template = (EXAMPLES.DescriptionDiffComponentVersion as unknown as DescriptionDiff).changes[0];
+  if (!template) return [];
+  return instancesOf(to).flatMap(({ node }) => {
+    const old = before.get(node.id);
+    if (old === undefined || old === null || node.ref.version === null || old === node.ref.version) return [];
+    const segments: Segment[] = [
+      { kind: 'text', text: `${node.name}: o componente passou da ` },
+      { kind: 'value', text: `v${String(old)}` },
+      { kind: 'text', text: ' para a ' },
+      { kind: 'value', text: `v${String(node.ref.version)}` },
+      { kind: 'text', text: '.' },
+    ];
+    return [{ ...template, node_id: node.id, segments }];
+  });
 }
 
 function withBefore(change: DescriptionDiff['changes'][number], before: string): DescriptionDiff['changes'][number] {
