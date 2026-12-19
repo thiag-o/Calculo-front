@@ -62,7 +62,8 @@ for (const theme of THEMES) {
         const form = unitRunForm(page);
         await sampleRecord(form, FIRST_RECORD.key).click();
         expect((await calculate(page, form)).status(), 'calcular').toBe(200);
-        await expect(form.getByRole('status')).toContainText('Resultado do cálculo');
+        // The hidden status of the form says the result only once the run is over; while it runs the panel has a second status ("Calculando"), so the wait is for the one with the result.
+        await expect(form.getByRole('status').filter({ hasText: 'Resultado do cálculo' })).toHaveCount(1);
         await expect(canvasValues(page, BLOCKS.points)).toBeVisible();
         await inspect(page, 'epic5-run-values', theme, width);
       });
