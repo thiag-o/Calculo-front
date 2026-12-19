@@ -364,6 +364,26 @@ Nomes nascidos já em inglês no épico 11, pelo vocabulário do back. Subvertic
 | endereço da tela do estado e abertura com alvo | `stateSearch`, `readStateAddress` (`states/index.ts`); `onOpenState(stateId, { cascadeId?, key? })`; `StateTarget` |
 | API simulada do épico 11 (e2e) | `reprocessing-simulation.ts` (as entregas por chave, o diff e as páginas dele) e as rotas do épico 11 em `VersionsSimulation` |
 
+## Workflow função e componentes (épico 12, F211 a F220)
+
+Nomes nascidos já em inglês no épico 12, pelo vocabulário do back. Subverticais novas do `editor`: `component-instance` (a instância no canvas, as propriedades, **Inserir componente**, **Componentizar** e o aviso de versão nova; ADR 0105 a 0109) e `workflows/tenant-functions` (a lista de componentes, a Interface e o Usado em). Os dois contextos (`ComponentNavigationProvider` e `ComponentSimulationProvider`) ficam em volta do `<Editor>` no módulo (`module/screens.tsx`).
+
+| Conceito | Nome no código |
+|---|---|
+| workflow função (workflow que não roda sozinho: tem entradas e saídas e vira componente de outros) | `kind: 'function'` (`WorkflowKind`); `POST /v1/workflows` com `kind`; `409 function_not_runnable` |
+| componente (a função usada dentro de outro workflow) | `type: 'component'` (`ComponentNode`); `GET /v1/components` (`ComponentSummary`, `useComponents`); `ComponentList` |
+| componentizar (o grupo do rascunho vira um workflow função e fica uma instância no lugar) | `POST /v1/workflows/{id}/draft/componentizations` (`ComponentizationRequest`: `revision`, `group_id`, `name`, `objective`); `ComponentizeDialog`, `useComponentizeGroup`; **Componentizar**; `409 group_uses_parameters`; `422 unknown_group`; `test_cases_renamed`; `group_componentized` (evento do módulo) |
+| instância (o bloco que usa a função dentro de um workflow) | `ComponentNode` (`ref`, `inputs`, `outputs`); `ComponentBoxNode`, `ComponentProperties`; `InsertComponentDialog`; **Inserir componente** |
+| versão fixada (a versão da função que a instância usa até alguém trocar) | `ComponentRef.version` (`null` até escolher: `component_without_version`); campo **Versão** das propriedades |
+| interface (as entradas e as saídas de uma versão da função) | `GET …/versions/{n}/interface` (`ComponentInterface`, `ComponentInterfaceInput.feeds_source`); `useComponentInterface`; `FunctionInterface`; `409 not_a_function` |
+| versão nova do componente (a função tem versão publicada mais nova que a fixada) | `Analysis.components` (`ComponentUsage`: `version`, `latest_version`, `newer_available`); `NewerVersionNotice`, `NewerVersionBadge`, `NewerVersionDot`; **Atualizar para a v2** |
+| simular com a versão nova (o impacto, sem salvar o rascunho) | `SimulationRequest.component_versions` (`ComponentVersionOverride`: `node_id`, `version`); `Execution.component_overrides`; `ComponentSimulationProvider`, `useComponentSimulation`; **Simular com a v2** |
+| abrir componente (ir à versão fixada da função) | `ComponentNavigationProvider`, `useComponentNavigation`, `openComponent`; **Abrir componente** |
+| nome qualificado (a variável lida dentro do componente, com o nome da instância na frente) | `grp_pontuacao.fator` (entradas do trace e linhas dos testes) |
+| usado em (os workflows que fixam esta função) | `GET /v1/workflows/{id}/usages` (`WorkflowUsages`: `latest_version`, `items`); `useWorkflowUsages`; `FunctionUsages` |
+| trace do componente (o nó que traz o que rodou dentro) | `TraceComponentNode` (`component`: `workflow_id`, `workflow_name`, `version`; `nodes`); `ExecutionDefinition.components` (as versões congeladas, por id do nó); `FrozenComponents` |
+| API simulada do épico 12 (e2e) | `versions-simulation-components.ts` (Componentizar, lista, interface, usages e `publishFunctionVersion`, que faz de conta que alguém publicou a v2) e `components-simulation-expand.ts` (a instância rodada como o grupo da versão fixada) |
+
 ## Chaves de cache (TanStack Query)
 
 | Português | Inglês |
