@@ -13,14 +13,16 @@
     "typecheck": "pnpm -r typecheck && tsc -p e2e/support/tsconfig.json",
     "test": "pnpm -r test",
     "lint": "node scripts/check-control-chars.mjs && eslint .",
+    "test:scripts": "node --test scripts/*.test.mjs",
     "generate:api": "node scripts/generate-api.mjs",
     "changeset": "changeset",
     "release": "pnpm --filter @fluxo/react build && changeset publish",
-    "e2e": "playwright test --project=simulated --pass-with-no-tests",
-    "e2e:real": "playwright test --project=real --workers=2 --pass-with-no-tests",
-    "e2e:visual": "playwright test --project=visual --pass-with-no-tests"
+    "e2e": "node scripts/ensure-react-build.mjs && playwright test --project=simulated --pass-with-no-tests",
+    "e2e:real": "node scripts/ensure-react-build.mjs && playwright test --project=real --workers=2 --pass-with-no-tests",
+    "e2e:visual": "node scripts/ensure-react-build.mjs && playwright test --project=visual --pass-with-no-tests"
   },
   "//": "e2e:real runs with 2 workers: on this machine, 6 browsers, the Vite dev server and the API together saturate CPU and memory and the sign-ins time out (global session decision, F39). e2e (simulated) keeps the default parallelism.",
+  "//e2e-build": "The three e2e scripts first run scripts/ensure-react-build.mjs: it rebuilds packages/react/dist when a source file is newer than the build (or the build is missing), and does nothing when the build is fresh. A stale dist ran old screens and gave false failures (F201).",
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@testing-library/jest-dom": "^7.0.1",
