@@ -230,7 +230,8 @@ describe('a resposta da análise de uma edição', () => {
     // The mock of the canvas answers the analysis; this wrapper adds a problem to its answer, a fact that only the analysis has.
     // It is the signal that the answer was applied: the strip reads it ("Resolva 1 problema para simular.") only after that.
     const answer = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (request: Request) => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const request = input as Request;
       const response = await answer(request);
       if (request.method !== 'POST' || !request.url.endsWith('/draft/analysis')) return response;
       return json({ ...(await response.json()), problems: [DRAFT_PROBLEM] });
