@@ -56,7 +56,7 @@ function idsInside(nodes: readonly Node[]): string[] {
   return nodes.flatMap((node) => [node.id, ...(node.type === 'group' ? idsInside(node.nodes) : [])]);
 }
 
-function sourceOutputs(nodes: readonly Node[]): string[] {
+export function sourceOutputs(nodes: readonly Node[]): string[] {
   return nodes.flatMap((node) => {
     if (node.type === 'group') return sourceOutputs(node.nodes);
     return node.type === 'source' && node.mode === 'linear' ? node.outputs.map((output) => output.name) : [];

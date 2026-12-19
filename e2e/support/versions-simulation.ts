@@ -27,7 +27,7 @@ import { API_ROUTES, isApiCall } from './simulated-api';
 import { describe, describeMarkdown } from './versions-campaign';
 import { type Execution, type StoredVersion, type StoredWorkflow, type StoredExecution, type Caller, type RouteResponse, type ReceivedCall, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, markdown, isMultipart, readJson } from './versions-simulation-http';
-import { datasetBody, variableTypesOf } from './versions-simulation-engine';
+import { datasetBody, qualifiedInputsOf, variableTypesOf } from './versions-simulation-engine';
 import { SimulationComponents } from './versions-simulation-components';
 
 export type { ReceivedCall } from './versions-simulation-model';
@@ -134,6 +134,13 @@ export class VersionsSimulation extends SimulationComponents {
     return then(caller);
   }
 
+  /** `line-analysis`: the names of the campaign; what the instances of the draft read inside come qualified (epic 12). */
+  private lineAnalysis(workflow: StoredWorkflow): Schemas['TestLineAnalysis'] {
+    const base = structuredClone(EXAMPLES.TestLineAnalysis) as Schemas['TestLineAnalysis'];
+    const { plain, qualified } = qualifiedInputsOf(workflow.draft.definition, this.world());
+    return { problems: [], names: { ...base.names, inputs: [...base.names.inputs.filter((input) => !plain.includes(input.name)), ...qualified] } };
+  }
+
   private handle(route: string, ids: string[], url: URL, request: Request, caller: Caller): RouteResponse {
     const can = (...permissions: string[]) => permissions.some((permission) => caller.permissions.has(permission));
     const denied = (...permissions: string[]) => (can(...permissions) ? null : problem(EXAMPLES.NoPermission));
@@ -211,7 +218,7 @@ export class VersionsSimulation extends SimulationComponents {
       case 'POST /v1/workflows/{id}/test-cases/imports':
         return denied('test_cases.edit') ?? workflow((stored) => this.importTests(stored, request, caller));
       case 'POST /v1/workflows/{id}/test-cases/line-analysis':
-        return denied('test_cases.edit', 'client_test_cases.edit') ?? workflow(() => json(200, { ...structuredClone(EXAMPLES.TestLineAnalysis), problems: [] }));
+        return denied('test_cases.edit', 'client_test_cases.edit') ?? workflow((stored) => json(200, this.lineAnalysis(stored)));
       case 'POST /v1/workflows/{id}/test-cases/proposals':
         return denied('test_cases.edit') ?? workflow((stored) => this.propose(stored, request, can));
       case 'POST /v1/workflows/{id}/draft/test-runs':

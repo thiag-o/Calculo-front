@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Request } from '@playwright/test';
 import { EXAMPLES, type Schemas } from './contract';
-import { instancesOf } from './components-simulation-expand';
+import { instancesOf, sourceOutputs } from './components-simulation-expand';
 import { runTests, withMultiplier } from './versions-campaign';
 import type { Definition, StoredExecution, StoredWorkflow, StoredVersion, Caller, RouteResponse, Version } from './versions-simulation-model';
 import { json, problem, readJson, iso } from './versions-simulation-http';
@@ -81,6 +81,8 @@ export class SimulationComponents extends SimulationDismissals {
     const at = this.now();
     const definition: Definition = { ...workflow.draft.definition, root: { ...workflow.draft.definition.root, nodes: replaceNode(workflow.draft.definition.root.nodes, found.group.id, instance) } };
     this.workflows.push(created);
+    // The tests of the workflow now name what the group read inside with the instance in front (`fator` → `grp_pontuacao.fator`).
+    const renamed = this.qualifyTests(workflow, found.group.id, sourceOutputs(found.group.nodes));
     workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analysisOf(definition, this.world()), updatedAt: at, updatedBy: caller.user };
     workflow.updatedAt = at;
     workflow.updatedBy = caller.user;
@@ -89,8 +91,20 @@ export class SimulationComponents extends SimulationDismissals {
     return json(201, {
       function: this.workflowBody(created),
       draft: { revision: workflow.draft.revision, problems: workflow.draft.analysis.problems },
-      test_cases_renamed: 0,
+      test_cases_renamed: renamed,
     } satisfies Schemas['ComponentizationResult']);
+  }
+
+  private qualifyTests(workflow: StoredWorkflow, instanceId: string, reads: readonly string[]): number {
+    let renamed = 0;
+    workflow.tests = workflow.tests.map((test) => {
+      const [inputs = '', ...outputs] = test.line.split('=>');
+      const line = [reads.reduce((text, read) => text.replace(new RegExp(`(^|;\\s*)${read}(\\s*=)`, 'g'), (_all, before: string, after: string) => `${before}${instanceId}.${read}${after}`), inputs), ...outputs].join('=>');
+      if (line === test.line) return test;
+      renamed += 1;
+      return { ...test, line };
+    });
+    return renamed;
   }
 
   /** The workflow function a group becomes: its blocks, the Input derived from what they read and the Output the group had. */

@@ -29,6 +29,23 @@ export const analysisOf = (definition: Source, world?: ComponentWorld) => {
   const usages = usageOf(definition, expanded.world.latest, expanded.world.nameOf);
   return projectAnalysis(engineAnalysis(asCampaignFactors(expanded.expansion.definition)), definition, expanded.expansion, usages);
 };
+/**
+ * What a test line can name in a workflow that uses components (`TestLineInput`): what the instances read inside comes qualified
+ * (`grp_pontuacao.fator`) with the path of the instance, and the plain name of that read is no longer there. The caller replaces
+ * these in the names it already has.
+ */
+export function qualifiedInputsOf(definition: Source, world: ComponentWorld): { plain: string[]; qualified: Schemas['TestLineInput'][] } {
+  const expanded = expansionOf(definition, world);
+  if (!expanded) return { plain: [], qualified: [] };
+  const symbols = engineAnalysis(asCampaignFactors(expanded.expansion.definition)).symbols;
+  const reads = expanded.expansion.instances.flatMap((instance) =>
+    instance.reads.map((read) => {
+      const symbol = symbols.find((each) => each.name === read && each.group_id === instance.id);
+      return { read, input: { name: `${instance.id}.${read}`, component_path: [instance.id], type: symbol?.type ?? 'text', scale: symbol?.scale ?? null, cardinality: 'linear' as const, fields: [] } };
+    }),
+  );
+  return { plain: reads.map((each) => each.read), qualified: reads.map((each) => each.input) };
+}
 export const previewOf = (definition: Source, values: ParameterValues, size: number, world?: ComponentWorld) =>
   enginePreview(asCampaignFactors(expansionOf(definition, world)?.expansion.definition ?? definition), values, size);
 export const unitRunOf = (definition: Source, values: ParameterValues, key: Readonly<Record<string, unknown>>, world?: ComponentWorld) => {
