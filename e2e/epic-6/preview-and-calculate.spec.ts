@@ -3,6 +3,8 @@
 // with the data month (fixed, February 2026) counts the whole campaign and, with a fixed period, only its first days; "Calcular"
 // shares the values with the preview, so a record out of the period comes back filtered, and with the data month it is
 // calculated (both modes; nothing is saved, so the shared workflow is used as it is).
+// Two tests, not one: each has its own budget of the test timeout. Together they were the longest test of the epic (sign-in, the
+// editor, two preview runs and two calculations), and on a loaded machine the sum, not any single wait, went past 30 s once.
 import { layers, properties } from '../epic-4/support/screens';
 import { COUNTED_RECORDS } from '../epic-5/support/expected';
 import { calculate, openBottomTab, openWorkflowEditor, previewPanel, runPreview, shownValue, typeRecordKey, unitRunForm } from '../epic-5/support/screens';
@@ -12,7 +14,7 @@ import { FIRST_DAYS, FIRST_DAYS_TOTALS } from './support/expected';
 import { expect, test } from './support/fixtures';
 import { declaredParameter, fixPeriod, parametersSection, setPeriodDates } from './support/screens';
 
-test('a prévia e o Calcular usam o periodo: o mês dos dados lê a campanha inteira e um período fixo só os primeiros dias', async ({ page, epic6 }) => {
+test('a prévia usa o periodo: o mês dos dados lê a campanha inteira e um período fixo só os primeiros dias', async ({ page, epic6 }) => {
   await signIn(page, epic6.account('admin'));
   await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
 
@@ -46,22 +48,31 @@ test('a prévia e o Calcular usam o periodo: o mês dos dados lê a campanha int
     expect(response.request().postDataJSON()).toMatchObject({ parameters: { periodo: FIRST_DAYS } });
     await expect(panel.getByRole('status')).toHaveText(`Prévia pronta: ${FIRST_DAYS_TOTALS.read} registros contados`);
   });
+});
 
-  await test.step('o Calcular usa os mesmos valores: 20/3 fica fora do período, e com o mês dos dados é calculado', async () => {
-    await openBottomTab(page, 'Calcular');
-    const form = unitRunForm(page);
-    const period = form.getByRole('group', { name: 'periodo', exact: true });
-    await expect(period.getByLabel('Início', { exact: true })).toHaveValue(FIRST_DAYS.start);
-    await typeRecordKey(form, { nota_id: '20', item_seq: '3' });
-    const outside = await calculate(page, form);
-    expect(outside.status(), 'calcular').toBe(200);
-    expect(outside.request().postDataJSON()).toMatchObject({ parameters: { periodo: FIRST_DAYS } });
-    await expect(form.getByRole('status')).toHaveText('Resultado do cálculo: filtrado');
+test('o Calcular usa os mesmos valores da prévia: 20/3 fica fora do período, e com o mês dos dados é calculado', async ({ page, epic6 }) => {
+  await signIn(page, epic6.account('admin'));
+  await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
 
-    await setPeriodDates(form, 'periodo', DATA_MONTH);
-    const inside = await calculate(page, form);
-    expect(inside.status(), 'calcular').toBe(200);
-    await expect(form.getByRole('status')).toHaveText('Resultado do cálculo: ok');
-    await expect(shownValue(form.getByRole('region', { name: 'Saídas', exact: true }), 'pontos')).toHaveText('150,00');
-  });
+  // The period is the one of the preview panel: fixed here, without running the preview, so this test does not depend on it.
+  const panel = previewPanel(page);
+  await openBottomTab(page, 'Prévia');
+  await expect(panel.getByRole('group', { name: 'periodo', exact: true })).toContainText('Mês anterior');
+  await fixPeriod(panel, 'periodo', FIRST_DAYS);
+
+  await openBottomTab(page, 'Calcular');
+  const form = unitRunForm(page);
+  const period = form.getByRole('group', { name: 'periodo', exact: true });
+  await expect(period.getByLabel('Início', { exact: true })).toHaveValue(FIRST_DAYS.start);
+  await typeRecordKey(form, { nota_id: '20', item_seq: '3' });
+  const outside = await calculate(page, form);
+  expect(outside.status(), 'calcular').toBe(200);
+  expect(outside.request().postDataJSON()).toMatchObject({ parameters: { periodo: FIRST_DAYS } });
+  await expect(form.getByRole('status')).toHaveText('Resultado do cálculo: filtrado');
+
+  await setPeriodDates(form, 'periodo', DATA_MONTH);
+  const inside = await calculate(page, form);
+  expect(inside.status(), 'calcular').toBe(200);
+  await expect(form.getByRole('status')).toHaveText('Resultado do cálculo: ok');
+  await expect(shownValue(form.getByRole('region', { name: 'Saídas', exact: true }), 'pontos')).toHaveText('150,00');
 });
