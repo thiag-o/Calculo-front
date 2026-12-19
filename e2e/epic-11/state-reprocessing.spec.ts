@@ -356,9 +356,12 @@ test('teto por cliente: depois que o estado muda, Simular de novo parte do repro
   ]);
   // From the reprocessing, not from the batch it came from (that would redo the account with the old version), and with no value before.
   expect(request.postDataJSON()).toEqual({ from_execution_id: scenario.reprocessingId, key: { cliente_id: client } });
-  await expect(page).not.toHaveURL(cascadeUrl);
+  // The new simulation is born "pending" and the screen reads it again every 2 s: the screen that says it is done is the signal, and it
+  // takes a read more than the 5 s of the default when the machine is busy (the same wait of the proposal above, 15 s).
+  const done = { timeout: scenario.real ? 120_000 : 15_000 };
+  await expect(page).not.toHaveURL(cascadeUrl, done);
   const again = scenario.real ? await expectedFromApi(page, scenario, ((await (await request.response())!.json()) as Simulation).id, client) : null;
-  await expect(cascadeResult(page)).toContainText(again?.summary ?? 'Valor atual 50,00 · pela simulação 37,50 · diferença -12,50');
+  await expect(cascadeResult(page)).toContainText(again?.summary ?? 'Valor atual 50,00 · pela simulação 37,50 · diferença -12,50', done);
   // The new simulation starts from the value the hand adjustment wrote.
   await expect(cascadeResult(page)).toContainText('Valor atual 50,00');
 });
