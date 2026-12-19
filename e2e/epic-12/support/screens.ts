@@ -250,3 +250,48 @@ export async function prepareFailingPair(page: Page, epic12: Epic12, name: strin
   const batch = await runBatchThroughApi(page, copy.apiOrigin, copy.id, copyVersion);
   return { copy, made, copyVersion, batch };
 }
+
+// --- A batch workflow without the group, to insert the component ---------------------------------------------------------------
+
+/** The calculated text variable of the batch workflow of Inserir componente: linking an input that feeds a Fonte to it gives the note. */
+export const CALCULATED_TEXT = 'rotulo';
+
+/**
+ * A new batch workflow (made through the API, saved draft) with the campaign's batch source and its Fonte blocks and no group: the
+ * "Pontuação" group is out, the output is empty and a Calculation `rotulo` (text, calculated) is in. Roteiro 11: the flow starts at
+ * "Inserir componente". Its draft has no problems; the function it will use is published by `prepareComponentizedCopy`.
+ */
+export async function prepareBatchWithoutGroup(page: Page, epic12: Epic12, name: string): Promise<VersionsCopy> {
+  expect(name, 'o nome do workflow leva " e2e " para ser reconhecido').toContain(' e2e ');
+  const apiOrigin = await signInForApi(page, epic12.account('admin'));
+  const sourceId = await workflowId(page, apiOrigin, SOURCE[epic12.mode]);
+  const draft = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${sourceId}/draft`);
+  expect(draft.status, `ler o rascunho de ${SOURCE[epic12.mode]}`).toBe(200);
+  const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', { name, kind: 'batch' } satisfies Schemas['NewWorkflow']);
+  expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
+  const workflow = created.body as Schemas['Workflow'];
+  trackCreatedWorkflow(page, apiOrigin, workflow.id);
+  const source = (draft.body as Schemas['Draft']).definition;
+  const label: Node = {
+    id: 'calc_rotulo',
+    type: 'calculation',
+    name: 'Rótulo',
+    description: null,
+    position: { x: 320, y: 0 },
+    expression: '"A"',
+    output: { name: CALCULATED_TEXT, type: 'text', scale: null },
+    rounding_mode: null,
+    error_policy: null,
+    default_value: null,
+  };
+  const definition: Definition = {
+    ...source,
+    root: { ...source.root, nodes: [...source.root.nodes.filter((node) => node.id !== GROUP_ID), label], output: { fields: [] } },
+  };
+  const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflow.id}/draft`, { revision: workflow.draft.revision, definition } satisfies Schemas['DraftUpdate']);
+  expect(saved.status, `gravar o rascunho pela API (${String(saved.code)})`).toBe(200);
+  return { apiOrigin, id: workflow.id, name };
+}
+
+/** **Inserir componente** of the toolbar of the canvas (it sits beside Agrupar, outside the toolbar of the block tools). */
+export const insertComponentButton = (page: Page) => page.locator('.fc-canvas-toolbar').getByRole('button', { name: 'Inserir componente', exact: true });

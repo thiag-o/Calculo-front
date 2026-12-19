@@ -5,7 +5,7 @@
 // nodes inside, in the trace). Test support only: the front never evaluates.
 //
 // What it does not do (the e2e flows of the epic do not need it): an input linked to a variable with another name than its
-// own, and an output given another name than its field. The instances of the same definition and of the functions inside it
+// own (it only reports the type mismatch of such a link, `component_input_type_mismatch`), and an output given another name than its field. The instances of the same definition and of the functions inside it
 // must have different ids.
 import type { Schemas } from './contract';
 
@@ -43,6 +43,8 @@ export interface Expanded {
   /** The group that holds the instance (`null`: the root) and where it is in the document. */
   parent: string | null;
   path: string;
+  /** The linear inputs of the version, with their types (to check what each one is linked to). */
+  inputTypes: ReadonlyMap<string, string>;
 }
 
 export interface Expansion {
@@ -105,6 +107,7 @@ export function expand(definition: Definition, resolve: ResolveFunction, overrid
         reads: sourceOutputs(inner),
         parent,
         path,
+        inputTypes: new Map((found?.definition.root.inputs ?? []).flatMap((input) => (input.cardinality === 'linear' ? [[input.name, input.type] as [string, string]] : []))),
       });
       return { id: node.id, type: 'group', name: node.name, description: node.description, position: node.position, collapsed: node.collapsed, nodes: inner, outputs: node.outputs.map((output) => output.name) };
     });
@@ -123,6 +126,30 @@ export function usageOf(definition: Definition, latest: (workflowId: string) => 
       latest_version: newest,
       newer_available: node.ref.version !== null && newest !== null && newest > node.ref.version,
     };
+  });
+}
+
+const TYPE_WORDS: Record<string, string> = { text: 'texto', integer: 'inteiro', decimal: 'decimal', boolean: 'booleano', date: 'data' };
+
+/** `component_input_type_mismatch`: an input linked to a variable of another type ("A entrada uf de Pontuação é texto; quantidade é inteiro."). */
+function typeMismatches(engine: Analysis, original: Definition, instances: readonly Expanded[]): Schemas['WorkflowProblem'][] {
+  return instancesOf(original).flatMap(({ node, path }) => {
+    const expanded = instances.find((instance) => instance.id === node.id);
+    return node.inputs.flatMap((link, index): Schemas['WorkflowProblem'][] => {
+      const wanted = expanded?.inputTypes.get(link.name);
+      const linked = engine.symbols.find((symbol) => symbol.name === link.variable && symbol.cardinality === 'linear');
+      if (!expanded || wanted === undefined || !linked?.type || linked.type === wanted) return [];
+      const word = (type: string) => TYPE_WORDS[type] ?? type;
+      return [{
+        code: 'component_input_type_mismatch',
+        message: `A entrada ${link.name} de ${expanded.name} é ${word(wanted)}; ${link.variable} é ${word(linked.type)}.`,
+        path: `${path}.inputs[${index}].variable`,
+        node_id: node.id,
+        start: null,
+        end: null,
+        suggestion: null,
+      }];
+    });
   });
 }
 
@@ -153,7 +180,7 @@ export function projectAnalysis(engine: Analysis, original: Definition, expansio
     }));
   return {
     ...engine,
-    problems: [...engine.problems.filter((problem) => !insideAny(problem.node_id)), ...withoutVersion],
+    problems: [...engine.problems.filter((problem) => !insideAny(problem.node_id)), ...withoutVersion, ...typeMismatches(engine, original, instances)],
     symbols,
     dependencies: engine.dependencies.filter((dependency) => !insideAny(dependency.node_id)),
     groups: engine.groups.filter((group) => !insideAny(group.node_id) && !instances.some((instance) => instance.id === group.node_id)),
