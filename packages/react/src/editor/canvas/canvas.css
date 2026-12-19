@@ -331,28 +331,42 @@
 }
 
 /*
- * The library's "React Flow" mark sits in the bottom right corner of the canvas and stays visible, so the toolbar leaves its
- * room free (D277): the panel spans the canvas minus --fc-canvas-mark-room on each side, the toolbar centered in it, and
- * never covers the mark in any width of estilos §15. In compact mode, with the canvas too narrow to keep both sides free, only
- * the mark's side is kept: the toolbar centers in what is left of the mark.
+ * The library's "React Flow" mark sits in the bottom right corner of the canvas and stays visible (D277, D293). The panel spans
+ * the whole canvas; the toolbar is centered in it (placement center), hugs the left margin when the centered one would touch the
+ * mark (start), or goes up above the mark (lifted) when not even beside it the toolbar fits. The placement is chosen by the
+ * canvas width (useToolbarPlacement). A toolbar wider than the canvas itself wraps in rows inside it.
  */
-.fc-canvas {
-  --fc-canvas-mark-room: 96px;
-}
-
 .fc-canvas .fc-canvas-toolbar-panel {
-  left: calc(var(--fc-canvas-mark-room) - var(--fc-space-12));
-  right: calc(var(--fc-canvas-mark-room) - var(--fc-space-12));
+  left: 0;
+  right: 0;
   display: flex;
   justify-content: center;
   transform: none;
   pointer-events: none;
 }
 
-.fc-canvas .fc-canvas-toolbar-panel-compact {
-  left: 0;
+.fc-canvas .fc-canvas-toolbar-panel-start {
+  justify-content: flex-start;
+}
+
+/* The mark is 24px high at 12px from the corner: the lifted toolbar clears it by 8px. */
+.fc-canvas .fc-canvas-toolbar-panel-lifted {
+  bottom: 32px;
 }
 
 .fc-canvas .fc-canvas-toolbar-panel > * {
   pointer-events: auto;
+  max-width: 100%;
+}
+
+.fc-canvas-toolbar,
+.fc-canvas-tools {
+  flex-wrap: wrap;
+}
+
+/* Inserir componente: the category square in outline, 2px border (estilos §2.4); Agrupar keeps the solid one. */
+.fc-canvas-category[data-outline='true'] {
+  box-sizing: border-box;
+  border: 2px solid var(--fc-cat-group);
+  background-color: transparent;
 }

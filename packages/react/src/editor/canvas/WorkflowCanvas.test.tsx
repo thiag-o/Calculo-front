@@ -433,6 +433,48 @@ describe('WorkflowCanvas', () => {
     expect(screen.getByRole('button', { name: 'Cálculo' })).not.toHaveTextContent('Cálculo');
   });
 
+  it('a barra: Inserir componente tem o quadrado em contorno e Agrupar o quadrado cheio, com ou sem nomes', async () => {
+    await renderCanvas();
+    const squareOf = (name: string) => screen.getByRole('button', { name }).querySelector('.fc-canvas-category');
+    expect(squareOf('Inserir componente')).toHaveAttribute('data-outline', 'true');
+    expect(squareOf('Inserir componente')).toHaveAttribute('data-kind', 'group');
+    expect(squareOf('Agrupar')).toHaveAttribute('data-kind', 'group');
+    expect(squareOf('Agrupar')).not.toHaveAttribute('data-outline');
+    cleanup();
+
+    const measure = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('fc-canvas')) return { width: 680, height: 600, top: 0, left: 0, right: 680, bottom: 600 } as DOMRect;
+      return measure.call(this);
+    });
+    await renderCanvas();
+    // Icons only: the same drawings, and the name stays as the accessible one.
+    expect(screen.getByRole('button', { name: 'Inserir componente' })).not.toHaveTextContent('Inserir componente');
+    expect(squareOf('Inserir componente')).toHaveAttribute('data-outline', 'true');
+    expect(squareOf('Agrupar')).not.toHaveAttribute('data-outline');
+  });
+
+  it('a barra fica no centro, encosta à esquerda ou sobe acima da marca conforme a largura do canvas', async () => {
+    const measure = Element.prototype.getBoundingClientRect;
+    const place = async (canvasWidth: number, toolbarWidth: number, markLeft: number) => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const box = (left: number, width: number) => ({ width, height: 24, top: 0, left, right: left + width, bottom: 24 }) as DOMRect;
+        if (this.classList.contains('fc-canvas')) return box(0, canvasWidth);
+        if (this.classList.contains('fc-canvas-toolbar')) return box(0, toolbarWidth);
+        if (this.classList.contains('react-flow__attribution')) return box(markLeft, 56);
+        return measure.call(this);
+      });
+      await renderCanvas();
+      const panel = document.querySelector('.fc-canvas-toolbar-panel');
+      cleanup();
+      vi.restoreAllMocks();
+      return panel?.className;
+    };
+    expect(await place(1400, 740, 1333)).toContain('fc-canvas-toolbar-panel-center');
+    expect(await place(840, 740, 771)).toContain('fc-canvas-toolbar-panel-start');
+    expect(await place(280, 237, 211)).toContain('fc-canvas-toolbar-panel-lifted');
+  });
+
   it('num workflow função, as barras da raiz se chamam Entradas do componente e Saídas do componente', async () => {
     const draft = exampleDraft();
     draft.definition = { ...draft.definition, kind: 'function' };

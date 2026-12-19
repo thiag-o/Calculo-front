@@ -74,7 +74,7 @@ export function CanvasToolbar({ onAdd, onAddSource, onAddState, compact, onGroup
     const center = flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
     setInserting({ center, opener });
   };
-  const componentSquare = <span className="fc-canvas-category" data-kind="group" aria-hidden="true" />;
+  const componentSquare = <span className="fc-canvas-category" data-kind="group" data-outline="true" aria-hidden="true" />;
   const component = { variant: 'ghost' as const, size: 'small' as const, icon: componentSquare, onClick: askComponent, className: 'fc-canvas-tool' };
 
   const groupSquare = <span className="fc-canvas-category" data-kind="group" aria-hidden="true" />;
