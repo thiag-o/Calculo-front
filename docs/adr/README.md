@@ -72,7 +72,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0050](0050-workflows-recebe-o-editor-por-render-props.md) | `<Workflows>` recebe o editor por `renderEditor`; editor em rota irmã de tela cheia (segue a 0003) | aceita, revisar no checkpoint | 2026-11-20 |
 | [0051](0051-plugin-troca-react-compiler-runtime-por-esm.md) | Plugin do Vite troca o `react-compiler-runtime` do React Flow por ESM (complementa 0037) | aceita, revisar no checkpoint | 2026-11-20 |
 | [0052](0052-properties-workflow-importa-sources-batch-source.md) | `properties/workflow` importa `sources/batch-source/index.ts`, com ciclo permitido entre as duas (complementa 0047) | aceita, revisar no checkpoint (complementada por 0059, 0068 e 0072) | 2026-11-21 |
-| [0053](0053-use-draft-editor-expoe-groups.md) | `useDraftEditor()` expõe `groups`, o Input derivado da análise (complementa 0042) | aceita, revisar no checkpoint | 2026-11-21 |
+| [0053](0053-use-draft-editor-expoe-groups.md) | `useDraftEditor()` expõe `groups`, o Input derivado da análise (complementa 0042) | aceita, revisar no checkpoint (complementada por 0109) | 2026-11-21 |
 | [0054](0054-posicao-do-no-dentro-do-grupo-relativa-ao-conteudo.md) | Posição de um nó dentro de um grupo é relativa à área de conteúdo do grupo | aceita, revisar no checkpoint | 2026-11-21 |
 | [0055](0055-editor-le-o-catalogo-por-catalog-index.md) | O editor lê datasets e variáveis do catálogo por `catalog/index.ts` (segue a 0003, 0033 e 0034) | aceita, revisar no checkpoint | 2026-11-21 |
 | [0056](0056-unit-run-depende-de-preview-e-ultima-previa-em-memoria.md) | `unit-run` depende de `preview` (só nesse sentido); a última prévia fica em memória por `QueryClient`, exposta por `useLastPreview` (complementa 0042, segue a 0045) | aceita, revisar no checkpoint (complementada por 0057) | 2026-11-21 |
@@ -123,10 +123,12 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0101](0101-simulacao-e2e-das-versoes-em-cadeia-de-classes-por-assunto.md) | Simulação e2e das versões como cadeia de classes, um assunto por arquivo (complementa 0029) | aceita, revisar no checkpoint | 2026-12-12 |
 | [0102](0102-texto-do-422-vem-do-campo-e-nao-do-detail.md) | Texto do `422` pelo campo (`error.fields.<campo>`), não pelo `detail` genérico (complementa 0008) | aceita, revisar no checkpoint | 2026-12-16 |
 | [0103](0103-segmented-choice-copiado-em-workflows-como-divida.md) | `SegmentedChoice` copiado em `workflows/list` como dívida, exceção à regra "nunca copiar" da 0003 (complementa 0003, segue a 0098) | aceita, revisar no checkpoint | 2026-12-18 |
-| [0104](0104-navegacao-do-componente-por-contexto-no-editor.md) | O editor recebe a navegação para o componente por contexto (`ComponentNavigationProvider`), não por prop (segue a 0050) | aceita, revisar no checkpoint | 2026-12-18 |
+| [0104](0104-navegacao-do-componente-por-contexto-no-editor.md) | O editor recebe a navegação para o componente por contexto (`ComponentNavigationProvider`), não por prop (segue a 0050) | aceita, revisar no checkpoint (complementada por 0108) | 2026-12-18 |
 | [0105](0105-canvas-importa-component-instance-e-editor-le-workflows-pelo-index.md) | O canvas importa `component-instance`, e o editor lê de `workflows` só os ganchos de leitura, pelo `index.ts` (complementa 0059) | aceita, revisar no checkpoint (complementada por 0106 e 0107) | 2026-12-18 |
 | [0106](0106-groups-e-menu-do-no-importam-componentize-e-resultado-no-draft.md) | `groups` e o menu do nó importam `component-instance/componentize` direto, e o resultado da componentização fica no `DraftEditorProvider` (complementa 0105 e 0042) | aceita, revisar no checkpoint | 2026-12-18 |
 | [0107](0107-propriedades-da-instancia-importam-pecas-de-properties-por-arquivo.md) | O painel da instância importa as peças de `properties/` por arquivo, e o `PropertiesPanel` importa `component-instance/properties`, sem ciclo (complementa 0105 e 0047) | aceita, revisar no checkpoint | 2026-12-18 |
+| [0108](0108-simulacao-do-componente-por-contexto-so-com-a-navegacao.md) | A faixa de versão nova monta o diálogo Simular, e o módulo entrega só a navegação ao painel por contexto (`ComponentSimulationProvider`) (complementa 0104) | aceita, revisar no checkpoint | 2026-12-18 |
+| [0109](0109-use-draft-editor-expoe-components.md) | `useDraftEditor()` expõe `components`, o uso de componentes derivado da análise; o aviso de versão nova nasce daí (complementa 0053 e 0042) | aceita, revisar no checkpoint | 2026-12-18 |
 
 ## Pendentes (sem ADR ainda)
 

@@ -1,6 +1,6 @@
 # 0053. `useDraftEditor()` expõe `groups`, o Input derivado da análise (complementa a 0042)
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0109](0109-use-draft-editor-expoe-components.md))
 - **Data:** 2026-11-21
 - **Quem decidiu:** orquestração (tarefa F65)
 - **Relacionadas:** ADRs 0003, 0042, 0044; D17 e D23 do plano

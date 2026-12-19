@@ -1,6 +1,6 @@
 # 0104. O editor recebe a navegação para o componente por contexto (`ComponentNavigationProvider`), não por prop
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0108](0108-simulacao-do-componente-por-contexto-so-com-a-navegacao.md))
 - **Data:** 2026-12-18
 - **Quem decidiu:** orquestração (tarefa F213)
 - **Relacionadas:** ADRs 0003, 0006, 0050 (segue a 0050); `packages/react/src/editor/component-instance/node/navigation.tsx`, `editor/index.ts`
