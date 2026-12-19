@@ -422,7 +422,10 @@ describe('WorkflowCanvas', () => {
 
     const measure = Element.prototype.getBoundingClientRect;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return this.classList.contains('fc-root') ? ({ width: 1200, height: 800, top: 0, left: 0, right: 1200, bottom: 800 } as DOMRect) : measure.call(this);
+      // The module is 1200px wide (panels narrow, minimap hidden) and the canvas beside the panels 680px (tools only icons, D277).
+      if (this.classList.contains('fc-root')) return { width: 1200, height: 800, top: 0, left: 0, right: 1200, bottom: 800 } as DOMRect;
+      if (this.classList.contains('fc-canvas')) return { width: 680, height: 600, top: 0, left: 0, right: 680, bottom: 600 } as DOMRect;
+      return measure.call(this);
     });
     await renderCanvas();
     expect(screen.queryByLabelText('Minimapa')).not.toBeInTheDocument();

@@ -60,6 +60,7 @@ import {
   type Size,
 } from '../groups';
 import { usePanelWidths } from '../layout';
+import { isToolbarCompact, useCanvasWidth } from './useCanvasWidth';
 import { useProblemCounts } from '../problems';
 import { BATCH_SOURCE_PATH, isBatchSourceCode } from '../sources/batch-source';
 import { withNewSourceSetup, type NewSourceSetup, type SourceMode } from '../sources';
@@ -230,7 +231,9 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     setMinZoom(FIT_MIN_ZOOM);
     void flow.setViewport(view).finally(() => setMinZoom(MIN_ZOOM));
   };
-  const compact = usePanelWidths(frame) === 'narrow';
+  const narrowPanels = usePanelWidths(frame) === 'narrow';
+  // The toolbar goes by the width of the canvas itself (D277): the panels are always open beside it.
+  const compact = isToolbarCompact(useCanvasWidth(frame));
   // The area may reach its final size after the first fit (panels, window): fits again until the person moves the view.
   const onMoveStart = useFitOnResize(frame, fitWhole);
   const [measured, setMeasured] = useState<ReadonlyMap<string, Size>>(() => new Map());
@@ -955,7 +958,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
               />
             </div>
           </Panel>
-          {compact ? null : (
+          {narrowPanels ? null : (
             <MiniMap
               position="top-right"
               className="fc-canvas-minimap"
@@ -980,7 +983,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
             </Panel>
           ) : null}
           {readOnly ? null : (
-            <Panel position="bottom-center" className="fc-canvas-toolbar-panel">
+            <Panel position="bottom-center" className={compact ? 'fc-canvas-toolbar-panel fc-canvas-toolbar-panel-compact' : 'fc-canvas-toolbar-panel'}>
               <CanvasToolbar
                 onAdd={addAtCenter}
                 onAddSource={(mode) => {

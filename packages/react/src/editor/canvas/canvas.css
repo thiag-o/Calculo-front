@@ -329,3 +329,30 @@
   justify-content: flex-end;
   gap: var(--fc-space-8);
 }
+
+/*
+ * The library's "React Flow" mark sits in the bottom right corner of the canvas and stays visible, so the toolbar leaves its
+ * room free (D277): the panel spans the canvas minus --fc-canvas-mark-room on each side, the toolbar centered in it, and
+ * never covers the mark in any width of estilos §15. In compact mode, with the canvas too narrow to keep both sides free, only
+ * the mark's side is kept: the toolbar centers in what is left of the mark.
+ */
+.fc-canvas {
+  --fc-canvas-mark-room: 96px;
+}
+
+.fc-canvas .fc-canvas-toolbar-panel {
+  left: calc(var(--fc-canvas-mark-room) - var(--fc-space-12));
+  right: calc(var(--fc-canvas-mark-room) - var(--fc-space-12));
+  display: flex;
+  justify-content: center;
+  transform: none;
+  pointer-events: none;
+}
+
+.fc-canvas .fc-canvas-toolbar-panel-compact {
+  left: 0;
+}
+
+.fc-canvas .fc-canvas-toolbar-panel > * {
+  pointer-events: auto;
+}
