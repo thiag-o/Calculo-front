@@ -9,7 +9,7 @@ import {
   type StateScalar,
   type StatementLine,
 } from '../api';
-import { REASON_MAX_LENGTH, REASON_REQUIRED_MESSAGE, SAME_VALUE_MESSAGE, adjustErrorMessage, adjustFieldErrors, lockedAdjustMessage, readConflictCurrent } from './messages';
+import { REASON_MAX_LENGTH, REASON_REQUIRED_MESSAGE, SAME_VALUE_MESSAGE, adjustErrorMessage, adjustFieldErrors, lockedAdjustMessage, notAppliedAdjustMessage, readConflictCurrent } from './messages';
 import { DATETIME_HELP, initialValueText, isSameValue, readNewValue } from './newValue';
 import { useAdjustState } from './queries';
 import './adjustment.css';
@@ -84,10 +84,13 @@ export function AdjustValueDialog({
 
   // After a `409 state_locked` the button stays disabled, with the lock as the reason, until something is typed or the modal closes.
   const lockedMessage = lockedAdjustMessage(mutation.error);
+  // After a `409 execution_not_applied` it stays disabled, with the text of the API, until the modal closes: typing does not change it.
+  const notAppliedMessage = notAppliedAdjustMessage(mutation.error);
 
   // Why the main button is disabled (E9-28); the lock of the last try, then the value, then the reason.
   let disabledReason: string | undefined;
   if (lockedMessage) disabledReason = lockedMessage;
+  else if (notAppliedMessage) disabledReason = notAppliedMessage;
   else if (!reading.ok) disabledReason = reading.message;
   else if (current && isSameValue(type, reading.value, current.value)) disabledReason = SAME_VALUE_MESSAGE;
   else if (trimmedReason === '') disabledReason = REASON_REQUIRED_MESSAGE;

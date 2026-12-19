@@ -31,6 +31,15 @@ export function lockedAdjustMessage(error: unknown): string | undefined {
 }
 
 /**
+ * Why the adjustment of a cascade simulation of a reprocessing cannot be tried again after a `409 execution_not_applied`
+ * (the reprocessing was redone or the execution does not apply the state): the text of the API. Nothing typed changes it, so
+ * the button stays disabled until the modal closes. `undefined` for any other error.
+ */
+export function notAppliedAdjustMessage(error: unknown): string | undefined {
+  return error instanceof ApiError && error.code === 'execution_not_applied' ? error.message : undefined;
+}
+
+/**
  * What the adjustment error says (ADR 0008: by `code`): the conflict tells the value and the version it has now (E9-28);
  * `state_locked` and the others use the text of the API; no permission has its own text.
  */

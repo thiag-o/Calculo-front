@@ -194,7 +194,29 @@ describe('a chave que ainda não tem valor', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Ajustar valor' });
     await user.click(within(dialog).getByRole('button', { name: 'Ajustar valor' }));
 
-    expect(await within(dialog).findByText(detail)).toBeInTheDocument();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(detail);
+  });
+
+  it('depois do 409 execution_not_applied o Ajustar valor do modal fica desabilitado, com o texto da API como motivo, mesmo se algo for digitado', async () => {
+    prepare();
+    const detail = 'Este reprocessamento já foi refeito por outro. Simule de novo.';
+    api.respond(POST_ADJUSTMENT, json({ type: 'about:blank', title: 'Conflito', status: 409, detail, code: 'execution_not_applied' }, 409));
+    const { user } = renderScreen(<RouteOfSimulation />);
+
+    await user.click(await within(await waitFor(() => resultBox())).findByRole('button', { name: 'Ajustar valor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajustar valor' });
+    const submit = () => within(dialog).getByRole('button', { name: 'Ajustar valor' });
+    await user.click(submit());
+    await within(dialog).findByRole('alert');
+
+    expect(submit()).toHaveAttribute('aria-disabled', 'true');
+    expect(submit()).toHaveAccessibleDescription(detail);
+    await user.click(submit());
+    expect(api.callsTo(POST_ADJUSTMENT)).toHaveLength(1);
+    // The refusal does not depend on what is typed: typing the reason again does not bring the button back.
+    await user.type(within(dialog).getByLabelText('Motivo'), '!');
+    expect(submit()).toHaveAttribute('aria-disabled', 'true');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(detail);
   });
 
   it('no estado global sem valor o Ajustar valor continua desabilitado, com o motivo', async () => {
