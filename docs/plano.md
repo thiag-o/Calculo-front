@@ -3319,7 +3319,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
   - o Auditor vê o componente, a interface e o "Usado em" só para leitura.
 
 **F221 · Testes ponta a ponta do épico 12**
-- dep: F220
+- dep: F220, F232
 - modelo: sonnet
 - arquivos: `e2e/epic-12/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
 - Fazer: **todos** os fluxos do épico 12 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
