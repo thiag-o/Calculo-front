@@ -71,7 +71,7 @@ for (const width of WINDOW_WIDTHS) {
       await expect(toolbar).toBeVisible();
 
       // The layout settles on a signal (the resize observer re-measures the canvas): the boxes are read until they hold.
-      let last: Measures | null = null;
+      let last: Measures;
       await expect
         .poll(
           async () => {
@@ -83,9 +83,7 @@ for (const width of WINDOW_WIDTHS) {
               insideRight: last.toolbar.right <= last.canvas.right,
             };
           },
-          {
-            message: () => `${width}px: caixas medidas ${JSON.stringify(last)}`,
-          },
+          { message: `${width}px: a barra, a marca e o canvas medidos` },
         )
         .toEqual({ visible: true, crossing: false, insideLeft: true, insideRight: true });
 
