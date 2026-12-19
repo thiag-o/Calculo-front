@@ -1,6 +1,7 @@
 // Epic 10/11 simulated API: workflows and their draft (list, create, rename, remove, save), the analysis, the preview and "Calcular".
 import { randomUUID } from 'node:crypto';
 import type { Request } from '@playwright/test';
+import { runUnit } from '../epic-4/support/engine';
 import { resolveRun } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas } from './contract';
 import type { Definition, StoredWorkflow, Caller, RouteResponse } from './versions-simulation-model';
@@ -162,8 +163,16 @@ export class SimulationWorkflows extends SimulationAudit {
   }
 
   protected draftUnitRun(workflow: StoredWorkflow, request: Request): RouteResponse {
-    const refused = this.runnable(workflow, readJson(request)?.revision);
-    return refused ?? this.unitRun(workflow.draft.definition, request);
+    const body = readJson(request);
+    const refused = this.runnable(workflow, body?.revision);
+    if (refused) return refused;
+    // A workflow without records (a function) is calculated by typed inputs (`inputs`, no `record_key`): the blocks of the root only
+    // (the epic 4 engine); the Fonte blocks of a function are read by the real API only (epic 12 runs them in real mode).
+    const { definition, analysis } = workflow.draft;
+    if (!definition.root.batch_source && isObject(body?.inputs) && !isObject(body?.record_key)) {
+      return json(200, runUnit(definition, analysis, body.inputs as Record<string, Schemas['Value']>));
+    }
+    return this.unitRun(definition, request);
   }
 
   /** "Calcular" by the key of a record, on the draft (`revision` checked first) or on a version (frozen, no `revision`). */
