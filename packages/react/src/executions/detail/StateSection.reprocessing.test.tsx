@@ -384,6 +384,15 @@ describe('Seção Estado depois de um reprocessamento confirmado', () => {
       expect(within(section).getByText('1 registro continua entregue, mas não consome do Estado nesta conta. Reprocesse a falha para consumir de novo.')).toBeInTheDocument();
     });
 
+    it('um só que sumiu da origem: o texto vai para o singular', async () => {
+      api.respond(GET, json(reprocessed([global()], { failed: 0, not_in_result: 1 })));
+      api.respond(CASCADE, json(cascade()));
+      renderPanel({ onOpenState: vi.fn() });
+
+      const section = await screen.findByRole('region', { name: 'Estado' });
+      expect(within(section).getByText('1 registro continua entregue, mas não consome do Estado nesta conta. Ele não aparece mais na origem. Confira antes de ajustar.')).toBeInTheDocument();
+    });
+
     it('as duas contas juntas dão duas frases', async () => {
       api.respond(GET, json(reprocessed([global()], { failed: 3, not_in_result: 2 })));
       api.respond(CASCADE, json(cascade()));

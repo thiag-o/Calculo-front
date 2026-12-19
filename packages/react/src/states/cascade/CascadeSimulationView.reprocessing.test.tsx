@@ -123,6 +123,14 @@ describe('Simular de novo a partir do reprocessamento', () => {
     expect(await api.callsTo(POST_SIMULATION)[0]!.json()).toEqual({ from_execution_id: REPROCESSING_ID, key: { cliente_id: '9' } });
   });
 
+  it('um só que sumiu da origem, no singular', async () => {
+    prepare(reprocessingCascade({ kept_records: { failed: 0, not_in_result: 1 } }));
+    renderScreen(<StateDetail stateId={CAP_ID} cascadeId={SIMULATION_ID} />);
+
+    const result = await waitFor(() => resultBox());
+    expect(within(result).getByText('1 registro continua entregue, mas não consome do Estado nesta conta. Ele não aparece mais na origem. Confira antes de ajustar.')).toBeInTheDocument();
+  });
+
   it.each([
     ['execution_not_applied', 'Este reprocessamento já foi refeito por outro. Reprocesse de novo.'],
     ['cascade_needs_trace', 'Os dados deste reprocessamento não estão mais disponíveis. Reprocesse o período de novo.'],

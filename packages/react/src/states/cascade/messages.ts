@@ -40,6 +40,8 @@ type KeptRecords = NonNullable<Schemas['CascadeSimulation']['kept_records']>;
  * D188: the records delivered before that failed or left the origin in the reprocessing stay delivered but do not consume the
  * State in this account, and the adjustment is made on it. One sentence per count above zero; empty for a manual cascade (null).
  */
+// Same words as `keptRecordsNotes` of `executions/detail/StateSection.tsx` (ADR 0081: neither vertical imports the other); the tests of both
+// spell the four sentences out, so change one and the other together.
 export function keptRecordsNotes(kept: KeptRecords | null | undefined): string[] {
   if (!kept) return [];
   const count = (value: number) => value.toLocaleString('pt-BR');

@@ -71,6 +71,8 @@ type KeptRecords = NonNullable<Execution['state_reprocessing']>['kept_records'];
  * State in this account. One sentence per count above zero ("3 registros continuam entregues, mas não consomem do Estado nesta
  * conta. Reprocesse as falhas para consumirem de novo."); the same words the cascade simulation uses.
  */
+// Same words as `keptRecordsNotes` of `states/cascade/messages.ts` (ADR 0081: neither vertical imports the other); the tests of both
+// spell the four sentences out, so change one and the other together.
 export function keptRecordsNotes(kept: KeptRecords): string[] {
   const notes: string[] = [];
   const stay = (count: number) =>
