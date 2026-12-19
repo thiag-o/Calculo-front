@@ -26822,7 +26822,6 @@ const EXAMPLES_BASE = {
           'categoria',
           'quantidade',
           'teto_pontos_item',
-          'uf',
           'valor_item',
         ],
       },
@@ -27499,12 +27498,14 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             node_id: 'calc_pontos',
             status: 'error',
-            values: {},
+            values: {
+              pontos: null,
+            },
             matched_rule: null,
             warnings: [],
             error: {
               code: 'null_result',
-              message: 'O resultado de Pontos ficou nulo: teto_pontos_item está vazio.',
+              message: 'O resultado de Pontos ficou nulo.',
             },
           },
         ],
@@ -27520,7 +27521,7 @@ const EXAMPLES_BASE = {
         'calc_pontos',
       ],
       code: 'null_result',
-      message: 'O resultado de Pontos ficou nulo: teto_pontos_item está vazio.',
+      message: 'O resultado de Pontos ficou nulo.',
       values: {
         pontos_base: '15.00',
         multiplicador: '1.10',
