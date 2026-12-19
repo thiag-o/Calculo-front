@@ -1,0 +1,321 @@
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Schemas } from '../../../api';
+import { renderWithDraft, type RenderOptions } from '../../canvas/canvas.test-support';
+import { WorkflowCanvas } from '../../canvas/WorkflowCanvas';
+import { session } from '../../draft/editor.test-support';
+import { useDraftEditor } from '../../draft';
+import { Layers } from '../../layers/Layers';
+import { PropertiesPanel } from '../../properties/PropertiesPanel';
+import {
+  INSTANCE_ID,
+  componentDraft,
+  instance,
+  instanceApi,
+  pinnableVersions,
+  type InstanceApiOptions,
+} from '../properties/instance.test-support';
+import { ComponentSimulationProvider, type ComponentSimulation } from '.';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const ONLY_V1 = pinnableVersions().filter((version) => version.number === 1);
+const DRAFT_PROBLEM: Schemas['WorkflowProblem'] = {
+  code: 'component_input_missing',
+  message: 'A entrada uf de Pontuação não está ligada.',
+  path: 'root.nodes[0]',
+  node_id: INSTANCE_ID,
+  start: null,
+  end: null,
+  suggestion: null,
+};
+
+interface Options extends InstanceApiOptions {
+  draft?: Schemas['Draft'];
+  readOnly?: boolean;
+  permissions?: readonly string[];
+  /** The way the module gives to open the panel; `null` is the editor without the provider. */
+  simulation?: ComponentSimulation | null;
+  panels?: 'properties' | 'canvas' | 'layers';
+}
+
+/** Saves right away (what the bar does before "Calcular"), so the test can see the `PUT`. */
+function Flush() {
+  const { flush } = useDraftEditor();
+  return (
+    <button type="button" onClick={() => void flush()}>
+      Salvar agora
+    </button>
+  );
+}
+
+function render({
+  draft = componentDraft(),
+  readOnly = false,
+  permissions = ['workflows.view', 'workflows.edit', 'simulations.run'],
+  simulation = { openExecution: vi.fn() },
+  panels = 'properties',
+  ...api
+}: Options = {}) {
+  const answers = instanceApi(api);
+  const options: RenderOptions = {
+    draft,
+    readOnly,
+    api: ((request, url) => {
+      if (request.method === 'GET' && url.pathname === '/v1/session') return json(session(permissions));
+      if (request.method === 'GET' && url.pathname.endsWith('/draft')) return json(draft);
+      if (request.method === 'POST' && url.pathname.endsWith('/simulations')) return json({ id: '9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e', mode: 'simulation', status: 'pending' }, 202);
+      return answers(request, url);
+    }) as NonNullable<RenderOptions['api']>,
+  };
+  const panel = (
+    <>
+      <Flush />
+      {panels === 'properties' ? <PropertiesPanel /> : panels === 'canvas' ? <WorkflowCanvas /> : <Layers />}
+    </>
+  );
+  const rendered = renderWithDraft(simulation ? <ComponentSimulationProvider simulation={simulation}>{panel}</ComponentSimulationProvider> : panel, options);
+  if (panels === 'properties') act(() => rendered.probe.select({ type: 'node', id: INSTANCE_ID }));
+  return { ...rendered, simulation };
+}
+
+const strip = () => screen.findByRole('region', { name: 'Versão nova do componente' });
+
+function pinned(probe: ReturnType<typeof render>['probe']) {
+  const found = probe.definition.root.nodes.find((candidate) => candidate.id === INSTANCE_ID);
+  if (found?.type !== 'component') throw new Error('a instância sumiu');
+  return found.ref.version;
+}
+
+function savedBodies(): Promise<{ definition: Schemas['WorkflowDefinition'] }[]> {
+  const puts = vi.mocked(fetch).mock.calls.map(([request]) => request as Request).filter((request) => request.method === 'PUT');
+  return Promise.all(puts.map((request) => request.clone().json()));
+}
+
+describe('a faixa de versão nova nas propriedades', () => {
+  it('com a versão nova, diz qual é, quando foi publicada, por quem e a mensagem, com os dois botões', async () => {
+    render();
+    const notice = await strip();
+
+    expect(within(notice).getByText('v2 disponível')).toBeInTheDocument();
+    expect(within(notice).getByText('Há uma versão nova de pontuacao: v2, publicada em 09/12 por Ana Souza.')).toBeInTheDocument();
+    expect(within(notice).getByText('Mensagem: Teto por categoria')).toBeInTheDocument();
+    expect(await within(notice).findByRole('button', { name: 'Simular com a v2' })).toBeInTheDocument();
+    expect(within(notice).getByRole('button', { name: 'Atualizar para a v2' })).toBeInTheDocument();
+  });
+
+  it('sem versão nova (a fixada é a última), a faixa não aparece', async () => {
+    render({ draft: componentDraft(instance({ ref: { workflow_id: instance().ref.workflow_id, version: 2 } })) });
+    await screen.findByRole('combobox', { name: 'Versão' });
+
+    expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/v2 disponível/)).not.toBeInTheDocument();
+  });
+
+  it('com uma só versão publicada, a faixa não aparece', async () => {
+    render({ pinnable: ONLY_V1 });
+    await screen.findByRole('combobox', { name: 'Versão' });
+
+    expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+  });
+
+  it('sem versão fixada não há faixa de versão nova (quem fala é o aviso de publicar)', async () => {
+    render({ draft: componentDraft(instance({ ref: { workflow_id: instance().ref.workflow_id, version: null } })) });
+    await screen.findByRole('combobox', { name: 'Versão' });
+
+    expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+  });
+
+  it('se a lista de versões não carrega, a faixa não aparece e nada trava', async () => {
+    render({ failVersions: true });
+
+    expect(await screen.findByText('Não foi possível ler as versões')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+  });
+
+  it('o aviso não é problema: não entra no painel de problemas', async () => {
+    const { probe } = render();
+    await strip();
+
+    expect(probe.definition.root.nodes).toHaveLength(2);
+    expect(screen.queryByText(/1 problema/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Atualizar para a v2', () => {
+  it('troca o ref.version no rascunho, salva como qualquer edição e o desfazer volta a troca', async () => {
+    const { user, probe } = render();
+    await user.click(await screen.findByRole('button', { name: 'Atualizar para a v2' }));
+
+    expect(pinned(probe)).toBe(2);
+    expect(screen.queryByRole('region', { name: 'Versão nova do componente' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Salvar agora' }));
+    await waitFor(async () => {
+      const [saved] = await savedBodies();
+      const node = saved?.definition.root.nodes.find((candidate) => candidate.id === INSTANCE_ID);
+      expect(node?.type === 'component' ? node.ref.version : null).toBe(2);
+    });
+
+    act(() => probe.undo());
+    expect(pinned(probe)).toBe(1);
+    expect(await strip()).toBeInTheDocument();
+  });
+
+  it('o foco fica na confirmação "Atualizado para a v2." em vez de cair na página', async () => {
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Atualizar para a v2' }));
+
+    const note = await screen.findByRole('status');
+    expect(note).toHaveTextContent('Atualizado para a v2.');
+    expect(note).toHaveFocus();
+  });
+
+  it('sem poder editar, o botão vem desabilitado com o motivo e não troca nada', async () => {
+    const { user, probe } = render({ readOnly: true });
+    const update = await screen.findByRole('button', { name: 'Atualizar para a v2' });
+
+    expect(update).toHaveAttribute('aria-disabled', 'true');
+    expect(update).toHaveAccessibleDescription('Você não tem permissão para editar este workflow');
+    await user.click(update);
+    expect(pinned(probe)).toBe(1);
+  });
+});
+
+describe('Simular com a v2', () => {
+  it('abre o Simular do rascunho com a linha da troca, envia component_versions sem salvar e abre o painel da simulação', async () => {
+    const { user, simulation } = render();
+    await user.click(await screen.findByRole('button', { name: 'Simular com a v2' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    expect(await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    await waitFor(() => expect(simulation?.openExecution).toHaveBeenCalledWith('9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e'));
+    const posts = vi.mocked(fetch).mock.calls.map(([request]) => request as Request).filter((request) => request.url.endsWith('/simulations'));
+    expect(posts).toHaveLength(1);
+    expect(await posts[0]!.clone().json()).toEqual({
+      revision: 3,
+      parameters: {},
+      component_versions: [{ node_id: INSTANCE_ID, version: 2 }],
+    });
+    // The diálogo closes and the draft keeps the version it had: the swap is only for the simulation.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument());
+    expect(await savedBodies()).toEqual([]);
+  });
+
+  it('com problema no rascunho vem desabilitado com o motivo e não abre o diálogo', async () => {
+    const { user } = render({ draft: componentDraft(instance(), { problems: [DRAFT_PROBLEM] }) });
+    const button = await screen.findByRole('button', { name: 'Simular com a v2' });
+
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription('Resolva 1 problema para simular.');
+    await user.click(button);
+    expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument();
+  });
+
+  it('sem simulations.run o botão não aparece, e o Atualizar continua', async () => {
+    render({ permissions: ['workflows.view', 'workflows.edit'] });
+    await screen.findByRole('button', { name: 'Atualizar para a v2' });
+
+    expect(screen.queryByRole('button', { name: 'Simular com a v2' })).not.toBeInTheDocument();
+  });
+
+  it('sem a ligação do módulo (editor avulso) o botão não aparece', async () => {
+    render({ simulation: null });
+    await screen.findByRole('button', { name: 'Atualizar para a v2' });
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.endsWith('/v1/session'))).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Simular com a v2' })).not.toBeInTheDocument();
+  });
+
+  it('o 409 da definição trocada mostra o texto da API e não abre o painel', async () => {
+    const { user, simulation } = render();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) => {
+        const url = new URL(request.url);
+        if (url.pathname === '/v1/session') return json(session(['workflows.view', 'workflows.edit', 'simulations.run']));
+        if (request.method === 'POST' && url.pathname.endsWith('/simulations')) {
+          return json({ type: 'about:blank', title: 'Conflito', status: 409, code: 'draft_has_problems', detail: 'A versão 2 mudou os tipos da saída pontos.', problems: [DRAFT_PROBLEM] }, 409);
+        }
+        if (url.pathname.endsWith('/draft')) return json(componentDraft());
+        return instanceApi()(request, url) ?? new Response('rota não simulada', { status: 599 });
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Simular com a v2' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    await within(dialog).findByText('Pontuação: v1 → v2 só nesta simulação');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Simular' }));
+
+    expect(await within(dialog).findByText('A versão 2 mudou os tipos da saída pontos.')).toBeInTheDocument();
+    expect(simulation?.openExecution).not.toHaveBeenCalled();
+  });
+});
+
+describe('a faixa pelo teclado', () => {
+  it('Tab leva de Simular com a v2 a Atualizar para a v2, e Enter atualiza', async () => {
+    const { user, probe } = render();
+    const simulate = await screen.findByRole('button', { name: 'Simular com a v2' });
+    const update = screen.getByRole('button', { name: 'Atualizar para a v2' });
+
+    simulate.focus();
+    await user.tab();
+    expect(update).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(pinned(probe)).toBe(2);
+  });
+
+  it('Enter em Simular com a v2 abre o diálogo e Esc devolve o foco ao botão', async () => {
+    const { user } = render();
+    const simulate = await screen.findByRole('button', { name: 'Simular com a v2' });
+    simulate.focus();
+
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Simular' });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Simular' })).not.toBeInTheDocument());
+    expect(simulate).toHaveFocus();
+  });
+});
+
+describe('o badge no nó e o ponto nas Camadas', () => {
+  it('com a versão nova, o nó mostra o badge "v2 disponível" (ícone e texto)', async () => {
+    render({ panels: 'canvas' });
+    const box = await screen.findByRole('group', { name: /^Pontuação, Componente/ });
+
+    const badge = await within(box).findByText('v2 disponível');
+    expect(badge).toHaveClass('fc-badge-blue');
+    expect(badge.querySelector('svg')).not.toBeNull();
+  });
+
+  it('sem versão nova, o nó não mostra o badge', async () => {
+    render({ panels: 'canvas', pinnable: ONLY_V1 });
+    const box = await screen.findByRole('group', { name: /^Pontuação, Componente/ });
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.includes('/versions'))).toBe(true));
+    expect(within(box).queryByText(/disponível/)).not.toBeInTheDocument();
+  });
+
+  it('o ponto azul aparece no item da instância e só nele', async () => {
+    render({ panels: 'layers' });
+
+    const item = await screen.findByRole('treeitem', { name: /^Pontuação/ });
+    expect(await within(item).findByRole('img', { name: 'v2 disponível' })).toBeInTheDocument();
+    expect(within(screen.getByRole('treeitem', { name: /^Bônus/ })).queryByRole('img', { name: 'v2 disponível' })).not.toBeInTheDocument();
+  });
+
+  it('sem versão nova, o item não tem ponto', async () => {
+    render({ panels: 'layers', pinnable: ONLY_V1 });
+    const item = await screen.findByRole('treeitem', { name: /^Pontuação/ });
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([request]) => (request as Request).url.includes('/versions'))).toBe(true));
+    expect(within(item).queryByRole('img', { name: 'v2 disponível' })).not.toBeInTheDocument();
+  });
+});

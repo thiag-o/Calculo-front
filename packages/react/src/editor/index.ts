@@ -24,5 +24,10 @@ export { RecordCanvas, type RecordCanvasProps } from './canvas/run-values/Record
 
 // How the editor goes to a component (**Abrir componente**, E12-25 and E12-32): the module wraps the editor in this provider with
 // its own navigation (the screen of a version, the editor of the function); without it the editor has no **Abrir componente**.
-export { ComponentNavigationProvider } from './component-instance';
-export type { ComponentNavigation, ComponentNavigationProviderProps } from './component-instance';
+export { ComponentNavigationProvider, ComponentSimulationProvider } from './component-instance';
+export type {
+  ComponentNavigation,
+  ComponentNavigationProviderProps,
+  ComponentSimulation,
+  ComponentSimulationProviderProps,
+} from './component-instance';

@@ -53,10 +53,17 @@ export function pontuacaoSummary(changes: Partial<Schemas['ComponentSummary']> =
 }
 
 /** The versions of the function an instance can be pinned to, newest first. */
-export function pinnableVersions(): { number: number; status: 'published' | 'superseded'; message: string; published_at: string }[] {
+export function pinnableVersions(): {
+  number: number;
+  status: 'published' | 'superseded';
+  message: string;
+  published_at: string;
+  published_by: { id: string; name: string };
+}[] {
+  const ana = { id: '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c', name: 'Ana Souza' };
   return [
-    { number: 2, status: 'published', message: 'Teto por categoria', published_at: '2026-12-09T12:00:00Z' },
-    { number: 1, status: 'superseded', message: 'Primeira versão', published_at: '2026-12-01T12:00:00Z' },
+    { number: 2, status: 'published', message: 'Teto por categoria', published_at: '2026-12-09T12:00:00Z', published_by: ana },
+    { number: 1, status: 'superseded', message: 'Primeira versão', published_at: '2026-12-01T12:00:00Z', published_by: ana },
   ];
 }
 

@@ -1,0 +1,63 @@
+/*
+ * Editor › component instance › version notice (estilos.md §2.3, §7.4 and §8; E12-28): the blue informative badge on the
+ * instance, the blue dot in Camadas and the strip in the properties. Blue only as the informative badge (§12). Only fc-
+ * classes and --fc-* variables; no global selector (ADR 0002).
+ */
+
+/* The badge keeps the icon beside the text; on the instance it sits on its own line under the reference. */
+.fc-newer-badge {
+  gap: var(--fc-space-4);
+}
+
+/* The dot of Camadas: 8px circle (the circle is allowed for dots, §12), blue-700 as the informative badge's accent. */
+.fc-newer-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background-color: var(--fc-blue-700);
+}
+
+.fc-newer-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border: 1px solid var(--fc-border);
+  border-radius: 6px;
+  background-color: var(--fc-background-200);
+}
+
+.fc-newer-notice-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+.fc-newer-notice-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-newer-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8);
+}
+
+.fc-newer-updated {
+  padding: var(--fc-space-8) var(--fc-space-12);
+  border-radius: 6px;
+  background-color: var(--fc-background-200);
+  outline: 2px solid transparent;
+}
+
+.fc-newer-updated:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}

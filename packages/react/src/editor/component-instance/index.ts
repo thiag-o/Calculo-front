@@ -23,5 +23,7 @@ export {
 } from './node/messages';
 export { ComponentProperties } from './properties';
 export type { ComponentPropertiesProps } from './properties';
+export { NewerVersionDot, ComponentSimulationProvider, useComponentSimulation } from './version-notice';
+export type { ComponentSimulation, ComponentSimulationProviderProps } from './version-notice';
 export { InsertComponentDialog, INSERT_COMPONENT_ACTION } from './insert';
 export type { InsertComponentDialogProps } from './insert';

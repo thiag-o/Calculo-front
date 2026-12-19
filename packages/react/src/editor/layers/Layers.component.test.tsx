@@ -2,7 +2,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import { renderWithDraft, type RenderOptions } from '../canvas/canvas.test-support';
-import { INSTANCE_ID, componentDraft, instance, instanceApi, plainDraft } from '../component-instance/properties/instance.test-support';
+import { INSTANCE_ID, componentDraft, instance, instanceApi, pinnableVersions, plainDraft } from '../component-instance/properties/instance.test-support';
 import { Layers } from './Layers';
 
 afterEach(() => {
@@ -11,7 +11,9 @@ afterEach(() => {
 });
 
 function render(draft: Schemas['Draft'] = componentDraft(), readOnly = false) {
-  const options: RenderOptions = { draft, readOnly, api: instanceApi() as NonNullable<RenderOptions['api']> };
+  // Only version 1 is published: a newer one would put the blue dot in the name of the item (its tests are in `version-notice`).
+  const published = pinnableVersions().filter((version) => version.number === 1);
+  const options: RenderOptions = { draft, readOnly, api: instanceApi({ pinnable: published }) as NonNullable<RenderOptions['api']> };
   return renderWithDraft(<Layers />, options);
 }
 

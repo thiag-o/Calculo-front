@@ -7,6 +7,7 @@ import { updateNode } from '../../groups';
 import { CommitTextField, PropertiesFrame, useFieldsState } from '../../properties/fields';
 import { analyzedNodePath, isUnder, problemText, problemsAt } from '../../properties/problemPaths';
 import { ComponentizedNotice } from '../componentize';
+import { NewerVersionNotice } from '../version-notice';
 import { openComponent, useComponentNavigation } from '../node/navigation';
 import { ComponentInputs } from './ComponentInputs';
 import { ComponentOutputs } from './ComponentOutputs';
@@ -67,6 +68,7 @@ export function ComponentProperties({ node }: ComponentPropertiesProps) {
   return (
     <PropertiesFrame title={COMPONENT_TITLE} subtitle={<span className="fc-properties-id">{node.id}</span>} problems={own}>
       <ComponentizedNotice node={node} />
+      <NewerVersionNotice node={node} />
       <section className="fc-component-properties-part" aria-labelledby={`fc-component-section-${node.id}`}>
         <Text as="h3" variant="label-13" emphasis="secondary" id={`fc-component-section-${node.id}`} className="fc-component-properties-title">
           {COMPONENT_SECTION}

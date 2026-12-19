@@ -7,6 +7,7 @@ import { Handle, Position as Side, type Node, type NodeProps } from '@xyflow/rea
 import { memo, type ComponentType, type ReactNode } from 'react';
 import { Button, textClasses } from '../../../design-system';
 import type { ComponentNode } from '../../definition';
+import { NewerVersionBadge } from '../version-notice/NewerVersionBadge';
 import { AlertIcon, ChevronDownIcon, ChevronRightIcon, ComponentIcon } from './icons';
 import { COLLAPSE_ACTION, COMPONENT_KIND_LABEL, EXPAND_ACTION, NO_VERSION_REASON, componentProblemsText } from './messages';
 import { ComponentReference, VersionContent, type InnerRun } from './VersionContent';
@@ -110,6 +111,7 @@ export const ComponentBoxNode = memo(function ComponentBoxNode({ id, data, selec
         <ComponentReference workflowId={workflowId} version={version} />
         <span className="fc-component-kind">{COMPONENT_KIND_LABEL}</span>
       </div>
+      <NewerVersionBadge workflowId={workflowId} version={version} />
       {reads.length > 0 ? (
         <ul className="fc-component-ports" aria-label="Entradas do componente">
           {reads.map((port) => (
