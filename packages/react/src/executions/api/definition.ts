@@ -12,7 +12,8 @@ export type ExecutionDefinition = Omit<AnsweredExecutionDefinition, 'definition'
 };
 
 /** The frozen definition with its own and each component's definition completed; `schema_version` stays the one of the origin. */
-// `components` may be missing in an answer of an older execution, whatever the generated type says.
+// The contract always brings `components` (empty before the epic 12); the tolerance only keeps a missing one from taking the screen down
+// (some test mocks in executions/detail and executions/records leave it out).
 export function completeExecutionDefinition(frozen: AnsweredExecutionDefinition): ExecutionDefinition {
   return {
     ...frozen,
