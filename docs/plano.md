@@ -3539,7 +3539,7 @@ Decisões só do front, aceitas junto com as do back:
 **F241 · Editor: painel Dependências e Adicionar dependência**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/` (novo: `DependenciesSection.tsx`, `DependencyItem.tsx`, `AddDependencyDialog.tsx`, `queries.ts`, `messages.ts`, `index.ts` e os testes; sem as subpastas das outras tarefas), `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a seção), `packages/react/src/editor/problems/problemGroups.ts` e o teste dele (só os códigos novos e para onde cada um leva), `packages/react/src/editor/draft/` (só expor os `dependencies` da análise), `packages/react/src/editor/definition/` (só o apelido e a dependência na definição), `packages/react/src/editor/index.ts` (só exportar, se precisar), e os ajudantes de teste do editor que montam a definição ou a análise (só os campos novos)
+- arquivos: `packages/react/src/editor/dependencies/` (novo: `DependenciesSection.tsx`, `DependencyItem.tsx`, `AddDependencyDialog.tsx`, `queries.ts`, `messages.ts`, `index.ts` e os testes; sem as subpastas das outras tarefas), `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a seção), `packages/react/src/editor/problems/problemGroups.ts` e o teste dele (só os códigos novos e para onde cada um leva), `packages/react/src/editor/draft/` (só expor os `workflow_dependencies` da análise, D335; o `dependencies`, com as leituras dos nós, não muda), `packages/react/src/editor/definition/` (só o apelido e a dependência na definição), `packages/react/src/editor/index.ts` (só exportar, se precisar), e os ajudantes de teste do editor que montam a definição ou a análise (só os campos novos)
 - Fazer (E13-41, E13-42, E13-50; C1 a C3):
   - a lista, o diálogo **Adicionar dependência**, a troca de versão (só `published` e `superseded`), o apelido editável e **Remover dependência**;
   - renomear o apelido troca também o `dependency` de toda fonte que o usa, dentro de grupos inclusive, numa edição só, com um desfazer só. Apelido inválido ou repetido não é gravado e mostra o motivo no campo: "Use letras sem acento, números e sublinhado, começando por letra." ou "Este apelido já foi usado.";
@@ -3684,7 +3684,7 @@ Decisões só do front, aceitas junto com as do back:
 - arquivos:
   - `packages/react/src/module/` (só a navegação e os provedores do épico 13; `screens.tsx` já tem 868 linhas: o que entrar vai num arquivo novo da pasta);
   - `packages/react/src/index.ts` (só o que mudar de público);
-  - `e2e/support/`: a API simulada responde a interface do resultado, a análise com `dependencies`, o plano, a execução com `dependencies` e `awaiting_dependencies`, a árvore, os registros `blocked`, o `dependency_result_missing`, os usos e o `dataset_in_use`, com os exemplos do contrato;
+  - `e2e/support/`: a API simulada responde a interface do resultado, a análise e o rascunho com `workflow_dependencies` (D335), o plano, a execução com `dependencies` e `awaiting_dependencies`, a árvore, os registros `blocked`, o `dependency_result_missing`, os usos e o `dataset_in_use`, com os exemplos do contrato;
   - `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`;
   - `e2e/visual/__screenshots__/`, só para as telas que mudam pelo épico.
 - Fazer:
