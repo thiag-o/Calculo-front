@@ -9,13 +9,13 @@ import { useInFullScreen } from './fullScreen';
 const TITLE = 'Não foi possível mostrar esta tela.';
 const DESCRIPTION = 'Tente de novo. Se o erro continuar, fale com o suporte.';
 
-function Failure({ retry, back }: { retry: () => void; back?: () => void }) {
+function Failure({ retry, back }: { retry: (origin: Element) => void; back?: () => void }) {
   return (
     <ScreenError
       title={TITLE}
       actions={
         <>
-          <Button size="small" onClick={retry}>
+          <Button size="small" onClick={(event) => retry(event.currentTarget)}>
             Tentar de novo
           </Button>
           {back ? (
@@ -57,9 +57,9 @@ export function ScreenBoundary({ children, back }: ScreenBoundaryProps) {
       fallback={(retry) => {
         const failure = (
           <Failure
-            retry={() => {
+            retry={(origin) => {
               discardClosedScreens(queryClient);
-              retry();
+              retry(origin);
             }}
             back={fullScreen ? back : undefined}
           />

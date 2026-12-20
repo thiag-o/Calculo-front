@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentType, ReactElement } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as moduleExports from '..';
 import type { StandaloneScreenProps } from './StandaloneScreens';
@@ -106,6 +106,31 @@ describe('telas avulsas exportadas', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent(TITLE);
       expect(screen.getByText('Componente do sistema do cliente')).toBeInTheDocument();
+    });
+  });
+});
+
+describe('telas avulsas dentro da página do hospedeiro: o Tentar de novo não toca nela', () => {
+  const hosts = [
+    ['main', (children: ReactNode) => <main data-testid="host">{children}</main>],
+    ['section com aria-label', (children: ReactNode) => <section data-testid="host" aria-label="Página do cliente">{children}</section>],
+  ] as const;
+
+  describe.each(hosts)('dentro de um %s', (_name, wrap) => {
+    it.each(['content', 'router'] as const)('erro (%s): depois do Tentar de novo, o hospedeiro não ganha atributo nem foco', async (mode) => {
+      const [, Screen] = standaloneScreens[0]!;
+      failure.mode = mode;
+      const user = userEvent.setup({ delay: null });
+      render(wrap(<Screen apiUrl={API} />));
+      await screen.findByRole('alert');
+
+      failure.mode = 'none';
+      await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+      expect(await screen.findByRole('heading', { name: 'Tela avulsa de teste' })).toBeInTheDocument();
+      const host = screen.getByTestId('host');
+      expect(host).not.toHaveAttribute('tabindex');
+      expect(host).not.toHaveFocus();
     });
   });
 });

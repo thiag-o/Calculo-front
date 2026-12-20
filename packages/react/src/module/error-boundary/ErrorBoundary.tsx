@@ -3,7 +3,7 @@ import { Component, type ReactNode } from 'react';
 export interface ErrorBoundaryProps {
   children: ReactNode;
   /** What shows in place of the children after an error. `retry` draws the children again. */
-  fallback: (retry: () => void) => ReactNode;
+  fallback: (retry: (origin?: Element | null) => void) => ReactNode;
   /** When it changes while in error, the children are drawn again (leaving the screen leaves the error). */
   resetKey?: string;
 }
@@ -15,6 +15,20 @@ interface ErrorBoundaryState {
 
 /** The region the message sits in (the screen area): what takes the focus when the screen comes back. */
 const REGION = 'main, [role="tabpanel"], section[aria-label]';
+/** The root of the module (`FluxoRoot`): the search for the region stops here, so the host app page is never touched. */
+const MODULE_ROOT = 'fc-root';
+
+/**
+ * The region of the module that holds `origin` (the button that was clicked, not the focused element: in Safari and Firefox on the Mac
+ * a click does not focus a button). Only inside the module root; `null` when there is none (the outer boundary, whose message is the
+ * root's whole content), and then the focus is not moved.
+ */
+function moduleRegion(origin: Element | null | undefined): HTMLElement | null {
+  for (let node = origin ?? null; node && !node.classList.contains(MODULE_ROOT); node = node.parentElement) {
+    if (node.matches(REGION)) return node as HTMLElement;
+  }
+  return null;
+}
 
 /**
  * React error boundary: an error while drawing the children shows the `fallback` instead of unmounting everything. It does not log
@@ -39,13 +53,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.regionToFocus = null;
     // Still failing: the message takes the focus itself.
     if (!region || this.state.failed || !region.isConnected) return;
-    if (!region.hasAttribute('tabindex')) region.tabIndex = -1;
+    // The `tabindex` the code adds leaves when the focus does; one the region already had stays as it was.
+    if (!region.hasAttribute('tabindex')) {
+      region.tabIndex = -1;
+      region.addEventListener('blur', () => region.removeAttribute('tabindex'), { once: true });
+    }
     region.focus({ preventScroll: true });
   }
 
-  private retry = () => {
-    const active = document.activeElement;
-    this.regionToFocus = active instanceof Element ? active.closest<HTMLElement>(REGION) : null;
+  private retry = (origin?: Element | null) => {
+    this.regionToFocus = moduleRegion(origin);
     this.setState({ failed: false });
   };
 

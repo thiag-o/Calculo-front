@@ -176,10 +176,10 @@ async function fallWithPendingChange(server: ReturnType<typeof simulateServer>) 
 describe('Tentar de novo e o salvamento do editor que ainda está saindo', () => {
   it('a busca do rascunho espera o PUT responder, e o editor abre na revisão nova, com a mudança', async () => {
     const server = simulateServer(() => json({}));
-    const reads = server.draftReads();
     const user = await fallWithPendingChange(server);
     const readsBeforeRetry = server.draftReads();
-    expect(readsBeforeRetry).toBeGreaterThanOrEqual(reads);
+    // The one read the editor made when it opened.
+    expect(readsBeforeRetry).toBe(1);
 
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     // The editor is drawn again, with the draft dropped from the cache, and starts reading it.

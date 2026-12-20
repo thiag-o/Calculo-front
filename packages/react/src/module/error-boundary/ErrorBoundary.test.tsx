@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FluxoModule } from '../FluxoCalculo';
 import { API, headquartersSession, json, simulateApi, simulateWidth } from '../module.test-support';
@@ -257,5 +258,133 @@ describe('abas do módulo incorporado, navegação em memória', () => {
 
     await user.click(within(tabs).getByRole('tab', { name: 'Defeituosa' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(TITLE);
+  });
+});
+
+describe('o Tentar de novo não toca na página do hospedeiro', () => {
+  const menu = { broken: false };
+  // Its label is not text while `menu.broken`: the menu (outside the content area) fails to draw.
+  const outsideScreens: readonly ScreenDefinition[] = [
+    {
+      id: 'home',
+      get label() {
+        return menu.broken ? ({ not: 'text' } as unknown as string) : 'Início';
+      },
+      path: 'home',
+      icon: null,
+      content: <h1>Tela Início</h1>,
+    },
+  ];
+
+  const hosts = [
+    ['main', (children: ReactNode) => <main data-testid="host">{children}</main>],
+    ['section com aria-label', (children: ReactNode) => <section data-testid="host" aria-label="Página do cliente">{children}</section>],
+  ] as const;
+  const modes = [['na casca', undefined], ['incorporado', 'token-de-incorporacao']] as const;
+
+  describe.each(hosts)('dentro de um %s do hospedeiro', (_name, wrap) => {
+    describe.each(modes)('%s', (_mode, token) => {
+      it('erro fora da área da tela: depois do Tentar de novo, o hospedeiro não ganha atributo nem foco', async () => {
+        menu.broken = true;
+        const user = userEvent.setup({ delay: null });
+        render(wrap(<FluxoModule apiUrl={API} token={token} navigation="memory" screens={outsideScreens} screen="home" />));
+        await screen.findByRole('alert');
+
+        menu.broken = false;
+        await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+        expect(await screen.findByRole('heading', { name: 'Tela Início' })).toBeInTheDocument();
+        const host = screen.getByTestId('host');
+        expect(host).not.toHaveAttribute('tabindex');
+        expect(host).not.toHaveFocus();
+        expect(document.activeElement).not.toBe(host);
+      });
+
+      it('erro dentro da área da tela: o foco vai para a região do módulo, nunca para o hospedeiro', async () => {
+        const user = userEvent.setup({ delay: null });
+        render(wrap(<FluxoModule apiUrl={API} token={token} navigation="memory" screens={screens} screen="faulty" />));
+        await screen.findByRole('alert');
+
+        broken.now = false;
+        await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+        await screen.findByRole('heading', { name: 'Tela com defeito, agora inteira' });
+        const host = screen.getByTestId('host');
+        expect(host).not.toHaveAttribute('tabindex');
+        expect(host).not.toHaveFocus();
+        expect(host.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement).not.toBe(host);
+        expect(document.activeElement?.closest('.fc-root')).not.toBeNull();
+      });
+    });
+  });
+});
+
+describe('a região do foco', () => {
+  it('um clique que não foca o botão (Safari e Firefox no macOS) leva o foco à região do mesmo jeito', async () => {
+    render(<FluxoModule apiUrl={API} navigation="memory" screens={screens} screen="faulty" />);
+    await screen.findByRole('alert');
+
+    broken.now = false;
+    // `fireEvent` clicks without focusing the button: the focus is still on the `body`.
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await screen.findByRole('heading', { name: 'Tela com defeito, agora inteira' });
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+
+  it('o tabindex que o código pôs sai quando o foco sai; o que já existia não é mexido', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoModule apiUrl={API} navigation="memory" screens={screens} screen="faulty" />);
+    await screen.findByRole('alert');
+    broken.now = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await screen.findByRole('heading', { name: 'Tela com defeito, agora inteira' });
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('tabindex', '-1');
+
+    await user.click(within(screen.getByRole('navigation', { name: 'Navegação principal' })).getByRole('link', { name: 'Início' }));
+
+    expect(main).not.toHaveAttribute('tabindex');
+  });
+
+  it('uma região que já tinha tabindex fica com o dela', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoModule apiUrl={API} token="token-de-incorporacao" navigation="memory" screens={screens} screen="faulty" />);
+    await screen.findByRole('alert');
+    const panel = screen.getByRole('tabpanel');
+    panel.setAttribute('tabindex', '0');
+    broken.now = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await screen.findByRole('heading', { name: 'Tela com defeito, agora inteira' });
+    act(() => panel.blur());
+
+    expect(panel).toHaveAttribute('tabindex', '0');
+  });
+});
+
+describe('discardClosedScreens com busca em andamento', () => {
+  it('mantém a consulta que está buscando: quem espera a busca não recebe CancelledError, e a resposta ruim antiga não fica', async () => {
+    const client = new QueryClient();
+    client.setQueryData(['draft'], { bad: true });
+    let deliver: (value: { good: true }) => void = () => undefined;
+    const fetching = client.fetchQuery({
+      queryKey: ['draft'],
+      staleTime: 0,
+      queryFn: () => new Promise<{ good: true }>((resolve) => (deliver = resolve)),
+    });
+    client.setQueryData(['closed'], 'x');
+
+    discardClosedScreens(client);
+
+    expect(client.getQueryData(['closed'])).toBeUndefined();
+    // The fetch goes on, but the answer kept from before is gone: the screen that comes back does not draw it.
+    expect(client.getQueryCache().find({ queryKey: ['draft'] })).toBeDefined();
+    expect(client.getQueryData(['draft'])).toBeUndefined();
+    deliver({ good: true });
+    await expect(fetching).resolves.toEqual({ good: true });
+    expect(client.getQueryData(['draft'])).toEqual({ good: true });
   });
 });
