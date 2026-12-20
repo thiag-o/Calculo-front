@@ -2,7 +2,7 @@
 // the first record of a group (the "Depurar o primeiro" of the panel). No route is new (E11-9 of the back).
 import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { dataOrError, toWrittenDefinition, useApiClient, type Schemas } from '../../api';
 import { buildRecordsQuery, executionKey, useExecutionRecords, type ExecutionDefinition, type ExecutionRecordFilter, type RecordFailureCode } from '../api';
 
 /** An error group: the node (`null` in the batch source) and the code. */
@@ -27,7 +27,7 @@ export function useDefinitionAnalysis(executionId: string, workflowId: string | 
   return useQuery({
     queryKey: debugAnalysisKey(executionId),
     queryFn: ({ signal }) =>
-      dataOrError(client.POST('/v1/workflows/{id}/draft/analysis', { params: { path: { id: workflowId! } }, body: { definition: definition! }, signal })),
+      dataOrError(client.POST('/v1/workflows/{id}/draft/analysis', { params: { path: { id: workflowId! } }, body: { definition: toWrittenDefinition(definition!) }, signal })),
     enabled: workflowId !== undefined && definition !== undefined,
     staleTime: Infinity,
     retry: false,

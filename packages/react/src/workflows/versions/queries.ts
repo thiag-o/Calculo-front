@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, completeDefinition, dataOrError, useApiClient, type Schemas } from '../../api';
+import { ApiError, completeDefinition, dataOrError, toWrittenDefinition, useApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { refreshAfterVersionChange, workflowDraftKey, workflowKey, workflowVersionKey, workflowVersionListKey } from '../queries';
 
@@ -49,7 +49,7 @@ export function useDefinitionSymbols(workflowId: string, scope: readonly unknown
   const client = useApiClient();
   const analysis = useQuery({
     queryKey: [...workflowKey(workflowId), 'symbols', ...scope, definition],
-    queryFn: ({ signal }) => dataOrError(client.POST('/v1/workflows/{id}/draft/analysis', { params: { path: { id: workflowId } }, body: { definition: definition! }, signal })),
+    queryFn: ({ signal }) => dataOrError(client.POST('/v1/workflows/{id}/draft/analysis', { params: { path: { id: workflowId } }, body: { definition: toWrittenDefinition(definition!) }, signal })),
     enabled: definition !== undefined,
     staleTime: Infinity,
     gcTime: 0,

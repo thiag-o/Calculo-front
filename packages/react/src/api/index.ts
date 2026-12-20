@@ -9,7 +9,7 @@ import type { components } from './generated/schema';
 export type Schemas = components['schemas'];
 
 // The definition completed where it is read (what the contract leaves optional with a default).
-export { completeDefinition, DEFAULT_ERROR_LIMIT_PERCENT, DEFAULT_TRACE_LEVEL, DEFAULT_PRE_VALIDATION_ALERT_PERCENT } from './definition';
+export { completeDefinition, toWrittenDefinition, DEFINITION_SCHEMA_VERSION, DEFAULT_ERROR_LIMIT_PERCENT, DEFAULT_TRACE_LEVEL, DEFAULT_PRE_VALIDATION_ALERT_PERCENT } from './definition';
 export type { AnsweredDefinition, CompleteDefinition, CompleteSettings, CompleteRoot } from './definition';
 
 // Cliente HTTP.

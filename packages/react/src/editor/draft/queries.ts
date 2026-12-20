@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { completeDefinition, dataOrError, useApiClient, type AnsweredDefinition, type ApiClient, type CompleteDefinition, type Schemas } from '../../api';
+import { completeDefinition, dataOrError, toWrittenDefinition, useApiClient, type AnsweredDefinition, type ApiClient, type CompleteDefinition, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { WORKFLOW_LISTS_KEY, workflowDraftKey, workflowKey } from '../../workflows';
 
@@ -127,18 +127,6 @@ export function prefetchDraft(queryClient: QueryClient, client: ApiClient, workf
   });
 }
 
-/** The only version of the schema the editor writes: it reads 1 to 7, and the API refuses an older one that has what a newer one added. */
-export const DEFINITION_SCHEMA_VERSION = 7;
-
-/**
- * The definition as it is written: the same completion the read does (`completeDefinition`: `parameters`, `root.batch_source` and
- * the settings of the versions 3 and 4 at their defaults), in the current version. What is already set stays the same object
- * (ADR 0044).
- */
-export function toWrittenDefinition(definition: WorkflowDefinition): CompleteDefinition {
-  return { ...completeDefinition(definition), schema_version: DEFINITION_SCHEMA_VERSION };
-}
-
 /**
  * Saves the draft over `revision` (`PUT /v1/workflows/{id}/draft`), always in the version 6 of the definition. It is not a `useMutation`: the editor saves by itself,
  * one save at a time, and also when it closes, after the screen is gone. On success the draft goes to the cache, the
@@ -184,7 +172,8 @@ export function useDraftAnalysis(workflowId: string, target: AnalysisTarget | nu
       dataOrError(
         client.POST('/v1/workflows/{id}/draft/analysis', {
           params: { path: { id: workflowId } },
-          body: { definition: target!.definition },
+          // The analysis gets the current version of the schema, as the save does; the definition on screen stays as it is.
+          body: { definition: toWrittenDefinition(target!.definition) },
           signal,
         }),
       ),

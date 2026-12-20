@@ -233,8 +233,9 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
   // The draft is completed where the editor takes it (a function new or from Componentizar comes without `parameters`): the
   // completion is not a change, so nothing is pending and nothing is saved because of it.
   const [startDefinition] = useState(() => completeDefinition(draft.definition));
+  const [restoredDefinition] = useState(() => (restored ? completeDefinition(restored.definition) : null));
   const [history, setHistoryState] = useState<History<CompleteDefinition>>(() =>
-    restored ? pushHistory(startHistory(startDefinition), completeDefinition(restored.definition), Date.now()) : startHistory(startDefinition),
+    restoredDefinition ? pushHistory(startHistory(startDefinition), restoredDefinition, Date.now()) : startHistory(startDefinition),
   );
   const historyRef = useRef(history);
   const [selection, setSelection] = useState<EditorSelection>({ item: WORKFLOW_ITEM, field: null });
@@ -253,7 +254,7 @@ export function DraftEditorProvider({ draft, readOnly, followAnalysis = false, o
   const [save, setSave] = useState<SaveState>({ status: restored ? 'pending' : 'saved', savedAt: draft.updated_at, error: null });
   const [reloadState, setReloadState] = useState<ReloadState>({ reloading: false, error: null });
   const [analysisTarget, setAnalysisTarget] = useState<AnalysisTarget | null>(() =>
-    restored ? { version: restoredVersion, definition: completeDefinition(restored.definition) } : null,
+    restoredDefinition ? { version: restoredVersion, definition: restoredDefinition } : null,
   );
   const [revision, setRevision] = useState(restored ? restored.revision : draft.revision);
 

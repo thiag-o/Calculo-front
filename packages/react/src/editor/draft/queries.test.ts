@@ -19,7 +19,8 @@ import {
   simulateApi,
   testQueryClient,
 } from './editor.test-support';
-import { fetchDraftAgain, saveDraft } from './queries';
+import { completeDefinition } from '../../api';
+import { fetchDraftAgain, saveDraft, useDraftAnalysis } from './queries';
 
 const BRANCH_TENANT = { id: '20000000-0000-0000-0000-000000000002', name: 'Filial Sul' };
 /** Ana in another tenant, after "Trocar de cliente" (the PUT answer). */
@@ -251,5 +252,25 @@ describe('definição completada na leitura', () => {
     // What is written is complete too, in the version 7.
     const [body] = api.bodiesTo(SAVE_ROUTE) as Schemas['DraftUpdate'][];
     expect(body!.definition).toMatchObject({ schema_version: 7, parameters: [], root: { batch_source: null } });
+  });
+});
+
+describe('análise do editor com rascunho antigo', () => {
+  it('manda a definição na versão 7 e completa, sem mudar a que está na tela', async () => {
+    const api = simulateApi();
+    const analysis: Schemas['Analysis'] = { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] };
+    const route = `POST /v1/workflows/${DRAFT.workflow_id}/draft/analysis`;
+    api.respond(route, json(analysis));
+    const { queryClient } = moduleWithSession();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      h(ApiProvider, { apiUrl: API, children: h(QueryClientProvider, { client: queryClient }, children) });
+    const shown = completeDefinition({ ...NEW_FUNCTION_DRAFT.definition, schema_version: 2 });
+
+    const { result } = renderHook(() => useDraftAnalysis(DRAFT.workflow_id, { version: 1, definition: shown }), { wrapper });
+
+    await vi.waitFor(() => expect(result.current.data).toBeDefined());
+    const [body] = api.bodiesTo(route) as { definition: Schemas['WorkflowDefinition'] }[];
+    expect(body!.definition).toMatchObject({ schema_version: 7, parameters: [], root: { batch_source: null } });
+    expect(shown.schema_version).toBe(2);
   });
 });

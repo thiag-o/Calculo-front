@@ -2,9 +2,6 @@ import { useDraftEditor } from '../draft';
 import { CommitTextField, PathSelect, problemsAt } from '../properties';
 import { ERROR_LIMIT_PATH, PRE_VALIDATION_ALERT_PATH, TRACE_LEVEL_PATH } from './parameterProblems';
 import {
-  DEFAULT_ERROR_LIMIT_PERCENT,
-  DEFAULT_PRE_VALIDATION_ALERT_PERCENT,
-  DEFAULT_TRACE_LEVEL,
   ERROR_LIMIT_NOTE,
   PERCENT_RULE_MESSAGE,
   PRE_VALIDATION_ALERT_NOTE,
@@ -21,17 +18,6 @@ const validatePercent = (text: string) => (readPercent(text) === null ? PERCENT_
 type Definition = ReturnType<typeof useDraftEditor>['definition'];
 type RunSettings = Pick<Definition['settings'], 'error_limit_percent' | 'trace_level' | 'pre_validation_alert_percent'>;
 
-/** What the definition holds now, or the contract's default when it lacks it: a change writes the three settings, always. */
-function currentSettings(definition: Definition): RunSettings {
-  // A draft of an older form lacks them, whatever the generated type says.
-  const settings: Partial<RunSettings> = definition.settings;
-  return {
-    error_limit_percent: settings.error_limit_percent ?? DEFAULT_ERROR_LIMIT_PERCENT,
-    trace_level: settings.trace_level ?? DEFAULT_TRACE_LEVEL,
-    pre_validation_alert_percent: settings.pre_validation_alert_percent ?? DEFAULT_PRE_VALIDATION_ALERT_PERCENT,
-  };
-}
-
 /**
  * The Execução section of the workflow panel (E6-17, E7-23): the error limit and the alert of empty fields of the
  * pre-validation, each a percent typed in the Brazilian pattern (`2,5`), and the trace level (Mínimo, Padrão or Completo),
@@ -39,14 +25,14 @@ function currentSettings(definition: Definition): RunSettings {
  */
 export function ExecutionSection() {
   const { definition, problems, change } = useDraftEditor();
-  // A draft of an older form (the real API served it) lacks the settings: the contract's defaults show in their place.
-  const settings = currentSettings(definition);
+  // The definition is complete (`completeDefinition`): the settings an older draft lacked are at the contract's defaults.
+  const { settings } = definition;
 
   // A workflow função does not run by itself (E12-24): there is no limit of errors nor pre-validation of a batch.
   if (definition.kind === 'function') return null;
 
   function set(changed: Partial<RunSettings>, mergeKey?: string) {
-    change((current) => ({ ...current, settings: { ...current.settings, ...currentSettings(current), ...changed } }), mergeKey ? { mergeKey } : undefined);
+    change((current) => ({ ...current, settings: { ...current.settings, ...changed } }), mergeKey ? { mergeKey } : undefined);
   }
 
   return (

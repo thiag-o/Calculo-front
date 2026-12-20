@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, dataOrError, isCancellation, useApiClient, type Schemas } from '../../api';
+import { ApiError, completeDefinition, dataOrError, isCancellation, useApiClient, type CompleteDefinition, type Schemas } from '../../api';
 import { EXECUTION_LISTS_KEY, executionKey } from '../../executions';
 import { isSameSessionData, sessionDataMark } from '../../session';
 
@@ -130,14 +130,17 @@ export function useSavedDraft(workflowId: string) {
   const client = useApiClient();
   return useQuery({
     queryKey: savedDraftKey(workflowId),
-    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })),
+    queryFn: async ({ signal }) => {
+      const draft = await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal }));
+      return { ...draft, definition: completeDefinition(draft.definition) };
+    },
     gcTime: 0,
     staleTime: 0,
   });
 }
 
 /** The frozen definition of a version (generated from the contract): the parameters the simulation of the version asks for. */
-export type VersionDefinition = Schemas['WorkflowVersionDefinition'];
+export type VersionDefinition = Omit<Schemas['WorkflowVersionDefinition'], 'definition'> & { definition: CompleteDefinition };
 
 export function versionDefinitionKey(workflowId: string, number: number) {
   return [...TEST_CASES_KEY, 'version-definition', workflowId, number] as const;
@@ -152,8 +155,10 @@ export function useVersionDefinition(workflowId: string, number: number) {
   const client = useApiClient();
   return useQuery({
     queryKey: versionDefinitionKey(workflowId, number),
-    queryFn: ({ signal }) =>
-      dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal })),
+    queryFn: async ({ signal }): Promise<VersionDefinition> => {
+      const read = await dataOrError(client.GET('/v1/workflows/{id}/versions/{number}/definition', { params: { path: { id: workflowId, number } }, signal }));
+      return { ...read, definition: completeDefinition(read.definition) };
+    },
     staleTime: Infinity,
   });
 }

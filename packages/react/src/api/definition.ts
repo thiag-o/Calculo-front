@@ -63,3 +63,14 @@ export function completeDefinition(definition: AnsweredDefinition): CompleteDefi
     root: isCompleteRoot(root) ? root : { ...root, batch_source: null },
   };
 }
+
+/** The only version of the schema the editor writes: it reads 1 to 7, and the API refuses an older one that has what a newer one added. */
+export const DEFINITION_SCHEMA_VERSION = 7;
+
+/**
+ * The definition as it is written, and as it is sent to the analysis: the same completion the read does, in the current version
+ * (the backend refuses a version 1 to 3 that has fields of a later one). What is already set stays the same object (ADR 0044).
+ */
+export function toWrittenDefinition(definition: AnsweredDefinition): CompleteDefinition {
+  return { ...completeDefinition(definition), schema_version: DEFINITION_SCHEMA_VERSION };
+}

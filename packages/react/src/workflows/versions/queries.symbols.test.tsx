@@ -58,3 +58,27 @@ describe('useDefinitionSymbols', () => {
     expect(bodies).toHaveLength(2);
   });
 });
+
+describe('useDefinitionSymbols: versão do schema', () => {
+  it('manda a definição de uma versão antiga na versão 7 e completa', async () => {
+    const bodies: { definition: Definition }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) => {
+        bodies.push((await request.clone().json()) as { definition: Definition });
+        return new Response(JSON.stringify(analysis('x')), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ApiProvider apiUrl={API}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </ApiProvider>
+    );
+    const old: Definition = { schema_version: 2, kind: 'function', settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' } }, root: { inputs: [], nodes: [], output: { fields: [] } } };
+    const { result } = renderHook(() => useDefinitionSymbols(WORKFLOW_ID, ['v'], old), { wrapper });
+
+    await waitFor(() => expect(result.current).toBeDefined());
+    expect(bodies[0]?.definition).toMatchObject({ schema_version: 7, parameters: [], root: { batch_source: null } });
+  });
+});

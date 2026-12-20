@@ -1,9 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type Schemas } from '../../api';
+import { completeDefinition, dataOrError, useApiClient, type CompleteDefinition, type Schemas } from '../../api';
 import { executionKey } from './queries';
 
-/** The frozen definition of an execution and the draft revision it came from (generated from the contract). */
-export type ExecutionDefinition = Schemas['ExecutionDefinition'];
+type AnsweredExecutionDefinition = Schemas['ExecutionDefinition'];
+/** A component frozen with the execution, its definition completed. */
+export type ExecutionComponent = Omit<Schemas['ExecutionComponent'], 'definition'> & { definition: CompleteDefinition };
+/** The frozen definition of an execution and the draft revision it came from (generated from the contract); the definitions, and the ones of the components inside, completed. */
+export type ExecutionDefinition = Omit<AnsweredExecutionDefinition, 'definition' | 'components'> & {
+  definition: CompleteDefinition;
+  components: { [nodeId: string]: ExecutionComponent };
+};
+
+/** The frozen definition with its own and each component's definition completed; `schema_version` stays the one of the origin. */
+export function completeExecutionDefinition(frozen: AnsweredExecutionDefinition): ExecutionDefinition {
+  return {
+    ...frozen,
+    definition: completeDefinition(frozen.definition),
+    components: Object.fromEntries(Object.entries(frozen.components).map(([path, each]) => [path, { ...each, definition: completeDefinition(each.definition) }])),
+  };
+}
 
 /** The frozen definition of the execution: `['executions', id, 'definition']`. */
 export function executionDefinitionKey(id: string) {
@@ -19,7 +34,7 @@ export function useExecutionDefinition(id: string, enabled = true) {
   const client = useApiClient();
   return useQuery({
     queryKey: executionDefinitionKey(id),
-    queryFn: ({ signal }) => dataOrError(client.GET('/v1/executions/{id}/definition', { params: { path: { id } }, signal })),
+    queryFn: async ({ signal }) => completeExecutionDefinition(await dataOrError(client.GET('/v1/executions/{id}/definition', { params: { path: { id } }, signal }))),
     enabled,
     staleTime: Infinity,
   });
