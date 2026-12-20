@@ -41,3 +41,5 @@ A lista é o ponto de partida. Cada vertical nova entra com uma linha nesta tabe
 ## Erro ao desenhar uma tela
 
 O módulo tem dois limites de erro do React (vertical `module`, pasta `error-boundary/`). Um fica em volta do conteúdo de cada tela: se ela falha ao desenhar, o menu (ou as abas) continua, e no lugar da tela aparece "Não foi possível mostrar esta tela." com **Tentar de novo**; mudar de tela também sai do erro. O outro fica em volta do módulo inteiro: um erro fora da área de conteúdo nunca chega à página do sistema que hospeda. O erro vai uma vez para o `console.error` (é o próprio React que registra); nada dele aparece na tela.
+
+As telas avulsas (`<Home>`, `<Admin>`, `<Audit>`, `<Catalog>`, `<Workflows>`, `<Executions>`, `<States>` e `<Reviews>`) têm a mesma proteção. **Tentar de novo** descarta as respostas do servidor guardadas para as telas já fechadas e busca de novo (a sessão, o cliente escolhido e o que outra tela aberta lê ficam). Numa tela que ocupa o módulo inteiro (o editor e a Depurar) a mensagem também tem **Voltar**, que leva ao mesmo lugar da seta da barra da tela.
