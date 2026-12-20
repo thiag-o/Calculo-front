@@ -12,11 +12,12 @@ export type ExecutionDefinition = Omit<AnsweredExecutionDefinition, 'definition'
 };
 
 /** The frozen definition with its own and each component's definition completed; `schema_version` stays the one of the origin. */
+// `components` may be missing in an answer of an older execution, whatever the generated type says.
 export function completeExecutionDefinition(frozen: AnsweredExecutionDefinition): ExecutionDefinition {
   return {
     ...frozen,
     definition: completeDefinition(frozen.definition),
-    components: Object.fromEntries(Object.entries(frozen.components).map(([path, each]) => [path, { ...each, definition: completeDefinition(each.definition) }])),
+    components: Object.fromEntries(Object.entries(frozen.components ?? {}).map(([path, each]) => [path, { ...each, definition: completeDefinition(each.definition) }])),
   };
 }
 
