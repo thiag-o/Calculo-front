@@ -92,7 +92,7 @@ const ABORT_MESSAGES: Readonly<Partial<Record<Schemas['AbortReason'], string>>> 
 };
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 7,
+  schema_version: 8,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -835,8 +835,10 @@ export class Epic7Simulation {
         next_retry_at: null,
         total_records: null,
         progress: { chunks_done: 0, records_done: 0 },
-        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
         error_groups: [],
+        parent_execution: null,
+        dependencies: [],
         output: { available: false, expires_at: null, rows: null },
         pre_validation: null,
         source_counts: [],
@@ -950,6 +952,7 @@ export class Epic7Simulation {
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
       error_path: null,
+      blocked_by: null,
     }));
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
     return json(200, { items, next_cursor: next } satisfies Schemas['ExecutionRecordList']);
@@ -963,6 +966,7 @@ export class Epic7Simulation {
     return json(200, {
       execution_id: execution.body.id,
       trace_level: execution.body.trace_level,
+      blocked_by: null,
       record_key: trace.record_key ?? {},
       status: trace.status,
       input_hash: trace.input_hash,
@@ -1059,7 +1063,7 @@ export class Epic7Simulation {
     body.progress = { chunks_done: body.progress.chunks_done + 1, records_done: execution.done };
     const calculated = execution.records.slice(0, execution.done);
     const count = (status: Schemas['UnitRunStatus']) => calculated.filter((record) => record.status === status).length;
-    body.totals = { read: calculated.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0 };
+    body.totals = { read: calculated.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0, blocked: count('blocked') };
     body.error_groups = errorGroups(calculated, execution.definition);
     body.source_counts = this.engine.sourceCounts(execution.definition, calculated);
     // The early check (E6-9), only in a batch: the errors already passed the limit over the whole batch.
@@ -1643,7 +1647,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    [1, 2, 3, 4, 5, 6, 7].includes(definition.schema_version as number) &&
+    [1, 2, 3, 4, 5, 6, 7, 8].includes(definition.schema_version as number) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -1655,7 +1659,7 @@ function isDefinition(value: unknown): value is Definition {
 function toVersion6(definition: Definition): Definition {
   return {
     ...definition,
-    schema_version: 7,
+    schema_version: 8,
     settings: {
       ...definition.settings,
       error_limit_percent: definition.settings.error_limit_percent ?? '5',

@@ -237,7 +237,7 @@ export class HistorySimulation {
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(EXAMPLES.InvalidData);
     if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
     const now = this.now();
-    workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analyze(definition), updatedAt: now };
+    workflow.draft = { revision: workflow.draft.revision + 1, definition: { ...definition, schema_version: 8 }, analysis: analyze(definition), updatedAt: now };
     workflow.updatedAt = now;
     return json(200, this.draftBody(workflow));
   }
@@ -316,7 +316,7 @@ function isDefinition(value: unknown): value is Definition {
   if (value === null || typeof value !== 'object') return false;
   const definition = value as Partial<Definition>;
   return (
-    definition.schema_version === 7 &&
+    (definition.schema_version === 7 || definition.schema_version === 8) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&

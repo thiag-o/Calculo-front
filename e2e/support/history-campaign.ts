@@ -300,6 +300,7 @@ export function analyze(definition: Definition): Schemas['Analysis'] {
     dependencies: placed(definition.root.nodes).map(({ node }) => ({ node_id: node.id, reads: [...(reads.get(node.id) ?? [])].sort() })),
     order: scopeOrder(definition.root.nodes, reads),
     components: [],
+    workflow_dependencies: [],
     groups: groups.map(({ node }) => ({
       node_id: node.id,
       inputs: [...(reads.get(node.id) ?? [])].sort(),

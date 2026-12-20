@@ -191,7 +191,7 @@ export function analyzeWithStates(definition: Definition, states: readonly State
     dependencies.push({ node_id: node.id, reads: [...reads].filter((name) => known.has(name)).sort() });
     order.push(node.id);
   });
-  return { problems, symbols, dependencies, order, groups: base.groups, components: [] };
+  return { problems, symbols, dependencies, order, groups: base.groups, components: [], workflow_dependencies: [] };
 }
 
 // --- The preview and "Calcular" --------------------------------------------------------------------------------------

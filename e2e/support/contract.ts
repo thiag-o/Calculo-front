@@ -79,7 +79,6 @@ const EXAMPLES_BASE = {
     detail: 'Muitas tentativas de login a partir deste endereço. Aguarde um minuto e tente de novo.',
     code: 'too_many_attempts',
   },
-  // Epic 2 (B13 onwards).
   NoPermission: {
     type: 'about:blank',
     title: 'Sem permissão',
@@ -548,7 +547,6 @@ const EXAMPLES_BASE = {
       name: 'Use letras minúsculas, números e _, começando por uma letra (até 63).'
     }
   },
-  // Epic 4 (B56 onwards).
   FormulaLanguage: {
     functions: [
       {
@@ -879,18 +877,16 @@ const EXAMPLES_BASE = {
     test_case_count: 0,
   },
   Draft: {
+    workflow_dependencies: [],
     components: [],
     workflow_id: '3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f',
     revision: 3,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -899,36 +895,15 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: null,
         inputs: [
-          {
-            name: 'valor_item',
-            cardinality: 'linear',
-            type: 'decimal',
-            scale: 2,
-          },
-          {
-            name: 'categoria',
-            cardinality: 'linear',
-            type: 'text',
-          },
-          {
-            name: 'meta_atingida',
-            cardinality: 'linear',
-            type: 'boolean',
-          },
+          { name: 'valor_item', cardinality: 'linear', type: 'decimal', scale: 2 },
+          { name: 'categoria', cardinality: 'linear', type: 'text' },
+          { name: 'meta_atingida', cardinality: 'linear', type: 'boolean' },
           {
             name: 'pontuacoes',
             cardinality: 'multiple',
             fields: [
-              {
-                name: 'valor_compra',
-                type: 'decimal',
-                scale: 2,
-              },
-              {
-                name: 'taxa',
-                type: 'decimal',
-                scale: 4,
-              },
+              { name: 'valor_compra', type: 'decimal', scale: 2 },
+              { name: 'taxa', type: 'decimal', scale: 4 },
             ],
           },
         ],
@@ -938,71 +913,23 @@ const EXAMPLES_BASE = {
             type: 'decision_table',
             name: 'Elegibilidade',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             hit_policy: 'first',
             rounding_mode: null,
             error_policy: null,
             conditions: [
-              {
-                expression: 'categoria',
-              },
-              {
-                expression: 'EXISTE(pontuacoes[])',
-              },
-              {
-                expression: 'meta_atingida',
-              },
+              { expression: 'categoria' },
+              { expression: 'EXISTE(pontuacoes[])' },
+              { expression: 'meta_atingida' },
             ],
             results: [
-              {
-                name: 'elegivel',
-                type: 'boolean',
-                default_value: null,
-              },
-              {
-                name: 'fator',
-                type: 'decimal',
-                scale: 4,
-                default_value: null,
-              },
+              { name: 'elegivel', type: 'boolean', default_value: null },
+              { name: 'fator', type: 'decimal', scale: 4, default_value: null },
             ],
             rules: [
-              {
-                when: [
-                  '-',
-                  'verdadeiro',
-                  '-',
-                ],
-                then: [
-                  'falso',
-                  '0',
-                ],
-              },
-              {
-                when: [
-                  '"A"',
-                  'falso',
-                  'verdadeiro',
-                ],
-                then: [
-                  'verdadeiro',
-                  '0.15',
-                ],
-              },
-              {
-                when: [
-                  '-',
-                  'falso',
-                  '-',
-                ],
-                then: [
-                  'verdadeiro',
-                  '0.10',
-                ],
-              },
+              { when: ['-', 'verdadeiro', '-'], then: ['falso', '0'] },
+              { when: ['"A"', 'falso', 'verdadeiro'], then: ['verdadeiro', '0.15'] },
+              { when: ['-', 'falso', '-'], then: ['verdadeiro', '0.10'] },
             ],
           },
           {
@@ -1010,16 +937,9 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             name: 'Pontos já ganhos',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             expression: 'SOMA(valor_compra[] * taxa[])',
-            output: {
-              name: 'pontos_historico',
-              type: 'decimal',
-              scale: 2,
-            },
+            output: { name: 'pontos_historico', type: 'decimal', scale: 2 },
             rounding_mode: null,
             error_policy: null,
             default_value: null,
@@ -1029,16 +949,9 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             name: 'Pontos',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             expression: 'MÍN(ARRED(valor_item * fator, 2), 1000 - pontos_historico)',
-            output: {
-              name: 'pontos',
-              type: 'decimal',
-              scale: 2,
-            },
+            output: { name: 'pontos', type: 'decimal', scale: 2 },
             rounding_mode: null,
             error_policy: null,
             default_value: null,
@@ -1046,14 +959,8 @@ const EXAMPLES_BASE = {
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -1172,55 +1079,26 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'td_elegibilidade',
-        reads: [
-          'categoria',
-          'meta_atingida',
-          'pontuacoes',
-        ],
-      },
-      {
-        node_id: 'calc_historico',
-        reads: [
-          'taxa',
-          'valor_compra',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'fator',
-          'pontos_historico',
-          'valor_item',
-        ],
-      },
+      { node_id: 'td_elegibilidade', reads: ['categoria', 'meta_atingida', 'pontuacoes'] },
+      { node_id: 'calc_historico', reads: ['taxa', 'valor_compra'] },
+      { node_id: 'calc_pontos', reads: ['fator', 'pontos_historico', 'valor_item'] },
     ],
-    order: [
-      'td_elegibilidade',
-      'calc_historico',
-      'calc_pontos',
-    ],
+    order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
     groups: [],
     updated_at: '2026-11-18T14:05:00Z',
-    updated_by: {
-      id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
-      name: 'Bruno Lima',
-    },
+    updated_by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },
   },
   DraftEmpty: {
+    workflow_dependencies: [],
     components: [],
     workflow_id: '3c9d1e2f-7a8b-4c5d-9e0f-1a2b3c4d5e6f',
     revision: 1,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -1229,9 +1107,7 @@ const EXAMPLES_BASE = {
       root: {
         inputs: [],
         nodes: [],
-        output: {
-          fields: [],
-        },
+        output: { fields: [] },
       },
     },
     problems: [],
@@ -1240,22 +1116,16 @@ const EXAMPLES_BASE = {
     order: [],
     groups: [],
     updated_at: '2026-11-18T13:40:00Z',
-    updated_by: {
-      id: '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c',
-      name: 'Ana Souza',
-    },
+    updated_by: { id: '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c', name: 'Ana Souza' },
   },
   DraftUpdate: {
     revision: 2,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -1263,36 +1133,15 @@ const EXAMPLES_BASE = {
       parameters: [],
       root: {
         inputs: [
-          {
-            name: 'valor_item',
-            cardinality: 'linear',
-            type: 'decimal',
-            scale: 2,
-          },
-          {
-            name: 'categoria',
-            cardinality: 'linear',
-            type: 'text',
-          },
-          {
-            name: 'meta_atingida',
-            cardinality: 'linear',
-            type: 'boolean',
-          },
+          { name: 'valor_item', cardinality: 'linear', type: 'decimal', scale: 2 },
+          { name: 'categoria', cardinality: 'linear', type: 'text' },
+          { name: 'meta_atingida', cardinality: 'linear', type: 'boolean' },
           {
             name: 'pontuacoes',
             cardinality: 'multiple',
             fields: [
-              {
-                name: 'valor_compra',
-                type: 'decimal',
-                scale: 2,
-              },
-              {
-                name: 'taxa',
-                type: 'decimal',
-                scale: 4,
-              },
+              { name: 'valor_compra', type: 'decimal', scale: 2 },
+              { name: 'taxa', type: 'decimal', scale: 4 },
             ],
           },
         ],
@@ -1302,71 +1151,23 @@ const EXAMPLES_BASE = {
             type: 'decision_table',
             name: 'Elegibilidade',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             hit_policy: 'first',
             rounding_mode: null,
             error_policy: null,
             conditions: [
-              {
-                expression: 'categoria',
-              },
-              {
-                expression: 'EXISTE(pontuacoes[])',
-              },
-              {
-                expression: 'meta_atingida',
-              },
+              { expression: 'categoria' },
+              { expression: 'EXISTE(pontuacoes[])' },
+              { expression: 'meta_atingida' },
             ],
             results: [
-              {
-                name: 'elegivel',
-                type: 'boolean',
-                default_value: null,
-              },
-              {
-                name: 'fator',
-                type: 'decimal',
-                scale: 4,
-                default_value: null,
-              },
+              { name: 'elegivel', type: 'boolean', default_value: null },
+              { name: 'fator', type: 'decimal', scale: 4, default_value: null },
             ],
             rules: [
-              {
-                when: [
-                  '-',
-                  'verdadeiro',
-                  '-',
-                ],
-                then: [
-                  'falso',
-                  '0',
-                ],
-              },
-              {
-                when: [
-                  '"A"',
-                  'falso',
-                  'verdadeiro',
-                ],
-                then: [
-                  'verdadeiro',
-                  '0.15',
-                ],
-              },
-              {
-                when: [
-                  '-',
-                  'falso',
-                  '-',
-                ],
-                then: [
-                  'verdadeiro',
-                  '0.10',
-                ],
-              },
+              { when: ['-', 'verdadeiro', '-'], then: ['falso', '0'] },
+              { when: ['"A"', 'falso', 'verdadeiro'], then: ['verdadeiro', '0.15'] },
+              { when: ['-', 'falso', '-'], then: ['verdadeiro', '0.10'] },
             ],
           },
           {
@@ -1374,16 +1175,9 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             name: 'Pontos já ganhos',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             expression: 'SOMA(valor_compra[] * taxa[])',
-            output: {
-              name: 'pontos_historico',
-              type: 'decimal',
-              scale: 2,
-            },
+            output: { name: 'pontos_historico', type: 'decimal', scale: 2 },
             rounding_mode: null,
             error_policy: null,
             default_value: null,
@@ -1393,16 +1187,9 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             name: 'Pontos',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             expression: 'MÍN(ARRED(valor_item * fator, 2), 1000 - pontos_historico)',
-            output: {
-              name: 'pontos',
-              type: 'decimal',
-              scale: 2,
-            },
+            output: { name: 'pontos', type: 'decimal', scale: 2 },
             rounding_mode: null,
             error_policy: null,
             default_value: null,
@@ -1410,20 +1197,15 @@ const EXAMPLES_BASE = {
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
     },
   },
   Analysis: {
+    workflow_dependencies: [],
     components: [],
     problems: [],
     symbols: [
@@ -1539,38 +1321,15 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'td_elegibilidade',
-        reads: [
-          'categoria',
-          'meta_atingida',
-          'pontuacoes',
-        ],
-      },
-      {
-        node_id: 'calc_historico',
-        reads: [
-          'taxa',
-          'valor_compra',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'fator',
-          'pontos_historico',
-          'valor_item',
-        ],
-      },
+      { node_id: 'td_elegibilidade', reads: ['categoria', 'meta_atingida', 'pontuacoes'] },
+      { node_id: 'calc_historico', reads: ['taxa', 'valor_compra'] },
+      { node_id: 'calc_pontos', reads: ['fator', 'pontos_historico', 'valor_item'] },
     ],
-    order: [
-      'td_elegibilidade',
-      'calc_historico',
-      'calc_pontos',
-    ],
+    order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
     groups: [],
   },
   AnalysisTypeMismatch: {
+    workflow_dependencies: [],
     components: [],
     problems: [
       {
@@ -1696,38 +1455,15 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'td_elegibilidade',
-        reads: [
-          'categoria',
-          'meta_atingida',
-          'pontuacoes',
-        ],
-      },
-      {
-        node_id: 'calc_historico',
-        reads: [
-          'taxa',
-          'valor_compra',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'fator',
-          'pontos_historico',
-          'valor_item',
-        ],
-      },
+      { node_id: 'td_elegibilidade', reads: ['categoria', 'meta_atingida', 'pontuacoes'] },
+      { node_id: 'calc_historico', reads: ['taxa', 'valor_compra'] },
+      { node_id: 'calc_pontos', reads: ['fator', 'pontos_historico', 'valor_item'] },
     ],
-    order: [
-      'td_elegibilidade',
-      'calc_historico',
-      'calc_pontos',
-    ],
+    order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
     groups: [],
   },
   AnalysisUnknownVariable: {
+    workflow_dependencies: [],
     components: [],
     problems: [
       {
@@ -1853,35 +1589,11 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'td_elegibilidade',
-        reads: [
-          'categoria',
-          'meta_atingida',
-          'pontuacoes',
-        ],
-      },
-      {
-        node_id: 'calc_historico',
-        reads: [
-          'taxa',
-          'valor_compra',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'fator',
-          'pontos_historico',
-          'valor_item',
-        ],
-      },
+      { node_id: 'td_elegibilidade', reads: ['categoria', 'meta_atingida', 'pontuacoes'] },
+      { node_id: 'calc_historico', reads: ['taxa', 'valor_compra'] },
+      { node_id: 'calc_pontos', reads: ['fator', 'pontos_historico', 'valor_item'] },
     ],
-    order: [
-      'td_elegibilidade',
-      'calc_historico',
-      'calc_pontos',
-    ],
+    order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
     groups: [],
   },
   NewUnitRun: {
@@ -2131,18 +1843,16 @@ const EXAMPLES_BASE = {
     warnings: [],
   },
   DraftWithSources: {
+    workflow_dependencies: [],
     components: [],
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     revision: 4,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -2151,50 +1861,20 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c01',
-          key: [
-            'nf_id',
-            'item_seq',
-          ],
+          key: ['nf_id', 'item_seq'],
           filters: [
-            {
-              variable: 'status',
-              operator: '=',
-              values: [
-                '"A"',
-              ],
-            },
+            { variable: 'status', operator: '=', values: ['"A"'] },
           ],
           order_by: [
-            {
-              variable: 'data_emissao',
-              direction: 'asc',
-            },
+            { variable: 'data_emissao', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01',
-              name: 'nf_id',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03',
-              name: 'cod_prod',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05',
-              name: 'status',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06',
-              name: 'data_emissao',
-            },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01', name: 'nf_id' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02', name: 'item_seq' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03', name: 'cod_prod' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04', name: 'valor_item' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05', name: 'status' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06', name: 'data_emissao' },
           ],
         },
         inputs: [],
@@ -2204,33 +1884,21 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             mode: 'linear',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c02',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12',
-                direction: 'desc',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
-                name: 'categoria',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13', name: 'categoria' },
             ],
           },
           {
@@ -2238,25 +1906,17 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produtos da campanha',
             description: null,
-            position: {
-              x: 0,
-              y: 160,
-            },
+            position: { x: 0, y: 160 },
             mode: 'filter',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c03',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e22',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             exists: true,
@@ -2266,10 +1926,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -2277,50 +1934,20 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Elegibilidade',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'categoria',
-                  },
+                  { expression: 'categoria' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'fator',
-                    type: 'decimal',
-                    scale: 4,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'fator', type: 'decimal', scale: 4, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '"A"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.15',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.10',
-                    ],
-                  },
+                  { when: ['"A"'], then: ['verdadeiro', '0.15'] },
+                  { when: ['-'], then: ['verdadeiro', '0.10'] },
                 ],
               },
               {
@@ -2328,37 +1955,21 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -2477,78 +2088,32 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_prod',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_prod',
-        ],
-      },
-      {
-        node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'td_elegibilidade',
-        reads: [
-          'categoria',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'fator',
-          'valor_item',
-        ],
-      },
+      { node_id: 'produto', reads: ['cod_prod'] },
+      { node_id: 'campanha', reads: ['cod_prod'] },
+      { node_id: 'grp_pontuacao', reads: ['categoria', 'valor_item'] },
+      { node_id: 'td_elegibilidade', reads: ['categoria'] },
+      { node_id: 'calc_pontos', reads: ['fator', 'valor_item'] },
     ],
-    order: [
-      'produto',
-      'campanha',
-      'grp_pontuacao',
-    ],
+    order: ['produto', 'campanha', 'grp_pontuacao'],
     groups: [
       {
         node_id: 'grp_pontuacao',
-        inputs: [
-          'categoria',
-          'valor_item',
-        ],
-        outputs: [
-          'elegivel',
-          'pontos',
-        ],
-        order: [
-          'td_elegibilidade',
-          'calc_pontos',
-        ],
+        inputs: ['categoria', 'valor_item'],
+        outputs: ['elegivel', 'pontos'],
+        order: ['td_elegibilidade', 'calc_pontos'],
       },
     ],
     updated_at: '2026-11-21T10:15:00Z',
-    updated_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    updated_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
   },
   DraftUpdateWithSources: {
     revision: 3,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -2557,50 +2122,20 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c01',
-          key: [
-            'nf_id',
-            'item_seq',
-          ],
+          key: ['nf_id', 'item_seq'],
           filters: [
-            {
-              variable: 'status',
-              operator: '=',
-              values: [
-                '"A"',
-              ],
-            },
+            { variable: 'status', operator: '=', values: ['"A"'] },
           ],
           order_by: [
-            {
-              variable: 'data_emissao',
-              direction: 'asc',
-            },
+            { variable: 'data_emissao', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01',
-              name: 'nf_id',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03',
-              name: 'cod_prod',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05',
-              name: 'status',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06',
-              name: 'data_emissao',
-            },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01', name: 'nf_id' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02', name: 'item_seq' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03', name: 'cod_prod' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04', name: 'valor_item' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05', name: 'status' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06', name: 'data_emissao' },
           ],
         },
         inputs: [],
@@ -2610,33 +2145,21 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             mode: 'linear',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c02',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12',
-                direction: 'desc',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
-                name: 'categoria',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13', name: 'categoria' },
             ],
           },
           {
@@ -2644,25 +2167,17 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produtos da campanha',
             description: null,
-            position: {
-              x: 0,
-              y: 160,
-            },
+            position: { x: 0, y: 160 },
             mode: 'filter',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c03',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e22',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             exists: true,
@@ -2672,10 +2187,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -2683,50 +2195,20 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Elegibilidade',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'categoria',
-                  },
+                  { expression: 'categoria' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'fator',
-                    type: 'decimal',
-                    scale: 4,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'fator', type: 'decimal', scale: 4, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '"A"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.15',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.10',
-                    ],
-                  },
+                  { when: ['"A"'], then: ['verdadeiro', '0.15'] },
+                  { when: ['-'], then: ['verdadeiro', '0.10'] },
                 ],
               },
               {
@@ -2734,55 +2216,37 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
     },
   },
   DraftDefinitionInvalid: {
+    workflow_dependencies: [],
     components: [],
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
     revision: 4,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -2791,50 +2255,20 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c01',
-          key: [
-            'nf_id',
-            'item_seq',
-          ],
+          key: ['nf_id', 'item_seq'],
           filters: [
-            {
-              variable: 'status',
-              operator: '=',
-              values: [
-                '"A"',
-              ],
-            },
+            { variable: 'status', operator: '=', values: ['"A"'] },
           ],
           order_by: [
-            {
-              variable: 'data_emissao',
-              direction: 'asc',
-            },
+            { variable: 'data_emissao', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01',
-              name: 'nf_id',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03',
-              name: 'cod_prod',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05',
-              name: 'status',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06',
-              name: 'data_emissao',
-            },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01', name: 'nf_id' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02', name: 'item_seq' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03', name: 'cod_prod' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04', name: 'valor_item' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05', name: 'status' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06', name: 'data_emissao' },
           ],
         },
         inputs: [],
@@ -2844,33 +2278,21 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             mode: 'linear',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c02',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12',
-                direction: 'desc',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: true,
             outputs: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
-                name: 'categoria',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13', name: 'categoria' },
             ],
           },
           {
@@ -2878,25 +2300,17 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produtos da campanha',
             description: null,
-            position: {
-              x: 0,
-              y: 160,
-            },
+            position: { x: 0, y: 160 },
             mode: 'filter',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c03',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e22',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             exists: true,
@@ -2906,10 +2320,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -2917,50 +2328,20 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Elegibilidade',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'categoria',
-                  },
+                  { expression: 'categoria' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'fator',
-                    type: 'decimal',
-                    scale: 4,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'fator', type: 'decimal', scale: 4, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '"A"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.15',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.10',
-                    ],
-                  },
+                  { when: ['"A"'], then: ['verdadeiro', '0.15'] },
+                  { when: ['-'], then: ['verdadeiro', '0.10'] },
                 ],
               },
               {
@@ -2968,37 +2349,21 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -3019,12 +2384,10 @@ const EXAMPLES_BASE = {
     order: [],
     groups: [],
     updated_at: '2026-11-21T10:15:00Z',
-    updated_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    updated_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
   },
   AnalysisNotVisible: {
+    workflow_dependencies: [],
     components: [],
     problems: [
       {
@@ -3150,58 +2513,19 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_prod',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_prod',
-        ],
-      },
-      {
-        node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'td_elegibilidade',
-        reads: [
-          'categoria',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'fator',
-          'valor_item',
-        ],
-      },
+      { node_id: 'produto', reads: ['cod_prod'] },
+      { node_id: 'campanha', reads: ['cod_prod'] },
+      { node_id: 'grp_pontuacao', reads: ['categoria', 'valor_item'] },
+      { node_id: 'td_elegibilidade', reads: ['categoria'] },
+      { node_id: 'calc_pontos', reads: ['fator', 'valor_item'] },
     ],
-    order: [
-      'produto',
-      'campanha',
-      'grp_pontuacao',
-    ],
+    order: ['produto', 'campanha', 'grp_pontuacao'],
     groups: [
       {
         node_id: 'grp_pontuacao',
-        inputs: [
-          'categoria',
-          'valor_item',
-        ],
-        outputs: [
-          'elegivel',
-        ],
-        order: [
-          'td_elegibilidade',
-          'calc_pontos',
-        ],
+        inputs: ['categoria', 'valor_item'],
+        outputs: ['elegivel'],
+        order: ['td_elegibilidade', 'calc_pontos'],
       },
     ],
   },
@@ -4030,14 +3354,11 @@ const EXAMPLES_BASE = {
   DraftUpdateWithParameters: {
     revision: 4,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -4049,10 +3370,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês de emissão das notas',
         },
@@ -4072,83 +3390,34 @@ const EXAMPLES_BASE = {
           required: false,
           list: true,
           scale: null,
-          default: {
-            kind: 'fixed',
-            value: [
-              '"A"',
-              '"B"',
-            ],
-          },
-          allowed_values: [
-            '"A"',
-            '"B"',
-            '"C"',
-          ],
+          default: { kind: 'fixed', value: ['"A"', '"B"'] },
+          allowed_values: ['"A"', '"B"', '"C"'],
           description: 'Categorias de produto que pontuam',
         },
       ],
       root: {
         batch_source: {
           dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c01',
-          key: [
-            'nf_id',
-            'item_seq',
-          ],
+          key: ['nf_id', 'item_seq'],
           filters: [
-            {
-              variable: 'status',
-              operator: '=',
-              values: [
-                '"A"',
-              ],
-            },
+            { variable: 'status', operator: '=', values: ['"A"'] },
             {
               variable: 'data_emissao',
               operator: 'between',
-              values: [
-                '@periodo.inicio',
-                '@periodo.fim',
-              ],
+              values: ['@periodo.inicio', '@periodo.fim'],
             },
-            {
-              variable: 'valor_item',
-              operator: '>=',
-              values: [
-                '@meta_minima',
-              ],
-            },
+            { variable: 'valor_item', operator: '>=', values: ['@meta_minima'] },
           ],
           order_by: [
-            {
-              variable: 'data_emissao',
-              direction: 'asc',
-            },
+            { variable: 'data_emissao', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01',
-              name: 'nf_id',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03',
-              name: 'cod_prod',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05',
-              name: 'status',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06',
-              name: 'data_emissao',
-            },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01', name: 'nf_id' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02', name: 'item_seq' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03', name: 'cod_prod' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04', name: 'valor_item' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05', name: 'status' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06', name: 'data_emissao' },
           ],
         },
         inputs: [],
@@ -4158,41 +3427,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             mode: 'linear',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c02',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
                 operator: 'in',
-                values: [
-                  '@categorias',
-                ],
+                values: ['@categorias'],
               },
             ],
             order_by: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12',
-                direction: 'desc',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12', direction: 'desc' },
             ],
             no_match: 'keep_null',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
-                name: 'categoria',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13', name: 'categoria' },
             ],
           },
           {
@@ -4200,25 +3455,17 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produtos da campanha',
             description: null,
-            position: {
-              x: 0,
-              y: 160,
-            },
+            position: { x: 0, y: 160 },
             mode: 'filter',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c03',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e22',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             exists: true,
@@ -4228,10 +3475,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -4239,50 +3483,20 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Elegibilidade',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'categoria',
-                  },
+                  { expression: 'categoria' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'fator',
-                    type: 'decimal',
-                    scale: 4,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'fator', type: 'decimal', scale: 4, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '"A"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.15',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.10',
-                    ],
-                  },
+                  { when: ['"A"'], then: ['verdadeiro', '0.15'] },
+                  { when: ['-'], then: ['verdadeiro', '0.10'] },
                 ],
               },
               {
@@ -4290,37 +3504,21 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -4457,6 +3655,8 @@ const EXAMPLES_BASE = {
     },
   },
   ExecutionPending: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c06',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -4468,23 +3668,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T15:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T15:00:00Z',
     started_at: null,
@@ -4492,10 +3683,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -4504,13 +3692,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -4525,6 +3710,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionCompleted: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -4536,23 +3723,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T12:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T12:00:00Z',
     started_at: '2026-11-21T12:00:02Z',
@@ -4560,10 +3738,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-21T12:00:05Z',
     next_retry_at: null,
     total_records: 2,
-    progress: {
-      chunks_done: 1,
-      records_done: 2,
-    },
+    progress: { chunks_done: 1, records_done: 2 },
     totals: {
       read: 2,
       ok: 1,
@@ -4572,22 +3747,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: true,
-      expires_at: '2026-11-28T12:00:05Z',
-      rows: 2,
-    },
+    output: { available: true, expires_at: '2026-11-28T12:00:05Z', rows: 2 },
     pre_validation: {
       status: 'passed',
       records: 2,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -4637,6 +3806,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionCompletedWithErrors: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c02',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -4648,23 +3819,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T13:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T13:00:00Z',
     started_at: '2026-11-21T13:00:01Z',
@@ -4672,10 +3834,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-21T13:10:40Z',
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 2,
-      records_done: 1200,
-    },
+    progress: { chunks_done: 2, records_done: 1200 },
     totals: {
       read: 1200,
       ok: 1100,
@@ -4684,37 +3843,19 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 8,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: null,
-        node_name: null,
-        code: 'null_record_key',
-        count: 1,
-        paths: [],
-      },
-      {
-        node_id: null,
-        node_name: null,
-        code: 'duplicate_record_key',
-        count: 1,
-        paths: [],
-      },
+      { node_id: null, node_name: null, code: 'null_record_key', count: 1, paths: [] },
+      { node_id: null, node_name: null, code: 'duplicate_record_key', count: 1, paths: [] },
     ],
-    output: {
-      available: true,
-      expires_at: '2026-11-28T13:10:40Z',
-      rows: 1190,
-    },
+    output: { available: true, expires_at: '2026-11-28T13:10:40Z', rows: 1190 },
     pre_validation: {
       status: 'passed',
       records: 1200,
       empty_rows: 0,
       null_key_records: 1,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -4764,6 +3905,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionAborted: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c03',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -4778,23 +3921,14 @@ const EXAMPLES_BASE = {
     },
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T13:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T13:30:00Z',
     started_at: '2026-11-21T13:30:01Z',
@@ -4802,10 +3936,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-21T13:35:12Z',
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 1,
-      records_done: 1000,
-    },
+    progress: { chunks_done: 1, records_done: 1000 },
     totals: {
       read: 1000,
       ok: 850,
@@ -4814,30 +3945,18 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'multiple_rows',
-        count: 120,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'multiple_rows', count: 120, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 1200,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -4887,6 +4006,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionCancelled: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c04',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -4898,23 +4019,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: '2026-11-21T14:00:01Z',
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T14:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T14:00:00Z',
     started_at: null,
@@ -4922,10 +4034,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-21T14:00:01Z',
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -4934,13 +4043,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -4955,6 +4061,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionCalculating: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c05',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -4966,23 +4074,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T14:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T14:30:00Z',
     started_at: '2026-11-21T14:30:01Z',
@@ -4990,10 +4089,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 1,
-      records_done: 1000,
-    },
+    progress: { chunks_done: 1, records_done: 1000 },
     totals: {
       read: 1000,
       ok: 990,
@@ -5002,30 +4098,18 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 4,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: null,
-        node_name: null,
-        code: 'null_record_key',
-        count: 1,
-        paths: [],
-      },
+      { node_id: null, node_name: null, code: 'null_record_key', count: 1, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 1200,
       empty_rows: 0,
       null_key_records: 1,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -5075,6 +4159,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionCancelRequested: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c05',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -5086,23 +4172,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: '2026-11-21T14:31:00Z',
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T14:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T14:30:00Z',
     started_at: '2026-11-21T14:30:01Z',
@@ -5110,10 +4187,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 1,
-      records_done: 1000,
-    },
+    progress: { chunks_done: 1, records_done: 1000 },
     totals: {
       read: 1000,
       ok: 990,
@@ -5122,30 +4196,18 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 4,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: null,
-        node_name: null,
-        code: 'null_record_key',
-        count: 1,
-        paths: [],
-      },
+      { node_id: null, node_name: null, code: 'null_record_key', count: 1, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 1200,
       empty_rows: 0,
       null_key_records: 1,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -5195,6 +4257,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionAwaitingSource: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c08',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -5206,23 +4270,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T15:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T15:30:00Z',
     started_at: '2026-11-21T15:30:01Z',
@@ -5230,10 +4285,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: '2026-11-21T15:30:34Z',
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -5242,13 +4294,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -5265,6 +4314,8 @@ const EXAMPLES_BASE = {
   ExecutionList: {
     items: [
       {
+        parent_execution: null,
+        dependencies: [],
         component_overrides: null,
         id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c05',
         workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -5276,23 +4327,14 @@ const EXAMPLES_BASE = {
         abort_reason: null,
         cancel_requested_at: null,
         parameters: {
-          periodo: {
-            start: '2026-10-01',
-            end: '2026-10-31',
-          },
-          categorias: [
-            'A',
-            'B',
-          ],
+          periodo: { start: '2026-10-01', end: '2026-10-31' },
+          categorias: ['A', 'B'],
           meta_minima: '100.00',
         },
         now: '2026-11-21T14:30:00Z',
         trace_level: 'standard',
         error_limit_percent: '5',
-        triggered_by: {
-          id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-          name: 'Ana Souza',
-        },
+        triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
         schedule: null,
         created_at: '2026-11-21T14:30:00Z',
         started_at: '2026-11-21T14:30:01Z',
@@ -5300,10 +4342,7 @@ const EXAMPLES_BASE = {
         finished_at: null,
         next_retry_at: null,
         total_records: 1200,
-        progress: {
-          chunks_done: 1,
-          records_done: 1000,
-        },
+        progress: { chunks_done: 1, records_done: 1000 },
         totals: {
           read: 1000,
           ok: 990,
@@ -5312,30 +4351,18 @@ const EXAMPLES_BASE = {
           ignored: 0,
           filtered: 4,
           dismissed: 0,
+          blocked: 0,
         },
         error_groups: [
-          {
-            node_id: null,
-            node_name: null,
-            code: 'null_record_key',
-            count: 1,
-            paths: [],
-          },
+          { node_id: null, node_name: null, code: 'null_record_key', count: 1, paths: [] },
         ],
-        output: {
-          available: false,
-          expires_at: null,
-          rows: null,
-        },
+        output: { available: false, expires_at: null, rows: null },
         pre_validation: {
           status: 'passed',
           records: 1200,
           empty_rows: 0,
           null_key_records: 1,
-          duplicate_keys: {
-            count: 0,
-            examples: [],
-          },
+          duplicate_keys: { count: 0, examples: [] },
           empty_values: [],
           alert_percent: '1',
           decision: null,
@@ -5385,6 +4412,8 @@ const EXAMPLES_BASE = {
         comparison: null,
       },
       {
+        parent_execution: null,
+        dependencies: [],
         component_overrides: null,
         id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c01',
         workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -5396,23 +4425,14 @@ const EXAMPLES_BASE = {
         abort_reason: null,
         cancel_requested_at: null,
         parameters: {
-          periodo: {
-            start: '2026-10-01',
-            end: '2026-10-31',
-          },
-          categorias: [
-            'A',
-            'B',
-          ],
+          periodo: { start: '2026-10-01', end: '2026-10-31' },
+          categorias: ['A', 'B'],
           meta_minima: '100.00',
         },
         now: '2026-11-21T12:00:00Z',
         trace_level: 'standard',
         error_limit_percent: '5',
-        triggered_by: {
-          id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-          name: 'Ana Souza',
-        },
+        triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
         schedule: null,
         created_at: '2026-11-21T12:00:00Z',
         started_at: '2026-11-21T12:00:02Z',
@@ -5420,10 +4440,7 @@ const EXAMPLES_BASE = {
         finished_at: '2026-11-21T12:00:05Z',
         next_retry_at: null,
         total_records: 2,
-        progress: {
-          chunks_done: 1,
-          records_done: 2,
-        },
+        progress: { chunks_done: 1, records_done: 2 },
         totals: {
           read: 2,
           ok: 1,
@@ -5432,22 +4449,16 @@ const EXAMPLES_BASE = {
           ignored: 0,
           filtered: 0,
           dismissed: 0,
+          blocked: 0,
         },
         error_groups: [],
-        output: {
-          available: true,
-          expires_at: '2026-11-28T12:00:05Z',
-          rows: 2,
-        },
+        output: { available: true, expires_at: '2026-11-28T12:00:05Z', rows: 2 },
         pre_validation: {
           status: 'passed',
           records: 2,
           empty_rows: 0,
           null_key_records: 0,
-          duplicate_keys: {
-            count: 0,
-            examples: [],
-          },
+          duplicate_keys: { count: 0, examples: [] },
           empty_values: [],
           alert_percent: '1',
           decision: null,
@@ -5504,44 +4515,36 @@ const EXAMPLES_BASE = {
     items: [
       {
         error_path: null,
+        blocked_by: null,
         result_key: '3a1340afb3a61f11f38860492e8829ce0fd8b1cba0c7eb44e1820912a3e2d482',
-        record_key: {
-          nf_id: '10',
-          item_seq: '1',
-        },
+        record_key: { nf_id: '10', item_seq: '1' },
         status: 'ok',
         error_node_id: null,
         error_code: null,
       },
       {
         error_path: null,
+        blocked_by: null,
         result_key: '0ae47b7fb851a06a5219fe997f22d58af265de01202de00969906123084ad19b',
-        record_key: {
-          nf_id: '10',
-          item_seq: '2',
-        },
+        record_key: { nf_id: '10', item_seq: '2' },
         status: 'ok_with_warnings',
         error_node_id: null,
         error_code: null,
       },
       {
         error_path: null,
+        blocked_by: null,
         result_key: null,
-        record_key: {
-          nf_id: null,
-          item_seq: '1',
-        },
+        record_key: { nf_id: null, item_seq: '1' },
         status: 'error',
         error_node_id: null,
         error_code: 'null_record_key',
       },
       {
         error_path: null,
+        blocked_by: null,
         result_key: null,
-        record_key: {
-          nf_id: '11',
-          item_seq: '1',
-        },
+        record_key: { nf_id: '11', item_seq: '1' },
         status: 'error',
         error_node_id: null,
         error_code: 'duplicate_record_key',
@@ -5552,23 +4555,15 @@ const EXAMPLES_BASE = {
   ExecutionRecordStandard: {
     execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c02',
     trace_level: 'standard',
-    record_key: {
-      nf_id: '10',
-      item_seq: '1',
-    },
+    record_key: { nf_id: '10', item_seq: '1' },
     status: 'ok',
+    blocked_by: null,
     input_hash: 'sha256:77b0db21bf50cd73110d3ba398acc52c9d59e1ff5b3a3cb10d67e03f86560506',
     output_hash: 'sha256:83590128dbe351da686faeeaf3010823a271e47971ff01329fa1f8b37fcc098f',
-    outputs: {
-      pontos: '225.00',
-      elegivel: true,
-    },
+    outputs: { pontos: '225.00', elegivel: true },
     trace: {
       status: 'ok',
-      record_key: {
-        nf_id: '10',
-        item_seq: '1',
-      },
+      record_key: { nf_id: '10', item_seq: '1' },
       inputs: [
         {
           variable: 'nf_id',
@@ -5577,10 +4572,7 @@ const EXAMPLES_BASE = {
             connection: 'ERP',
             dataset: 'Itens NF',
             column: 'nf_id',
-            row_key: {
-              nf_id: '10',
-              item_seq: '1',
-            },
+            row_key: { nf_id: '10', item_seq: '1' },
           },
         },
         {
@@ -5590,10 +4582,7 @@ const EXAMPLES_BASE = {
             connection: 'ERP',
             dataset: 'Itens NF',
             column: 'item_seq',
-            row_key: {
-              nf_id: '10',
-              item_seq: '1',
-            },
+            row_key: { nf_id: '10', item_seq: '1' },
           },
         },
         {
@@ -5603,10 +4592,7 @@ const EXAMPLES_BASE = {
             connection: 'ERP',
             dataset: 'Itens NF',
             column: 'cod_prod',
-            row_key: {
-              nf_id: '10',
-              item_seq: '1',
-            },
+            row_key: { nf_id: '10', item_seq: '1' },
           },
         },
         {
@@ -5616,10 +4602,7 @@ const EXAMPLES_BASE = {
             connection: 'ERP',
             dataset: 'Itens NF',
             column: 'vl_itm',
-            row_key: {
-              nf_id: '10',
-              item_seq: '1',
-            },
+            row_key: { nf_id: '10', item_seq: '1' },
           },
         },
         {
@@ -5629,10 +4612,7 @@ const EXAMPLES_BASE = {
             connection: 'ERP',
             dataset: 'Itens NF',
             column: 'status',
-            row_key: {
-              nf_id: '10',
-              item_seq: '1',
-            },
+            row_key: { nf_id: '10', item_seq: '1' },
           },
         },
         {
@@ -5642,10 +4622,7 @@ const EXAMPLES_BASE = {
             connection: 'ERP',
             dataset: 'Itens NF',
             column: 'dt_emissao',
-            row_key: {
-              nf_id: '10',
-              item_seq: '1',
-            },
+            row_key: { nf_id: '10', item_seq: '1' },
           },
         },
         {
@@ -5655,9 +4632,7 @@ const EXAMPLES_BASE = {
             connection: 'Cadastro',
             dataset: 'Produtos',
             column: 'categoria',
-            row_key: {
-              cod_prod: 'P-001',
-            },
+            row_key: { cod_prod: 'P-001' },
           },
         },
       ],
@@ -5666,9 +4641,7 @@ const EXAMPLES_BASE = {
           type: 'source',
           node_id: 'produto',
           status: 'ok',
-          values: {
-            categoria: 'A',
-          },
+          values: { categoria: 'A' },
           rows_found: 1,
           mode: 'linear',
           items_count: null,
@@ -5696,23 +4669,14 @@ const EXAMPLES_BASE = {
           type: 'group',
           node_id: 'grp_pontuacao',
           status: 'ok',
-          inputs: {
-            categoria: 'A',
-            valor_item: '1500.00',
-          },
-          outputs: {
-            elegivel: true,
-            pontos: '225.00',
-          },
+          inputs: { categoria: 'A', valor_item: '1500.00' },
+          outputs: { elegivel: true, pontos: '225.00' },
           nodes: [
             {
               type: 'decision_table',
               node_id: 'td_elegibilidade',
               status: 'ok',
-              values: {
-                elegivel: true,
-                fator: '0.1500',
-              },
+              values: { elegivel: true, fator: '0.1500' },
               matched_rule: 1,
               warnings: [],
               error: null,
@@ -5721,9 +4685,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos',
               status: 'ok',
-              values: {
-                pontos: '225.00',
-              },
+              values: { pontos: '225.00' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -5731,10 +4693,7 @@ const EXAMPLES_BASE = {
           ],
         },
       ],
-      outputs: {
-        pontos: '225.00',
-        elegivel: true,
-      },
+      outputs: { pontos: '225.00', elegivel: true },
       input_hash: 'sha256:77b0db21bf50cd73110d3ba398acc52c9d59e1ff5b3a3cb10d67e03f86560506',
       output_hash: 'sha256:83590128dbe351da686faeeaf3010823a271e47971ff01329fa1f8b37fcc098f',
       error: null,
@@ -5744,11 +4703,9 @@ const EXAMPLES_BASE = {
   ExecutionRecordMinimal: {
     execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c07',
     trace_level: 'minimal',
-    record_key: {
-      nf_id: '10',
-      item_seq: '1',
-    },
+    record_key: { nf_id: '10', item_seq: '1' },
     status: 'ok',
+    blocked_by: null,
     input_hash: 'sha256:77b0db21bf50cd73110d3ba398acc52c9d59e1ff5b3a3cb10d67e03f86560506',
     output_hash: 'sha256:83590128dbe351da686faeeaf3010823a271e47971ff01329fa1f8b37fcc098f',
     outputs: null,
@@ -5760,14 +4717,11 @@ const EXAMPLES_BASE = {
     workflow_version: 2,
     variable_types: null,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -5779,10 +4733,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês de emissão das notas',
         },
@@ -5802,83 +4753,34 @@ const EXAMPLES_BASE = {
           required: false,
           list: true,
           scale: null,
-          default: {
-            kind: 'fixed',
-            value: [
-              '"A"',
-              '"B"',
-            ],
-          },
-          allowed_values: [
-            '"A"',
-            '"B"',
-            '"C"',
-          ],
+          default: { kind: 'fixed', value: ['"A"', '"B"'] },
+          allowed_values: ['"A"', '"B"', '"C"'],
           description: 'Categorias de produto que pontuam',
         },
       ],
       root: {
         batch_source: {
           dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c01',
-          key: [
-            'nf_id',
-            'item_seq',
-          ],
+          key: ['nf_id', 'item_seq'],
           filters: [
-            {
-              variable: 'status',
-              operator: '=',
-              values: [
-                '"A"',
-              ],
-            },
+            { variable: 'status', operator: '=', values: ['"A"'] },
             {
               variable: 'data_emissao',
               operator: 'between',
-              values: [
-                '@periodo.inicio',
-                '@periodo.fim',
-              ],
+              values: ['@periodo.inicio', '@periodo.fim'],
             },
-            {
-              variable: 'valor_item',
-              operator: '>=',
-              values: [
-                '@meta_minima',
-              ],
-            },
+            { variable: 'valor_item', operator: '>=', values: ['@meta_minima'] },
           ],
           order_by: [
-            {
-              variable: 'data_emissao',
-              direction: 'asc',
-            },
+            { variable: 'data_emissao', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01',
-              name: 'nf_id',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03',
-              name: 'cod_prod',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05',
-              name: 'status',
-            },
-            {
-              variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06',
-              name: 'data_emissao',
-            },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e01', name: 'nf_id' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e02', name: 'item_seq' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e03', name: 'cod_prod' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e04', name: 'valor_item' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e05', name: 'status' },
+            { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e06', name: 'data_emissao' },
           ],
         },
         inputs: [],
@@ -5888,41 +4790,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             mode: 'linear',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c02',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e11' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
                 operator: 'in',
-                values: [
-                  '@categorias',
-                ],
+                values: ['@categorias'],
               },
             ],
             order_by: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12',
-                direction: 'desc',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e12', direction: 'desc' },
             ],
             no_match: 'keep_null',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13',
-                name: 'categoria',
-              },
+              { variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e13', name: 'categoria' },
             ],
           },
           {
@@ -5930,25 +4818,17 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produtos da campanha',
             description: null,
-            position: {
-              x: 0,
-              y: 160,
-            },
+            position: { x: 0, y: 160 },
             mode: 'filter',
             dataset_id: '7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c03',
             links: [
-              {
-                variable: 'cod_prod',
-                column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21',
-              },
+              { variable: 'cod_prod', column_variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e21' },
             ],
             filters: [
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e22',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             exists: true,
@@ -5958,10 +4838,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -5969,50 +4846,20 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Elegibilidade',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'categoria',
-                  },
+                  { expression: 'categoria' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'fator',
-                    type: 'decimal',
-                    scale: 4,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'fator', type: 'decimal', scale: 4, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '"A"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.15',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.10',
-                    ],
-                  },
+                  { when: ['"A"'], then: ['verdadeiro', '0.15'] },
+                  { when: ['-'], then: ['verdadeiro', '0.10'] },
                 ],
               },
               {
@@ -6020,37 +4867,21 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -6060,22 +4891,18 @@ const EXAMPLES_BASE = {
     items: [
       {
         error_path: null,
+        blocked_by: null,
         result_key: null,
-        record_key: {
-          nf_id: null,
-          item_seq: '1',
-        },
+        record_key: { nf_id: null, item_seq: '1' },
         status: 'error',
         error_node_id: null,
         error_code: 'null_record_key',
       },
       {
         error_path: null,
+        blocked_by: null,
         result_key: null,
-        record_key: {
-          nf_id: '11',
-          item_seq: '1',
-        },
+        record_key: { nf_id: '11', item_seq: '1' },
         status: 'error',
         error_node_id: null,
         error_code: 'duplicate_record_key',
@@ -6176,6 +5003,8 @@ const EXAMPLES_BASE = {
     },
   } satisfies Schemas['InvalidDataProblem'],
   ExecutionPreValidating: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c09',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6187,23 +5016,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T14:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T14:00:00Z',
     started_at: '2026-11-24T14:00:01Z',
@@ -6211,10 +5031,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -6223,13 +5040,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -6244,6 +5058,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionAwaitingDecision: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c10',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6255,23 +5071,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T14:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T14:30:00Z',
     started_at: '2026-11-24T14:30:01Z',
@@ -6279,10 +5086,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 10,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -6291,29 +5095,18 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'alerted',
       records: 9,
       empty_rows: 1,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [
-        {
-          variable: 'cod_prod',
-          empty: 2,
-          percent: '22.22',
-          alert: true,
-        },
+        { variable: 'cod_prod', empty: 2, percent: '22.22', alert: true },
       ],
       alert_percent: '1',
       decision: null,
@@ -6332,6 +5125,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionProceeded: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c10',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6343,23 +5138,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T14:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T14:30:00Z',
     started_at: '2026-11-24T14:30:01Z',
@@ -6367,10 +5153,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 10,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -6379,37 +5162,23 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'alerted',
       records: 9,
       empty_rows: 1,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [
-        {
-          variable: 'cod_prod',
-          empty: 2,
-          percent: '22.22',
-          alert: true,
-        },
+        { variable: 'cod_prod', empty: 2, percent: '22.22', alert: true },
       ],
       alert_percent: '1',
       decision: {
         choice: 'proceed',
-        by: {
-          id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-          name: 'Ana Souza',
-        },
+        by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
         at: '2026-11-24T14:32:00Z',
       },
       decision_expires_at: '2026-11-25T14:30:04Z',
@@ -6427,6 +5196,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionDecisionCancelled: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c10',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6438,23 +5209,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: '2026-11-24T14:33:00Z',
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T14:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T14:30:00Z',
     started_at: '2026-11-24T14:30:01Z',
@@ -6462,10 +5224,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-24T14:33:00Z',
     next_retry_at: null,
     total_records: 10,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -6474,37 +5233,23 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'alerted',
       records: 9,
       empty_rows: 1,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [
-        {
-          variable: 'cod_prod',
-          empty: 2,
-          percent: '22.22',
-          alert: true,
-        },
+        { variable: 'cod_prod', empty: 2, percent: '22.22', alert: true },
       ],
       alert_percent: '1',
       decision: {
         choice: 'cancel',
-        by: {
-          id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-          name: 'Ana Souza',
-        },
+        by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
         at: '2026-11-24T14:33:00Z',
       },
       decision_expires_at: '2026-11-25T14:30:04Z',
@@ -6522,6 +5267,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionBlocked: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c11',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6536,23 +5283,14 @@ const EXAMPLES_BASE = {
     },
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T15:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T15:00:00Z',
     started_at: '2026-11-24T15:00:01Z',
@@ -6560,10 +5298,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-24T15:00:09Z',
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -6572,13 +5307,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'blocked',
       records: 1200,
@@ -6587,14 +5319,8 @@ const EXAMPLES_BASE = {
       duplicate_keys: {
         count: 2,
         examples: [
-          {
-            nf_id: '11',
-            item_seq: '1',
-          },
-          {
-            nf_id: '15',
-            item_seq: '2',
-          },
+          { nf_id: '11', item_seq: '1' },
+          { nf_id: '15', item_seq: '2' },
         ],
       },
       empty_values: [],
@@ -6615,6 +5341,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionScheduled: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c12',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6626,34 +5354,22 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-01T05:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
     triggered_by: null,
-    schedule: {
-      id: '8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e03',
-      name: 'Fechamento mensal',
-    },
+    schedule: { id: '8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e03', name: 'Fechamento mensal' },
     created_at: '2026-11-01T05:00:12Z',
     started_at: '2026-11-01T05:00:13Z',
     data_read_at: '2026-11-01T05:00:14Z',
     finished_at: '2026-11-01T05:09:30Z',
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 2,
-      records_done: 1200,
-    },
+    progress: { chunks_done: 2, records_done: 1200 },
     totals: {
       read: 1200,
       ok: 1150,
@@ -6662,36 +5378,21 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: true,
-      expires_at: '2026-11-08T05:09:30Z',
-      rows: 1200,
-    },
+    output: { available: true, expires_at: '2026-11-08T05:09:30Z', rows: 1200 },
     pre_validation: {
       status: 'alerted',
       records: 1200,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [
-        {
-          variable: 'cod_prod',
-          empty: 30,
-          percent: '2.50',
-          alert: true,
-        },
+        { variable: 'cod_prod', empty: 30, percent: '2.50', alert: true },
       ],
       alert_percent: '1',
-      decision: {
-        choice: 'automatic',
-        by: null,
-        at: '2026-11-01T05:01:02Z',
-      },
+      decision: { choice: 'automatic', by: null, at: '2026-11-01T05:01:02Z' },
       decision_expires_at: null,
     },
     source_counts: [
@@ -6738,6 +5439,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionSimulationPending: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c13',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6749,23 +5452,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T16:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T16:00:00Z',
     started_at: null,
@@ -6773,10 +5467,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -6785,20 +5476,14 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
-    reference_file: {
-      id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01',
-      name: 'esperado-outubro.csv',
-    },
+    reference_file: { id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01', name: 'esperado-outubro.csv' },
     origin_execution: null,
     confirmation: null,
     diff_summary: null,
@@ -6809,6 +5494,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionComparing: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c14',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6820,23 +5507,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T16:10:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T16:10:00Z',
     started_at: '2026-11-24T16:10:01Z',
@@ -6844,10 +5522,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 2,
-    progress: {
-      chunks_done: 1,
-      records_done: 2,
-    },
+    progress: { chunks_done: 1, records_done: 2 },
     totals: {
       read: 2,
       ok: 1,
@@ -6856,22 +5531,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 2,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -6910,10 +5579,7 @@ const EXAMPLES_BASE = {
       },
     ],
     overlap_of: null,
-    reference_file: {
-      id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01',
-      name: 'esperado-outubro.csv',
-    },
+    reference_file: { id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01', name: 'esperado-outubro.csv' },
     origin_execution: null,
     confirmation: null,
     diff_summary: null,
@@ -6924,6 +5590,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionSimulationEqual: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c14',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -6935,23 +5603,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T16:10:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T16:10:00Z',
     started_at: '2026-11-24T16:10:01Z',
@@ -6959,10 +5618,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-24T16:10:06Z',
     next_retry_at: null,
     total_records: 2,
-    progress: {
-      chunks_done: 1,
-      records_done: 2,
-    },
+    progress: { chunks_done: 1, records_done: 2 },
     totals: {
       read: 2,
       ok: 1,
@@ -6971,22 +5627,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 2,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -7025,10 +5675,7 @@ const EXAMPLES_BASE = {
       },
     ],
     overlap_of: null,
-    reference_file: {
-      id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01',
-      name: 'esperado-outubro.csv',
-    },
+    reference_file: { id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01', name: 'esperado-outubro.csv' },
     origin_execution: null,
     confirmation: null,
     diff_summary: null,
@@ -7048,6 +5695,8 @@ const EXAMPLES_BASE = {
     },
   },
   ExecutionSimulationDivergent: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c15',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f70',
@@ -7059,23 +5708,14 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-24T17:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-24T17:00:00Z',
     started_at: '2026-11-24T17:00:01Z',
@@ -7083,10 +5723,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-24T17:09:40Z',
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 2,
-      records_done: 1200,
-    },
+    progress: { chunks_done: 2, records_done: 1200 },
     totals: {
       read: 1200,
       ok: 1150,
@@ -7095,30 +5732,18 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'multiple_rows',
-        count: 10,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'multiple_rows', count: 10, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 1200,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -7157,10 +5782,7 @@ const EXAMPLES_BASE = {
       },
     ],
     overlap_of: null,
-    reference_file: {
-      id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01',
-      name: 'esperado-outubro.csv',
-    },
+    reference_file: { id: '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a01', name: 'esperado-outubro.csv' },
     origin_execution: null,
     confirmation: null,
     diff_summary: null,
@@ -7812,14 +6434,11 @@ const EXAMPLES_BASE = {
   DraftUpdateWithAllowedValuesQuery: {
     revision: 7,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -7839,9 +6458,7 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '9d2f5e3b-1a4c-4b6d-9e7f-2a3b4c5d6e92',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
           },
@@ -7851,23 +6468,18 @@ const EXAMPLES_BASE = {
       root: {
         inputs: [],
         nodes: [],
-        output: {
-          fields: [],
-        },
+        output: { fields: [] },
       },
     },
   },
   DraftUpdateHistoryCampaign: {
     revision: 2,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -7879,10 +6491,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -7890,72 +6499,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -7965,37 +6526,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -8003,41 +6549,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -8045,10 +6577,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -8065,10 +6594,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -8081,25 +6607,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -8107,28 +6625,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -8136,10 +6645,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -8147,10 +6653,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -8161,19 +6664,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -8181,93 +6678,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.10',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.10'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -8275,16 +6704,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -8294,16 +6716,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -8313,10 +6728,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Pontuações anteriores',
                 description: null,
-                position: {
-                  x: 960,
-                  y: 0,
-                },
+                position: { x: 960, y: 0 },
                 mode: 'multiple',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e08',
                 list_name: 'pontuacoes',
@@ -8330,38 +6742,21 @@ const EXAMPLES_BASE = {
                   {
                     variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82',
                     operator: 'last_days',
-                    values: [
-                      '30',
-                    ],
+                    values: ['30'],
                     anchor: '@periodo.inicio',
                   },
                 ],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82', direction: 'asc' },
                 ],
                 no_items: 'empty_list',
                 row_limit: 10000,
                 current_record: 'exclude',
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c83',
-                    name: 'campanha_id',
-                  },
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84',
-                    name: 'valor_compra',
-                  },
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c85',
-                    name: 'taxa',
-                  },
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82',
-                    name: 'data_pontuacao',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c83', name: 'campanha_id' },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84', name: 'valor_compra' },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c85', name: 'taxa' },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82', name: 'data_pontuacao' },
                 ],
               },
               {
@@ -8369,65 +6764,22 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Recorrência',
                 description: null,
-                position: {
-                  x: 1200,
-                  y: 0,
-                },
+                position: { x: 1200, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'EXISTE(pontuacoes[] onde campanha_id = 1)',
-                  },
-                  {
-                    expression: 'elegivel',
-                  },
+                  { expression: 'EXISTE(pontuacoes[] onde campanha_id = 1)' },
+                  { expression: 'elegivel' },
                 ],
                 results: [
-                  {
-                    name: 'ja_pontuou',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'bonus',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'ja_pontuou', type: 'boolean', default_value: null },
+                  { name: 'bonus', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      'verdadeiro',
-                      'verdadeiro',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '5.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      'verdadeiro',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
+                  { when: ['verdadeiro', 'verdadeiro'], then: ['verdadeiro', '5.00'] },
+                  { when: ['verdadeiro', '-'], then: ['verdadeiro', '0.00'] },
+                  { when: ['-', '-'], then: ['falso', '0.00'] },
                 ],
               },
               {
@@ -8435,16 +6787,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos já ganhos',
                 description: null,
-                position: {
-                  x: 1440,
-                  y: 0,
-                },
+                position: { x: 1440, y: 0 },
                 expression: 'SOMA(valor_compra[] * taxa[] onde campanha_id = 1)',
-                output: {
-                  name: 'pontos_historico',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_historico', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -8454,16 +6799,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Compras no histórico',
                 description: null,
-                position: {
-                  x: 1680,
-                  y: 0,
-                },
+                position: { x: 1680, y: 0 },
                 expression: 'CONTAR(pontuacoes[])',
-                output: {
-                  name: 'compras_historico',
-                  type: 'integer',
-                  scale: null,
-                },
+                output: { name: 'compras_historico', type: 'integer', scale: null },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -8473,57 +6811,25 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos com bônus',
                 description: null,
-                position: {
-                  x: 1920,
-                  y: 0,
-                },
+                position: { x: 1920, y: 0 },
                 expression: 'MÍN(pontos + bonus, teto_pontos_item)',
-                output: {
-                  name: 'pontos_finais',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_finais', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-              'ja_pontuou',
-              'pontos_historico',
-              'compras_historico',
-              'pontos_finais',
-            ],
+            outputs: ['elegivel', 'pontos', 'ja_pontuou', 'pontos_historico', 'compras_historico', 'pontos_finais'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
-            {
-              name: 'ja_pontuou',
-              variable: 'ja_pontuou',
-            },
-            {
-              name: 'pontos_historico',
-              variable: 'pontos_historico',
-            },
-            {
-              name: 'compras_historico',
-              variable: 'compras_historico',
-            },
-            {
-              name: 'pontos_finais',
-              variable: 'pontos_finais',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
+            { name: 'ja_pontuou', variable: 'ja_pontuou' },
+            { name: 'pontos_historico', variable: 'pontos_historico' },
+            { name: 'compras_historico', variable: 'compras_historico' },
+            { name: 'pontos_finais', variable: 'pontos_finais' },
           ],
         },
       },
@@ -8532,14 +6838,11 @@ const EXAMPLES_BASE = {
   DraftUpdateWithRecordFilters: {
     revision: 3,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -8551,10 +6854,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -8562,72 +6862,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -8637,37 +6889,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -8675,41 +6912,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -8717,10 +6940,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -8737,10 +6957,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -8753,32 +6970,22 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
                 operator: '<=',
-                values: [
-                  'emissao',
-                ],
+                values: ['emissao'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -8786,28 +6993,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -8815,10 +7013,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -8826,10 +7021,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -8840,19 +7032,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -8860,93 +7046,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.10',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.10'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -8954,16 +7072,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -8973,16 +7084,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -8992,10 +7096,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Pontuações anteriores',
                 description: null,
-                position: {
-                  x: 960,
-                  y: 0,
-                },
+                position: { x: 960, y: 0 },
                 mode: 'multiple',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e08',
                 list_name: 'pontuacoes',
@@ -9009,38 +7110,21 @@ const EXAMPLES_BASE = {
                   {
                     variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82',
                     operator: 'last_days',
-                    values: [
-                      '30',
-                    ],
+                    values: ['30'],
                     anchor: 'now',
                   },
                 ],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82', direction: 'asc' },
                 ],
                 no_items: 'empty_list',
                 row_limit: 10000,
                 current_record: 'exclude',
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c83',
-                    name: 'campanha_id',
-                  },
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84',
-                    name: 'valor_compra',
-                  },
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c85',
-                    name: 'taxa',
-                  },
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82',
-                    name: 'data_pontuacao',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c83', name: 'campanha_id' },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c84', name: 'valor_compra' },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c85', name: 'taxa' },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c82', name: 'data_pontuacao' },
                 ],
               },
               {
@@ -9048,65 +7132,22 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Recorrência',
                 description: null,
-                position: {
-                  x: 1200,
-                  y: 0,
-                },
+                position: { x: 1200, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'EXISTE(pontuacoes[] onde campanha_id = 1)',
-                  },
-                  {
-                    expression: 'elegivel',
-                  },
+                  { expression: 'EXISTE(pontuacoes[] onde campanha_id = 1)' },
+                  { expression: 'elegivel' },
                 ],
                 results: [
-                  {
-                    name: 'ja_pontuou',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'bonus',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'ja_pontuou', type: 'boolean', default_value: null },
+                  { name: 'bonus', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      'verdadeiro',
-                      'verdadeiro',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '5.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      'verdadeiro',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
+                  { when: ['verdadeiro', 'verdadeiro'], then: ['verdadeiro', '5.00'] },
+                  { when: ['verdadeiro', '-'], then: ['verdadeiro', '0.00'] },
+                  { when: ['-', '-'], then: ['falso', '0.00'] },
                 ],
               },
               {
@@ -9114,16 +7155,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos já ganhos',
                 description: null,
-                position: {
-                  x: 1440,
-                  y: 0,
-                },
+                position: { x: 1440, y: 0 },
                 expression: 'SOMA(valor_compra[] * taxa[] onde campanha_id = 1)',
-                output: {
-                  name: 'pontos_historico',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_historico', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -9133,16 +7167,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Compras no histórico',
                 description: null,
-                position: {
-                  x: 1680,
-                  y: 0,
-                },
+                position: { x: 1680, y: 0 },
                 expression: 'CONTAR(pontuacoes[])',
-                output: {
-                  name: 'compras_historico',
-                  type: 'integer',
-                  scale: null,
-                },
+                output: { name: 'compras_historico', type: 'integer', scale: null },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -9152,63 +7179,32 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos com bônus',
                 description: null,
-                position: {
-                  x: 1920,
-                  y: 0,
-                },
+                position: { x: 1920, y: 0 },
                 expression: 'MÍN(pontos + bonus, teto_pontos_item)',
-                output: {
-                  name: 'pontos_finais',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_finais', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-              'ja_pontuou',
-              'pontos_historico',
-              'compras_historico',
-              'pontos_finais',
-            ],
+            outputs: ['elegivel', 'pontos', 'ja_pontuou', 'pontos_historico', 'compras_historico', 'pontos_finais'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
-            {
-              name: 'ja_pontuou',
-              variable: 'ja_pontuou',
-            },
-            {
-              name: 'pontos_historico',
-              variable: 'pontos_historico',
-            },
-            {
-              name: 'compras_historico',
-              variable: 'compras_historico',
-            },
-            {
-              name: 'pontos_finais',
-              variable: 'pontos_finais',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
+            { name: 'ja_pontuou', variable: 'ja_pontuou' },
+            { name: 'pontos_historico', variable: 'pontos_historico' },
+            { name: 'compras_historico', variable: 'compras_historico' },
+            { name: 'pontos_finais', variable: 'pontos_finais' },
           ],
         },
       },
     },
   },
   AnalysisMultipleProblems: {
+    workflow_dependencies: [],
     components: [],
     problems: [
       {
@@ -9541,143 +7537,32 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'nota',
-        reads: [
-          'nota_id',
-        ],
-      },
-      {
-        node_id: 'loja',
-        reads: [
-          'loja_id',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'parametros',
-        reads: [],
-      },
+      { node_id: 'nota', reads: ['nota_id'] },
+      { node_id: 'loja', reads: ['loja_id'] },
+      { node_id: 'campanha', reads: ['cod_produto'] },
+      { node_id: 'produto', reads: ['cod_produto'] },
+      { node_id: 'parametros', reads: [] },
       {
         node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'cliente_id',
-          'quantidade',
-          'teto_pontos_item',
-          'uf',
-          'valor_item',
-        ],
+        reads: ['categoria', 'cliente_id', 'quantidade', 'teto_pontos_item', 'uf', 'valor_item'],
       },
-      {
-        node_id: 'fator',
-        reads: [
-          'categoria',
-        ],
-      },
-      {
-        node_id: 'td_multiplicador',
-        reads: [
-          'quantidade',
-          'uf',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_pontos_base',
-        reads: [
-          'fator',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'multiplicador',
-          'pontos_base',
-          'teto_pontos_item',
-        ],
-      },
-      {
-        node_id: 'pontuacoes',
-        reads: [
-          'cliente_id',
-        ],
-      },
-      {
-        node_id: 'campanha_atual',
-        reads: [
-          'campanha_id',
-        ],
-      },
-      {
-        node_id: 'td_recorrencia',
-        reads: [
-          'campanha_id',
-          'elegivel',
-          'pontuacoes',
-        ],
-      },
-      {
-        node_id: 'calc_historico',
-        reads: [
-          'campanha_id',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_compras',
-        reads: [
-          'pontuacoes',
-        ],
-      },
-      {
-        node_id: 'calc_pontos_finais',
-        reads: [
-          'bonus',
-          'pontos',
-          'teto_pontos_item',
-        ],
-      },
+      { node_id: 'fator', reads: ['categoria'] },
+      { node_id: 'td_multiplicador', reads: ['quantidade', 'uf', 'valor_item'] },
+      { node_id: 'calc_pontos_base', reads: ['fator', 'valor_item'] },
+      { node_id: 'calc_pontos', reads: ['multiplicador', 'pontos_base', 'teto_pontos_item'] },
+      { node_id: 'pontuacoes', reads: ['cliente_id'] },
+      { node_id: 'campanha_atual', reads: ['campanha_id'] },
+      { node_id: 'td_recorrencia', reads: ['campanha_id', 'elegivel', 'pontuacoes'] },
+      { node_id: 'calc_historico', reads: ['campanha_id', 'valor_item'] },
+      { node_id: 'calc_compras', reads: ['pontuacoes'] },
+      { node_id: 'calc_pontos_finais', reads: ['bonus', 'pontos', 'teto_pontos_item'] },
     ],
-    order: [
-      'nota',
-      'loja',
-      'campanha',
-      'produto',
-      'parametros',
-      'grp_pontuacao',
-    ],
+    order: ['nota', 'loja', 'campanha', 'produto', 'parametros', 'grp_pontuacao'],
     groups: [
       {
         node_id: 'grp_pontuacao',
-        inputs: [
-          'categoria',
-          'cliente_id',
-          'quantidade',
-          'teto_pontos_item',
-          'uf',
-          'valor_item',
-        ],
-        outputs: [
-          'elegivel',
-          'pontos',
-          'ja_pontuou',
-          'pontos_historico',
-          'compras_historico',
-          'pontos_finais',
-        ],
+        inputs: ['categoria', 'cliente_id', 'quantidade', 'teto_pontos_item', 'uf', 'valor_item'],
+        outputs: ['elegivel', 'pontos', 'ja_pontuou', 'pontos_historico', 'compras_historico', 'pontos_finais'],
         order: [
           'fator',
           'td_multiplicador',
@@ -11277,6 +9162,8 @@ const EXAMPLES_BASE = {
     ],
   },
   ExecutionHistoryCampaign: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c20',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f80',
@@ -11288,18 +9175,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-03-02T12:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-03-02T12:00:00Z',
     started_at: '2026-03-02T12:00:01Z',
@@ -11307,10 +9188,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-03-02T12:00:09Z',
     next_retry_at: null,
     total_records: 58,
-    progress: {
-      chunks_done: 1,
-      records_done: 58,
-    },
+    progress: { chunks_done: 1, records_done: 58 },
     totals: {
       read: 58,
       ok: 44,
@@ -11319,30 +9197,18 @@ const EXAMPLES_BASE = {
       ignored: 6,
       filtered: 2,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'no_match',
-        count: 2,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'no_match', count: 2, paths: [] },
     ],
-    output: {
-      available: true,
-      expires_at: '2026-03-09T12:00:09Z',
-      rows: 48,
-    },
+    output: { available: true, expires_at: '2026-03-09T12:00:09Z', rows: 48 },
     pre_validation: {
       status: 'passed',
       records: 58,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -11469,11 +9335,9 @@ const EXAMPLES_BASE = {
   ExecutionRecordStandardHistory: {
     execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c20',
     trace_level: 'standard',
-    record_key: {
-      nota_id: '1',
-      item_seq: '1',
-    },
+    record_key: { nota_id: '1', item_seq: '1' },
     status: 'ok',
+    blocked_by: null,
     input_hash: 'sha256:ead748f4e1f508dbf64974226346981ddea256db7e297cb2c7797dcd267104c5',
     output_hash: 'sha256:0c1b0d59173b2a1ee5605f14b570c24fcc28484c03079482b1ffcee9a2398d1a',
     outputs: {
@@ -11486,10 +9350,7 @@ const EXAMPLES_BASE = {
     },
     trace: {
       status: 'ok',
-      record_key: {
-        nota_id: '1',
-        item_seq: '1',
-      },
+      record_key: { nota_id: '1', item_seq: '1' },
       inputs: [
         {
           variable: 'nota_id',
@@ -11498,10 +9359,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'nota_id',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11511,10 +9369,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'item_seq',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11524,10 +9379,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'cod_produto',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11537,10 +9389,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'quantidade',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11550,10 +9399,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'valor_item',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11563,10 +9409,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'cancelado',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11576,10 +9419,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'emissao',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11589,9 +9429,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: notas',
             column: 'loja_id',
-            row_key: {
-              nota_id: '1',
-            },
+            row_key: { nota_id: '1' },
           },
         },
         {
@@ -11601,9 +9439,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: notas',
             column: 'cliente_id',
-            row_key: {
-              nota_id: '1',
-            },
+            row_key: { nota_id: '1' },
           },
         },
         {
@@ -11613,9 +9449,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: lojas',
             column: 'uf',
-            row_key: {
-              loja_id: '1',
-            },
+            row_key: { loja_id: '1' },
           },
         },
         {
@@ -11625,9 +9459,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (SQL Server)',
             dataset: 'Campanha: produtos',
             column: 'categoria',
-            row_key: {
-              cod_produto: 'P01',
-            },
+            row_key: { cod_produto: 'P01' },
           },
         },
         {
@@ -11647,9 +9479,7 @@ const EXAMPLES_BASE = {
             connection: null,
             dataset: 'Campanha: fatores',
             column: 'fator',
-            row_key: {
-              categoria: 'CIM',
-            },
+            row_key: { categoria: 'CIM' },
           },
         },
       ],
@@ -11659,10 +9489,7 @@ const EXAMPLES_BASE = {
           node_id: 'nota',
           status: 'ok',
           mode: 'linear',
-          values: {
-            loja_id: '1',
-            cliente_id: '1',
-          },
+          values: { loja_id: '1', cliente_id: '1' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -11676,9 +9503,7 @@ const EXAMPLES_BASE = {
           node_id: 'loja',
           status: 'ok',
           mode: 'linear',
-          values: {
-            uf: 'SP',
-          },
+          values: { uf: 'SP' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -11706,9 +9531,7 @@ const EXAMPLES_BASE = {
           node_id: 'produto',
           status: 'ok',
           mode: 'linear',
-          values: {
-            categoria: 'CIM',
-          },
+          values: { categoria: 'CIM' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -11722,9 +9545,7 @@ const EXAMPLES_BASE = {
           node_id: 'parametros',
           status: 'ok',
           mode: 'linear',
-          values: {
-            teto_pontos_item: '150.00',
-          },
+          values: { teto_pontos_item: '150.00' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -11759,9 +9580,7 @@ const EXAMPLES_BASE = {
               node_id: 'fator',
               status: 'ok',
               mode: 'linear',
-              values: {
-                fator: '0.05',
-              },
+              values: { fator: '0.05' },
               rows_found: 1,
               items_count: null,
               items_hash: null,
@@ -11774,10 +9593,7 @@ const EXAMPLES_BASE = {
               type: 'decision_table',
               node_id: 'td_multiplicador',
               status: 'ok',
-              values: {
-                elegivel: true,
-                multiplicador: '1.20',
-              },
+              values: { elegivel: true, multiplicador: '1.20' },
               matched_rule: 3,
               warnings: [],
               error: null,
@@ -11786,9 +9602,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos_base',
               status: 'ok',
-              values: {
-                pontos_base: '19.45',
-              },
+              values: { pontos_base: '19.45' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -11797,9 +9611,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos',
               status: 'ok',
-              values: {
-                pontos: '23.34',
-              },
+              values: { pontos: '23.34' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -11822,10 +9634,7 @@ const EXAMPLES_BASE = {
               type: 'decision_table',
               node_id: 'td_recorrencia',
               status: 'ok',
-              values: {
-                ja_pontuou: true,
-                bonus: '5.00',
-              },
+              values: { ja_pontuou: true, bonus: '5.00' },
               matched_rule: 1,
               warnings: [],
               error: null,
@@ -11834,9 +9643,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_historico',
               status: 'ok',
-              values: {
-                pontos_historico: '20.00',
-              },
+              values: { pontos_historico: '20.00' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -11845,9 +9652,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_compras',
               status: 'ok',
-              values: {
-                compras_historico: '2',
-              },
+              values: { compras_historico: '2' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -11856,9 +9661,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos_finais',
               status: 'ok',
-              values: {
-                pontos_finais: '28.34',
-              },
+              values: { pontos_finais: '28.34' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -11883,11 +9686,9 @@ const EXAMPLES_BASE = {
   ExecutionRecordFullHistory: {
     execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c21',
     trace_level: 'full',
-    record_key: {
-      nota_id: '1',
-      item_seq: '1',
-    },
+    record_key: { nota_id: '1', item_seq: '1' },
     status: 'ok',
+    blocked_by: null,
     input_hash: 'sha256:ead748f4e1f508dbf64974226346981ddea256db7e297cb2c7797dcd267104c5',
     output_hash: 'sha256:0c1b0d59173b2a1ee5605f14b570c24fcc28484c03079482b1ffcee9a2398d1a',
     outputs: {
@@ -11900,10 +9701,7 @@ const EXAMPLES_BASE = {
     },
     trace: {
       status: 'ok',
-      record_key: {
-        nota_id: '1',
-        item_seq: '1',
-      },
+      record_key: { nota_id: '1', item_seq: '1' },
       inputs: [
         {
           variable: 'nota_id',
@@ -11912,10 +9710,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'nota_id',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11925,10 +9720,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'item_seq',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11938,10 +9730,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'cod_produto',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11951,10 +9740,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'quantidade',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11964,10 +9750,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'valor_item',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11977,10 +9760,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'cancelado',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -11990,10 +9770,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'emissao',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -12003,9 +9780,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: notas',
             column: 'loja_id',
-            row_key: {
-              nota_id: '1',
-            },
+            row_key: { nota_id: '1' },
           },
         },
         {
@@ -12015,9 +9790,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: notas',
             column: 'cliente_id',
-            row_key: {
-              nota_id: '1',
-            },
+            row_key: { nota_id: '1' },
           },
         },
         {
@@ -12027,9 +9800,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: lojas',
             column: 'uf',
-            row_key: {
-              loja_id: '1',
-            },
+            row_key: { loja_id: '1' },
           },
         },
         {
@@ -12039,9 +9810,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (SQL Server)',
             dataset: 'Campanha: produtos',
             column: 'categoria',
-            row_key: {
-              cod_produto: 'P01',
-            },
+            row_key: { cod_produto: 'P01' },
           },
         },
         {
@@ -12061,9 +9830,7 @@ const EXAMPLES_BASE = {
             connection: null,
             dataset: 'Campanha: fatores',
             column: 'fator',
-            row_key: {
-              categoria: 'CIM',
-            },
+            row_key: { categoria: 'CIM' },
           },
         },
       ],
@@ -12073,10 +9840,7 @@ const EXAMPLES_BASE = {
           node_id: 'nota',
           status: 'ok',
           mode: 'linear',
-          values: {
-            loja_id: '1',
-            cliente_id: '1',
-          },
+          values: { loja_id: '1', cliente_id: '1' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -12090,9 +9854,7 @@ const EXAMPLES_BASE = {
           node_id: 'loja',
           status: 'ok',
           mode: 'linear',
-          values: {
-            uf: 'SP',
-          },
+          values: { uf: 'SP' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -12120,9 +9882,7 @@ const EXAMPLES_BASE = {
           node_id: 'produto',
           status: 'ok',
           mode: 'linear',
-          values: {
-            categoria: 'CIM',
-          },
+          values: { categoria: 'CIM' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -12136,9 +9896,7 @@ const EXAMPLES_BASE = {
           node_id: 'parametros',
           status: 'ok',
           mode: 'linear',
-          values: {
-            teto_pontos_item: '150.00',
-          },
+          values: { teto_pontos_item: '150.00' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -12173,9 +9931,7 @@ const EXAMPLES_BASE = {
               node_id: 'fator',
               status: 'ok',
               mode: 'linear',
-              values: {
-                fator: '0.05',
-              },
+              values: { fator: '0.05' },
               rows_found: 1,
               items_count: null,
               items_hash: null,
@@ -12188,10 +9944,7 @@ const EXAMPLES_BASE = {
               type: 'decision_table',
               node_id: 'td_multiplicador',
               status: 'ok',
-              values: {
-                elegivel: true,
-                multiplicador: '1.20',
-              },
+              values: { elegivel: true, multiplicador: '1.20' },
               matched_rule: 3,
               warnings: [],
               error: null,
@@ -12200,9 +9953,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos_base',
               status: 'ok',
-              values: {
-                pontos_base: '19.45',
-              },
+              values: { pontos_base: '19.45' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -12211,9 +9962,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos',
               status: 'ok',
-              values: {
-                pontos: '23.34',
-              },
+              values: { pontos: '23.34' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -12249,10 +9998,7 @@ const EXAMPLES_BASE = {
               type: 'decision_table',
               node_id: 'td_recorrencia',
               status: 'ok',
-              values: {
-                ja_pontuou: true,
-                bonus: '5.00',
-              },
+              values: { ja_pontuou: true, bonus: '5.00' },
               matched_rule: 1,
               warnings: [],
               error: null,
@@ -12261,9 +10007,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_historico',
               status: 'ok',
-              values: {
-                pontos_historico: '20.00',
-              },
+              values: { pontos_historico: '20.00' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -12272,9 +10016,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_compras',
               status: 'ok',
-              values: {
-                compras_historico: '2',
-              },
+              values: { compras_historico: '2' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -12283,9 +10025,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos_finais',
               status: 'ok',
-              values: {
-                pontos_finais: '28.34',
-              },
+              values: { pontos_finais: '28.34' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -12307,18 +10047,14 @@ const EXAMPLES_BASE = {
       warnings: [],
     },
   },
-
   DraftUpdateBudgetCampaign: {
     revision: 1,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -12330,10 +10066,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -12341,72 +10074,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -12416,37 +10101,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -12454,41 +10124,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -12496,10 +10152,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -12516,10 +10169,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -12532,25 +10182,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -12558,28 +10200,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -12587,10 +10220,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -12598,10 +10228,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -12612,19 +10239,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -12632,93 +10253,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.10',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.10'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -12726,16 +10279,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -12745,35 +10291,22 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
           {
             id: 'orcamento',
             type: 'state',
             name: 'Orçamento',
             description: null,
-            position: {
-              x: 1680,
-              y: 0,
-            },
+            position: { x: 1680, y: 0 },
             state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a01',
             key: [],
             update: 'estado - MÍN(pontos, estado)',
@@ -12784,34 +10317,17 @@ const EXAMPLES_BASE = {
                 scale: 2,
                 expression: 'estado_antes - estado_depois',
               },
-              {
-                name: 'orcamento_restante',
-                type: 'decimal',
-                scale: 2,
-                expression: 'estado_depois',
-              },
+              { name: 'orcamento_restante', type: 'decimal', scale: 2, expression: 'estado_depois' },
             ],
             rounding_mode: null,
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
-            {
-              name: 'pontos_concedidos',
-              variable: 'pontos_concedidos',
-            },
-            {
-              name: 'orcamento_restante',
-              variable: 'orcamento_restante',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
+            { name: 'pontos_concedidos', variable: 'pontos_concedidos' },
+            { name: 'orcamento_restante', variable: 'orcamento_restante' },
           ],
         },
       },
@@ -12820,14 +10336,11 @@ const EXAMPLES_BASE = {
   DraftUpdateCapCampaign: {
     revision: 1,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -12839,10 +10352,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -12850,72 +10360,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -12925,37 +10387,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -12963,41 +10410,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -13005,10 +10438,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -13025,10 +10455,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -13041,25 +10468,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -13067,28 +10486,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -13096,10 +10506,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -13107,10 +10514,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -13121,19 +10525,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -13141,93 +10539,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.10',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.10'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -13235,16 +10565,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -13254,41 +10577,25 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
           {
             id: 'teto_cliente',
             type: 'state',
             name: 'Teto por cliente',
             description: null,
-            position: {
-              x: 1680,
-              y: 0,
-            },
+            position: { x: 1680, y: 0 },
             state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a02',
             key: [
-              {
-                part: 'cliente_id',
-                variable: 'cliente_id',
-              },
+              { part: 'cliente_id', variable: 'cliente_id' },
             ],
             update: 'estado - MÍN(pontos, estado)',
             outputs: [
@@ -13298,40 +10605,24 @@ const EXAMPLES_BASE = {
                 scale: 2,
                 expression: 'estado_antes - estado_depois',
               },
-              {
-                name: 'teto_restante',
-                type: 'decimal',
-                scale: 2,
-                expression: 'estado_depois',
-              },
+              { name: 'teto_restante', type: 'decimal', scale: 2, expression: 'estado_depois' },
             ],
             rounding_mode: null,
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
-            {
-              name: 'pontos_cliente',
-              variable: 'pontos_cliente',
-            },
-            {
-              name: 'teto_restante',
-              variable: 'teto_restante',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
+            { name: 'pontos_cliente', variable: 'pontos_cliente' },
+            { name: 'teto_restante', variable: 'teto_restante' },
           ],
         },
       },
     },
   },
   AnalysisStateProblems: {
+    workflow_dependencies: [],
     components: [],
     problems: [
       {
@@ -13651,117 +10942,29 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'nota',
-        reads: [
-          'nota_id',
-        ],
-      },
-      {
-        node_id: 'loja',
-        reads: [
-          'loja_id',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'parametros',
-        reads: [],
-      },
+      { node_id: 'nota', reads: ['nota_id'] },
+      { node_id: 'loja', reads: ['loja_id'] },
+      { node_id: 'campanha', reads: ['cod_produto'] },
+      { node_id: 'produto', reads: ['cod_produto'] },
+      { node_id: 'parametros', reads: [] },
       {
         node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'quantidade',
-          'teto_pontos_item',
-          'uf',
-          'valor_item',
-        ],
+        reads: ['categoria', 'quantidade', 'teto_pontos_item', 'uf', 'valor_item'],
       },
-      {
-        node_id: 'fator',
-        reads: [
-          'categoria',
-        ],
-      },
-      {
-        node_id: 'td_multiplicador',
-        reads: [
-          'quantidade',
-          'uf',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_pontos_base',
-        reads: [
-          'fator',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'multiplicador',
-          'pontos_base',
-          'teto_pontos_item',
-        ],
-      },
-      {
-        node_id: 'orcamento',
-        reads: [
-          'pontos',
-        ],
-      },
-      {
-        node_id: 'reserva',
-        reads: [
-          'cliente_id',
-          'pontos_concedidos',
-        ],
-      },
+      { node_id: 'fator', reads: ['categoria'] },
+      { node_id: 'td_multiplicador', reads: ['quantidade', 'uf', 'valor_item'] },
+      { node_id: 'calc_pontos_base', reads: ['fator', 'valor_item'] },
+      { node_id: 'calc_pontos', reads: ['multiplicador', 'pontos_base', 'teto_pontos_item'] },
+      { node_id: 'orcamento', reads: ['pontos'] },
+      { node_id: 'reserva', reads: ['cliente_id', 'pontos_concedidos'] },
     ],
-    order: [
-      'nota',
-      'loja',
-      'campanha',
-      'produto',
-      'parametros',
-      'grp_pontuacao',
-      'orcamento',
-      'reserva',
-    ],
+    order: ['nota', 'loja', 'campanha', 'produto', 'parametros', 'grp_pontuacao', 'orcamento', 'reserva'],
     groups: [
       {
         node_id: 'grp_pontuacao',
-        inputs: [
-          'categoria',
-          'quantidade',
-          'teto_pontos_item',
-          'uf',
-          'valor_item',
-        ],
-        outputs: [
-          'elegivel',
-          'pontos',
-        ],
-        order: [
-          'fator',
-          'td_multiplicador',
-          'calc_pontos_base',
-          'calc_pontos',
-        ],
+        inputs: ['categoria', 'quantidade', 'teto_pontos_item', 'uf', 'valor_item'],
+        outputs: ['elegivel', 'pontos'],
+        order: ['fator', 'td_multiplicador', 'calc_pontos_base', 'calc_pontos'],
       },
     ],
   },
@@ -14442,25 +11645,15 @@ const EXAMPLES_BASE = {
   ExecutionRecordStandardBudget: {
     execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c21',
     trace_level: 'standard',
-    record_key: {
-      nota_id: '1',
-      item_seq: '1',
-    },
+    record_key: { nota_id: '1', item_seq: '1' },
     status: 'ok',
+    blocked_by: null,
     input_hash: 'sha256:e3f3da5411bb01e42a2334f45892ab8041acea09ba9de6158e67af30fa6a61d8',
     output_hash: 'sha256:ddeb3e6ec1b68d7c3b3b94595e87e5a96ac18f104af9e2cfda8f4e37efbdccac',
-    outputs: {
-      pontos: '23.34',
-      elegivel: true,
-      pontos_concedidos: '23.34',
-      orcamento_restante: '976.66',
-    },
+    outputs: { pontos: '23.34', elegivel: true, pontos_concedidos: '23.34', orcamento_restante: '976.66' },
     trace: {
       status: 'ok',
-      record_key: {
-        nota_id: '1',
-        item_seq: '1',
-      },
+      record_key: { nota_id: '1', item_seq: '1' },
       inputs: [
         {
           variable: 'nota_id',
@@ -14469,10 +11662,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'nota_id',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14482,10 +11672,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'item_seq',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14495,10 +11682,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'cod_produto',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14508,10 +11692,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'quantidade',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14521,10 +11702,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'valor_item',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14534,10 +11712,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'cancelado',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14547,10 +11722,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: itens',
             column: 'emissao',
-            row_key: {
-              nota_id: '1',
-              item_seq: '1',
-            },
+            row_key: { nota_id: '1', item_seq: '1' },
           },
         },
         {
@@ -14560,9 +11732,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: notas',
             column: 'loja_id',
-            row_key: {
-              nota_id: '1',
-            },
+            row_key: { nota_id: '1' },
           },
         },
         {
@@ -14572,9 +11742,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: notas',
             column: 'cliente_id',
-            row_key: {
-              nota_id: '1',
-            },
+            row_key: { nota_id: '1' },
           },
         },
         {
@@ -14584,9 +11752,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (Postgres)',
             dataset: 'Campanha: lojas',
             column: 'uf',
-            row_key: {
-              loja_id: '1',
-            },
+            row_key: { loja_id: '1' },
           },
         },
         {
@@ -14596,9 +11762,7 @@ const EXAMPLES_BASE = {
             connection: 'Campanha de referência (SQL Server)',
             dataset: 'Campanha: produtos',
             column: 'categoria',
-            row_key: {
-              cod_produto: 'P01',
-            },
+            row_key: { cod_produto: 'P01' },
           },
         },
         {
@@ -14618,9 +11782,7 @@ const EXAMPLES_BASE = {
             connection: null,
             dataset: 'Campanha: fatores',
             column: 'fator',
-            row_key: {
-              categoria: 'CIM',
-            },
+            row_key: { categoria: 'CIM' },
           },
         },
       ],
@@ -14630,10 +11792,7 @@ const EXAMPLES_BASE = {
           node_id: 'nota',
           status: 'ok',
           mode: 'linear',
-          values: {
-            loja_id: '1',
-            cliente_id: '1',
-          },
+          values: { loja_id: '1', cliente_id: '1' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -14647,9 +11806,7 @@ const EXAMPLES_BASE = {
           node_id: 'loja',
           status: 'ok',
           mode: 'linear',
-          values: {
-            uf: 'SP',
-          },
+          values: { uf: 'SP' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -14677,9 +11834,7 @@ const EXAMPLES_BASE = {
           node_id: 'produto',
           status: 'ok',
           mode: 'linear',
-          values: {
-            categoria: 'CIM',
-          },
+          values: { categoria: 'CIM' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -14693,9 +11848,7 @@ const EXAMPLES_BASE = {
           node_id: 'parametros',
           status: 'ok',
           mode: 'linear',
-          values: {
-            teto_pontos_item: '150.00',
-          },
+          values: { teto_pontos_item: '150.00' },
           rows_found: 1,
           items_count: null,
           items_hash: null,
@@ -14715,19 +11868,14 @@ const EXAMPLES_BASE = {
             uf: 'SP',
             valor_item: '389.00',
           },
-          outputs: {
-            elegivel: true,
-            pontos: '23.34',
-          },
+          outputs: { elegivel: true, pontos: '23.34' },
           nodes: [
             {
               type: 'source',
               node_id: 'fator',
               status: 'ok',
               mode: 'linear',
-              values: {
-                fator: '0.05',
-              },
+              values: { fator: '0.05' },
               rows_found: 1,
               items_count: null,
               items_hash: null,
@@ -14740,10 +11888,7 @@ const EXAMPLES_BASE = {
               type: 'decision_table',
               node_id: 'td_multiplicador',
               status: 'ok',
-              values: {
-                elegivel: true,
-                multiplicador: '1.20',
-              },
+              values: { elegivel: true, multiplicador: '1.20' },
               matched_rule: 3,
               warnings: [],
               error: null,
@@ -14752,9 +11897,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos_base',
               status: 'ok',
-              values: {
-                pontos_base: '19.45',
-              },
+              values: { pontos_base: '19.45' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -14763,9 +11906,7 @@ const EXAMPLES_BASE = {
               type: 'calculation',
               node_id: 'calc_pontos',
               status: 'ok',
-              values: {
-                pontos: '23.34',
-              },
+              values: { pontos: '23.34' },
               matched_rule: null,
               warnings: [],
               error: null,
@@ -14786,20 +11927,12 @@ const EXAMPLES_BASE = {
             initial: true,
             applied: true,
           },
-          values: {
-            pontos_concedidos: '23.34',
-            orcamento_restante: '976.66',
-          },
+          values: { pontos_concedidos: '23.34', orcamento_restante: '976.66' },
           warnings: [],
           error: null,
         },
       ],
-      outputs: {
-        pontos: '23.34',
-        elegivel: true,
-        pontos_concedidos: '23.34',
-        orcamento_restante: '976.66',
-      },
+      outputs: { pontos: '23.34', elegivel: true, pontos_concedidos: '23.34', orcamento_restante: '976.66' },
       input_hash: 'sha256:e3f3da5411bb01e42a2334f45892ab8041acea09ba9de6158e67af30fa6a61d8',
       output_hash: 'sha256:ddeb3e6ec1b68d7c3b3b94595e87e5a96ac18f104af9e2cfda8f4e37efbdccac',
       error: null,
@@ -14814,6 +11947,8 @@ const EXAMPLES_BASE = {
     code: 'state_initial_value',
   },
   ExecutionBudgetCampaign: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c21',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',
@@ -14825,18 +11960,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-11-27T14:05:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-27T14:05:00Z',
     started_at: '2026-11-27T14:05:01Z',
@@ -14844,10 +11973,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-27T14:05:13Z',
     next_retry_at: null,
     total_records: 58,
-    progress: {
-      chunks_done: 1,
-      records_done: 58,
-    },
+    progress: { chunks_done: 1, records_done: 58 },
     totals: {
       read: 58,
       ok: 44,
@@ -14856,30 +11982,18 @@ const EXAMPLES_BASE = {
       ignored: 6,
       filtered: 2,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'no_match',
-        count: 2,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'no_match', count: 2, paths: [] },
     ],
-    output: {
-      available: true,
-      expires_at: '2026-12-04T14:05:13Z',
-      rows: 48,
-    },
+    output: { available: true, expires_at: '2026-12-04T14:05:13Z', rows: 48 },
     pre_validation: {
       status: 'passed',
       records: 58,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -14994,10 +12108,7 @@ const EXAMPLES_BASE = {
         released_at: '2026-11-27T14:05:12Z',
         waiting_for: null,
       },
-      progress: {
-        chunks_done: 1,
-        records_done: 58,
-      },
+      progress: { chunks_done: 1, records_done: 58 },
       states: [
         {
           state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a01',
@@ -15017,6 +12128,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionApplyingState: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c24',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f83',
@@ -15028,18 +12141,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-11-28T09:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-28T09:00:00Z',
     started_at: '2026-11-28T09:00:01Z',
@@ -15047,10 +12154,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 58,
-    progress: {
-      chunks_done: 1,
-      records_done: 58,
-    },
+    progress: { chunks_done: 1, records_done: 58 },
     totals: {
       read: 58,
       ok: 44,
@@ -15059,30 +12163,18 @@ const EXAMPLES_BASE = {
       ignored: 6,
       filtered: 2,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'no_match',
-        count: 2,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'no_match', count: 2, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 58,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -15197,10 +12289,7 @@ const EXAMPLES_BASE = {
         released_at: null,
         waiting_for: null,
       },
-      progress: {
-        chunks_done: 1,
-        records_done: 58,
-      },
+      progress: { chunks_done: 1, records_done: 58 },
       states: [
         {
           state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a04',
@@ -15220,6 +12309,8 @@ const EXAMPLES_BASE = {
     comparison: null,
   },
   ExecutionAwaitingState: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c23',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f83',
@@ -15231,18 +12322,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-11-28T09:00:01Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-28T09:00:01Z',
     started_at: '2026-11-28T09:00:02Z',
@@ -15250,10 +12335,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 58,
-    progress: {
-      chunks_done: 1,
-      records_done: 58,
-    },
+    progress: { chunks_done: 1, records_done: 58 },
     totals: {
       read: 58,
       ok: 44,
@@ -15262,30 +12344,18 @@ const EXAMPLES_BASE = {
       ignored: 6,
       filtered: 2,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'no_match',
-        count: 2,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'no_match', count: 2, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 58,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -15383,10 +12453,7 @@ const EXAMPLES_BASE = {
         avg_items: null,
       },
     ],
-    overlap_of: {
-      id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c24',
-      created_at: '2026-11-28T09:00:00Z',
-    },
+    overlap_of: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c24', created_at: '2026-11-28T09:00:00Z' },
     reference_file: null,
     origin_execution: null,
     confirmation: null,
@@ -15407,10 +12474,7 @@ const EXAMPLES_BASE = {
           status: 'applying_state',
         },
       },
-      progress: {
-        chunks_done: 0,
-        records_done: 0,
-      },
+      progress: { chunks_done: 0, records_done: 0 },
       states: [
         {
           state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a04',
@@ -17083,14 +14147,11 @@ const EXAMPLES_BASE = {
   WorkflowVersionDefinition: {
     draft_revision: 31,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -17102,10 +14163,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -17113,72 +14171,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -17188,37 +14198,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -17226,41 +14221,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -17268,10 +14249,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -17288,10 +14266,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -17304,25 +14279,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -17330,28 +14297,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -17359,10 +14317,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -17370,10 +14325,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -17384,19 +14336,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -17404,93 +14350,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.25',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.25'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -17498,16 +14376,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -17517,37 +14388,21 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -21050,15 +17905,8 @@ const EXAMPLES_BASE = {
     code: 'record_not_ok',
   },
   DescriptionVersion2: {
-    target: {
-      kind: 'version',
-      revision: 31,
-      version: 2,
-    },
-    workflow: {
-      id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
-      name: 'Campanha de referência — versões',
-    },
+    target: { kind: 'version', revision: 31, version: 2 },
+    workflow: { id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01', name: 'Campanha de referência — versões' },
     objective: 'Pontos da campanha de fevereiro por item vendido.',
     sections: [
       {
@@ -21072,100 +17920,36 @@ const EXAMPLES_BASE = {
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Um registro por linha, identificado por ',
                 },
-                {
-                  kind: 'code',
-                  text: 'nota_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'item_seq',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'code', workflow_id: null, version: null, text: 'nota_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'item_seq' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
-                {
-                  kind: 'text',
-                  text: 'Em ordem crescente de ',
-                },
-                {
-                  kind: 'code',
-                  text: 'nota_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'item_seq',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Em ordem crescente de ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'nota_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'item_seq' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
-                {
-                  kind: 'text',
-                  text: 'Só as linhas com ',
-                },
-                {
-                  kind: 'code',
-                  text: 'cancelado',
-                },
-                {
-                  kind: 'text',
-                  text: ' = ',
-                },
-                {
-                  kind: 'value',
-                  text: 'falso',
-                },
-                {
-                  kind: 'text',
-                  text: ', ',
-                },
-                {
-                  kind: 'code',
-                  text: 'emissao',
-                },
-                {
-                  kind: 'text',
-                  text: ' >= ',
-                },
-                {
-                  kind: 'code',
-                  text: '@periodo.inicio',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'emissao',
-                },
-                {
-                  kind: 'text',
-                  text: ' <= ',
-                },
-                {
-                  kind: 'code',
-                  text: '@periodo.fim',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Só as linhas com ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'cancelado' },
+                { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                { kind: 'value', workflow_id: null, version: null, text: 'falso' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'emissao' },
+                { kind: 'text', workflow_id: null, version: null, text: ' >= ' },
+                { kind: 'code', workflow_id: null, version: null, text: '@periodo.inicio' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'emissao' },
+                { kind: 'text', workflow_id: null, version: null, text: ' <= ' },
+                { kind: 'code', workflow_id: null, version: null, text: '@periodo.fim' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
             ],
             children: [],
@@ -21181,50 +17965,22 @@ const EXAMPLES_BASE = {
             title: 'Nota',
             lines: [
               [
-                {
-                  kind: 'text',
-                  text: 'Lê de Campanha: notas',
-                },
-                {
-                  kind: 'text',
-                  text: ', ligando ',
-                },
-                {
-                  kind: 'code',
-                  text: 'nota_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' a ',
-                },
-                {
-                  kind: 'code',
-                  text: 'id',
-                },
-                {
-                  kind: 'text',
-                  text: ': ',
-                },
-                {
-                  kind: 'code',
-                  text: 'loja_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'cliente_id',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Lê de Campanha: notas' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ligando ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'nota_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' a ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'id' },
+                { kind: 'text', workflow_id: null, version: null, text: ': ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'loja_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'cliente_id' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Sem correspondência ou mais de uma linha: erro do registro.',
                 },
               ],
@@ -21236,42 +17992,20 @@ const EXAMPLES_BASE = {
             title: 'Loja',
             lines: [
               [
-                {
-                  kind: 'text',
-                  text: 'Lê de Campanha: lojas',
-                },
-                {
-                  kind: 'text',
-                  text: ', ligando ',
-                },
-                {
-                  kind: 'code',
-                  text: 'loja_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' a ',
-                },
-                {
-                  kind: 'code',
-                  text: 'id',
-                },
-                {
-                  kind: 'text',
-                  text: ': ',
-                },
-                {
-                  kind: 'code',
-                  text: 'uf',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Lê de Campanha: lojas' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ligando ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'loja_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' a ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'id' },
+                { kind: 'text', workflow_id: null, version: null, text: ': ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'uf' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Só lojas que participam; sem correspondência, o registro é ignorado.',
                 },
               ],
@@ -21285,14 +18019,15 @@ const EXAMPLES_BASE = {
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Só segue o registro cujo ',
                 },
-                {
-                  kind: 'code',
-                  text: 'cod_produto',
-                },
+                { kind: 'code', workflow_id: null, version: null, text: 'cod_produto' },
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: ' está em Campanha: produtos da campanha.',
                 },
               ],
@@ -21304,38 +18039,19 @@ const EXAMPLES_BASE = {
             title: 'Produto',
             lines: [
               [
-                {
-                  kind: 'text',
-                  text: 'Lê de Campanha: produtos',
-                },
-                {
-                  kind: 'text',
-                  text: ', ligando ',
-                },
-                {
-                  kind: 'code',
-                  text: 'cod_produto',
-                },
-                {
-                  kind: 'text',
-                  text: ' ao código do cadastro',
-                },
-                {
-                  kind: 'text',
-                  text: ': ',
-                },
-                {
-                  kind: 'code',
-                  text: 'categoria',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Lê de Campanha: produtos' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ligando ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'cod_produto' },
+                { kind: 'text', workflow_id: null, version: null, text: ' ao código do cadastro' },
+                { kind: 'text', workflow_id: null, version: null, text: ': ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'categoria' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Só cadastros ativos, o mais novo primeiro; com mais de uma linha, vale a primeira, com aviso.',
                 },
               ],
@@ -21349,24 +18065,19 @@ const EXAMPLES_BASE = {
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Lê de Campanha: parâmetros',
                 },
-                {
-                  kind: 'text',
-                  text: ': ',
-                },
-                {
-                  kind: 'code',
-                  text: 'teto_pontos_item',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: ': ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'teto_pontos_item' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'A tabela tem uma linha só, que vale para todos os registros.',
                 },
               ],
@@ -21384,12 +18095,11 @@ const EXAMPLES_BASE = {
             title: 'periodo',
             lines: [
               [
-                {
-                  kind: 'code',
-                  text: '@periodo',
-                },
+                { kind: 'code', workflow_id: null, version: null, text: '@periodo' },
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: ': período, obrigatório; padrão, o mês anterior. Mês das notas.',
                 },
               ],
@@ -21407,26 +18117,11 @@ const EXAMPLES_BASE = {
             title: 'Pontuação',
             lines: [
               [
-                {
-                  kind: 'text',
-                  text: 'Grupo; entrega ',
-                },
-                {
-                  kind: 'code',
-                  text: 'elegivel',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'pontos',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Grupo; entrega ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'pontos' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
             ],
             children: [
@@ -21435,32 +18130,21 @@ const EXAMPLES_BASE = {
                 title: 'Fator da categoria',
                 lines: [
                   [
+                    { kind: 'text', workflow_id: null, version: null, text: 'Lê ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'fator' },
                     {
                       kind: 'text',
-                      text: 'Lê ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'fator',
-                    },
-                    {
-                      kind: 'text',
+                      workflow_id: null,
+                      version: null,
                       text: ' de Campanha: fatores, ligando ',
                     },
-                    {
-                      kind: 'code',
-                      text: 'categoria',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' a ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'categoria',
-                    },
+                    { kind: 'code', workflow_id: null, version: null, text: 'categoria' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' a ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'categoria' },
                     {
                       kind: 'text',
+                      workflow_id: null,
+                      version: null,
                       text: '; sem correspondência, o valor fica vazio, com aviso.',
                     },
                   ],
@@ -21474,290 +18158,93 @@ const EXAMPLES_BASE = {
                   [
                     {
                       kind: 'text',
+                      workflow_id: null,
+                      version: null,
                       text: 'Tabela de Decisão com as condições ',
                     },
-                    {
-                      kind: 'code',
-                      text: 'valor_item',
-                    },
-                    {
-                      kind: 'text',
-                      text: ', ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'quantidade',
-                    },
+                    { kind: 'code', workflow_id: null, version: null, text: 'valor_item' },
+                    { kind: 'text', workflow_id: null, version: null, text: ', ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'quantidade' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'uf' },
                     {
                       kind: 'text',
-                      text: ' e ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'uf',
-                    },
-                    {
-                      kind: 'text',
+                      workflow_id: null,
+                      version: null,
                       text: '; vale a primeira regra que casa.',
                     },
                   ],
                   [
-                    {
-                      kind: 'text',
-                      text: 'Regra 1: ',
-                    },
-                    {
-                      kind: 'text',
-                      text: 'se ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'valor_item',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' < ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '20,00',
-                    },
-                    {
-                      kind: 'text',
-                      text: ', então ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'elegivel',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: 'falso',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' e ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'multiplicador',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '0,00',
-                    },
+                    { kind: 'text', workflow_id: null, version: null, text: 'Regra 1: ' },
+                    { kind: 'text', workflow_id: null, version: null, text: 'se ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'valor_item' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' < ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '20,00' },
+                    { kind: 'text', workflow_id: null, version: null, text: ', então ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: 'falso' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'multiplicador' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '0,00' },
                   ],
                   [
-                    {
-                      kind: 'text',
-                      text: 'Regra 2: ',
-                    },
-                    {
-                      kind: 'text',
-                      text: 'se ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'valor_item',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' >= ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '1.000,00',
-                    },
-                    {
-                      kind: 'text',
-                      text: ', então ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'elegivel',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: 'verdadeiro',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' e ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'multiplicador',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '1,50',
-                    },
+                    { kind: 'text', workflow_id: null, version: null, text: 'Regra 2: ' },
+                    { kind: 'text', workflow_id: null, version: null, text: 'se ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'valor_item' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' >= ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '1.000,00' },
+                    { kind: 'text', workflow_id: null, version: null, text: ', então ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: 'verdadeiro' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'multiplicador' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '1,50' },
                   ],
                   [
-                    {
-                      kind: 'text',
-                      text: 'Regra 3: ',
-                    },
-                    {
-                      kind: 'text',
-                      text: 'se ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'quantidade',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' >= ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '10',
-                    },
-                    {
-                      kind: 'text',
-                      text: ', então ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'elegivel',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: 'verdadeiro',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' e ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'multiplicador',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '1,20',
-                    },
+                    { kind: 'text', workflow_id: null, version: null, text: 'Regra 3: ' },
+                    { kind: 'text', workflow_id: null, version: null, text: 'se ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'quantidade' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' >= ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '10' },
+                    { kind: 'text', workflow_id: null, version: null, text: ', então ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: 'verdadeiro' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'multiplicador' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '1,20' },
                   ],
                   [
-                    {
-                      kind: 'text',
-                      text: 'Regra 4: ',
-                    },
-                    {
-                      kind: 'text',
-                      text: 'se ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'uf',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '"PE"',
-                    },
-                    {
-                      kind: 'text',
-                      text: ', então ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'elegivel',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: 'verdadeiro',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' e ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'multiplicador',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '1,25',
-                    },
+                    { kind: 'text', workflow_id: null, version: null, text: 'Regra 4: ' },
+                    { kind: 'text', workflow_id: null, version: null, text: 'se ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'uf' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '"PE"' },
+                    { kind: 'text', workflow_id: null, version: null, text: ', então ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: 'verdadeiro' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'multiplicador' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '1,25' },
                   ],
                   [
-                    {
-                      kind: 'text',
-                      text: 'Regra 5: ',
-                    },
-                    {
-                      kind: 'text',
-                      text: 'sempre',
-                    },
-                    {
-                      kind: 'text',
-                      text: ', então ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'elegivel',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: 'verdadeiro',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' e ',
-                    },
-                    {
-                      kind: 'code',
-                      text: 'multiplicador',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'value',
-                      text: '1,00',
-                    },
+                    { kind: 'text', workflow_id: null, version: null, text: 'Regra 5: ' },
+                    { kind: 'text', workflow_id: null, version: null, text: 'sempre' },
+                    { kind: 'text', workflow_id: null, version: null, text: ', então ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: 'verdadeiro' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                    { kind: 'code', workflow_id: null, version: null, text: 'multiplicador' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                    { kind: 'value', workflow_id: null, version: null, text: '1,00' },
                   ],
                 ],
                 children: [],
@@ -21767,30 +18254,22 @@ const EXAMPLES_BASE = {
                 title: 'Pontos base',
                 lines: [
                   [
+                    { kind: 'code', workflow_id: null, version: null, text: 'pontos_base' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
                     {
                       kind: 'code',
-                      text: 'pontos_base',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'code',
+                      workflow_id: null,
+                      version: null,
                       text: 'ARRED(valor_item * fator, 2)',
                     },
                     {
                       kind: 'text',
+                      workflow_id: null,
+                      version: null,
                       text: ', com 2 casas; se der erro, usa ',
                     },
-                    {
-                      kind: 'value',
-                      text: '0',
-                    },
-                    {
-                      kind: 'text',
-                      text: '.',
-                    },
+                    { kind: 'value', workflow_id: null, version: null, text: '0' },
+                    { kind: 'text', workflow_id: null, version: null, text: '.' },
                   ],
                 ],
                 children: [],
@@ -21800,22 +18279,15 @@ const EXAMPLES_BASE = {
                 title: 'Pontos',
                 lines: [
                   [
+                    { kind: 'code', workflow_id: null, version: null, text: 'pontos' },
+                    { kind: 'text', workflow_id: null, version: null, text: ' = ' },
                     {
                       kind: 'code',
-                      text: 'pontos',
-                    },
-                    {
-                      kind: 'text',
-                      text: ' = ',
-                    },
-                    {
-                      kind: 'code',
+                      workflow_id: null,
+                      version: null,
                       text: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
                     },
-                    {
-                      kind: 'text',
-                      text: ', com 2 casas.',
-                    },
+                    { kind: 'text', workflow_id: null, version: null, text: ', com 2 casas.' },
                   ],
                 ],
                 children: [],
@@ -21833,26 +18305,11 @@ const EXAMPLES_BASE = {
             title: 'Saída',
             lines: [
               [
-                {
-                  kind: 'text',
-                  text: 'Os campos ',
-                },
-                {
-                  kind: 'code',
-                  text: 'pontos',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'elegivel',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Os campos ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'pontos' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
             ],
             children: [],
@@ -21870,6 +18327,8 @@ const EXAMPLES_BASE = {
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: '5 testes: 4 do cliente e 1 do configurador, todos passando em 10/12/2026.',
                 },
               ],
@@ -21881,15 +18340,8 @@ const EXAMPLES_BASE = {
     ],
   },
   DescriptionDraftBudget: {
-    target: {
-      kind: 'draft',
-      revision: 1,
-      version: null,
-    },
-    workflow: {
-      id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',
-      name: 'Campanha de referência — orçamento',
-    },
+    target: { kind: 'draft', revision: 1, version: null },
+    workflow: { id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81', name: 'Campanha de referência — orçamento' },
     objective: 'Pontos da campanha de fevereiro, até o orçamento total.',
     sections: [
       {
@@ -21903,100 +18355,36 @@ const EXAMPLES_BASE = {
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Um registro por linha, identificado por ',
                 },
-                {
-                  kind: 'code',
-                  text: 'nota_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'item_seq',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'code', workflow_id: null, version: null, text: 'nota_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'item_seq' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
-                {
-                  kind: 'text',
-                  text: 'Em ordem crescente de ',
-                },
-                {
-                  kind: 'code',
-                  text: 'nota_id',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'item_seq',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Em ordem crescente de ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'nota_id' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'item_seq' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
-                {
-                  kind: 'text',
-                  text: 'Só as linhas com ',
-                },
-                {
-                  kind: 'code',
-                  text: 'cancelado',
-                },
-                {
-                  kind: 'text',
-                  text: ' = ',
-                },
-                {
-                  kind: 'value',
-                  text: 'falso',
-                },
-                {
-                  kind: 'text',
-                  text: ', ',
-                },
-                {
-                  kind: 'code',
-                  text: 'emissao',
-                },
-                {
-                  kind: 'text',
-                  text: ' >= ',
-                },
-                {
-                  kind: 'code',
-                  text: '@periodo.inicio',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'emissao',
-                },
-                {
-                  kind: 'text',
-                  text: ' <= ',
-                },
-                {
-                  kind: 'code',
-                  text: '@periodo.fim',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Só as linhas com ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'cancelado' },
+                { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                { kind: 'value', workflow_id: null, version: null, text: 'falso' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'emissao' },
+                { kind: 'text', workflow_id: null, version: null, text: ' >= ' },
+                { kind: 'code', workflow_id: null, version: null, text: '@periodo.inicio' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'emissao' },
+                { kind: 'text', workflow_id: null, version: null, text: ' <= ' },
+                { kind: 'code', workflow_id: null, version: null, text: '@periodo.fim' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
             ],
             children: [],
@@ -22014,50 +18402,32 @@ const EXAMPLES_BASE = {
               [
                 {
                   kind: 'text',
+                  workflow_id: null,
+                  version: null,
                   text: 'Estado global Orçamento da campanha; a cada registro, ',
                 },
                 {
                   kind: 'code',
+                  workflow_id: null,
+                  version: null,
                   text: 'estado - MÍN(pontos, estado)',
                 },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
               [
+                { kind: 'code', workflow_id: null, version: null, text: 'pontos_concedidos' },
+                { kind: 'text', workflow_id: null, version: null, text: ' = ' },
                 {
                   kind: 'code',
-                  text: 'pontos_concedidos',
-                },
-                {
-                  kind: 'text',
-                  text: ' = ',
-                },
-                {
-                  kind: 'code',
+                  workflow_id: null,
+                  version: null,
                   text: 'estado_antes - estado_depois',
                 },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'orcamento_restante',
-                },
-                {
-                  kind: 'text',
-                  text: ' = ',
-                },
-                {
-                  kind: 'code',
-                  text: 'estado_depois',
-                },
-                {
-                  kind: 'text',
-                  text: ', com 2 casas.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'orcamento_restante' },
+                { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'estado_depois' },
+                { kind: 'text', workflow_id: null, version: null, text: ', com 2 casas.' },
               ],
             ],
             children: [],
@@ -22073,42 +18443,15 @@ const EXAMPLES_BASE = {
             title: 'Saída',
             lines: [
               [
-                {
-                  kind: 'text',
-                  text: 'Os campos ',
-                },
-                {
-                  kind: 'code',
-                  text: 'pontos',
-                },
-                {
-                  kind: 'text',
-                  text: ', ',
-                },
-                {
-                  kind: 'code',
-                  text: 'elegivel',
-                },
-                {
-                  kind: 'text',
-                  text: ', ',
-                },
-                {
-                  kind: 'code',
-                  text: 'pontos_concedidos',
-                },
-                {
-                  kind: 'text',
-                  text: ' e ',
-                },
-                {
-                  kind: 'code',
-                  text: 'orcamento_restante',
-                },
-                {
-                  kind: 'text',
-                  text: '.',
-                },
+                { kind: 'text', workflow_id: null, version: null, text: 'Os campos ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'pontos' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'elegivel' },
+                { kind: 'text', workflow_id: null, version: null, text: ', ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'pontos_concedidos' },
+                { kind: 'text', workflow_id: null, version: null, text: ' e ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'orcamento_restante' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
               ],
             ],
             children: [],
@@ -22120,16 +18463,8 @@ const EXAMPLES_BASE = {
   DescriptionMarkdownVersion: '# Campanha de referência — versões\n\nVersão 2 · publicada em 10/12/2026 por Bruno Lima\n\nPontos da campanha de fevereiro por item vendido.\n\n## De onde vêm os registros\n\n- **Campanha: itens**\n  - Um registro por linha, identificado por `nota_id` e `item_seq`.\n  - Em ordem crescente de `nota_id` e `item_seq`.\n  - Só as linhas com `cancelado` = falso, `emissao` >= `@periodo.inicio` e `emissao` <= `@periodo.fim`.\n\n## Dados que complementam\n\n- **Nota**\n  - Lê de Campanha: notas, ligando `nota_id` a `id`: `loja_id` e `cliente_id`.\n  - Sem correspondência ou mais de uma linha: erro do registro.\n- **Loja**\n  - Lê de Campanha: lojas, ligando `loja_id` a `id`: `uf`.\n  - Só lojas que participam; sem correspondência, o registro é ignorado.\n- **Produto na campanha**\n  - Só segue o registro cujo `cod_produto` está em Campanha: produtos da campanha.\n- **Produto**\n  - Lê de Campanha: produtos, ligando `cod_produto` ao código do cadastro: `categoria`.\n  - Só cadastros ativos, o mais novo primeiro; com mais de uma linha, vale a primeira, com aviso.\n- **Parâmetros**\n  - Lê de Campanha: parâmetros: `teto_pontos_item`.\n  - A tabela tem uma linha só, que vale para todos os registros.\n\n## Parâmetros\n\n- **periodo**\n  - `@periodo`: período, obrigatório; padrão, o mês anterior. Mês das notas.\n\n## Decisões e cálculos, em ordem\n\n- **Pontuação**\n  - Grupo; entrega `elegivel` e `pontos`.\n  - **Fator da categoria**\n    - Lê `fator` de Campanha: fatores, ligando `categoria` a `categoria`; sem correspondência, o valor fica vazio, com aviso.\n  - **Multiplicador**\n    - Tabela de Decisão com as condições `valor_item`, `quantidade` e `uf`; vale a primeira regra que casa.\n    - Regra 1: se `valor_item` < 20,00, então `elegivel` = falso e `multiplicador` = 0,00\n    - Regra 2: se `valor_item` >= 1.000,00, então `elegivel` = verdadeiro e `multiplicador` = 1,50\n    - Regra 3: se `quantidade` >= 10, então `elegivel` = verdadeiro e `multiplicador` = 1,20\n    - Regra 4: se `uf` = "PE", então `elegivel` = verdadeiro e `multiplicador` = 1,25\n    - Regra 5: sempre, então `elegivel` = verdadeiro e `multiplicador` = 1,00\n  - **Pontos base**\n    - `pontos_base` = `ARRED(valor_item * fator, 2)`, com 2 casas; se der erro, usa 0.\n  - **Pontos**\n    - `pontos` = `MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)`, com 2 casas.\n\n## Saída\n\n- **Saída**\n  - Os campos `pontos` e `elegivel`.\n\n## Testes\n\n- **Testes**\n  - 5 testes: 4 do cliente e 1 do configurador, todos passando em 10/12/2026.\n',
   DescriptionMarkdownDraft: '# Campanha de referência — versões\n\nPontos da campanha de fevereiro por item vendido.\n\n## De onde vêm os registros\n\n- **Campanha: itens**\n  - Um registro por linha, identificado por `nota_id` e `item_seq`.\n  - Em ordem crescente de `nota_id` e `item_seq`.\n  - Só as linhas com `cancelado` = falso, `emissao` >= `@periodo.inicio` e `emissao` <= `@periodo.fim`.\n\n## Dados que complementam\n\n- **Nota**\n  - Lê de Campanha: notas, ligando `nota_id` a `id`: `loja_id` e `cliente_id`.\n  - Sem correspondência ou mais de uma linha: erro do registro.\n- **Loja**\n  - Lê de Campanha: lojas, ligando `loja_id` a `id`: `uf`.\n  - Só lojas que participam; sem correspondência, o registro é ignorado.\n- **Produto na campanha**\n  - Só segue o registro cujo `cod_produto` está em Campanha: produtos da campanha.\n- **Produto**\n  - Lê de Campanha: produtos, ligando `cod_produto` ao código do cadastro: `categoria`.\n  - Só cadastros ativos, o mais novo primeiro; com mais de uma linha, vale a primeira, com aviso.\n- **Parâmetros**\n  - Lê de Campanha: parâmetros: `teto_pontos_item`.\n  - A tabela tem uma linha só, que vale para todos os registros.\n\n## Parâmetros\n\n- **periodo**\n  - `@periodo`: período, obrigatório; padrão, o mês anterior. Mês das notas.\n\n## Decisões e cálculos, em ordem\n\n- **Pontuação**\n  - Grupo; entrega `elegivel` e `pontos`.\n  - **Fator da categoria**\n    - Lê `fator` de Campanha: fatores, ligando `categoria` a `categoria`; sem correspondência, o valor fica vazio, com aviso.\n  - **Multiplicador**\n    - Tabela de Decisão com as condições `valor_item`, `quantidade` e `uf`; vale a primeira regra que casa.\n    - Regra 1: se `valor_item` < 20,00, então `elegivel` = falso e `multiplicador` = 0,00\n    - Regra 2: se `valor_item` >= 1.000,00, então `elegivel` = verdadeiro e `multiplicador` = 1,50\n    - Regra 3: se `quantidade` >= 10, então `elegivel` = verdadeiro e `multiplicador` = 1,20\n    - Regra 4: se `uf` = "PE", então `elegivel` = verdadeiro e `multiplicador` = 1,25\n    - Regra 5: sempre, então `elegivel` = verdadeiro e `multiplicador` = 1,00\n  - **Pontos base**\n    - `pontos_base` = `ARRED(valor_item * fator, 2)`, com 2 casas; se der erro, usa 0.\n  - **Pontos**\n    - `pontos` = `MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)`, com 2 casas.\n\n## Saída\n\n- **Saída**\n  - Os campos `pontos` e `elegivel`.\n\n## Testes\n\n- **Testes**\n  - 5 testes: 4 do cliente e 1 do configurador.\n',
   DescriptionDiffVersion2: {
-    from: {
-      kind: 'version',
-      revision: 12,
-      version: 1,
-    },
-    to: {
-      kind: 'version',
-      revision: 31,
-      version: 2,
-    },
+    from: { kind: 'version', revision: 12, version: 1 },
+    to: { kind: 'version', revision: 31, version: 2 },
     changes: [
       {
         section: 'steps',
@@ -22138,24 +18473,14 @@ const EXAMPLES_BASE = {
         segments: [
           {
             kind: 'text',
+            workflow_id: null,
+            version: null,
             text: 'Multiplicador, regra 4: multiplicador passou de ',
           },
-          {
-            kind: 'value',
-            text: '1,10',
-          },
-          {
-            kind: 'text',
-            text: ' para ',
-          },
-          {
-            kind: 'value',
-            text: '1,25',
-          },
-          {
-            kind: 'text',
-            text: '.',
-          },
+          { kind: 'value', workflow_id: null, version: null, text: '1,10' },
+          { kind: 'text', workflow_id: null, version: null, text: ' para ' },
+          { kind: 'value', workflow_id: null, version: null, text: '1,25' },
+          { kind: 'text', workflow_id: null, version: null, text: '.' },
         ],
       },
     ],
@@ -22167,25 +18492,14 @@ const EXAMPLES_BASE = {
         change: 'expected_changed',
         highlighted: true,
         justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
-        by: {
-          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
-          name: 'Bruno Lima',
-        },
+        by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },
         at: '2026-12-10T13:55:00Z',
       },
     ],
   },
   DescriptionDiffDraft: {
-    from: {
-      kind: 'version',
-      revision: 12,
-      version: 1,
-    },
-    to: {
-      kind: 'draft',
-      revision: 31,
-      version: null,
-    },
+    from: { kind: 'version', revision: 12, version: 1 },
+    to: { kind: 'draft', revision: 31, version: null },
     changes: [
       {
         section: 'steps',
@@ -22194,24 +18508,14 @@ const EXAMPLES_BASE = {
         segments: [
           {
             kind: 'text',
+            workflow_id: null,
+            version: null,
             text: 'Multiplicador, regra 4: multiplicador passou de ',
           },
-          {
-            kind: 'value',
-            text: '1,10',
-          },
-          {
-            kind: 'text',
-            text: ' para ',
-          },
-          {
-            kind: 'value',
-            text: '1,25',
-          },
-          {
-            kind: 'text',
-            text: '.',
-          },
+          { kind: 'value', workflow_id: null, version: null, text: '1,10' },
+          { kind: 'text', workflow_id: null, version: null, text: ' para ' },
+          { kind: 'value', workflow_id: null, version: null, text: '1,25' },
+          { kind: 'text', workflow_id: null, version: null, text: '.' },
         ],
       },
     ],
@@ -22223,10 +18527,7 @@ const EXAMPLES_BASE = {
         change: 'expected_changed',
         highlighted: true,
         justification: 'Cliente aprovou o multiplicador de 1,25 para PE.',
-        by: {
-          id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
-          name: 'Bruno Lima',
-        },
+        by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },
         at: '2026-12-10T13:55:00Z',
       },
     ],
@@ -22421,6 +18722,8 @@ const EXAMPLES_BASE = {
     },
   },
   ExecutionAbortedCatalogChanged: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c31',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -22435,23 +18738,14 @@ const EXAMPLES_BASE = {
     },
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-10-01',
-        end: '2026-10-31',
-      },
-      categorias: [
-        'A',
-        'B',
-      ],
+      periodo: { start: '2026-10-01', end: '2026-10-31' },
+      categorias: ['A', 'B'],
       meta_minima: '100.00',
     },
     now: '2026-11-21T13:30:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-11-21T13:30:00Z',
     started_at: '2026-11-21T13:30:01Z',
@@ -22459,10 +18753,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-11-21T13:35:12Z',
     next_retry_at: null,
     total_records: 1200,
-    progress: {
-      chunks_done: 1,
-      records_done: 1000,
-    },
+    progress: { chunks_done: 1, records_done: 1000 },
     totals: {
       read: 1000,
       ok: 850,
@@ -22471,30 +18762,18 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
-      {
-        node_id: 'produto',
-        node_name: 'Produto',
-        code: 'multiple_rows',
-        count: 120,
-        paths: [],
-      },
+      { node_id: 'produto', node_name: 'Produto', code: 'multiple_rows', count: 120, paths: [] },
     ],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 1200,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -22599,6 +18878,8 @@ const EXAMPLES_BASE = {
     },
   },
   ExecutionSimulationDraftPending: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c45',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -22610,18 +18891,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-11T08:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
-      name: 'Carla Dias',
-    },
+    triggered_by: { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01', name: 'Carla Dias' },
     schedule: null,
     created_at: '2026-12-11T08:00:00Z',
     started_at: null,
@@ -22629,10 +18904,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -22641,13 +18913,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -22662,6 +18931,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionSimulationDraftCompleted: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c45',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -22673,18 +18944,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-11T08:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01',
-      name: 'Carla Dias',
-    },
+    triggered_by: { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01', name: 'Carla Dias' },
     schedule: null,
     created_at: '2026-12-11T08:00:00Z',
     started_at: '2026-12-11T08:00:02Z',
@@ -22692,10 +18957,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-11T08:01:05Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -22704,22 +18966,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -22748,13 +19004,7 @@ const EXAMPLES_BASE = {
     state_application: null,
     origin_execution: null,
     confirmation: null,
-    diff_summary: {
-      changed: 48,
-      equal: 552,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    diff_summary: { changed: 48, equal: 552, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -22786,6 +19036,8 @@ const EXAMPLES_BASE = {
     version: 1,
   },
   ExecutionReprocessingPending: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c42',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -22797,18 +19049,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-11T09:00:00Z',
     started_at: null,
@@ -22816,10 +19062,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -22828,13 +19071,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -22853,6 +19093,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionReprocessingAwaitingConfirmation: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c42',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -22864,18 +19106,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-11T09:00:00Z',
     started_at: '2026-12-11T09:00:02Z',
@@ -22883,10 +19119,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -22895,22 +19128,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -22942,18 +19169,8 @@ const EXAMPLES_BASE = {
       mode: 'batch',
       created_at: '2026-12-09T10:00:00Z',
     },
-    confirmation: {
-      expires_at: '2026-12-18T09:02:10Z',
-      confirmed_by: null,
-      confirmed_at: null,
-    },
-    diff_summary: {
-      changed: 48,
-      equal: 552,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    confirmation: { expires_at: '2026-12-18T09:02:10Z', confirmed_by: null, confirmed_at: null },
+    diff_summary: { changed: 48, equal: 552, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -22968,6 +19185,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionReprocessingDelivering: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c42',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -22979,18 +19198,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-11T09:00:00Z',
     started_at: '2026-12-11T09:00:02Z',
@@ -22998,10 +19211,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -23010,22 +19220,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -23059,19 +19263,10 @@ const EXAMPLES_BASE = {
     },
     confirmation: {
       expires_at: '2026-12-18T09:02:10Z',
-      confirmed_by: {
-        id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-        name: 'Ana Souza',
-      },
+      confirmed_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
       confirmed_at: '2026-12-11T09:30:00Z',
     },
-    diff_summary: {
-      changed: 48,
-      equal: 552,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    diff_summary: { changed: 48, equal: 552, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -23086,6 +19281,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionReprocessingCompleted: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c42',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -23097,18 +19294,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-11T09:00:00Z',
     started_at: '2026-12-11T09:00:02Z',
@@ -23116,10 +19307,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-11T09:30:20Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -23128,22 +19316,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: true,
-      expires_at: '2026-12-18T09:30:20Z',
-      rows: 600,
-    },
+    output: { available: true, expires_at: '2026-12-18T09:30:20Z', rows: 600 },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -23177,19 +19359,10 @@ const EXAMPLES_BASE = {
     },
     confirmation: {
       expires_at: '2026-12-18T09:02:10Z',
-      confirmed_by: {
-        id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-        name: 'Ana Souza',
-      },
+      confirmed_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
       confirmed_at: '2026-12-11T09:30:00Z',
     },
-    diff_summary: {
-      changed: 48,
-      equal: 552,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    diff_summary: { changed: 48, equal: 552, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -23204,6 +19377,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionReprocessingCancelled: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c43',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -23215,18 +19390,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: '2026-12-11T12:10:00Z',
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-11T11:00:00Z',
     started_at: '2026-12-11T11:00:02Z',
@@ -23234,10 +19403,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-11T12:10:00Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -23246,22 +19412,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -23293,18 +19453,8 @@ const EXAMPLES_BASE = {
       mode: 'batch',
       created_at: '2026-12-09T10:00:00Z',
     },
-    confirmation: {
-      expires_at: '2026-12-18T11:01:05Z',
-      confirmed_by: null,
-      confirmed_at: null,
-    },
-    diff_summary: {
-      changed: 48,
-      equal: 552,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    confirmation: { expires_at: '2026-12-18T11:01:05Z', confirmed_by: null, confirmed_at: null },
+    diff_summary: { changed: 48, equal: 552, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -23319,6 +19469,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionReprocessingExpired: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c44',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -23330,18 +19482,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-12T10:00:00Z',
     started_at: '2026-12-12T10:00:02Z',
@@ -23349,10 +19495,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-19T10:05:00Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -23361,22 +19504,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -23408,18 +19545,8 @@ const EXAMPLES_BASE = {
       mode: 'batch',
       created_at: '2026-12-09T10:00:00Z',
     },
-    confirmation: {
-      expires_at: '2026-12-19T10:01:05Z',
-      confirmed_by: null,
-      confirmed_at: null,
-    },
-    diff_summary: {
-      changed: 48,
-      equal: 552,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    confirmation: { expires_at: '2026-12-19T10:01:05Z', confirmed_by: null, confirmed_at: null },
+    diff_summary: { changed: 48, equal: 552, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -23434,6 +19561,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionBatchWithDerived: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c41',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d01',
@@ -23445,18 +19574,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-09T10:00:00Z',
     started_at: '2026-12-09T10:00:02Z',
@@ -23464,10 +19587,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-09T10:01:10Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 590,
@@ -23476,22 +19596,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: true,
-      expires_at: '2026-12-16T10:01:10Z',
-      rows: 600,
-    },
+    output: { available: true, expires_at: '2026-12-16T10:01:10Z', rows: 600 },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -23730,6 +19844,8 @@ const EXAMPLES_BASE = {
   },
   FailureRetryRequest: {},
   ExecutionFailuresCompletedWithErrors: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c46',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d02',
@@ -23741,18 +19857,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-10T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '50',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-10T10:00:00Z',
     started_at: '2026-12-10T10:00:02Z',
@@ -23760,10 +19870,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-10T10:01:15Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 580,
@@ -23772,6 +19879,7 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 1,
+      blocked: 0,
     },
     error_groups: [
       {
@@ -23782,20 +19890,13 @@ const EXAMPLES_BASE = {
         paths: [],
       },
     ],
-    output: {
-      available: true,
-      expires_at: '2026-12-17T10:01:15Z',
-      rows: 590,
-    },
+    output: { available: true, expires_at: '2026-12-17T10:01:15Z', rows: 590 },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -23847,6 +19948,8 @@ const EXAMPLES_BASE = {
     ],
   },
   ExecutionFailureRetryPending: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c47',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d02',
@@ -23858,18 +19961,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-10T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '50',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-10T11:00:00Z',
     started_at: null,
@@ -23877,10 +19974,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -23889,13 +19983,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -23914,6 +20005,8 @@ const EXAMPLES_BASE = {
     state_reprocessing: null,
   },
   ExecutionFailureRetryCompleted: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c47',
     workflow_id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d02',
@@ -23925,18 +20018,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-10T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '50',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-10T11:00:00Z',
     started_at: '2026-12-10T11:00:02Z',
@@ -23944,10 +20031,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-10T11:00:09Z',
     next_retry_at: null,
     total_records: 9,
-    progress: {
-      chunks_done: 1,
-      records_done: 9,
-    },
+    progress: { chunks_done: 1, records_done: 9 },
     totals: {
       read: 9,
       ok: 9,
@@ -23956,22 +20040,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: true,
-      expires_at: '2026-12-17T11:00:09Z',
-      rows: 9,
-    },
+    output: { available: true, expires_at: '2026-12-17T11:00:09Z', rows: 9 },
     pre_validation: {
       status: 'passed',
       records: 9,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -24066,6 +20144,7 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 1,
+      blocked: 0,
     },
   },
   DismissalList: {
@@ -24095,6 +20174,8 @@ const EXAMPLES_BASE = {
     result_keys: ['7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f'],
   },
   ExecutionReprocessingState: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c49',
     workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f82',
@@ -24106,18 +20187,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-09T14:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-11T14:00:00Z',
     started_at: '2026-12-11T14:00:02Z',
@@ -24125,10 +20200,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-11T14:20:05Z',
     next_retry_at: null,
     total_records: 48,
-    progress: {
-      chunks_done: 1,
-      records_done: 48,
-    },
+    progress: { chunks_done: 1, records_done: 48 },
     totals: {
       read: 48,
       ok: 48,
@@ -24137,22 +20209,16 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: true,
-      expires_at: '2026-12-18T14:20:05Z',
-      rows: 48,
-    },
+    output: { available: true, expires_at: '2026-12-18T14:20:05Z', rows: 48 },
     pre_validation: {
       status: 'passed',
       records: 48,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -24187,10 +20253,7 @@ const EXAMPLES_BASE = {
         released_at: null,
         waiting_for: null,
       },
-      progress: {
-        chunks_done: 1,
-        records_done: 48,
-      },
+      progress: { chunks_done: 1, records_done: 48 },
       states: [
         {
           state_id: '8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a02',
@@ -24214,19 +20277,10 @@ const EXAMPLES_BASE = {
     },
     confirmation: {
       expires_at: '2026-12-18T14:01:10Z',
-      confirmed_by: {
-        id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-        name: 'Ana Souza',
-      },
+      confirmed_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
       confirmed_at: '2026-12-11T14:20:00Z',
     },
-    diff_summary: {
-      changed: 6,
-      equal: 42,
-      new: 0,
-      not_in_result: 0,
-      failed: 0,
-    },
+    diff_summary: { changed: 6, equal: 42, new: 0, not_in_result: 0, failed: 0 },
     files_read: [
       {
         dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e71',
@@ -24249,10 +20303,7 @@ const EXAMPLES_BASE = {
           keys_changed_count: 0,
         },
       ],
-      kept_records: {
-        failed: 0,
-        not_in_result: 0,
-      },
+      kept_records: { failed: 0, not_in_result: 0 },
     },
   },
   CascadeSimulationReprocessing: {
@@ -24447,68 +20498,26 @@ const EXAMPLES_BASE = {
     draft_revision: 31,
     workflow_version: 2,
     variable_types: {
-      nota_id: {
-        type: 'integer',
-        scale: null,
-      },
-      item_seq: {
-        type: 'integer',
-        scale: null,
-      },
-      cod_produto: {
-        type: 'text',
-        scale: null,
-      },
-      quantidade: {
-        type: 'integer',
-        scale: null,
-      },
-      valor_item: {
-        type: 'decimal',
-        scale: 2,
-      },
-      cancelado: {
-        type: 'boolean',
-        scale: null,
-      },
-      emissao: {
-        type: 'date',
-        scale: null,
-      },
-      loja_id: {
-        type: 'integer',
-        scale: null,
-      },
-      cliente_id: {
-        type: 'integer',
-        scale: null,
-      },
-      uf: {
-        type: 'text',
-        scale: null,
-      },
-      categoria: {
-        type: 'text',
-        scale: null,
-      },
-      teto_pontos_item: {
-        type: 'decimal',
-        scale: 2,
-      },
-      fator: {
-        type: 'decimal',
-        scale: 2,
-      },
+      nota_id: { type: 'integer', scale: null },
+      item_seq: { type: 'integer', scale: null },
+      cod_produto: { type: 'text', scale: null },
+      quantidade: { type: 'integer', scale: null },
+      valor_item: { type: 'decimal', scale: 2 },
+      cancelado: { type: 'boolean', scale: null },
+      emissao: { type: 'date', scale: null },
+      loja_id: { type: 'integer', scale: null },
+      cliente_id: { type: 'integer', scale: null },
+      uf: { type: 'text', scale: null },
+      categoria: { type: 'text', scale: null },
+      teto_pontos_item: { type: 'decimal', scale: 2 },
+      fator: { type: 'decimal', scale: 2 },
     },
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -24520,10 +20529,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -24531,72 +20537,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -24606,37 +20564,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -24644,41 +20587,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -24686,10 +20615,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -24706,10 +20632,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -24722,25 +20645,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -24748,28 +20663,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -24777,10 +20683,7 @@ const EXAMPLES_BASE = {
             type: 'group',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: false,
             nodes: [
               {
@@ -24788,10 +20691,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -24802,19 +20702,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -24822,93 +20716,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.25',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.25'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -24916,16 +20742,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -24935,37 +20754,21 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
               },
             ],
-            outputs: [
-              'elegivel',
-              'pontos',
-            ],
+            outputs: ['elegivel', 'pontos'],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -25120,50 +20923,22 @@ const EXAMPLES_BASE = {
     workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21',
     revision: 1,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'function',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
       },
       root: {
         inputs: [
-          {
-            name: 'categoria',
-            cardinality: 'linear',
-            type: 'text',
-            scale: null,
-          },
-          {
-            name: 'quantidade',
-            cardinality: 'linear',
-            type: 'integer',
-            scale: null,
-          },
-          {
-            name: 'teto_pontos_item',
-            cardinality: 'linear',
-            type: 'decimal',
-            scale: 2,
-          },
-          {
-            name: 'uf',
-            cardinality: 'linear',
-            type: 'text',
-            scale: null,
-          },
-          {
-            name: 'valor_item',
-            cardinality: 'linear',
-            type: 'decimal',
-            scale: 2,
-          },
+          { name: 'categoria', cardinality: 'linear', type: 'text', scale: null },
+          { name: 'quantidade', cardinality: 'linear', type: 'integer', scale: null },
+          { name: 'teto_pontos_item', cardinality: 'linear', type: 'decimal', scale: 2 },
+          { name: 'uf', cardinality: 'linear', type: 'text', scale: null },
+          { name: 'valor_item', cardinality: 'linear', type: 'decimal', scale: 2 },
         ],
         nodes: [
           {
@@ -25171,33 +20946,21 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Fator da categoria',
             description: null,
-            position: {
-              x: 0,
-              y: 0,
-            },
+            position: { x: 0, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
             links: [
-              {
-                variable: 'categoria',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-              },
+              { variable: 'categoria', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
             ],
             no_match: 'keep_null',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                name: 'fator',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
             ],
           },
           {
@@ -25205,93 +20968,25 @@ const EXAMPLES_BASE = {
             type: 'decision_table',
             name: 'Multiplicador',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             hit_policy: 'first',
             rounding_mode: null,
             error_policy: null,
             conditions: [
-              {
-                expression: 'valor_item',
-              },
-              {
-                expression: 'quantidade',
-              },
-              {
-                expression: 'uf',
-              },
+              { expression: 'valor_item' },
+              { expression: 'quantidade' },
+              { expression: 'uf' },
             ],
             results: [
-              {
-                name: 'elegivel',
-                type: 'boolean',
-                default_value: null,
-              },
-              {
-                name: 'multiplicador',
-                type: 'decimal',
-                scale: 2,
-                default_value: null,
-              },
+              { name: 'elegivel', type: 'boolean', default_value: null },
+              { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
             ],
             rules: [
-              {
-                when: [
-                  '< 20.00',
-                  '-',
-                  '-',
-                ],
-                then: [
-                  'falso',
-                  '0.00',
-                ],
-              },
-              {
-                when: [
-                  '>= 1000.00',
-                  '-',
-                  '-',
-                ],
-                then: [
-                  'verdadeiro',
-                  '1.50',
-                ],
-              },
-              {
-                when: [
-                  '-',
-                  '>= 10',
-                  '-',
-                ],
-                then: [
-                  'verdadeiro',
-                  '1.20',
-                ],
-              },
-              {
-                when: [
-                  '-',
-                  '-',
-                  '"PE"',
-                ],
-                then: [
-                  'verdadeiro',
-                  '1.10',
-                ],
-              },
-              {
-                when: [
-                  '-',
-                  '-',
-                  '-',
-                ],
-                then: [
-                  'verdadeiro',
-                  '1.00',
-                ],
-              },
+              { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+              { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+              { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+              { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.10'] },
+              { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
             ],
           },
           {
@@ -25299,16 +20994,9 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             name: 'Pontos base',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             expression: 'ARRED(valor_item * fator, 2)',
-            output: {
-              name: 'pontos_base',
-              type: 'decimal',
-              scale: 2,
-            },
+            output: { name: 'pontos_base', type: 'decimal', scale: 2 },
             rounding_mode: null,
             error_policy: 'default_value',
             default_value: '0',
@@ -25318,16 +21006,9 @@ const EXAMPLES_BASE = {
             type: 'calculation',
             name: 'Pontos',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-            output: {
-              name: 'pontos',
-              type: 'decimal',
-              scale: 2,
-            },
+            output: { name: 'pontos', type: 'decimal', scale: 2 },
             rounding_mode: null,
             error_policy: null,
             default_value: null,
@@ -25335,14 +21016,8 @@ const EXAMPLES_BASE = {
         ],
         output: {
           fields: [
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
+            { name: 'elegivel', variable: 'elegivel' },
+            { name: 'pontos', variable: 'pontos' },
           ],
         },
       },
@@ -25461,61 +21136,26 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'fator',
-        reads: [
-          'categoria',
-        ],
-      },
-      {
-        node_id: 'td_multiplicador',
-        reads: [
-          'quantidade',
-          'uf',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_pontos_base',
-        reads: [
-          'fator',
-          'valor_item',
-        ],
-      },
-      {
-        node_id: 'calc_pontos',
-        reads: [
-          'multiplicador',
-          'pontos_base',
-          'teto_pontos_item',
-        ],
-      },
+      { node_id: 'fator', reads: ['categoria'] },
+      { node_id: 'td_multiplicador', reads: ['quantidade', 'uf', 'valor_item'] },
+      { node_id: 'calc_pontos_base', reads: ['fator', 'valor_item'] },
+      { node_id: 'calc_pontos', reads: ['multiplicador', 'pontos_base', 'teto_pontos_item'] },
     ],
-    order: [
-      'fator',
-      'td_multiplicador',
-      'calc_pontos_base',
-      'calc_pontos',
-    ],
+    order: ['fator', 'td_multiplicador', 'calc_pontos_base', 'calc_pontos'],
     groups: [],
+    workflow_dependencies: [],
     components: [],
     updated_at: '2026-12-12T10:00:00Z',
-    updated_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    updated_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
   },
   DraftUpdateWithComponent: {
     revision: 8,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -25527,10 +21167,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -25538,72 +21175,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -25613,37 +21202,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -25651,41 +21225,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -25693,10 +21253,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -25713,10 +21270,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -25729,25 +21283,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -25755,28 +21301,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -25784,59 +21321,26 @@ const EXAMPLES_BASE = {
             type: 'component',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: true,
-            ref: {
-              workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21',
-              version: 1,
-            },
+            ref: { workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21', version: 1 },
             inputs: [
-              {
-                name: 'categoria',
-                variable: 'categoria',
-              },
-              {
-                name: 'valor_item',
-                variable: 'valor_item',
-              },
-              {
-                name: 'quantidade',
-                variable: 'quantidade',
-              },
-              {
-                name: 'uf',
-                variable: 'uf',
-              },
-              {
-                name: 'teto_pontos_item',
-                variable: 'teto_pontos_item',
-              },
+              { name: 'categoria', variable: 'categoria' },
+              { name: 'valor_item', variable: 'valor_item' },
+              { name: 'quantidade', variable: 'quantidade' },
+              { name: 'uf', variable: 'uf' },
+              { name: 'teto_pontos_item', variable: 'teto_pontos_item' },
             ],
             outputs: [
-              {
-                field: 'elegivel',
-                name: 'elegivel',
-              },
-              {
-                field: 'pontos',
-                name: 'pontos',
-              },
+              { field: 'elegivel', name: 'elegivel' },
+              { field: 'pontos', name: 'pontos' },
             ],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -25846,14 +21350,11 @@ const EXAMPLES_BASE = {
     workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d22',
     revision: 9,
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -25865,10 +21366,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -25876,72 +21374,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -25951,37 +21401,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -25989,41 +21424,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -26031,10 +21452,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -26051,10 +21469,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -26067,25 +21482,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -26093,28 +21500,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -26122,59 +21520,26 @@ const EXAMPLES_BASE = {
             type: 'component',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: true,
-            ref: {
-              workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21',
-              version: 1,
-            },
+            ref: { workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21', version: 1 },
             inputs: [
-              {
-                name: 'categoria',
-                variable: 'categoria',
-              },
-              {
-                name: 'valor_item',
-                variable: 'valor_item',
-              },
-              {
-                name: 'quantidade',
-                variable: 'quantidade',
-              },
-              {
-                name: 'uf',
-                variable: 'uf',
-              },
-              {
-                name: 'teto_pontos_item',
-                variable: 'teto_pontos_item',
-              },
+              { name: 'categoria', variable: 'categoria' },
+              { name: 'valor_item', variable: 'valor_item' },
+              { name: 'quantidade', variable: 'quantidade' },
+              { name: 'uf', variable: 'uf' },
+              { name: 'teto_pontos_item', variable: 'teto_pontos_item' },
             ],
             outputs: [
-              {
-                field: 'elegivel',
-                name: 'elegivel',
-              },
-              {
-                field: 'pontos',
-                name: 'pontos',
-              },
+              { field: 'elegivel', name: 'elegivel' },
+              { field: 'pontos', name: 'pontos' },
             ],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -26337,54 +21702,19 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'nota',
-        reads: [
-          'nota_id',
-        ],
-      },
-      {
-        node_id: 'loja',
-        reads: [
-          'loja_id',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'parametros',
-        reads: [],
-      },
+      { node_id: 'nota', reads: ['nota_id'] },
+      { node_id: 'loja', reads: ['loja_id'] },
+      { node_id: 'campanha', reads: ['cod_produto'] },
+      { node_id: 'produto', reads: ['cod_produto'] },
+      { node_id: 'parametros', reads: [] },
       {
         node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'quantidade',
-          'teto_pontos_item',
-          'uf',
-          'valor_item',
-        ],
+        reads: ['categoria', 'quantidade', 'teto_pontos_item', 'uf', 'valor_item'],
       },
     ],
-    order: [
-      'nota',
-      'loja',
-      'campanha',
-      'produto',
-      'parametros',
-      'grp_pontuacao',
-    ],
+    order: ['nota', 'loja', 'campanha', 'produto', 'parametros', 'grp_pontuacao'],
     groups: [],
+    workflow_dependencies: [],
     components: [
       {
         node_id: 'grp_pontuacao',
@@ -26396,10 +21726,7 @@ const EXAMPLES_BASE = {
       },
     ],
     updated_at: '2026-12-12T11:00:00Z',
-    updated_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    updated_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
   },
   AnalysisComponentNewerAvailable: {
     problems: [],
@@ -26560,54 +21887,19 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'nota',
-        reads: [
-          'nota_id',
-        ],
-      },
-      {
-        node_id: 'loja',
-        reads: [
-          'loja_id',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'parametros',
-        reads: [],
-      },
+      { node_id: 'nota', reads: ['nota_id'] },
+      { node_id: 'loja', reads: ['loja_id'] },
+      { node_id: 'campanha', reads: ['cod_produto'] },
+      { node_id: 'produto', reads: ['cod_produto'] },
+      { node_id: 'parametros', reads: [] },
       {
         node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'quantidade',
-          'teto_pontos_item',
-          'uf',
-          'valor_item',
-        ],
+        reads: ['categoria', 'quantidade', 'teto_pontos_item', 'uf', 'valor_item'],
       },
     ],
-    order: [
-      'nota',
-      'loja',
-      'campanha',
-      'produto',
-      'parametros',
-      'grp_pontuacao',
-    ],
+    order: ['nota', 'loja', 'campanha', 'produto', 'parametros', 'grp_pontuacao'],
     groups: [],
+    workflow_dependencies: [],
     components: [
       {
         node_id: 'grp_pontuacao',
@@ -26788,53 +22080,19 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
-      {
-        node_id: 'nota',
-        reads: [
-          'nota_id',
-        ],
-      },
-      {
-        node_id: 'loja',
-        reads: [
-          'loja_id',
-        ],
-      },
-      {
-        node_id: 'campanha',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'produto',
-        reads: [
-          'cod_produto',
-        ],
-      },
-      {
-        node_id: 'parametros',
-        reads: [],
-      },
+      { node_id: 'nota', reads: ['nota_id'] },
+      { node_id: 'loja', reads: ['loja_id'] },
+      { node_id: 'campanha', reads: ['cod_produto'] },
+      { node_id: 'produto', reads: ['cod_produto'] },
+      { node_id: 'parametros', reads: [] },
       {
         node_id: 'grp_pontuacao',
-        reads: [
-          'categoria',
-          'quantidade',
-          'teto_pontos_item',
-          'valor_item',
-        ],
+        reads: ['categoria', 'quantidade', 'teto_pontos_item', 'valor_item'],
       },
     ],
-    order: [
-      'nota',
-      'loja',
-      'campanha',
-      'produto',
-      'parametros',
-      'grp_pontuacao',
-    ],
+    order: ['nota', 'loja', 'campanha', 'produto', 'parametros', 'grp_pontuacao'],
     groups: [],
+    workflow_dependencies: [],
     components: [
       {
         node_id: 'grp_pontuacao',
@@ -27717,6 +22975,8 @@ const EXAMPLES_BASE = {
           name: 'Campanha de referência — componente',
           kind: 'batch',
         },
+        relation: 'contains',
+        alias: null,
         node_id: 'grp_pontuacao',
         node_name: 'Pontuação',
         draft_version: 1,
@@ -27740,11 +23000,10 @@ const EXAMPLES_BASE = {
     ],
   },
   ExecutionSimulationComponentVersions: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: [
-      {
-        node_id: 'grp_pontuacao',
-        version: 2,
-      },
+      { node_id: 'grp_pontuacao', version: 2 },
     ],
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c61',
     workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d22',
@@ -27756,18 +23015,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-14T09:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-14T09:00:00Z',
     started_at: null,
@@ -27775,10 +23028,7 @@ const EXAMPLES_BASE = {
     finished_at: null,
     next_retry_at: null,
     total_records: null,
-    progress: {
-      chunks_done: 0,
-      records_done: 0,
-    },
+    progress: { chunks_done: 0, records_done: 0 },
     totals: {
       read: 0,
       ok: 0,
@@ -27787,13 +23037,10 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [],
-    output: {
-      available: false,
-      expires_at: null,
-      rows: null,
-    },
+    output: { available: false, expires_at: null, rows: null },
     pre_validation: null,
     source_counts: [],
     overlap_of: null,
@@ -27811,64 +23058,25 @@ const EXAMPLES_BASE = {
     draft_revision: 9,
     workflow_version: 1,
     variable_types: {
-      nota_id: {
-        type: 'integer',
-        scale: null,
-      },
-      item_seq: {
-        type: 'integer',
-        scale: null,
-      },
-      cod_produto: {
-        type: 'text',
-        scale: null,
-      },
-      quantidade: {
-        type: 'integer',
-        scale: null,
-      },
-      valor_item: {
-        type: 'decimal',
-        scale: 2,
-      },
-      cancelado: {
-        type: 'boolean',
-        scale: null,
-      },
-      emissao: {
-        type: 'date',
-        scale: null,
-      },
-      loja_id: {
-        type: 'integer',
-        scale: null,
-      },
-      cliente_id: {
-        type: 'integer',
-        scale: null,
-      },
-      uf: {
-        type: 'text',
-        scale: null,
-      },
-      categoria: {
-        type: 'text',
-        scale: null,
-      },
-      teto_pontos_item: {
-        type: 'decimal',
-        scale: 2,
-      },
+      nota_id: { type: 'integer', scale: null },
+      item_seq: { type: 'integer', scale: null },
+      cod_produto: { type: 'text', scale: null },
+      quantidade: { type: 'integer', scale: null },
+      valor_item: { type: 'decimal', scale: 2 },
+      cancelado: { type: 'boolean', scale: null },
+      emissao: { type: 'date', scale: null },
+      loja_id: { type: 'integer', scale: null },
+      cliente_id: { type: 'integer', scale: null },
+      uf: { type: 'text', scale: null },
+      categoria: { type: 'text', scale: null },
+      teto_pontos_item: { type: 'decimal', scale: 2 },
     },
     definition: {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'batch',
       settings: {
         error_policy: 'error',
-        rounding: {
-          scale: 2,
-          mode: 'half_up',
-        },
+        rounding: { scale: 2, mode: 'half_up' },
         error_limit_percent: '5',
         trace_level: 'standard',
         pre_validation_alert_percent: '1',
@@ -27880,10 +23088,7 @@ const EXAMPLES_BASE = {
           required: true,
           list: false,
           scale: null,
-          default: {
-            kind: 'relative',
-            value: 'previous_month',
-          },
+          default: { kind: 'relative', value: 'previous_month' },
           allowed_values: null,
           description: 'Mês das notas',
         },
@@ -27891,72 +23096,24 @@ const EXAMPLES_BASE = {
       root: {
         batch_source: {
           dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01',
-          key: [
-            'nota_id',
-            'item_seq',
-          ],
+          key: ['nota_id', 'item_seq'],
           filters: [
-            {
-              variable: 'cancelado',
-              operator: '=',
-              values: [
-                'falso',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '>=',
-              values: [
-                '@periodo.inicio',
-              ],
-            },
-            {
-              variable: 'emissao',
-              operator: '<=',
-              values: [
-                '@periodo.fim',
-              ],
-            },
+            { variable: 'cancelado', operator: '=', values: ['falso'] },
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
           ],
           order_by: [
-            {
-              variable: 'nota_id',
-              direction: 'asc',
-            },
-            {
-              variable: 'item_seq',
-              direction: 'asc',
-            },
+            { variable: 'nota_id', direction: 'asc' },
+            { variable: 'item_seq', direction: 'asc' },
           ],
           outputs: [
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11',
-              name: 'nota_id',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12',
-              name: 'item_seq',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13',
-              name: 'cod_produto',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14',
-              name: 'quantidade',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15',
-              name: 'valor_item',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16',
-              name: 'cancelado',
-            },
-            {
-              variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17',
-              name: 'emissao',
-            },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c11', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c12', name: 'item_seq' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c13', name: 'cod_produto' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c14', name: 'quantidade' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c15', name: 'valor_item' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c16', name: 'cancelado' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c17', name: 'emissao' },
           ],
         },
         inputs: [],
@@ -27966,37 +23123,22 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Nota',
             description: null,
-            position: {
-              x: 240,
-              y: 0,
-            },
+            position: { x: 240, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02',
             links: [
-              {
-                variable: 'nota_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-              },
+              { variable: 'nota_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21' },
             ],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c21', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22',
-                name: 'loja_id',
-              },
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23',
-                name: 'cliente_id',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c22', name: 'loja_id' },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c23', name: 'cliente_id' },
             ],
           },
           {
@@ -28004,41 +23146,27 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Loja',
             description: null,
-            position: {
-              x: 480,
-              y: 0,
-            },
+            position: { x: 480, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03',
             links: [
-              {
-                variable: 'loja_id',
-                column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-              },
+              { variable: 'loja_id', column_variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31' },
             ],
             filters: [
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c33',
                 operator: '=',
-                values: [
-                  'verdadeiro',
-                ],
+                values: ['verdadeiro'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c31', direction: 'asc' },
             ],
             no_match: 'discard',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32',
-                name: 'uf',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c32', name: 'uf' },
             ],
           },
           {
@@ -28046,10 +23174,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto na campanha',
             description: null,
-            position: {
-              x: 720,
-              y: 0,
-            },
+            position: { x: 720, y: 0 },
             mode: 'filter',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e04',
             links: [
@@ -28066,10 +23191,7 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Produto',
             description: null,
-            position: {
-              x: 960,
-              y: 0,
-            },
+            position: { x: 960, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e05',
             links: [
@@ -28082,25 +23204,17 @@ const EXAMPLES_BASE = {
               {
                 variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c53',
                 operator: '=',
-                values: [
-                  '"A"',
-                ],
+                values: ['"A"'],
               },
             ],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54',
-                direction: 'desc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c54', direction: 'desc' },
             ],
             no_match: 'error',
             multiple_rows: 'accept_first',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52',
-                name: 'categoria',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c52', name: 'categoria' },
             ],
           },
           {
@@ -28108,28 +23222,19 @@ const EXAMPLES_BASE = {
             type: 'source',
             name: 'Parâmetros',
             description: null,
-            position: {
-              x: 1200,
-              y: 0,
-            },
+            position: { x: 1200, y: 0 },
             mode: 'linear',
             dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e06',
             links: [],
             filters: [],
             order_by: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61',
-                direction: 'asc',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c61', direction: 'asc' },
             ],
             no_match: 'error',
             multiple_rows: 'error',
             exists: null,
             outputs: [
-              {
-                variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62',
-                name: 'teto_pontos_item',
-              },
+              { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c62', name: 'teto_pontos_item' },
             ],
           },
           {
@@ -28137,59 +23242,26 @@ const EXAMPLES_BASE = {
             type: 'component',
             name: 'Pontuação',
             description: null,
-            position: {
-              x: 1440,
-              y: 0,
-            },
+            position: { x: 1440, y: 0 },
             collapsed: true,
-            ref: {
-              workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21',
-              version: 1,
-            },
+            ref: { workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d21', version: 1 },
             inputs: [
-              {
-                name: 'categoria',
-                variable: 'categoria',
-              },
-              {
-                name: 'valor_item',
-                variable: 'valor_item',
-              },
-              {
-                name: 'quantidade',
-                variable: 'quantidade',
-              },
-              {
-                name: 'uf',
-                variable: 'uf',
-              },
-              {
-                name: 'teto_pontos_item',
-                variable: 'teto_pontos_item',
-              },
+              { name: 'categoria', variable: 'categoria' },
+              { name: 'valor_item', variable: 'valor_item' },
+              { name: 'quantidade', variable: 'quantidade' },
+              { name: 'uf', variable: 'uf' },
+              { name: 'teto_pontos_item', variable: 'teto_pontos_item' },
             ],
             outputs: [
-              {
-                field: 'elegivel',
-                name: 'elegivel',
-              },
-              {
-                field: 'pontos',
-                name: 'pontos',
-              },
+              { field: 'elegivel', name: 'elegivel' },
+              { field: 'pontos', name: 'pontos' },
             ],
           },
         ],
         output: {
           fields: [
-            {
-              name: 'pontos',
-              variable: 'pontos',
-            },
-            {
-              name: 'elegivel',
-              variable: 'elegivel',
-            },
+            { name: 'pontos', variable: 'pontos' },
+            { name: 'elegivel', variable: 'elegivel' },
           ],
         },
       },
@@ -28200,50 +23272,22 @@ const EXAMPLES_BASE = {
         workflow_name: 'Pontuação da campanha',
         version: 1,
         definition: {
-          schema_version: 7,
+          schema_version: 8,
           kind: 'function',
           settings: {
             error_policy: 'error',
-            rounding: {
-              scale: 2,
-              mode: 'half_up',
-            },
+            rounding: { scale: 2, mode: 'half_up' },
             error_limit_percent: '5',
             trace_level: 'standard',
             pre_validation_alert_percent: '1',
           },
           root: {
             inputs: [
-              {
-                name: 'categoria',
-                cardinality: 'linear',
-                type: 'text',
-                scale: null,
-              },
-              {
-                name: 'quantidade',
-                cardinality: 'linear',
-                type: 'integer',
-                scale: null,
-              },
-              {
-                name: 'teto_pontos_item',
-                cardinality: 'linear',
-                type: 'decimal',
-                scale: 2,
-              },
-              {
-                name: 'uf',
-                cardinality: 'linear',
-                type: 'text',
-                scale: null,
-              },
-              {
-                name: 'valor_item',
-                cardinality: 'linear',
-                type: 'decimal',
-                scale: 2,
-              },
+              { name: 'categoria', cardinality: 'linear', type: 'text', scale: null },
+              { name: 'quantidade', cardinality: 'linear', type: 'integer', scale: null },
+              { name: 'teto_pontos_item', cardinality: 'linear', type: 'decimal', scale: 2 },
+              { name: 'uf', cardinality: 'linear', type: 'text', scale: null },
+              { name: 'valor_item', cardinality: 'linear', type: 'decimal', scale: 2 },
             ],
             nodes: [
               {
@@ -28251,10 +23295,7 @@ const EXAMPLES_BASE = {
                 type: 'source',
                 name: 'Fator da categoria',
                 description: null,
-                position: {
-                  x: 0,
-                  y: 0,
-                },
+                position: { x: 0, y: 0 },
                 mode: 'linear',
                 dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e07',
                 links: [
@@ -28265,19 +23306,13 @@ const EXAMPLES_BASE = {
                 ],
                 filters: [],
                 order_by: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71',
-                    direction: 'asc',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', direction: 'asc' },
                 ],
                 no_match: 'keep_null',
                 multiple_rows: 'error',
                 exists: null,
                 outputs: [
-                  {
-                    variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72',
-                    name: 'fator',
-                  },
+                  { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'fator' },
                 ],
               },
               {
@@ -28285,93 +23320,25 @@ const EXAMPLES_BASE = {
                 type: 'decision_table',
                 name: 'Multiplicador',
                 description: null,
-                position: {
-                  x: 240,
-                  y: 0,
-                },
+                position: { x: 240, y: 0 },
                 hit_policy: 'first',
                 rounding_mode: null,
                 error_policy: null,
                 conditions: [
-                  {
-                    expression: 'valor_item',
-                  },
-                  {
-                    expression: 'quantidade',
-                  },
-                  {
-                    expression: 'uf',
-                  },
+                  { expression: 'valor_item' },
+                  { expression: 'quantidade' },
+                  { expression: 'uf' },
                 ],
                 results: [
-                  {
-                    name: 'elegivel',
-                    type: 'boolean',
-                    default_value: null,
-                  },
-                  {
-                    name: 'multiplicador',
-                    type: 'decimal',
-                    scale: 2,
-                    default_value: null,
-                  },
+                  { name: 'elegivel', type: 'boolean', default_value: null },
+                  { name: 'multiplicador', type: 'decimal', scale: 2, default_value: null },
                 ],
                 rules: [
-                  {
-                    when: [
-                      '< 20.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'falso',
-                      '0.00',
-                    ],
-                  },
-                  {
-                    when: [
-                      '>= 1000.00',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.50',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '>= 10',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.20',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '"PE"',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.10',
-                    ],
-                  },
-                  {
-                    when: [
-                      '-',
-                      '-',
-                      '-',
-                    ],
-                    then: [
-                      'verdadeiro',
-                      '1.00',
-                    ],
-                  },
+                  { when: ['< 20.00', '-', '-'], then: ['falso', '0.00'] },
+                  { when: ['>= 1000.00', '-', '-'], then: ['verdadeiro', '1.50'] },
+                  { when: ['-', '>= 10', '-'], then: ['verdadeiro', '1.20'] },
+                  { when: ['-', '-', '"PE"'], then: ['verdadeiro', '1.10'] },
+                  { when: ['-', '-', '-'], then: ['verdadeiro', '1.00'] },
                 ],
               },
               {
@@ -28379,16 +23346,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos base',
                 description: null,
-                position: {
-                  x: 480,
-                  y: 0,
-                },
+                position: { x: 480, y: 0 },
                 expression: 'ARRED(valor_item * fator, 2)',
-                output: {
-                  name: 'pontos_base',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos_base', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: 'default_value',
                 default_value: '0',
@@ -28398,16 +23358,9 @@ const EXAMPLES_BASE = {
                 type: 'calculation',
                 name: 'Pontos',
                 description: null,
-                position: {
-                  x: 720,
-                  y: 0,
-                },
+                position: { x: 720, y: 0 },
                 expression: 'MÍN(ARRED(pontos_base * multiplicador, 2), teto_pontos_item)',
-                output: {
-                  name: 'pontos',
-                  type: 'decimal',
-                  scale: 2,
-                },
+                output: { name: 'pontos', type: 'decimal', scale: 2 },
                 rounding_mode: null,
                 error_policy: null,
                 default_value: null,
@@ -28415,38 +23368,21 @@ const EXAMPLES_BASE = {
             ],
             output: {
               fields: [
-                {
-                  name: 'elegivel',
-                  variable: 'elegivel',
-                },
-                {
-                  name: 'pontos',
-                  variable: 'pontos',
-                },
+                { name: 'elegivel', variable: 'elegivel' },
+                { name: 'pontos', variable: 'pontos' },
               ],
             },
           },
         },
         variable_types: {
-          fator: {
-            type: 'decimal',
-            scale: 2,
-          },
+          fator: { type: 'decimal', scale: 2 },
         },
       },
     },
   },
   DescriptionDiffComponentVersion: {
-    from: {
-      kind: 'version',
-      revision: 9,
-      version: 1,
-    },
-    to: {
-      kind: 'version',
-      revision: 10,
-      version: 2,
-    },
+    from: { kind: 'version', revision: 9, version: 1 },
+    to: { kind: 'version', revision: 10, version: 2 },
     changes: [
       {
         section: 'steps',
@@ -28455,24 +23391,14 @@ const EXAMPLES_BASE = {
         segments: [
           {
             kind: 'text',
+            workflow_id: null,
+            version: null,
             text: 'Pontuação: o componente passou da ',
           },
-          {
-            kind: 'value',
-            text: 'v1',
-          },
-          {
-            kind: 'text',
-            text: ' para a ',
-          },
-          {
-            kind: 'value',
-            text: 'v2',
-          },
-          {
-            kind: 'text',
-            text: '.',
-          },
+          { kind: 'value', workflow_id: null, version: null, text: 'v1' },
+          { kind: 'text', workflow_id: null, version: null, text: ' para a ' },
+          { kind: 'value', workflow_id: null, version: null, text: 'v2' },
+          { kind: 'text', workflow_id: null, version: null, text: '.' },
         ],
       },
     ],
@@ -28674,6 +23600,8 @@ const EXAMPLES_BASE = {
     },
   },
   ExecutionComponentErrors: {
+    parent_execution: null,
+    dependencies: [],
     component_overrides: null,
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c62',
     workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d22',
@@ -28685,18 +23613,12 @@ const EXAMPLES_BASE = {
     abort_reason: null,
     cancel_requested_at: null,
     parameters: {
-      periodo: {
-        start: '2026-02-01',
-        end: '2026-02-28',
-      },
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
     },
     now: '2026-12-14T10:00:00Z',
     trace_level: 'standard',
     error_limit_percent: '5',
-    triggered_by: {
-      id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
-      name: 'Ana Souza',
-    },
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
     schedule: null,
     created_at: '2026-12-14T10:00:00Z',
     started_at: '2026-12-14T10:00:02Z',
@@ -28704,10 +23626,7 @@ const EXAMPLES_BASE = {
     finished_at: '2026-12-14T10:01:10Z',
     next_retry_at: null,
     total_records: 600,
-    progress: {
-      chunks_done: 1,
-      records_done: 600,
-    },
+    progress: { chunks_done: 1, records_done: 600 },
     totals: {
       read: 600,
       ok: 587,
@@ -28716,6 +23635,7 @@ const EXAMPLES_BASE = {
       ignored: 0,
       filtered: 0,
       dismissed: 0,
+      blocked: 0,
     },
     error_groups: [
       {
@@ -28724,31 +23644,18 @@ const EXAMPLES_BASE = {
         code: 'null_result',
         count: 3,
         paths: [
-          [
-            'grp_pontuacao',
-            'calc_pontos',
-          ],
-          [
-            'grp_pontuacao',
-            'calc_pontos_base',
-          ],
+          ['grp_pontuacao', 'calc_pontos'],
+          ['grp_pontuacao', 'calc_pontos_base'],
         ],
       },
     ],
-    output: {
-      available: true,
-      expires_at: '2026-12-21T10:01:10Z',
-      rows: 597,
-    },
+    output: { available: true, expires_at: '2026-12-21T10:01:10Z', rows: 597 },
     pre_validation: {
       status: 'passed',
       records: 600,
       empty_rows: 0,
       null_key_records: 0,
-      duplicate_keys: {
-        count: 0,
-        examples: [],
-      },
+      duplicate_keys: { count: 0, examples: [] },
       empty_values: [],
       alert_percent: '1',
       decision: null,
@@ -28775,6 +23682,1352 @@ const EXAMPLES_BASE = {
     cancellation_reason: null,
     state_reprocessing: null,
     derived_executions: [],
+  },
+  DraftUpdateWithDependency: {
+    revision: 3,
+    definition: {
+      schema_version: 8,
+      kind: 'batch',
+      settings: {
+        error_policy: 'error',
+        rounding: { scale: 2, mode: 'half_up' },
+        error_limit_percent: '50',
+        trace_level: 'standard',
+        pre_validation_alert_percent: '1',
+      },
+      parameters: [
+        {
+          name: 'periodo',
+          type: 'period',
+          required: true,
+          list: false,
+          scale: null,
+          default: null,
+          allowed_values: null,
+          description: 'Mês das notas',
+        },
+      ],
+      dependencies: [
+        {
+          alias: 'campanha',
+          workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+          version: 1,
+          parameters: [
+            { name: 'periodo', value: '@periodo' },
+          ],
+        },
+      ],
+      root: {
+        batch_source: {
+          dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e11',
+          dependency: null,
+          key: ['nota_id'],
+          filters: [
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
+          ],
+          order_by: [
+            { variable: 'nota_id', direction: 'asc' },
+          ],
+          outputs: [
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'emissao' },
+          ],
+        },
+        inputs: [],
+        nodes: [
+          {
+            id: 'itens',
+            type: 'source',
+            name: 'Itens da nota',
+            description: null,
+            position: { x: 240, y: 0 },
+            mode: 'multiple',
+            dataset_id: null,
+            dependency: 'campanha',
+            list_name: 'itens',
+            links: [
+              { variable: 'nota_id', column_variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e01' },
+            ],
+            filters: [],
+            order_by: [
+              { variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e02', direction: 'asc' },
+            ],
+            no_items: 'empty_list',
+            row_limit: 10000,
+            current_record: 'exclude',
+            outputs: [
+              { variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e03', name: 'pontos_item' },
+            ],
+          },
+          {
+            id: 'calc_pontos_nota',
+            type: 'calculation',
+            name: 'Pontos da nota',
+            description: null,
+            position: { x: 480, y: 0 },
+            expression: 'SOMA(pontos_item[])',
+            output: { name: 'pontos_nota', type: 'decimal', scale: 2 },
+            rounding_mode: null,
+            error_policy: null,
+            default_value: null,
+          },
+          {
+            id: 'calc_itens_pontuados',
+            type: 'calculation',
+            name: 'Itens pontuados',
+            description: null,
+            position: { x: 480, y: 120 },
+            expression: 'CONTAR(itens[])',
+            output: { name: 'itens_pontuados', type: 'integer', scale: null },
+            rounding_mode: null,
+            error_policy: null,
+            default_value: null,
+          },
+        ],
+        output: {
+          fields: [
+            { name: 'pontos_nota', variable: 'pontos_nota' },
+            { name: 'itens_pontuados', variable: 'itens_pontuados' },
+          ],
+        },
+      },
+    },
+  },
+  DraftWithDependency: {
+    workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+    revision: 4,
+    definition: {
+      schema_version: 8,
+      kind: 'batch',
+      settings: {
+        error_policy: 'error',
+        rounding: { scale: 2, mode: 'half_up' },
+        error_limit_percent: '50',
+        trace_level: 'standard',
+        pre_validation_alert_percent: '1',
+      },
+      parameters: [
+        {
+          name: 'periodo',
+          type: 'period',
+          required: true,
+          list: false,
+          scale: null,
+          default: null,
+          allowed_values: null,
+          description: 'Mês das notas',
+        },
+      ],
+      dependencies: [
+        {
+          alias: 'campanha',
+          workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+          version: 1,
+          parameters: [
+            { name: 'periodo', value: '@periodo' },
+          ],
+        },
+      ],
+      root: {
+        batch_source: {
+          dataset_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e11',
+          dependency: null,
+          key: ['nota_id'],
+          filters: [
+            { variable: 'emissao', operator: '>=', values: ['@periodo.inicio'] },
+            { variable: 'emissao', operator: '<=', values: ['@periodo.fim'] },
+          ],
+          order_by: [
+            { variable: 'nota_id', direction: 'asc' },
+          ],
+          outputs: [
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c71', name: 'nota_id' },
+            { variable_id: '5a6b7c8d-9e0f-4a1b-9c2d-3e4f5a6b7c72', name: 'emissao' },
+          ],
+        },
+        inputs: [],
+        nodes: [
+          {
+            id: 'itens',
+            type: 'source',
+            name: 'Itens da nota',
+            description: null,
+            position: { x: 240, y: 0 },
+            mode: 'multiple',
+            dataset_id: null,
+            dependency: 'campanha',
+            list_name: 'itens',
+            links: [
+              { variable: 'nota_id', column_variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e01' },
+            ],
+            filters: [],
+            order_by: [
+              { variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e02', direction: 'asc' },
+            ],
+            no_items: 'empty_list',
+            row_limit: 10000,
+            current_record: 'exclude',
+            outputs: [
+              { variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e03', name: 'pontos_item' },
+            ],
+          },
+          {
+            id: 'calc_pontos_nota',
+            type: 'calculation',
+            name: 'Pontos da nota',
+            description: null,
+            position: { x: 480, y: 0 },
+            expression: 'SOMA(pontos_item[])',
+            output: { name: 'pontos_nota', type: 'decimal', scale: 2 },
+            rounding_mode: null,
+            error_policy: null,
+            default_value: null,
+          },
+          {
+            id: 'calc_itens_pontuados',
+            type: 'calculation',
+            name: 'Itens pontuados',
+            description: null,
+            position: { x: 480, y: 120 },
+            expression: 'CONTAR(itens[])',
+            output: { name: 'itens_pontuados', type: 'integer', scale: null },
+            rounding_mode: null,
+            error_policy: null,
+            default_value: null,
+          },
+        ],
+        output: {
+          fields: [
+            { name: 'pontos_nota', variable: 'pontos_nota' },
+            { name: 'itens_pontuados', variable: 'itens_pontuados' },
+          ],
+        },
+      },
+    },
+    problems: [],
+    symbols: [
+      {
+        name: 'nota_id',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'emissao',
+        type: 'date',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens',
+        type: null,
+        scale: null,
+        cardinality: 'multiple',
+        list: null,
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_item',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'multiple',
+        list: 'itens',
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_nota',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_pontos_nota',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens_pontuados',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_itens_pontuados',
+        group_id: null,
+        scope: null,
+      },
+    ],
+    dependencies: [
+      { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
+      { node_id: 'calc_itens_pontuados', reads: ['itens'] },
+    ],
+    order: ['itens', 'calc_pontos_nota', 'calc_itens_pontuados'],
+    groups: [],
+    components: [],
+    workflow_dependencies: [
+      {
+        alias: 'campanha',
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+        workflow_name: 'Campanha de referência — origem',
+        version: 1,
+        latest_version: 1,
+        newer_available: false,
+      },
+    ],
+    updated_at: '2026-03-02T13:40:00Z',
+    updated_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
+  },
+  AnalysisDependencyNewerAvailable: {
+    problems: [],
+    symbols: [
+      {
+        name: 'nota_id',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'emissao',
+        type: 'date',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens',
+        type: null,
+        scale: null,
+        cardinality: 'multiple',
+        list: null,
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_item',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'multiple',
+        list: 'itens',
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_nota',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_pontos_nota',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens_pontuados',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_itens_pontuados',
+        group_id: null,
+        scope: null,
+      },
+    ],
+    dependencies: [
+      { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
+      { node_id: 'calc_itens_pontuados', reads: ['itens'] },
+    ],
+    order: ['itens', 'calc_pontos_nota', 'calc_itens_pontuados'],
+    groups: [],
+    components: [],
+    workflow_dependencies: [
+      {
+        alias: 'campanha',
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+        workflow_name: 'Campanha de referência — origem',
+        version: 1,
+        latest_version: 2,
+        newer_available: true,
+      },
+    ],
+  },
+  AnalysisDependencyParameterMissing: {
+    problems: [
+      {
+        code: 'dependency_parameter_missing',
+        message: 'Preencha o parâmetro periodo de Campanha de referência — origem. Ele é obrigatório.',
+        path: 'dependencies[0].parameters',
+        node_id: null,
+        start: null,
+        end: null,
+        suggestion: null,
+      },
+    ],
+    symbols: [
+      {
+        name: 'nota_id',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'emissao',
+        type: 'date',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens',
+        type: null,
+        scale: null,
+        cardinality: 'multiple',
+        list: null,
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_item',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'multiple',
+        list: 'itens',
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_nota',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_pontos_nota',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens_pontuados',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_itens_pontuados',
+        group_id: null,
+        scope: null,
+      },
+    ],
+    dependencies: [
+      { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
+      { node_id: 'calc_itens_pontuados', reads: ['itens'] },
+    ],
+    order: ['itens', 'calc_pontos_nota', 'calc_itens_pontuados'],
+    groups: [],
+    components: [],
+    workflow_dependencies: [
+      {
+        alias: 'campanha',
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+        workflow_name: 'Campanha de referência — origem',
+        version: 1,
+        latest_version: 1,
+        newer_available: false,
+      },
+    ],
+  },
+  AnalysisDependencyCycle: {
+    problems: [
+      {
+        code: 'dependency_cycle',
+        message: 'Ciclo entre workflows: Campanha de referência — origem → Campanha de referência — fechamento por nota → Campanha de referência — origem.',
+        path: 'dependencies[0].version',
+        node_id: null,
+        start: null,
+        end: null,
+        suggestion: null,
+      },
+    ],
+    symbols: [],
+    dependencies: [],
+    order: [],
+    groups: [],
+    components: [],
+    workflow_dependencies: [
+      {
+        alias: 'fechamento',
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+        workflow_name: 'Campanha de referência — fechamento por nota',
+        version: 1,
+        latest_version: 1,
+        newer_available: false,
+      },
+    ],
+  },
+  AnalysisUnknownResultColumn: {
+    problems: [
+      {
+        code: 'unknown_result_column',
+        message: 'A coluna usada em itens não existe no resultado de Campanha de referência — origem v1.',
+        path: 'root.nodes[0].links[0].column_variable_id',
+        node_id: 'itens',
+        start: null,
+        end: null,
+        suggestion: null,
+      },
+    ],
+    symbols: [
+      {
+        name: 'nota_id',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'emissao',
+        type: 'date',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens',
+        type: null,
+        scale: null,
+        cardinality: 'multiple',
+        list: null,
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_item',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'multiple',
+        list: 'itens',
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_nota',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_pontos_nota',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens_pontuados',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_itens_pontuados',
+        group_id: null,
+        scope: null,
+      },
+    ],
+    dependencies: [
+      { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
+      { node_id: 'calc_itens_pontuados', reads: ['itens'] },
+    ],
+    order: ['itens', 'calc_pontos_nota', 'calc_itens_pontuados'],
+    groups: [],
+    components: [],
+    workflow_dependencies: [
+      {
+        alias: 'campanha',
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+        workflow_name: 'Campanha de referência — origem',
+        version: 1,
+        latest_version: 1,
+        newer_available: false,
+      },
+    ],
+  },
+  AnalysisDependencyLinksMissing: {
+    problems: [
+      {
+        code: 'dependency_links_missing',
+        message: 'O bloco itens usa o resultado de Campanha de referência — origem sem nenhuma ligação. Ligue ao menos uma coluna.',
+        path: 'root.nodes[0].links',
+        node_id: 'itens',
+        start: null,
+        end: null,
+        suggestion: null,
+      },
+    ],
+    symbols: [
+      {
+        name: 'nota_id',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'emissao',
+        type: 'date',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'batch_source',
+        node_id: null,
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens',
+        type: null,
+        scale: null,
+        cardinality: 'multiple',
+        list: null,
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_item',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'multiple',
+        list: 'itens',
+        origin: 'source',
+        node_id: 'itens',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'pontos_nota',
+        type: 'decimal',
+        scale: 2,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_pontos_nota',
+        group_id: null,
+        scope: null,
+      },
+      {
+        name: 'itens_pontuados',
+        type: 'integer',
+        scale: null,
+        cardinality: 'linear',
+        list: null,
+        origin: 'calculation',
+        node_id: 'calc_itens_pontuados',
+        group_id: null,
+        scope: null,
+      },
+    ],
+    dependencies: [
+      { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
+      { node_id: 'calc_itens_pontuados', reads: ['itens'] },
+    ],
+    order: ['itens', 'calc_pontos_nota', 'calc_itens_pontuados'],
+    groups: [],
+    components: [],
+    workflow_dependencies: [
+      {
+        alias: 'campanha',
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+        workflow_name: 'Campanha de referência — origem',
+        version: 1,
+        latest_version: 1,
+        newer_available: false,
+      },
+    ],
+  },
+  ResultInterface: {
+    workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+    workflow_name: 'Campanha de referência — origem',
+    version: 1,
+    parameters: [
+      { name: 'periodo', type: 'period', required: true, has_default: true },
+    ],
+    columns: [
+      {
+        variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e01',
+        name: 'nota_id',
+        origin: 'key',
+        type: 'integer',
+        scale: null,
+      },
+      {
+        variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e02',
+        name: 'item_seq',
+        origin: 'key',
+        type: 'integer',
+        scale: null,
+      },
+      {
+        variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e03',
+        name: 'pontos',
+        origin: 'output',
+        type: 'decimal',
+        scale: 2,
+      },
+      {
+        variable_id: '7c8d9e0f-1a2b-5c3d-8e4f-5a6b7c8d9e04',
+        name: 'elegivel',
+        origin: 'output',
+        type: 'boolean',
+        scale: null,
+      },
+    ],
+  },
+  NotABatchWorkflow: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Um workflow função não tem resultado em lote.',
+    code: 'not_a_batch_workflow',
+  },
+  ResultVersionNotPublished: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'A versão 1 de Campanha de referência — origem não está publicada. Escolha uma versão publicada.',
+    code: 'version_not_published',
+  },
+  ExecutionPlanRequest: {
+    mode: 'batch',
+    version: 2,
+    parameters: {
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
+    },
+  },
+  ExecutionPlanRequestSimulation: {
+    mode: 'simulation',
+    parameters: {
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
+    },
+  },
+  ExecutionPlanRunAndDeliver: {
+    items: [
+      {
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        action: 'run_and_deliver',
+        execution_id: null,
+        finished_at: null,
+        records_failed: null,
+        code: null,
+        message: null,
+        parameters: {
+          periodo: { start: '2026-02-01', end: '2026-02-28' },
+        },
+      },
+    ],
+  },
+  ExecutionPlanReuse: {
+    items: [
+      {
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        action: 'reuse',
+        execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d03',
+        finished_at: '2026-03-02T14:02:00Z',
+        records_failed: 2,
+        code: null,
+        message: null,
+        parameters: {
+          periodo: { start: '2026-02-01', end: '2026-02-28' },
+        },
+      },
+    ],
+  },
+  ExecutionPlanJoin: {
+    items: [
+      {
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        action: 'join',
+        execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d03',
+        finished_at: null,
+        records_failed: null,
+        code: null,
+        message: null,
+        parameters: {
+          periodo: { start: '2026-02-01', end: '2026-02-28' },
+        },
+      },
+    ],
+  },
+  ExecutionPlanRunOnly: {
+    items: [
+      {
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 2,
+        action: 'run_only',
+        execution_id: null,
+        finished_at: null,
+        records_failed: null,
+        code: null,
+        message: null,
+        parameters: {
+          periodo: { start: '2026-02-01', end: '2026-02-28' },
+        },
+      },
+    ],
+  },
+  ExecutionPlanBlocked: {
+    items: [
+      {
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e33', name: 'Campanha de referência — orçamento' },
+        version: 1,
+        action: 'blocked',
+        execution_id: null,
+        finished_at: null,
+        records_failed: null,
+        code: 'dependency_needs_execution',
+        message: 'Campanha de referência — orçamento usa Estado e não tem resultado válido para estes parâmetros. Reprocesse Campanha de referência — orçamento e dispare de novo.',
+        parameters: {
+          periodo: { start: '2026-02-01', end: '2026-02-28' },
+        },
+      },
+    ],
+  },
+  ExecutionPlanEmpty: { items: [] },
+  ExecutionTree: {
+    root_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+    requested_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+    nodes: [
+      {
+        execution: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+        workflow: {
+          id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+          name: 'Campanha de referência — fechamento por nota',
+        },
+        version: 1,
+        status: 'completed_with_errors',
+        how: null,
+        depends_on: ['6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02'],
+      },
+      {
+        execution: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        status: 'completed_with_errors',
+        how: 'triggered',
+        depends_on: [],
+      },
+    ],
+  },
+  ExecutionTreeFromChild: {
+    root_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+    requested_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+    nodes: [
+      {
+        execution: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+        workflow: {
+          id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+          name: 'Campanha de referência — fechamento por nota',
+        },
+        version: 1,
+        status: 'completed_with_errors',
+        how: null,
+        depends_on: ['6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02'],
+      },
+      {
+        execution: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        status: 'completed_with_errors',
+        how: 'triggered',
+        depends_on: [],
+      },
+    ],
+  },
+  ExecutionAwaitingDependencies: {
+    id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d06',
+    workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+    workflow_name: 'Campanha de referência — fechamento por nota',
+    draft_revision: 4,
+    workflow_version: 1,
+    mode: 'batch',
+    status: 'awaiting_dependencies',
+    abort_reason: null,
+    cancel_requested_at: null,
+    parameters: {
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
+    },
+    now: '2026-03-02T13:50:00Z',
+    trace_level: 'standard',
+    error_limit_percent: '50',
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
+    schedule: null,
+    created_at: '2026-03-02T13:50:00Z',
+    started_at: '2026-03-02T13:50:01Z',
+    data_read_at: null,
+    finished_at: null,
+    next_retry_at: null,
+    total_records: null,
+    progress: { chunks_done: 0, records_done: 0 },
+    totals: {
+      read: 0,
+      ok: 0,
+      ok_with_warnings: 0,
+      error: 0,
+      ignored: 0,
+      filtered: 0,
+      dismissed: 0,
+      blocked: 0,
+    },
+    error_groups: [],
+    output: { available: false, expires_at: null, rows: null },
+    pre_validation: null,
+    source_counts: [],
+    overlap_of: null,
+    reference_file: null,
+    comparison: null,
+    state_application: null,
+    origin_execution: null,
+    confirmation: null,
+    diff_summary: null,
+    files_read: [],
+    cancellation_reason: null,
+    state_reprocessing: null,
+    component_overrides: null,
+    parent_execution: null,
+    dependencies: [
+      {
+        alias: 'campanha',
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        execution: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d07', mode: 'batch', status: 'calculating' },
+        how: 'triggered',
+        unmatched_failed_records: 0,
+      },
+    ],
+  },
+  ExecutionDependencyCompletedWithErrors: {
+    id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+    workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+    workflow_name: 'Campanha de referência — fechamento por nota',
+    draft_revision: 4,
+    workflow_version: 1,
+    mode: 'batch',
+    status: 'completed_with_errors',
+    abort_reason: null,
+    cancel_requested_at: null,
+    parameters: {
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
+    },
+    now: '2026-03-02T13:50:00Z',
+    trace_level: 'standard',
+    error_limit_percent: '50',
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
+    schedule: null,
+    created_at: '2026-03-02T13:50:00Z',
+    started_at: '2026-03-02T13:50:01Z',
+    data_read_at: '2026-03-02T14:02:30Z',
+    finished_at: '2026-03-02T14:04:00Z',
+    next_retry_at: null,
+    total_records: 20,
+    progress: { chunks_done: 1, records_done: 20 },
+    totals: {
+      read: 20,
+      ok: 18,
+      ok_with_warnings: 0,
+      error: 0,
+      ignored: 0,
+      filtered: 0,
+      dismissed: 0,
+      blocked: 2,
+    },
+    error_groups: [
+      {
+        node_id: 'itens',
+        node_name: 'Itens da nota',
+        code: 'dependency_blocked',
+        count: 2,
+        paths: [],
+      },
+    ],
+    output: { available: true, expires_at: '2026-03-09T14:04:00Z', rows: 18 },
+    pre_validation: {
+      status: 'passed',
+      records: 20,
+      empty_rows: 0,
+      null_key_records: 0,
+      duplicate_keys: { count: 0, examples: [] },
+      empty_values: [],
+      alert_percent: '1',
+      decision: null,
+      decision_expires_at: null,
+    },
+    source_counts: [],
+    overlap_of: null,
+    reference_file: null,
+    comparison: null,
+    state_application: null,
+    origin_execution: null,
+    confirmation: null,
+    diff_summary: null,
+    files_read: [],
+    cancellation_reason: null,
+    state_reprocessing: null,
+    component_overrides: null,
+    parent_execution: null,
+    dependencies: [
+      {
+        alias: 'campanha',
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        execution: {
+          id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+          mode: 'batch',
+          status: 'completed_with_errors',
+        },
+        how: 'triggered',
+        unmatched_failed_records: 0,
+      },
+    ],
+  },
+  ExecutionDependencyFailed: {
+    id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d04',
+    workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+    workflow_name: 'Campanha de referência — fechamento por nota',
+    draft_revision: 4,
+    workflow_version: 1,
+    mode: 'batch',
+    status: 'aborted',
+    abort_reason: {
+      code: 'dependency_failed',
+      message: 'Um workflow de que este depende não terminou. Nada foi entregue.',
+    },
+    cancel_requested_at: null,
+    parameters: {
+      periodo: { start: '2026-02-01', end: '2026-02-28' },
+    },
+    now: '2026-03-02T13:50:00Z',
+    trace_level: 'standard',
+    error_limit_percent: '50',
+    triggered_by: { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' },
+    schedule: null,
+    created_at: '2026-03-02T13:50:00Z',
+    started_at: '2026-03-02T13:50:01Z',
+    data_read_at: null,
+    finished_at: '2026-03-02T13:52:00Z',
+    next_retry_at: null,
+    total_records: null,
+    progress: { chunks_done: 0, records_done: 0 },
+    totals: {
+      read: 0,
+      ok: 0,
+      ok_with_warnings: 0,
+      error: 0,
+      ignored: 0,
+      filtered: 0,
+      dismissed: 0,
+      blocked: 0,
+    },
+    error_groups: [],
+    output: { available: false, expires_at: null, rows: null },
+    pre_validation: null,
+    source_counts: [],
+    overlap_of: null,
+    reference_file: null,
+    comparison: null,
+    state_application: null,
+    origin_execution: null,
+    confirmation: null,
+    diff_summary: null,
+    files_read: [],
+    cancellation_reason: null,
+    state_reprocessing: null,
+    component_overrides: null,
+    parent_execution: null,
+    dependencies: [
+      {
+        alias: 'campanha',
+        workflow: { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' },
+        version: 1,
+        execution: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d05', mode: 'batch', status: 'aborted' },
+        how: 'triggered',
+        unmatched_failed_records: 0,
+      },
+    ],
+  },
+  ExecutionRecordListBlocked: {
+    items: [
+      {
+        result_key: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f01',
+        record_key: { nota_id: '5' },
+        status: 'blocked',
+        error_node_id: 'itens',
+        error_code: 'dependency_blocked',
+        error_path: null,
+        blocked_by: {
+          node_id: 'itens',
+          alias: 'campanha',
+          workflow_name: 'Campanha de referência — origem',
+          execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+          record_key: { nota_id: '5', item_seq: '3' },
+          result_key: 'b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9011',
+          blocked_records: 1,
+        },
+      },
+      {
+        result_key: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f02',
+        record_key: { nota_id: '14' },
+        status: 'blocked',
+        error_node_id: 'itens',
+        error_code: 'dependency_blocked',
+        error_path: null,
+        blocked_by: {
+          node_id: 'itens',
+          alias: 'campanha',
+          workflow_name: 'Campanha de referência — origem',
+          execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+          record_key: { nota_id: '14', item_seq: '1' },
+          result_key: 'b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9012',
+          blocked_records: 1,
+        },
+      },
+    ],
+    next_cursor: null,
+  },
+  ExecutionRecordBlocked: {
+    execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01',
+    trace_level: 'minimal',
+    record_key: { nota_id: '5' },
+    status: 'blocked',
+    blocked_by: {
+      node_id: 'itens',
+      alias: 'campanha',
+      workflow_name: 'Campanha de referência — origem',
+      execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02',
+      record_key: { nota_id: '5', item_seq: '3' },
+      result_key: 'b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9011',
+      blocked_records: 1,
+    },
+    input_hash: 'sha256:a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f01',
+    output_hash: null,
+    outputs: null,
+    trace: null,
+  },
+  DependencyNeedsExecution: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Campanha de referência — orçamento usa Estado e não tem resultado válido para estes parâmetros. Reprocesse Campanha de referência — orçamento e dispare de novo.',
+    code: 'dependency_needs_execution',
+    dependency: {
+      alias: 'campanha',
+      workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e33',
+      workflow_name: 'Campanha de referência — orçamento',
+      version: 1,
+      parameters: {
+        periodo: { start: '2026-02-01', end: '2026-02-28' },
+      },
+    },
+  },
+  DependencyResultMissing: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Ainda não há resultado de Campanha de referência — origem para estes parâmetros. Simule Campanha de referência — origem e calcule de novo.',
+    code: 'dependency_result_missing',
+    dependency: {
+      alias: 'campanha',
+      workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+      workflow_name: 'Campanha de referência — origem',
+      version: 1,
+      parameters: {
+        periodo: { start: '2026-02-01', end: '2026-02-28' },
+      },
+    },
+  },
+  DependencyParameterNotAllowed: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'O valor 2026-02-01 a 2026-02-28 não é permitido no parâmetro periodo de Campanha de referência — origem.',
+    code: 'dependency_parameter_not_allowed',
+    dependency: {
+      alias: 'campanha',
+      workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+      workflow_name: 'Campanha de referência — origem',
+      version: 1,
+      parameters: {
+        periodo: { start: '2026-02-01', end: '2026-02-28' },
+      },
+    },
+  },
+  GroupUsesDependencies: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'O grupo usa o resultado de Campanha de referência — origem. Leia o resultado fora do grupo e passe o valor por uma entrada.',
+    code: 'group_uses_dependencies',
+    dependencies: ['campanha'],
+  },
+  DatasetInUse: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'O dataset Campanha: notas é usado por 2 workflows. Troque a fonte neles antes de apagar.',
+    code: 'dataset_in_use',
+    usages: [
+      {
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+        workflow_name: 'Campanha de referência — fechamento por nota',
+        where: 'draft',
+      },
+      {
+        workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+        workflow_name: 'Campanha de referência — origem',
+        where: 'version',
+      },
+    ],
+  },
+  WorkflowUsagesDependsOn: {
+    latest_version: 1,
+    items: [
+      {
+        workflow: {
+          id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+          name: 'Campanha de referência — fechamento por nota',
+          kind: 'batch',
+        },
+        relation: 'depends_on',
+        alias: 'campanha',
+        node_id: 'dep:campanha',
+        node_name: 'campanha',
+        draft_version: 1,
+        published_version: 1,
+      },
+    ],
+  },
+  DescriptionDependencyLink: {
+    target: { kind: 'version', revision: 4, version: 1 },
+    workflow: {
+      id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32',
+      name: 'Campanha de referência — fechamento por nota',
+    },
+    objective: 'Pontos de cada nota de fevereiro, somados por nota.',
+    sections: [
+      {
+        key: 'sources',
+        title: 'Dados que complementam',
+        items: [
+          {
+            node_id: 'itens',
+            title: 'Itens da nota',
+            lines: [
+              [
+                { kind: 'text', workflow_id: null, version: null, text: 'Usa o resultado de ' },
+                {
+                  kind: 'link',
+                  workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+                  version: 1,
+                  text: 'Campanha de referência — origem',
+                },
+                { kind: 'text', workflow_id: null, version: null, text: ', versão 1, com ' },
+                { kind: 'code', workflow_id: null, version: null, text: 'periodo' },
+                { kind: 'text', workflow_id: null, version: null, text: ' = ' },
+                { kind: 'code', workflow_id: null, version: null, text: '@periodo' },
+                { kind: 'text', workflow_id: null, version: null, text: '.' },
+              ],
+            ],
+            children: [],
+          },
+        ],
+      },
+    ],
+  },
+  DescriptionDiffDependencyVersion: {
+    from: { kind: 'version', revision: 4, version: 1 },
+    to: { kind: 'version', revision: 6, version: 2 },
+    changes: [
+      {
+        section: 'sources',
+        node_id: 'itens',
+        kind: 'changed',
+        segments: [
+          {
+            kind: 'link',
+            workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+            version: 2,
+            text: 'Campanha de referência — origem',
+          },
+          { kind: 'text', workflow_id: null, version: null, text: ': a dependência passou da ' },
+          { kind: 'value', workflow_id: null, version: null, text: 'v1' },
+          { kind: 'text', workflow_id: null, version: null, text: ' para a ' },
+          { kind: 'value', workflow_id: null, version: null, text: 'v2' },
+          { kind: 'text', workflow_id: null, version: null, text: '.' },
+        ],
+      },
+    ],
+    tests: [],
   },
   ExecutionReprocessedAgain: {
     type: 'about:blank',

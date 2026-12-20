@@ -379,7 +379,7 @@ function isDefinition(value: unknown): value is Definition {
   if (value === null || typeof value !== 'object') return false;
   const definition = value as Partial<Definition>;
   return (
-    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6 || definition.schema_version === 7) &&
+    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6 || definition.schema_version === 7 || definition.schema_version === 8) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -395,7 +395,7 @@ function toVersion6(definition: Definition): Definition {
   const stored: Partial<Definition['settings']> = definition.settings;
   return {
     ...definition,
-    schema_version: 7,
+    schema_version: 8,
     settings: {
       ...definition.settings,
       error_limit_percent: stored.error_limit_percent ?? '5',

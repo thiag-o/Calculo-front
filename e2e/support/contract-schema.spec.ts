@@ -72,17 +72,17 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     expect(contract.violations('POST', UNIT_RUNS, 200, 'text/plain', 'ok')).toHaveLength(1);
   });
 
-  test('o rascunho do GET e do PUT em versão 7 passa; uma definição fora da versão 7 é recusada', () => {
+  test('o rascunho do GET e do PUT em versão 8 passa; uma definição fora da versão 8 é recusada', () => {
     for (const method of ['GET', 'PUT']) {
       for (const draft of [EXAMPLES.DraftEmpty, EXAMPLES.Draft, EXAMPLES.DraftWithSources]) {
         expect(contract.violations(method, DRAFT, 200, JSON_TYPE, draft), `${method} ${draft.revision}`).toEqual([]);
       }
       const old = clone(EXAMPLES.DraftEmpty) as { definition: { schema_version: number; parameters?: unknown; settings: Record<string, unknown> } };
-      for (const version of [2, 3, 4, 5, 6]) {
+      for (const version of [2, 3, 4, 5, 6, 7]) {
         old.definition.schema_version = version;
         expect(contract.violations(method, DRAFT, 200, JSON_TYPE, old), `versão ${version}`).not.toEqual([]);
       }
-      old.definition.schema_version = 7;
+      old.definition.schema_version = 8;
       delete old.definition.parameters;
       expect(contract.violations(method, DRAFT, 200, JSON_TYPE, old)).not.toEqual([]);
       old.definition.parameters = [];
@@ -163,7 +163,7 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
   test('o mesmo caminho é validado com o schema do método: GET e POST de dismissals (F228)', () => {
     const dismissals = '/v1/executions/7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c99/dismissals';
     const list = { items: [], next_cursor: null };
-    const result = { dismissed: 1, totals: { read: 1, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 1 } };
+    const result = { dismissed: 1, totals: { read: 1, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 1, blocked: 0 } };
     // POST first: the schema compiled for it must not be reused by the GET.
     expect(contract.violations('POST', dismissals, 200, JSON_TYPE, result)).toEqual([]);
     expect(contract.violations('GET', dismissals, 200, JSON_TYPE, list)).toEqual([]);

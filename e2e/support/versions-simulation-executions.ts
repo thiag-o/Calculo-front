@@ -93,7 +93,7 @@ export class SimulationExecutions extends SimulationNotifications {
     const records = only ? all.filter((record) => record.resultKey !== null && only.has(record.resultKey)) : all;
     const at = iso(this.now());
     const count = (status: Schemas['UnitRunStatus']) => records.filter((record) => record.status === status).length;
-    const totals = { read: records.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0 };
+    const totals = { read: records.length, ok: count('ok'), ok_with_warnings: count('ok_with_warnings'), error: count('error'), ignored: count('ignored'), filtered: count('filtered'), dismissed: 0, blocked: count('blocked') };
     const execution: StoredExecution = {
       definition,
       records,
@@ -129,6 +129,8 @@ export class SimulationExecutions extends SimulationNotifications {
         progress: { chunks_done: 1, records_done: records.length },
         totals,
         error_groups: errorGroups(records, definition),
+        parent_execution: null,
+        dependencies: [],
         output: { available: false, expires_at: null, rows: null },
         pre_validation: null,
         source_counts: sourceCounts(definition, records),
@@ -221,6 +223,7 @@ export class SimulationExecutions extends SimulationNotifications {
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
       error_path: null,
+      blocked_by: null,
     }));
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
     return json(200, { items, next_cursor: next } satisfies Schemas['ExecutionRecordList']);
@@ -234,6 +237,7 @@ export class SimulationExecutions extends SimulationNotifications {
     return json(200, {
       execution_id: execution.body.id,
       trace_level: execution.body.trace_level,
+      blocked_by: null,
       record_key: trace.record_key ?? {},
       status: trace.status,
       input_hash: trace.input_hash,

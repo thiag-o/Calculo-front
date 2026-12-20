@@ -46,7 +46,7 @@ const FINAL: ReadonlySet<ExecutionStatus> = new Set(['completed', 'completed_wit
 const PREPARE_LOCAL: UserRef = { id: '7d0c1f6e-0000-4000-8000-0000000000a1', name: 'Administradora Demonstração' };
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 7,
+  schema_version: 8,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -548,8 +548,10 @@ export class Epic6Simulation {
         next_retry_at: null,
         total_records: null,
         progress: { chunks_done: 0, records_done: 0 },
-        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+        totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
         error_groups: [],
+        parent_execution: null,
+        dependencies: [],
         output: { available: false, expires_at: null, rows: null },
         mode: 'batch',
         schedule: null,
@@ -644,6 +646,7 @@ export class Epic6Simulation {
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
       error_path: null,
+      blocked_by: null,
     }));
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
     return json(200, { items, next_cursor: next } satisfies Schemas['ExecutionRecordList']);
@@ -657,6 +660,7 @@ export class Epic6Simulation {
     return json(200, {
       execution_id: execution.body.id,
       trace_level: execution.body.trace_level,
+      blocked_by: null,
       record_key: trace.record_key ?? {},
       status: trace.status,
       input_hash: trace.input_hash,
@@ -733,6 +737,7 @@ export class Epic6Simulation {
       ignored: count('ignored'),
       filtered: count('filtered'),
       dismissed: 0,
+      blocked: count('blocked'),
     };
     body.error_groups = errorGroups(calculated, execution.definition);
     // The early check (E6-9): the errors already passed the limit over the whole batch.
@@ -862,7 +867,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6 || definition.schema_version === 7) &&
+    (definition.schema_version === 1 || definition.schema_version === 2 || definition.schema_version === 3 || definition.schema_version === 4 || definition.schema_version === 5 || definition.schema_version === 6 || definition.schema_version === 7 || definition.schema_version === 8) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&
@@ -874,7 +879,7 @@ function isDefinition(value: unknown): value is Definition {
 function toVersion6(definition: Definition): Definition {
   return {
     ...definition,
-    schema_version: 7,
+    schema_version: 8,
     settings: {
       ...definition.settings,
       error_limit_percent: definition.settings.error_limit_percent ?? '5',

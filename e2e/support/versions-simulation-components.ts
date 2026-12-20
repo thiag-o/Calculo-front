@@ -113,7 +113,7 @@ export class SimulationComponents extends SimulationDismissals {
     const face = origin.draft.analysis.groups.find((each) => each.node_id === group.id);
     const types = new Map(origin.draft.analysis.symbols.map((symbol) => [symbol.name, symbol]));
     const definition: Definition = {
-      schema_version: 7,
+      schema_version: 8,
       kind: 'function',
       settings: structuredClone(origin.draft.definition.settings),
       parameters: [],
@@ -209,6 +209,8 @@ export class SimulationComponents extends SimulationDismissals {
         const ids = [...new Set([...ofDraft, ...ofPublished].map(({ node }) => node.id))];
         return ids.map((nodeId) => ({
           workflow: { id: each.id, name: each.name, kind: each.kind ?? 'batch' },
+          relation: 'contains' as const,
+          alias: null,
           node_id: nodeId,
           node_name: [...ofDraft, ...ofPublished].find(({ node }) => node.id === nodeId)?.node.name ?? nodeId,
           draft_version: ofDraft.find(({ node }) => node.id === nodeId)?.node.ref.version ?? null,

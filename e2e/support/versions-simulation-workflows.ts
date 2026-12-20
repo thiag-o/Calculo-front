@@ -13,7 +13,7 @@ import { onTheWire } from './versions-simulation-wire';
 const NAME_MAX = 200;
 
 const EMPTY_FUNCTION_DEFINITION: Definition = {
-  schema_version: 7,
+  schema_version: 8,
   kind: 'function',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -21,7 +21,7 @@ const EMPTY_FUNCTION_DEFINITION: Definition = {
 };
 
 const EMPTY_DEFINITION: Definition = {
-  schema_version: 7,
+  schema_version: 8,
   kind: 'batch',
   settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   parameters: [],
@@ -130,7 +130,7 @@ export class SimulationWorkflows extends SimulationAudit {
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(EXAMPLES.InvalidData);
     if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
     const at = this.now();
-    workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analysisOf(definition, this.world()), updatedAt: at, updatedBy: caller.user };
+    workflow.draft = { revision: workflow.draft.revision + 1, definition: { ...definition, schema_version: 8 }, analysis: analysisOf(definition, this.world()), updatedAt: at, updatedBy: caller.user };
     workflow.updatedAt = at;
     workflow.updatedBy = caller.user;
     return json(200, this.draftBody(workflow));
@@ -193,7 +193,7 @@ function isDefinition(value: unknown): value is Definition {
   if (!isObject(value)) return false;
   const definition = value as Partial<Definition>;
   return (
-    definition.schema_version === 7 &&
+    (definition.schema_version === 7 || definition.schema_version === 8) &&
     (definition.kind === 'batch' || definition.kind === 'function') &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&

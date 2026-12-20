@@ -152,7 +152,7 @@ export function analyze(definition: Definition): Analysis {
     dependencies.push({ node_id: node.id, reads: [...reads].filter((name) => known.has(name)).sort() });
   });
 
-  return { problems, symbols, dependencies, order: order(definition, symbols, dependencies), groups: [], components: [] };
+  return { problems, symbols, dependencies, order: order(definition, symbols, dependencies), groups: [], components: [], workflow_dependencies: [] };
 }
 
 /** Topological order, the tie broken by the position in `root.nodes`; empty with a cycle. */

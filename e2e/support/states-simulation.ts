@@ -363,7 +363,7 @@ export class StatesSimulation {
     if (typeof body?.revision !== 'number' || !isDefinition(definition)) return problem(EXAMPLES.InvalidData);
     if (body.revision !== workflow.draft.revision) return problem({ ...EXAMPLES.DraftConflict, current_revision: workflow.draft.revision });
     const now = this.now();
-    workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: this.analyze(definition), updatedAt: now };
+    workflow.draft = { revision: workflow.draft.revision + 1, definition: { ...definition, schema_version: 8 }, analysis: this.analyze(definition), updatedAt: now };
     workflow.updatedAt = now;
     return json(200, this.draftBody(workflow));
   }
@@ -981,7 +981,7 @@ function executionExamples(): Execution[] {
 function recordList(): Schemas['ExecutionRecordList'] {
   const key = EXAMPLES.ExecutionRecordStandardBudget.record_key;
   return {
-    items: [{ result_key: createHash('sha256').update(JSON.stringify(key)).digest('hex'), record_key: key, status: 'ok', error_node_id: null, error_code: null, error_path: null }],
+    items: [{ result_key: createHash('sha256').update(JSON.stringify(key)).digest('hex'), record_key: key, status: 'ok', error_node_id: null, error_code: null, error_path: null, blocked_by: null }],
     next_cursor: null,
   };
 }
@@ -991,7 +991,7 @@ function isDefinition(value: unknown): value is Definition {
   if (value === null || typeof value !== 'object') return false;
   const definition = value as Partial<Definition>;
   return (
-    definition.schema_version === 7 &&
+    (definition.schema_version === 7 || definition.schema_version === 8) &&
     definition.kind === 'batch' &&
     Array.isArray(definition.root?.inputs) &&
     Array.isArray(definition.root?.nodes) &&

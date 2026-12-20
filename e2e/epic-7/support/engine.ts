@@ -52,7 +52,7 @@ const ITEM_VARIABLES = [...variablesOf(ITEMS), ITEMS_DATE_VARIABLE];
 /** The definition read from the items: a batch source over a copy of them is moved to the items' own variables. */
 export function asItems(definition: Definition): Definition {
   const source = definition.root.batch_source;
-  const copy = source ? COPIES.get(source.dataset_id) : undefined;
+  const copy = source?.dataset_id != null ? COPIES.get(source.dataset_id) : undefined;
   if (!source || !copy) return definition;
   const outputs = source.outputs.map((output) => {
     const column = copy.variables.find((variable) => variable.id === output.variable_id)?.column;
@@ -125,7 +125,7 @@ export function runBatch(definition: Definition, values: ParameterValues, tenant
   if (!source) return { records: [], emptyRows: 0, emptyByVariable: [] };
   const bound = bindDefinition(asItems(definition), values);
   const analysis = analyze(bound);
-  const copy = COPIES.get(source.dataset_id);
+  const copy = source.dataset_id === null ? undefined : COPIES.get(source.dataset_id);
   const dataset = copy?.dataset ?? ITEMS;
   const variables = copy?.variables ?? variablesOf(ITEMS);
   const columnOf = (name: string) => variables.find((variable) => variable.id === source.outputs.find((output) => output.name === name)?.variable_id)?.column ?? name;
@@ -486,6 +486,8 @@ type StatusClass = 'calculated' | 'error' | 'ignored' | 'filtered';
 
 function classOf(status: Schemas['UnitRunStatus'] | null): StatusClass {
   if (status === null || status === 'ok' || status === 'ok_with_warnings') return 'calculated';
+  // Epic 13: a blocked record counts as an error (E13-19); no simulation produces one yet.
+  if (status === 'blocked') return 'error';
   return status;
 }
 

@@ -339,7 +339,7 @@ export function analyze(definition: Definition): Analysis {
       outputs: [...group.outputs],
       order: scopeOrder(group.nodes, reads),
     }));
-  return { problems, symbols, dependencies, order: scopeOrder(definition.root.nodes, reads), groups, components: [] };
+  return { problems, symbols, dependencies, order: scopeOrder(definition.root.nodes, reads), groups, components: [], workflow_dependencies: [] };
 }
 
 // --- Values ----------------------------------------------------------------------------------------------------------
@@ -432,7 +432,7 @@ function batchColumn(definition: Definition, dataset: CatalogDataset, name: stri
 /** Every row of the batch source, in its order, with the key and whether it passes the filters. */
 function batchRecords(definition: Definition): BatchRecord[] {
   const source = definition.root.batch_source;
-  const dataset = source ? catalogDataset(source.dataset_id) : undefined;
+  const dataset = source?.dataset_id != null ? catalogDataset(source.dataset_id) : undefined;
   if (!source || !dataset) return [];
   const columns = (name: string) => batchColumn(definition, dataset, name);
   const value = (row: Row, name: string) => {
@@ -518,7 +518,7 @@ function setValue(run: Run, name: string, value: Value): void {
 function runSource(run: Run, source: SourceNode): TraceNode {
   if (source.mode === 'multiple') throw new Error(`O bloco Fonte Múltiplo ("${source.name}") não é simulado aqui: ele é do e2e do épico 8.`);
   const node: RunnableSourceNode = source;
-  const dataset = catalogDataset(node.dataset_id);
+  const dataset = node.dataset_id === null ? undefined : catalogDataset(node.dataset_id);
   const linked = Object.fromEntries(node.links.map((link) => [link.variable, run.api.get(link.variable) ?? null]));
   const linkText = node.links.map((link) => `${link.variable} ${keyTextOf(linked[link.variable] ?? null)}`).join(', ');
   const rows = (dataset?.rows ?? []).filter((row) => {
@@ -706,7 +706,7 @@ function hashOf(values: Readonly<Record<string, Value>>): string {
 export function runRecord(definition: Definition, analysis: Analysis, record: BatchRecord, observe?: (outcome: SourceOutcome) => void): UnitRunTrace {
   const run: Run = { definition, analysis, runtime: new Map(), api: new Map(), inputs: [], warnings: [], end: null, observe };
   const source = definition.root.batch_source;
-  const dataset = source ? catalogDataset(source.dataset_id) : undefined;
+  const dataset = source?.dataset_id != null ? catalogDataset(source.dataset_id) : undefined;
   for (const output of source?.outputs ?? []) {
     const column = dataset && columnOf(dataset, output.variable_id);
     const value = column ? apiOf(record.row[column.name] ?? null, column) : null;

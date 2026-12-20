@@ -348,6 +348,7 @@ export function historyAnalysis(definition: Definition): Analysis {
     order: [...base.order, ...split.history.filter((each) => each.groupId === null).map(({ node }) => node.id)],
     groups,
     components: [],
+    workflow_dependencies: [],
   };
 }
 

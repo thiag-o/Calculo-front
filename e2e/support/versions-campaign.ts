@@ -195,8 +195,9 @@ export function runTests(tests: readonly TestCase[], definition: Definition, tar
 /** The `value` segments of the example that tell the multiplier of rule 4: written again with the multiplier of the definition. */
 function withMultiplierText<T>(value: T, multiplier: string): T {
   const text = JSON.stringify(value);
-  const marker = '"kind":"value","text":"1,25"';
-  return JSON.parse(text.split(marker).join(`"kind":"value","text":"${brazilian(multiplier)}"`)) as T;
+  // The members of a segment come in the order of the contract (`kind`, `workflow_id`, `version`, `text`): only `kind` and `text` matter here.
+  const marker = /("kind":"value",(?:"[a-z_]+":(?:null|\d+),)*"text":)"1,25"/g;
+  return JSON.parse(text.replace(marker, `$1"${brazilian(multiplier)}"`)) as T;
 }
 
 /** What the description of a workflow says of it: its id, name and objective (a copy has its own). */
@@ -259,11 +260,11 @@ function componentChanges(from: Definition | null, to: Definition): DescriptionD
     const old = before.get(node.id);
     if (old === undefined || old === null || node.ref.version === null || old === node.ref.version) return [];
     const segments: Segment[] = [
-      { kind: 'text', text: `${node.name}: o componente passou da ` },
-      { kind: 'value', text: `v${String(old)}` },
-      { kind: 'text', text: ' para a ' },
-      { kind: 'value', text: `v${String(node.ref.version)}` },
-      { kind: 'text', text: '.' },
+      { kind: 'text', text: `${node.name}: o componente passou da `, workflow_id: null, version: null },
+      { kind: 'value', text: `v${String(old)}`, workflow_id: null, version: null },
+      { kind: 'text', text: ' para a ', workflow_id: null, version: null },
+      { kind: 'value', text: `v${String(node.ref.version)}`, workflow_id: null, version: null },
+      { kind: 'text', text: '.', workflow_id: null, version: null },
     ];
     return [{ ...template, node_id: node.id, segments }];
   });
