@@ -12,6 +12,9 @@ import { menuLink } from '../epic-10/support/screens';
 import { signIn } from '../support/screens';
 import { expect, test } from './support/fixtures';
 
+/** The layer of the root Output: a new function has no output yet, so the backend gives it the problem and the layer says "1 problema". */
+const OUTPUTS_LAYER = /^Saídas do componente( \d+ problemas?)?$/;
+
 test('o Configurador cria um workflow função, declara a entrada e a saída e calcula; sem prévia, lote, simulação nem agendamento', async ({ page, epic12 }) => {
   test.setTimeout(epic12.mode === 'real' ? 120_000 : 60_000);
   const name = `Dobro e2e ${suffix()}`;
@@ -40,7 +43,7 @@ test('o Configurador cria um workflow função, declara a entrada e a saída e c
     await expect(page).toHaveURL(new RegExp(`/workflows/${id}/editor$`));
     await expect(editorOf(page, name)).toBeVisible();
     await expect(layers(page).getByRole('treeitem', { name: 'Entradas do componente', exact: true })).toBeVisible();
-    await expect(layers(page).getByRole('treeitem', { name: 'Saídas do componente', exact: true })).toBeVisible();
+    await expect(layers(page).getByRole('treeitem', { name: OUTPUTS_LAYER })).toBeVisible();
     await expect(layers(page).getByRole('treeitem', { name: /^Parâmetros/ })).toHaveCount(0);
   });
 
@@ -57,7 +60,7 @@ test('o Configurador cria um workflow função, declara a entrada e a saída e c
     await writeFormula(page, formulaOf(page, 'Dobro'), 'valor * 2');
     await block.getByRole('textbox', { name: /^Nome da variável/ }).fill('dobro');
 
-    await layers(page).getByRole('treeitem', { name: 'Saídas do componente', exact: true }).click();
+    await layers(page).getByRole('treeitem', { name: OUTPUTS_LAYER }).click();
     await properties(page).getByRole('button', { name: 'Incluir campo', exact: true }).first().click();
     const field = properties(page).getByRole('list', { name: 'Campos de saída' }).getByRole('listitem').last();
     await choose(page, field.getByRole('combobox', { name: /^Variável/ }), 'dobro');

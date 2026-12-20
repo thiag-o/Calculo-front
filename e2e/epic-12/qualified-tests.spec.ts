@@ -6,7 +6,8 @@ import { writeFormula } from '../epic-4/support/screens';
 import { signInAfterApi } from '../epic-10/support/screens';
 import { openTestMenu, openWorkflowItem, testRow } from '../epic-10/support/screens';
 import { expect, test } from './support/fixtures';
-import { GROUP_ID, GROUP_NAME, componentizeThroughApi, importFunctionTests, prepareComponentizeCopy } from './support/screens';
+import { publishSavedDraft } from '../support/published-version';
+import { GROUP_ID, GROUP_NAME, componentizeThroughApi, importFunctionTests, pinInstance, prepareComponentizeCopy } from './support/screens';
 
 const TEST_NAME = 'PE com 2 unidades';
 
@@ -16,6 +17,10 @@ test('Componentizar passa os testes aos nomes qualificados e o editor da linha o
   await importFunctionTests(page, epic12, copy.apiOrigin, copy.id);
   const made = await componentizeThroughApi(page, copy, `${GROUP_NAME} qualificado e2e ${suffix()}`);
   expect(made.renamedTests, 'os testes que leem o fator de dentro do grupo passam ao nome qualificado').toBeGreaterThan(0);
+  // Without a version the component has no interface to read (rule Q1): the function is published and the instance pinned to the v1
+  // before the editor of the line is asked for the names.
+  await publishSavedDraft(page, copy.apiOrigin, made.functionId, 'Pontuação para os testes qualificados (e2e)');
+  await pinInstance(page, copy, GROUP_ID, 1);
 
   await signInAfterApi(page, epic12, copy.apiOrigin, 'approver');
   await openWorkflowItem(page, copy.name, 'Testes');

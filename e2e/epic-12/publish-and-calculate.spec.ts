@@ -57,10 +57,11 @@ test('a função é publicada pelo fluxo do épico 10, a instância escolhe a v1
     await test.step('Calcular a função com as entradas digitadas lê o fator do Excel', async () => {
       await page.goto(`/workflows/${made.functionId}/editor`);
       const form = await openUnitRun(page);
-      const inputs: Record<string, string> = { categoria: 'A', valor_item: '300.00', quantidade: '2', uf: 'PE', teto_pontos_item: '150.00' };
+      // The fields take the Brazilian decimal (a point is refused and the request never leaves), and CIM is a category of the sheet.
+      const inputs: Record<string, string> = { categoria: 'CIM', valor_item: '300,00', quantidade: '2', uf: 'PE', teto_pontos_item: '150,00' };
       for (const [name, value] of Object.entries(inputs)) await form.getByRole('textbox', { name, exact: true }).fill(value);
       expect((await calculate(page, form)).status(), 'calcular a função').toBe(200);
-      // fator 0.05 (category A, from the sheet) × 300.00 × 2 units, rule 4 of the multiplier (1.10): the "PE com 2 unidades" test, 16,50.
+      // fator 0.05 (category CIM, from the sheet) × 300.00 × 2 units, rule 4 of the multiplier (1.10): the "PE com 2 unidades" test, 16,50.
       await expect(shownValue(form.getByRole('region', { name: 'Saídas' }), 'pontos')).toHaveText('16,50');
     });
   }

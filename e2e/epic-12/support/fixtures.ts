@@ -14,7 +14,7 @@
 //   in its name.
 import type { BrowserContext, Page } from '@playwright/test';
 import { Epic2Simulation, type InitialAccount } from '../../epic-2/support/simulation';
-import { deleteCreatedWorkflows } from '../../epic-5/support/created-workflows';
+import { deleteCreatedInOrder } from './cleanup';
 import { useApiAs } from '../../epic-10/support/screens';
 import { expect, test as base, type E2EMode, type LoginCredentials } from '../../support/fixtures';
 import { simulationNow } from '../../support/simulation-clock';
@@ -69,9 +69,6 @@ function variable(name: string, defaultValue?: string): string {
   return value;
 }
 
-/** What a removal at the end may meet and leave: a copy or a function with a version, or that ran. */
-const KEPT = ['409 workflow_has_versions', '409 workflow_has_executions', '409 workflow_in_use', '409 workflow_has_usages'];
-
 export const test = base.extend<{ epic12: Epic12 }>({
   // Without the 200 ms entrance animations of dialogs, selects and menus (the design system turns them off with
   // prefers-reduced-motion): Playwright waits for each element to be still before acting.
@@ -123,7 +120,7 @@ export const test = base.extend<{ epic12: Epic12 }>({
           const left: string[] = [];
           for (const each of pages) {
             if (api.apiUrl && each.url().startsWith('http')) await useApiAs(each, api.apiUrl, api.account('admin')).catch(() => undefined);
-            left.push(...(await deleteCreatedWorkflows(each)).filter((failure) => !KEPT.some((kept) => failure.includes(kept))));
+            left.push(...(await deleteCreatedInOrder(each, api.apiUrl ?? '')));
           }
           if (left.length > 0) throw new Error(`Não foi possível apagar o que o teste criou: ${left.join('; ')}.`);
         }
