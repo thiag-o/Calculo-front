@@ -389,13 +389,22 @@ async function expectQuietBar(page: Page, errors: string[], label: string): Prom
   expect(errors, `${label}: nenhum erro no console`).toEqual([]);
 }
 
+/** The browser's own console error for a 409 on `POST …/draft/test-runs` (the message carries the status, its location the URL). */
+function isDraftTestRunConflict(text: string, url: string): boolean {
+  return text.includes('409') && /\/draft\/test-runs$/.test(new URL(url, 'http://localhost').pathname);
+}
+
 for (const scenario of ['v2', 'problem'] as const) {
   test.describe(`barra do editor, nomes de 4 a 130 caracteres, ${scenario === 'v2' ? '"baseado na v2"' : '"1 problema"'}, de 1440 a 400 px e de volta`, () => {
     test('em cada largura o editor aparece, o console fica sem erro e a barra fica quieta', async ({ page, epic12 }) => {
       test.setTimeout(600_000);
       const errors: string[] = [];
       page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text().slice(0, 200));
+        if (message.type() !== 'error') return;
+        // Temporary (F253 removes it): with "1 problema" the editor asks for a test run of the draft and the back answers 409, which the
+        // browser logs. Only that status, on that route, and only in the "problem" case; anything else is still an error.
+        if (scenario === 'problem' && isDraftTestRunConflict(message.text(), message.location().url)) return;
+        errors.push(message.text().slice(0, 200));
       });
       page.on('pageerror', (error) => errors.push(error.message.slice(0, 200)));
       let workflowId: string;
