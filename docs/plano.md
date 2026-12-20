@@ -3452,7 +3452,7 @@ As decisões E12-1 a E12-21 estão no plano do back (`../backend/docs/plano.md`,
 - tipo: portao
 - dep: F210, F211, F212, F213, F214, F215, F216, F217, F218, F219, F220, F221, F222, F232, F233, F234, F235, F236, F237, B323
 - modelo: sonnet
-- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global. (D324) O portão também repete o ensaio do épico 12 no modo real contra a `main` do back, pela nota `ensaio-epico-12-modo-real.md`, num banco e num bucket próprios e numa janela combinada com a global: os 11 testes passam, com `--trace on`. Com os traces, completa a tabela de diferenças entre a simulação e o back para as rotas que faltaram, e manda o que sobrar para a global.
+- Aceite: o mesmo da F201, com as telas do épico 12 provadas pelo `pnpm e2e:visual`. Antes de rodar, repete a geração da D310 com a `main` do back: se só textos mudarem (a B323 ainda muda uma descrição, D309), a frente commita a geração e segue; se um tipo mudar, avisa a global. (D324) O portão também repete o ensaio do épico 12 no modo real contra a `main` do back, pela nota `ensaio-epico-12-modo-real.md`, num banco e num bucket próprios e numa janela combinada com a global: os 11 testes passam, com `--trace on`. Com os traces, completa a tabela de diferenças entre a simulação e o back para as rotas que faltaram, e manda o que sobrar para a global. (D329) O portão tem a posse de `e2e/visual/` só para: trocar as 8 imagens do componente sem versão, que mudaram porque a F236 deixou a simulação igual ao back; e, em `editor-bar.spec.ts`, aceitar no console só o `409` de `POST …/draft/test-runs`, e só no caso "1 problema". O verificador confere as 8 imagens uma a uma contra a tela do ensaio real: só mudam os tipos das saídas e as linhas até a Saída.
 
 ### Épico 13 — Dependências e execução composta
 
@@ -3730,6 +3730,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D324) a simulação do e2e fica igual ao back nas diferenças sem efeito da tabela do relatório `ensaio-epico-12-resultado.md`: `settings` da função nova, definição congelada, `error_path` dos registros, corpos da auditoria, `collapsed` do componente, `anchor` ausente e `next_cursor` fora de `GET …/test-cases`;
   - (D325, da F237) `<SignIn>` e `<ResetPassword>` ganham o mesmo limite de erro das telas avulsas, com a mensagem e o **Tentar de novo**;
   - (D326, da B327 do back) em **Reprocessar falhas**, o arquivo com `initial_value_only` mostra a ajuda "Vale só para as chaves que ainda não têm valor no Estado.". Os outros arquivos não mudam. Gere a cópia do contrato antes;
+  - (D329, do portão F223) o editor não pede `POST …/draft/test-runs` quando o rascunho aberto já tem problema que bloqueia os testes, porque o back responde `409`. Quando o problema sai, o pedido sai. O `editor-bar.spec.ts` volta a exigir o console sem nenhum erro;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
