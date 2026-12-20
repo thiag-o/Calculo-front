@@ -3539,7 +3539,7 @@ Decisões só do front, aceitas junto com as do back:
 **F241 · Editor: painel Dependências e Adicionar dependência**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/` (novo: `DependenciesSection.tsx`, `DependencyItem.tsx`, `AddDependencyDialog.tsx`, `queries.ts`, `messages.ts`, `index.ts` e os testes; sem as subpastas das outras tarefas), `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a seção), `packages/react/src/editor/problems/problemGroups.ts` e o teste dele (só os códigos novos e para onde cada um leva), `packages/react/src/editor/draft/` (só expor os `workflow_dependencies` da análise, D335; o `dependencies`, com as leituras dos nós, não muda), `packages/react/src/editor/definition/` (só o apelido e a dependência na definição), `packages/react/src/editor/index.ts` (só exportar, se precisar), e os ajudantes de teste do editor que montam a definição ou a análise (só os campos novos)
+- arquivos: `packages/react/src/editor/dependencies/` (novo: `DependenciesSection.tsx`, `DependencyItem.tsx`, `AddDependencyDialog.tsx`, `queries.ts`, `messages.ts`, `index.ts` e os testes; sem as subpastas das outras tarefas), `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a seção), `packages/react/src/editor/problems/problemGroups.ts` e o teste dele (só os códigos novos e para onde cada um leva), `packages/react/src/editor/draft/` (só expor os `workflow_dependencies` da análise, D335; o `dependencies`, com as leituras dos nós, não muda), `packages/react/src/editor/definition/` (só o apelido e a dependência na definição), `packages/react/src/editor/index.ts` (só exportar, se precisar), e os ajudantes de teste do editor que montam a definição ou a análise (só os campos novos), `packages/react/src/api/definition.ts` e o teste dele, e os testes antigos que conferem a versão 7 gravada, no pacote e no `e2e/` (só o número da versão e o `dependencies`, D343)
 - Fazer (E13-41, E13-42, E13-50; C1 a C3):
   - a lista, o diálogo **Adicionar dependência**, a troca de versão (só `published` e `superseded`), o apelido editável e **Remover dependência**;
   - renomear o apelido troca também o `dependency` de toda fonte que o usa, dentro de grupos inclusive, numa edição só, com um desfazer só. Apelido inválido ou repetido não é gravado e mostra o motivo no campo: "Use de 1 a 59 caracteres: letras minúsculas sem acento, números e _, começando por letra." (o texto da API, D340) ou "Este apelido já foi usado.";
@@ -3549,6 +3549,7 @@ Decisões só do front, aceitas junto com as do back:
   - cada item mostra os problemas com `path` em `dependencies[n]`. No painel de problemas, o clique leva ao item. `dependency_cycle`, `dependency_depth_exceeded` e `dependency_total_exceeded` aparecem no item e uma vez só na lista;
   - sem `workflows.edit`, tudo fica só para leitura, com o motivo de hoje.
   - (D340) o problema `dependency_links_missing` (fonte Linear sobre um resultado, sem ligação) entra no `problemGroups.ts`, e o clique leva ao bloco, nas ligações.
+  - (D343) o editor passa a gravar a versão 8: `DEFINITION_SCHEMA_VERSION` vira 8, e o `completeDefinition` preenche `dependencies: []` quando a definição lida não o traz, no mesmo lugar em que completa `parameters`. O que já veio continua o mesmo objeto, o `schema_version` lido não muda na leitura, e abrir um rascunho antigo não o marca como alterado nem salva sozinho. O `dependency` ausente na fonte do lote e nos blocos Fonte não é preenchido: quem lê trata ausente e nulo do mesmo jeito.
 - Aceite: testes:
   - de adicionar a "— origem" (a busca, o item com o badge da versão, a definição salva com `alias` "campanha", `version` 1 e os parâmetros vazios nesta tarefa);
   - do próprio workflow desabilitado com o motivo, e dos quatro estados da lista (carregando, erro, vazia e cheia);
@@ -3558,6 +3559,8 @@ Decisões só do front, aceitas junto com as do back:
   - da função sem a seção;
   - da navegação por teclado no diálogo, com o foco de volta no botão;
   - e os testes das propriedades do workflow seguem verdes.
+  - (D343) um rascunho da versão 7 aberto e não mexido não pede gravação; a primeira edição grava a 8, com `dependencies: []` e o resto igual; um rascunho da 8 com uma dependência lido e gravado fica igual; a definição de uma função nova e a vinda do Componentizar também saem na 8.
+
 
 **F242 · Editor: os parâmetros da origem**
 - dep: F241
