@@ -32,6 +32,7 @@ import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, stateSearch, statesLocation, statesPath, type StatesLocation } from '../states';
 import { SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, useWorkflow, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
+import { ScreenBoundary } from './error-boundary';
 import { useKeptExecutionChoices } from './executionChoices';
 import { useModuleEvent, watchComponentization } from './events';
 import { renderTestTraceFor } from './TestTraceView';
@@ -299,16 +300,19 @@ export function RoutedWorkflows({
       onOpenAudit={canOpenAudit ? (id) => void navigate(`/${AUDIT_PATH}/${CONFIGURATION_SEGMENT}?entity=workflow&entity_id=${encodeURIComponent(id)}`) : undefined}
       renderEditor={(props) => (
         <div className="fc-module-fill">
-          <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation} openExecution={openExecution} canOpenExecution={canViewExecutions}>
-            <Editor
-              {...props}
-              onOpenExecution={openExecution}
-              onOpenState={canOpenStates ? (id) => void navigate(statePath(id), { state: openedFrom(pathname) }) : undefined}
-              onOpenTests={executions ? () => void navigate(`/${WORKFLOWS_PATH}/${encodeURIComponent(props.workflowId)}/${TESTS_SEGMENT}`) : undefined}
-              onOpenVersion={(number) => void navigate(versionPath(props.workflowId, number))}
-              renderTestTrace={renderTestTraceFor(props.workflowId, { kind: 'draft' })}
-            />
-          </ComponentRoutes>
+          {/* An error while the editor draws: the message has the same **Voltar** as the arrow of the editor's bar (`props.onBack`). */}
+          <ScreenBoundary back={props.onBack}>
+            <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation} openExecution={openExecution} canOpenExecution={canViewExecutions}>
+              <Editor
+                {...props}
+                onOpenExecution={openExecution}
+                onOpenState={canOpenStates ? (id) => void navigate(statePath(id), { state: openedFrom(pathname) }) : undefined}
+                onOpenTests={executions ? () => void navigate(`/${WORKFLOWS_PATH}/${encodeURIComponent(props.workflowId)}/${TESTS_SEGMENT}`) : undefined}
+                onOpenVersion={(number) => void navigate(versionPath(props.workflowId, number))}
+                renderTestTrace={renderTestTraceFor(props.workflowId, { kind: 'draft' })}
+              />
+            </ComponentRoutes>
+          </ScreenBoundary>
         </div>
       )}
       renderUnsavedNotice={(props) => <UnsavedChangesNotice {...props} />}
@@ -561,19 +565,23 @@ export function RoutedExecutions({
   if (id !== null && debugKey !== null) {
     // "Depurar" reads the stored trace: without `traces.view` the address leads back to the panel.
     if (!canViewTraces) return <Navigate to={executionPath(id)} replace state={state} />;
+    // Back in the panel, it keeps the origin it had (where it was opened from). Opened from the panel, **Voltar** goes back in the
+    // history (the panel is the entry before), so it does not stack a new one and the Back of the browser does not return here.
+    // The same way out is the **Voltar** of the error message, if the screen fails while it draws.
+    const leaveDebug = () => void (cameFromPanel(state) ? navigate(-1) : navigate(executionPath(id), { replace: true, state }));
     return (
       <div className="fc-module-fill">
-        <RecordDebug
-          executionId={id}
-          resultKey={debugKey}
-          renderRecordCanvas={renderRecordCanvas}
-          renderRecordAction={renderRecordAction}
-          // Back in the panel, it keeps the origin it had (where it was opened from). Opened from the panel, **Voltar** goes back in the
-          // history (the panel is the entry before), so it does not stack a new one and the Back of the browser does not return here.
-          onBack={() => void (cameFromPanel(state) ? navigate(-1) : navigate(executionPath(id), { replace: true, state }))}
-          // Anterior and Próximo walk the error group: each record replaces the last one, so Voltar leaves the screen at once.
-          onOpenRecord={(next) => void navigate(debugPath(id, next), { replace: true, state })}
-        />
+        <ScreenBoundary back={leaveDebug}>
+          <RecordDebug
+            executionId={id}
+            resultKey={debugKey}
+            renderRecordCanvas={renderRecordCanvas}
+            renderRecordAction={renderRecordAction}
+            onBack={leaveDebug}
+            // Anterior and Próximo walk the error group: each record replaces the last one, so Voltar leaves the screen at once.
+            onOpenRecord={(next) => void navigate(debugPath(id, next), { replace: true, state })}
+          />
+        </ScreenBoundary>
       </div>
     );
   }

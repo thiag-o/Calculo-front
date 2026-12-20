@@ -9,6 +9,7 @@ import { EXECUTIONS_VIEW_PERMISSION } from '../../workflows';
 import { ReviewsWithVersion, RoutedExecutions, RoutedStates, WORKFLOWS_VIEW_PERMISSION, WorkflowsWithExecutions } from '../screens';
 import { ModuleLoading, ModuleError, NoAccess } from '../ModuleStates';
 import type { FluxoCalculoProps } from '../FluxoCalculo';
+import { ModuleBoundary, ScreenBoundary } from '../error-boundary';
 import { ModuleProvider } from '../ModuleProvider';
 import { ModuleRouter } from '../router/ModuleRouter';
 
@@ -44,15 +45,19 @@ interface StandaloneDefinition {
  * A module screen mounted on its own: the internal provider (root, API, cache and session end), the wait for the
  * session, the permission check and an in-memory router, isolated from the host app router. No module menu or
  * tabs: only the screen, in a named region (the host app page already has its own `main`).
+ * Two error boundaries: one around everything, providers included, and one around the screen's content, inside the router and the
+ * provider (its **Tentar de novo** forgets the closed screens' answers and keeps the session). An error never reaches the host app page.
  */
 function StandaloneScreen({ definition, ...props }: StandaloneScreenProps & { definition: StandaloneDefinition }) {
   const { apiUrl, token, theme, onEvent, onSessionExpired } = props;
   return (
-    <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
-      <section className="fc-module-content" aria-label={definition.name}>
-        <StandaloneContent definition={definition} />
-      </section>
-    </ModuleProvider>
+    <ModuleBoundary theme={theme}>
+      <ModuleProvider apiUrl={apiUrl} token={token} theme={theme} onEvent={onEvent} onSessionExpired={onSessionExpired}>
+        <section className="fc-module-content" aria-label={definition.name}>
+          <StandaloneContent definition={definition} />
+        </section>
+      </ModuleProvider>
+    </ModuleBoundary>
   );
 }
 
@@ -81,7 +86,9 @@ function StandaloneContent({ definition }: { definition: StandaloneDefinition })
 
   return (
     <ModuleRouter key={generation} navigation="memory" initialPath="/">
-      <div className="fc-module-page">{definition.content}</div>
+      <div className="fc-module-page">
+        <ScreenBoundary>{definition.content}</ScreenBoundary>
+      </div>
     </ModuleRouter>
   );
 }

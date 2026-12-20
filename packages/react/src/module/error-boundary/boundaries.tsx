@@ -1,19 +1,29 @@
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { Button, FluxoRoot, ScreenError, type FluxoTheme } from '../../design-system';
+import { discardClosedScreens } from './discardClosedScreens';
 import { ErrorBoundary } from './ErrorBoundary';
+import { useInFullScreen } from './fullScreen';
 
 const TITLE = 'Não foi possível mostrar esta tela.';
 const DESCRIPTION = 'Tente de novo. Se o erro continuar, fale com o suporte.';
 
-function Failure({ retry }: { retry: () => void }) {
+function Failure({ retry, back }: { retry: () => void; back?: () => void }) {
   return (
     <ScreenError
       title={TITLE}
       actions={
-        <Button size="small" onClick={retry}>
-          Tentar de novo
-        </Button>
+        <>
+          <Button size="small" onClick={retry}>
+            Tentar de novo
+          </Button>
+          {back ? (
+            <Button size="small" variant="ghost" onClick={back}>
+              Voltar
+            </Button>
+          ) : null}
+        </>
       }
     >
       {DESCRIPTION}
@@ -21,14 +31,39 @@ function Failure({ retry }: { retry: () => void }) {
   );
 }
 
+export interface ScreenBoundaryProps {
+  children: ReactNode;
+  /**
+   * Where the back arrow of the screen's own bar goes (the editor, **Depurar**). The message gets a **Voltar** that does the same, but only
+   * in a screen that takes the whole module: with a menu or tabs around, there is no need for it.
+   */
+  back?: () => void;
+}
+
 /**
- * Around the content of a route: an error on the screen takes its place with the message, and the menu (or the tabs) stays. It sits
- * inside the router, and the path is the reset key: going to another screen leaves the error.
+ * Around a screen's content, inside the router and the providers: an error on the screen takes its place with the message, and what is
+ * around it (the menu, the tabs, the host app page) stays. The path is the reset key: going to another screen leaves the error.
+ * **Tentar de novo** forgets the answers kept for the screens that are closed, so the screen reads everything again (the session,
+ * the tenant and what an open screen reads stay), and then draws it again. The editor's save still on the way is waited for by
+ * the editor's own read of the draft, which is how it opens: the screen that comes back never reads the revision before it.
  */
-export function ScreenBoundary({ children }: { children: ReactNode }) {
+export function ScreenBoundary({ children, back }: ScreenBoundaryProps) {
   const { pathname } = useLocation();
+  const queryClient = useQueryClient();
+  const fullScreen = useInFullScreen();
   return (
-    <ErrorBoundary resetKey={pathname} fallback={(retry) => <Failure retry={retry} />}>
+    <ErrorBoundary
+      resetKey={pathname}
+      fallback={(retry) => (
+        <Failure
+          retry={() => {
+            discardClosedScreens(queryClient);
+            retry();
+          }}
+          back={fullScreen ? back : undefined}
+        />
+      )}
+    >
       {children}
     </ErrorBoundary>
   );
@@ -36,7 +71,8 @@ export function ScreenBoundary({ children }: { children: ReactNode }) {
 
 /**
  * Around the whole module, outside its providers: an error out of the content area (menu, tabs, session) never reaches the host app.
- * The providers are not there to give the root, so the message brings its own (tokens and theme).
+ * The providers are not there to give the root, so the message brings its own (tokens and theme). **Tentar de novo** mounts the
+ * providers again, with a new cache: there is none to discard, and the session is read again.
  */
 export function ModuleBoundary({ theme, children }: { theme: FluxoTheme | undefined; children: ReactNode }) {
   return (

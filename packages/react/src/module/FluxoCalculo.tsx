@@ -6,7 +6,7 @@ import { ModuleLoading, ModuleError, NoScreens } from './ModuleStates';
 import { EmbeddedLayout } from './embedded/EmbeddedLayout';
 import { FullScreen } from './FullScreen';
 import type { FluxoEvent } from './events';
-import { ModuleBoundary, ScreenBoundary } from './error-boundary';
+import { FullScreenMark, ModuleBoundary, ScreenBoundary } from './error-boundary';
 import { ModuleProvider } from './ModuleProvider';
 import { ModuleRouter, type FluxoNavigation } from './router/ModuleRouter';
 import { ForgetExecutionChoices } from './executionChoices';
@@ -150,7 +150,9 @@ function ModuleRoutes({ embedded, session, screens, initial, commandPalette }: M
               key={`full-${definition.id}`}
               path={definition.fullScreenPath}
               element={<FullScreen embedded={embedded}>
-                <ScreenBoundary>{definition.content}</ScreenBoundary>
+                <FullScreenMark>
+                  <ScreenBoundary>{definition.content}</ScreenBoundary>
+                </FullScreenMark>
               </FullScreen>}
             />
           ) : null,
