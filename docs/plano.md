@@ -3604,11 +3604,11 @@ Decisões só do front, aceitas junto com as do back:
 **F245 · Editor: versão nova da dependência, canvas e Camadas**
 - dep: F242, F244
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/version-notice/` (novo), `packages/react/src/editor/dependencies/DependencyItem.tsx` e o teste dele (só a faixa e o badge), `packages/react/src/editor/canvas/graph.ts` e `packages/react/src/editor/canvas/nodes.tsx`, com os testes deles (só o nome da origem no bloco Fonte e na fonte do lote) `[CONFERIR DEPOIS DO CK12]`, `packages/react/src/editor/layers/` (só o nome da origem e o ponto) `[CONFERIR DEPOIS DO CK12]`
+- arquivos: `packages/react/src/editor/dependencies/version-notice/` (novo), `packages/react/src/editor/dependencies/DependencyItem.tsx` e o teste dele (só a faixa e o badge), `packages/react/src/editor/canvas/graph.ts` e `packages/react/src/editor/canvas/nodes.tsx`, `packages/react/src/editor/canvas/graph.test.ts` e `nodes.test.tsx` (criar se faltar; só a origem no bloco Fonte), `packages/react/src/editor/sources/batch-source/BatchSourceBar.tsx` e o teste dele (só o ponto) e `packages/react/src/editor/layers/` (só a origem e o ponto)
 - Fazer (E13-45; C3):
   - o badge "v2 disponível" e a faixa no item da dependência, com a data, o autor e a mensagem da versão, pela lista de versões. Vem do `newer_available` e do `latest_version` da análise, sem buscar versões fora da faixa;
   - **Atualizar para a v2** é uma edição normal do rascunho, com o desfazer. O aviso some na hora, comparando com a versão gravada;
-  - no canvas e nas Camadas, uma fonte que usa um resultado mostra "{apelido} · v1" no lugar do nome do dataset, e o ponto azul quando há versão nova, com o nome acessível "v2 disponível".
+  - no canvas e nas Camadas, uma fonte que usa um resultado mostra "{apelido} · v1" depois do nome do bloco, e o ponto azul quando há versão nova, com o nome acessível "v2 disponível". (D332) Hoje o bloco Fonte e as Camadas mostram só o nome e o tipo do bloco, sem o dataset: uma fonte com dataset continua assim. Na barra da fonte do lote o nome já vem da F244, e aqui entra só o ponto. O ponto é o `NewerVersionDot` dos componentes, reaproveitado;
 - Aceite: testes: a faixa com `newer_available` verdadeiro e a ausência com falso; **Atualizar para a v2** com o salvamento e o desfazer; o canvas e as Camadas sem nenhum pedido da lista de versões; a fonte com dataset igual a antes; o leitor de tela lê a origem no nome do bloco.
 
 **F246 · Calcular e Prévia: falta de resultado e registro bloqueado**
@@ -3625,7 +3625,7 @@ Decisões só do front, aceitas junto com as do back:
 **F247 · Executar lote e Simular: o plano das origens**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/plan/` (novo), `packages/react/src/executions/trigger/`, `packages/react/src/executions/simulation/`, `packages/react/src/executions/reprocessing/messages.ts` e o teste dele (só os dois erros novos) `[CONFERIR DEPOIS DO CK12]`, `packages/react/src/executions/index.ts` (só exportar, se mudar)
+- arquivos: `packages/react/src/executions/plan/` (novo), `packages/react/src/executions/trigger/`, `packages/react/src/executions/simulation/`, `packages/react/src/executions/reprocessing/messages.ts` e `ReprocessDialog.test.tsx` (só os erros novos das origens, que já caem no texto da API: o teste prova isso), `packages/react/src/executions/index.ts` (só exportar, se mudar)
 - Fazer (E13-46; C4):
   - `useExecutionPlan(workflowId, {mode, parameters, version})`: pede o plano quando os parâmetros estão válidos, 400 ms depois da última mudança, e descarta a resposta antiga. Na simulação com arquivo, usa o mesmo plano;
   - a seção "Origens" no diálogo, só quando `items` não é vazio. Cada linha tem o nome, a versão e o texto da ação:
@@ -3659,7 +3659,7 @@ Decisões só do front, aceitas junto com as do back:
 **F249 · Registro bloqueado: totais, lista, gaveta, ignorar e reprocessar falhas**
 - dep: F248
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/records/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/debug/` (só o registro bloqueado) `[CONFERIR DEPOIS DO CK12]`, `packages/react/src/executions/api/records.ts` e o teste dele, `packages/react/src/executions/detail/ExecutionPanel.tsx` e o teste dele (só os totais, os grupos de erro e quando o **Reprocessar falhas** aparece)
+- arquivos: `packages/react/src/executions/records/`, `packages/react/src/executions/dismissals/`, `packages/react/src/executions/failure-retry/`, `packages/react/src/executions/debug/` (só o registro bloqueado), `packages/react/src/executions/api/records.ts` e `records.test.ts` (novo), `packages/react/src/executions/detail/ExecutionPanel.tsx` e o teste dele (só os totais, os grupos de erro e quando o **Reprocessar falhas** aparece)
 - Fazer (E13-18 a E13-20, E13-48; C5):
   - o total "Bloqueados", só quando há algum, e o filtro "bloqueado", com `?status=blocked`;
   - a gaveta do bloqueado: a mensagem da API e "Falhou em {workflow}: nota_id 5 · item_seq 3", com o link para o registro naquela execução. Com `blocked_records` acima de 1, "e mais {n}". Sem o botão **Depurar**, com o motivo "O registro parou antes do cálculo.";
@@ -3682,7 +3682,7 @@ Decisões só do front, aceitas junto com as do back:
 - dep: F241, F242, F243, F244, F245, F246, F247, F248, F249, F250
 - modelo: sonnet
 - arquivos:
-  - `packages/react/src/module/` (só a navegação e os provedores do épico 13) `[CONFERIR DEPOIS DO CK12]`;
+  - `packages/react/src/module/` (só a navegação e os provedores do épico 13; `screens.tsx` já tem 868 linhas: o que entrar vai num arquivo novo da pasta);
   - `packages/react/src/index.ts` (só o que mudar de público);
   - `e2e/support/`: a API simulada responde a interface do resultado, a análise com `dependencies`, o plano, a execução com `dependencies` e `awaiting_dependencies`, a árvore, os registros `blocked`, o `dependency_result_missing`, os usos e o `dataset_in_use`, com os exemplos do contrato;
   - `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`;
