@@ -63,6 +63,8 @@ test('a função é publicada pelo fluxo do épico 10, a instância escolhe a v1
       expect((await calculate(page, form)).status(), 'calcular a função').toBe(200);
       // fator 0.05 (category CIM, from the sheet) × 300.00 × 2 units, rule 4 of the multiplier (1.10): the "PE com 2 unidades" test, 16,50.
       await expect(shownValue(form.getByRole('region', { name: 'Saídas' }), 'pontos')).toHaveText('16,50');
+      // The editor fills the screen without the main navigation, which openWorkflowEditor clicks first: leave it for the home page.
+      await page.goto('/');
     });
   }
 
