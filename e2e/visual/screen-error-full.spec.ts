@@ -1,7 +1,7 @@
 // Visual proof of the error in place of a screen that takes the whole module (F237, D327, project `visual`, simulated mode): the editor
 // fails while it draws, so the message has **Tentar de novo** and **Voltar** and there is no menu. Each theme, at the three widths,
-// with the same checks as screens.spec.ts (scroll bar, text contrast). The failure is a stand-in for a bug of the editor: the canvas
-// library cannot read the zoom of its viewport on the editor route (a broken API body is not an option: the fixture checks every response
+// with the same checks as screens.spec.ts (scroll bar, text contrast). The failure is a stand-in for a bug of the editor: a date
+// call of the editor's bar fails on its own route (a broken API body is not an option: the fixture checks every response
 // against the contract).
 import { mainNavigation } from '../epic-2/support/screens';
 import { SAMPLE_WORKFLOW } from '../epic-4/support/simulation';
@@ -15,13 +15,12 @@ for (const theme of THEMES) {
 
       test('o editor que falha ao desenhar mostra a mensagem em tela cheia, com Voltar', async ({ page, api }) => {
         test.setTimeout(120_000);
+        // "Salvo há 1 h" in the bar of the editor is worked out from dates: on the editor route, that call fails.
         await page.addInitScript(() => {
-          const Real = window.DOMMatrixReadOnly;
-          window.DOMMatrixReadOnly = class extends Real {
-            constructor(init?: string | number[]) {
-              if (window.location.pathname.endsWith('/editor')) throw new TypeError("Cannot read properties of undefined (reading 'name')");
-              super(init);
-            }
+          const getDate = Date.prototype.getDate;
+          Date.prototype.getDate = function (this: Date) {
+            if (window.location.pathname.endsWith('/editor')) throw new TypeError("Cannot read properties of undefined (reading 'name')");
+            return getDate.call(this);
           };
         });
         await signIn(page, api.account('admin'));

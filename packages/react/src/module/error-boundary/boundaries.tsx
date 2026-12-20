@@ -54,15 +54,19 @@ export function ScreenBoundary({ children, back }: ScreenBoundaryProps) {
   return (
     <ErrorBoundary
       resetKey={pathname}
-      fallback={(retry) => (
-        <Failure
-          retry={() => {
-            discardClosedScreens(queryClient);
-            retry();
-          }}
-          back={fullScreen ? back : undefined}
-        />
-      )}
+      fallback={(retry) => {
+        const failure = (
+          <Failure
+            retry={() => {
+              discardClosedScreens(queryClient);
+              retry();
+            }}
+            back={fullScreen ? back : undefined}
+          />
+        );
+        // A screen that takes the whole module has no page frame around it: the message brings the margins.
+        return fullScreen ? <div className="fc-module-page">{failure}</div> : failure;
+      }}
     >
       {children}
     </ErrorBoundary>
