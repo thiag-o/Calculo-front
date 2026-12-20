@@ -3727,14 +3727,28 @@ Decisões só do front, aceitas junto com as do back:
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
   - (D324, do ensaio do épico 12) na tela Testes e no editor da linha, quando o rascunho tem `component_without_version`, um aviso só: "Publique {nome do componente} e escolha a versão para usar os testes.", com **Abrir componente**. Ele aparece no lugar dos erros de nome que vêm dessa falta ("grp_pontuacao.fator não é uma entrada deste workflow."); os outros problemas da linha continuam;
   - (D324) a lista de sugestões vazia do editor de fórmula diz "Nenhuma sugestão.", e não "No suggestions.". Confira os outros textos do Monaco que aparecem para a pessoa;
-  - (D324) a simulação do e2e fica igual ao back nas diferenças sem efeito da tabela do relatório `ensaio-epico-12-resultado.md`: `settings` da função nova, definição congelada, `error_path` dos registros, corpos da auditoria, `collapsed` do componente, `anchor` ausente e `next_cursor` fora de `GET …/test-cases`;
+  - (D331, da F236) as duas leituras cruas do rascunho em `packages/react/src/test-cases/cases/queries.ts` (linhas 86 e 193) completam a definição, como as outras leituras. Os três mocks sem `components` (`ExecutionPanel.epic8.test.tsx`, `ExecutionPanel.state.test.tsx` e `RecordTraceDrawer.types.test.tsx`) passam a ter o campo, e o comentário do `saveDraft` deixa de citar a versão 6;
+  - (D331, da F237) o **Tentar de novo** também busca de novo as respostas que a tela de fora ainda usa, sem apagá-las antes: a tela de fora não pisca, e a tela que caiu recebe o dado novo;
   - (D325, da F237) `<SignIn>` e `<ResetPassword>` ganham o mesmo limite de erro das telas avulsas, com a mensagem e o **Tentar de novo**;
   - (D326, da B327 do back) em **Reprocessar falhas**, o arquivo com `initial_value_only` mostra a ajuda "Vale só para as chaves que ainda não têm valor no Estado.". Os outros arquivos não mudam. Gere a cópia do contrato antes;
   - (D329, do portão F223) o editor não pede `POST …/draft/test-runs` quando o rascunho aberto já tem problema que bloqueia os testes, porque o back responde `409`. Quando o problema sai, o pedido sai. O `editor-bar.spec.ts` volta a exigir o console sem nenhum erro;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
+**F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
+- dep: F240
+- modelo: sonnet
+- arquivos: `e2e/support/versions-simulation*.ts`, `e2e/support/components-simulation-expand.ts`, `e2e/support/simulated-api.ts`, `e2e/support/contract-examples.spec.ts`, e, só para o que a correção mudar na tela, os specs do épico 12 e as imagens de `e2e/visual/`
+- Fazer (D331): as diferenças da lista de `ensaio-epico-12-rodada2.md`. Cada resposta vem dos traces guardados do ensaio, e não de suposição.
+  - primeiro as três que enganam um teste: o trace de `POST …/draft/test-runs` de uma função traz só os blocos dela; a contagem `failed` do diff por versão não soma os ignorados nem os filtrados; e um cálculo de número com saída de texto dá o problema `output_type_mismatch`. O `insert-component` passa a usar um rascunho que o back aceita;
+  - a execução recém-criada nasce `pending` e passa pelas fases pelo relógio da simulação, sem espera real; um teste prova a tela nas fases;
+  - `GET …/executions/{id}` traz `pre_validation`, `files_read` e `derived_executions`, e os registros trazem o `error_path`;
+  - a auditoria traz os corpos completos de `workflow_group_componentized`, `workflow_version_submitted` e `workflow_created`;
+  - o aviso `multiple_rows` com o texto e os valores do back; o nó do componente recolhido; `anchor` ausente quando não há; sem `next_cursor` em `GET …/test-cases`; `new` sem `outputs` nem `warnings` no registro que falhou; e os 5 campos de `settings` na função nova.
+  - a simulação continua sem apagar função em uso: é de propósito.
+- Aceite: um teste por diferença das três primeiras, que falha antes e passa depois; as respostas simuladas passam no schema do contrato; `pnpm e2e` simulado e `pnpm e2e:visual` inteiros verdes, com a lista das imagens trocadas e o motivo de cada uma; nenhum arquivo de `packages/react/src/` muda. Se a tela quebrar com uma resposta igual à do back, é defeito do produto: pare e avise a global.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
