@@ -3764,3 +3764,176 @@ Decisões só do front, aceitas junto com as do back:
 - dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
+
+### Épico 14 — Propagação para os dependentes
+
+A especificação está no plano do back (`../backend/docs/plano.md`, Contratos, "Propagação para os dependentes (épico 14)", blocos P1 a P8 e o roteiro da campanha). **A** é o workflow de origem, **B** usa o resultado de A, e **C** usa o de A e o de B. As decisões E14-1 a E14-22 e E14-29 a E14-31, em forma curta:
+
+*Quem aparece na lista*
+- **E14-1, um nível por vez (negócio):** a lista de A traz só quem usa A direto; C aparece na de B depois que B entregar.
+- **E14-2, o dependente é um par:** workflow B e escopo de B; a base é a execução real terminada mais nova do par.
+- **E14-3, de onde se propaga:** da execução real terminada mais nova que entregou o escopo; senão, `409 not_propagatable`.
+- **E14-4, "em dia" (negócio):** só conta a execução de B que releu todos os registros.
+- **E14-5 e E14-6, o estado de cada item:** `status`, `reason` e a mensagem vêm da API (P3); só `ready` pode ser escolhido.
+
+*Cadeia, losango e pedido*
+- **E14-7 e E14-8 (negócio):** com B pronto ou pendente, C espera; com B impedido, C segue e avisa. Nada dispara sozinho.
+- **E14-9 a E14-11, o pedido:** até 20 itens; cada um é criado ou recusado sozinho; repetir é seguro.
+
+*Confirmação, Estado e acesso*
+- **E14-12 (negócio):** se A entregou de novo depois do cálculo, a confirmação de B é `409 reprocessing_outdated`, com `outdated_origin`.
+- **E14-13 a E14-15:** a confirmação vence como hoje; a lista mostra as duas versões de B; o registro que falhou em A deixa o de B com a entrega anterior.
+- **E14-16 a E14-18:** o agendamento não muda; B com Estado segue as regras de hoje; simulação não propaga.
+- **E14-19 a E14-22:** `executions.view` para ver e `executions.reprocess` para pedir e confirmar; um evento de auditoria por reprocessamento; nenhum tipo novo no sino; outro tenant é `404`.
+
+*Acabamentos*
+- **E14-29 (D252):** a lista em `inputs` do Calcular vem cortada em 100, com o total em `inputs_truncated`.
+- **E14-30 (D260):** só no back.
+- **E14-31 (D271):** a cascata com uma lista lida depois do Estado é recusada no pedido, com `cascade_list_unavailable`.
+
+*Decisões só do front*
+- **E14-40, onde fica cada coisa:** `executions/propagation/` (novo) tem a seção, o diálogo, as consultas e os textos. O `ExecutionPanel.tsx`, que já tem 772 linhas, só monta a seção. O resto entra nas pastas que já existem.
+- **E14-41, a seção Dependentes:** fica no painel da execução, logo depois de "Reprocessamentos". Só é pedida numa execução `batch`, `reprocessing` ou `failure_retry`, em `completed` ou `completed_with_errors`. Uma lista vazia não mostra a seção: a maioria dos workflows não tem dependente. Pelo mesmo motivo, a primeira busca não desenha esqueleto.
+- **E14-42, quando a execução deixa de ser a mais nova:** na primeira busca, `409 not_propagatable` não mostra nada. Se a lista já estava na tela, ela dá lugar ao texto da API, com **Abrir execução** para a mais nova.
+- **E14-43, a escolha é da pessoa:** nenhuma caixa vem marcada.
+- **E14-44, o diálogo:** o pedido passa por um diálogo, que diz o que vai rodar e que nada é entregue sem confirmação. O resultado do pedido aparece no mesmo diálogo.
+- **E14-45, mensagens:** o motivo de um item, o de uma recusa e o texto de um erro vêm da API, sem cópia no front. Os textos daqui são só os da própria tela.
+- **E14-46, atualização:** a lista é pedida de novo ao voltar para a tela, depois de um pedido, e a cada 30 s enquanto houver item `pending` e a aba estiver visível. Não usa os 2 s do painel, porque cada busca calcula até 20 planos no servidor.
+
+*Fica para depois:* o estado de um workflow usado por outro (épico 16) e propagar a cadeia inteira de uma vez.
+
+**F260 · Tipos da API do épico 14**
+- tipo: contrato
+- dep: B370, F254
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts`, `e2e/support/contract-schema.spec.ts`. Pela D47, só para o ajuste mínimo de tipo do contrato novo, também os componentes e testes que o `pnpm typecheck` apontar: o mapa de tipos de evento da auditoria, com rótulo provisório; e os exemplos de execução e de trace dos testes, com `propagated_from` nulo e `inputs_truncated` vazio.
+- Fazer:
+  - gerar os tipos do contrato da B370 (`pnpm generate:api`);
+  - recopiar os exemplos do contrato para o contrato simulado do e2e, com os da lista, os do pedido e os dos três erros da P5;
+  - não mascarar nada com `?? null` nem `?? {}`: os dois campos são obrigatórios na resposta;
+  - (D47) fora das pastas de tipos, o ajuste é só de tipo, sem comportamento novo. O relatório lista os arquivos tocados e os rótulos provisórios.
+- Aceite: `pnpm typecheck` e o `contract-examples` verdes; o `pnpm e2e` dos épicos 4 a 13 verde no simulado.
+
+**F261 · Dependentes no painel da execução**
+- dep: F260
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/propagation/` (novo), `packages/react/src/executions/detail/ExecutionPanel.tsx` (só montar a seção e receber `onOpenWorkflow`), `packages/react/src/executions/detail/ExecutionPanel.propagation.test.tsx` (novo), `packages/react/src/executions/index.ts`
+- Fazer (E14-1 a E14-11, E14-14, E14-15, E14-40 a E14-46; P2 a P5):
+  - a seção **Dependentes**, depois de "Reprocessamentos" `[CONFERIR DEPOIS DO CK13]` (a ordem das seções, com a **Dependências** da F248). No topo, "O resultado fica guardado até {data e hora}.", quando `result_expires_at` não é nulo;
+  - com `failed_records` acima de 0, o aviso "{n} registros de {A} falharam: os registros que dependem deles ficam com a entrega anterior."; com 1, "1 registro de {A} falhou: os registros que dependem dele ficam com a entrega anterior.";
+  - com `removed_records` acima de 0, o aviso "{n} registros saíram do resultado de {A}. Nos dependentes, eles contam como não encontrados."; com 1, "1 registro saiu do resultado de {A}. Nos dependentes, ele conta como não encontrado.";
+  - uma linha por item: o nome do workflow, os parâmetros (com o `parametersSummary` da lista), o estado e a mensagem da API. Os estados: `ready` é "Pronto", `pending` é "Pendente", `blocked` é "Impedido" e `up_to_date` é "Em dia", com o badge do estilos §7.4, e nunca só pela cor;
+  - as versões: "Entregue com a v1; vai rodar a v2" quando são diferentes, e "Entregue com a v1" quando são iguais ou não há publicada. Com `delivered_version` nulo, só "Vai rodar a v2". Com `uses_state`, o texto "Usa Estado";
+  - de um item `ready`: com `also_runs`, "Também vai calcular {D}, sem entregar."; com `stays_behind`, "{B} continua com o resultado anterior.". Mais de um nome vai em lista, com vírgula e "e";
+  - os links: com `related_execution`, **Abrir execução**. O nome do workflow é um link quando a tela recebe `onOpenWorkflow`, e texto quando não recebe. Os nomes acessíveis trazem o workflow ("Abrir execução de {B}");
+  - a caixa de escolha só aparece nos itens `ready` e só para quem tem `executions.reprocess`. Nenhuma vem marcada. A escolha continua ao carregar mais, e um item que deixou de ser `ready` sai dela;
+  - **Reprocessar dependentes**, com a contagem ao lado ("2 selecionados", "1 selecionado"). Sem nenhum, o botão fica desabilitado com o motivo "Selecione ao menos um dependente pronto."; com mais de 20, "Selecione até 20 por vez.". Quem não tem a permissão não vê o botão nem a contagem;
+  - o diálogo "Reprocessar {n} dependentes?" (com 1, "Reprocessar 1 dependente?"): a lista dos selecionados, com as versões e os avisos de cada um, e o texto "O Fluxo simula primeiro. Nada é entregue sem a sua confirmação em cada um.". Botões **Voltar** e **Reprocessar dependentes**;
+  - depois da resposta, o mesmo diálogo mostra "Reprocessamentos criados", cada um com **Abrir execução**, e "Não criados", cada um com a mensagem da API e o link quando houver `related_execution`. Um grupo vazio não aparece. Um botão **Fechar**. A escolha é limpa, e a lista, o painel e a lista de execuções são buscados de novo;
+  - um erro do pedido inteiro fica no diálogo, com o texto da API, sem perder a escolha. `not_propagatable` fecha o diálogo e cai na E14-42. Uma falha de rede diz "Não foi possível concluir agora. Tente de novo em instantes.";
+  - **Carregar mais dependentes**, pelo `next_cursor`. Na busca a cada 30 s, as páginas já carregadas são pedidas de novo, sem piscar;
+  - um erro na primeira busca mostra a seção só com a nota de erro e **Tentar de novo**. Um erro numa atualização mantém a lista na tela, com a nota.
+- Aceite: testes:
+  - um por `reason` da P3, com a mensagem como veio da API, e os quatro estados; só os `ready` com caixa, e nenhuma marcada;
+  - parte recusada, todas recusadas e todas criadas; um item recusado com o link do pendente;
+  - os textos no singular e no plural; `also_runs` e `stays_behind` com um e com dois nomes; as versões iguais, diferentes e nula;
+  - sem a permissão: a lista sem caixas e sem botão; zero e 21 selecionados, com o motivo ligado ao botão;
+  - simulação, `dependency`, abortada e `awaiting_confirmation`: nenhuma busca; lista vazia e primeiro `409 not_propagatable`: nenhuma seção; o `409` com a lista na tela: o texto e o link;
+  - a busca a cada 30 s só com item `pending`, e nenhuma com a aba escondida (relógio falso); ao voltar para a tela, uma busca;
+  - pelo teclado, a escolha, o diálogo e o foco de volta ao botão; o leitor de tela recebe o resultado do pedido;
+  - os testes do painel de hoje verdes, sem mudança de asserção.
+
+**F262 · Reprocessamento propagado: origem, confirmação e auditoria**
+- dep: F261
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/detail/Lineage.tsx`, `packages/react/src/executions/detail/ExecutionPanel.tsx` (só montar a linha), `packages/react/src/executions/detail/Lineage.propagation.test.tsx` (novo), `packages/react/src/executions/diff/ConfirmDelivery.tsx`, `packages/react/src/executions/diff/messages.ts`, `packages/react/src/executions/diff/ConfirmDelivery.origin.test.tsx` (novo), `packages/react/src/audit/configuration/eventTypes.ts`, `packages/react/src/audit/configuration/detail.ts`, `packages/react/src/audit/configuration/detail.test.ts` e `packages/react/src/audit/configuration/ConfigurationEvents.test.tsx` (só acrescentar o evento novo)
+- Fazer (E14-12, E14-14, E14-20; P4, P5, P8):
+  - com `propagated_from`, o painel ganha a linha "Propagado de {A}, v{n}", abaixo de "Reprocessamento de …", com o link para a execução de A. A linha de hoje, da execução de origem, continua;
+  - no `409 reprocessing_outdated` com `outdated_origin`, a faixa mostra o texto da API e os botões **Reprocessar**, **Abrir execução** (a de A) e **Cancelar**. Sem `outdated_origin`, a faixa é a de hoje;
+  - um `outdated_origin` malformado cai no caso de hoje, sem o link. A leitura do corpo é conferida, como a de `cascade_needs_trace`;
+  - **Reprocessar** faz o de hoje: cancela este e abre o diálogo do reprocessamento normal, que nasce sem `propagated_from`;
+  - quem não pode confirmar vê o texto e **Abrir execução**, sem os outros dois botões;
+  - na auditoria, o evento é "Reprocessamento propagado", em cinza, e entra no filtro de tipo. Os nomes do detalhe: `origin_workflow_id` "Id do workflow de origem", `origin_workflow_name` "Workflow de origem", `origin_version` "Versão da origem", `base_execution_id` "Execução refeita", `workflow_name` "Workflow" e `version` "Versão". O `origin_execution_id` já tem nome;
+  - trocar o rótulo provisório da F260.
+- Aceite: testes:
+  - a linha com e sem o link, e ausente com `propagated_from` nulo;
+  - a faixa nos dois casos do `reprocessing_outdated`, e o corpo malformado; o link abre A; **Cancelar** e **Reprocessar** seguem funcionando; o foco vai para a faixa, como hoje;
+  - sem a permissão, só o texto e o link;
+  - o evento na lista, no filtro e no detalhe, sem nenhum nome de campo cru;
+  - `ConfirmDelivery.test.tsx` verde, sem mudança de asserção.
+
+**F263 · Lista cortada no Calcular e a cascata recusada**
+- dep: F260
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/unit-run/UnitRunResult.tsx`, `packages/react/src/editor/unit-run/UnitRunResult.inputs-cut.test.tsx` (novo), `packages/react/src/editor/unit-run/unit-run.css`, `packages/react/src/states/cascade/CascadeDialog.tsx`, `packages/react/src/states/cascade/messages.ts`, `packages/react/src/states/cascade/messages.test.ts`, `packages/react/src/states/cascade/CascadeDialog.lists.test.tsx` (novo)
+- Fazer (E14-29, E14-31; P5, P7):
+  - no "Input" de um grupo e no de uma instância de componente, o valor cujo nome está em `inputs_truncated` ganha, embaixo, a nota "Mostrando 100 de 1.250 itens.", com o `itemsCutNote` que já existe. O número mostrado vem do valor: o tamanho da lista, ou o do texto JSON do campo `[]`. Se ele não abrir, a nota é "Lista cortada. O total é de 1.250 itens.";
+  - sem nada cortado, o resultado é igual ao de hoje. O "Output" não muda;
+  - a mesma tela mostra o trace guardado de um registro, em que `inputs_truncated` é sempre vazio: nenhuma nota;
+  - `cascade_list_unavailable` entra no `isFinalSimulateError`: o diálogo mostra o texto da API e não oferece **Simular de novo**. Ele continua aberto, com o que foi preenchido;
+  - ao mudar a execução de partida no diálogo, a recusa some e **Simular** volta, como nos outros dois erros finais;
+  - a cascata que nasce `failed` com esse código já mostra `failure.message` na seção do Estado do painel. Só provar com teste, em `CascadeDialog.lists.test.tsx`, que a tela da cascata mostra a mensagem como veio.
+- Aceite: testes:
+  - a nota no grupo e na instância, com a lista declarada e com o campo `[]`; dois nomes cortados no mesmo bloco; um dentro do outro; o texto que não abre;
+  - 0, 1 e 100 itens, sem nota;
+  - a nota é lida junto com o valor pelo leitor de tela;
+  - o `409 cascade_list_unavailable` com o texto da API e sem **Simular de novo**; outro erro segue com o botão;
+  - os testes de `UnitRunResult` e de `CascadeDialog` de hoje verdes, sem mudança de asserção.
+
+**F264 · Integração do épico 14: módulo, interface pública, simulado e glossário**
+- dep: F261, F262, F263
+- modelo: sonnet
+- arquivos:
+  - `packages/react/src/module/` (só a navegação do épico 14; `screens.tsx` já tem 868 linhas: o que entrar vai num arquivo novo da pasta);
+  - `packages/react/src/index.ts` (só o que mudar de público);
+  - `e2e/support/versions-simulation-propagation.ts` (novo), `e2e/support/simulated-api.ts` e `e2e/support/versions-simulation.ts` (só registrar), `e2e/support/versions-simulation-confirmation.ts` (só a conferência da origem), `e2e/support/versions-simulation-audit.ts` (só o evento);
+  - `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`;
+  - `e2e/visual/__screenshots__/`, só para as telas que mudam pelo épico.
+- Fazer:
+  - ligar no módulo: **Abrir execução** de B e de A pelo endereço, e o nome do workflow de um dependente, que abre o workflow pela mesma navegação do link da descrição `[CONFERIR DEPOIS DO CK13]` (o nome do que a F251 criou);
+  - na API simulada, o ciclo inteiro, sobre as dependências simuladas da F251 `[CONFERIR DEPOIS DO CK13]` (a classe que guarda as origens de cada execução): a lista com a ordem da P3, o pedido com criados e recusados, a confirmação de B e a lista depois dela, a origem que entregou de novo e o resultado vencido pelo relógio da simulação;
+  - na simulação, o Calcular corta `inputs` em 100, e o pedido da cascata responde `cascade_list_unavailable`, com os exemplos do contrato;
+  - trocar os rótulos provisórios da F260 que sobrarem; o relatório confirma que não ficou nenhum;
+  - os nomes novos no glossário, os mesmos da B370; no `incorporacao.md`, o que muda na interface pública; um changeset `minor`;
+  - (D258) antes de regravar uma imagem de referência, olhar o diff de **cada** captura que mudou e anotar o motivo no relatório. Uma diferença sem motivo conhecido não é regravada: vira achado, com a captura.
+- Aceite:
+  - um teste de ponta a ponta no módulo simulado: reprocessar A, confirmar, escolher B em **Dependentes**, pedir, abrir o reprocessamento de B, confirmar, e ver B "Em dia" e C "Pronto" na lista de A;
+  - as respostas simuladas passam no schema do contrato;
+  - a execução de A e a de B pela URL direta, com e sem `executions.reprocess`;
+  - `pnpm typecheck`, `pnpm lint`, `pnpm build` e o `pnpm e2e` dos épicos 4 a 13 verdes.
+
+**F265 · Testes ponta a ponta do épico 14**
+- dep: F264, F266
+- modelo: sonnet
+- arquivos: `e2e/epic-14/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
+- Fazer: os passos 1 a 14 e 16 a 18 do roteiro da propagação, pela tela, no modo simulado. A lista abaixo é o mínimo (D30):
+  - corrigir A e ver a lista: Rede "Impedido" com o motivo, B "Pronto" com as duas versões, e C "Impedido" à espera de B;
+  - pedir B pelo diálogo, ver que nada foi entregue, o diff com 5 mudados, 13 iguais e 2 com falha, e a nota 7 de 38.70 para 43.98;
+  - outra pessoa pede o mesmo B com a lista antiga na tela: "Não criados", com o link do pendente;
+  - confirmar B e seguir a cadeia até C, pela lista de B;
+  - A entrega de novo com B à espera: a recusa na faixa, **Abrir execução**, e **Reprocessar**;
+  - o resultado vencido e a confirmação vencida, pelo relógio da simulação;
+  - reprocessar só a nota 7 de B: B continua "Pronto";
+  - papéis: o Operador pede e confirma; o Auditor vê a lista sem caixas e sem botão;
+  - a auditoria com "Reprocessamento propagado" e o detalhe; o Calcular com 101 itens num grupo; a cascata recusada;
+  - as telas no `pnpm e2e:visual`, nos dois temas e nas larguras do estilos §15, inclusive incorporado: a seção **Dependentes** com os quatro estados; o diálogo antes e depois do pedido, com uma parte recusada; o reprocessamento propagado com a recusa da origem; a nota do corte no Calcular; a cascata recusada;
+  - **no modo real:** cada spec cria as próprias cópias da "— origem", do "— fechamento por nota" e, quando usa, dos outros dois, com as versões publicadas pelo ajudante do épico 10. Motivo: o que a lista mostra depende de tudo o que já rodou no período;
+  - **no modo real:** os números são comparados com o `expected_propagation.py` pelo `FLUXO_BACKEND_DIR`. Os passos 12 e 13 (o que vence) e a cascata recusada ficam só no simulado e nos testes do back.
+- Aceite:
+  - `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 13 verdes;
+  - **o ensaio no modo real é feito aqui, antes do portão:** os testes de `e2e/epic-14/` rodam com `pnpm e2e:real` (2 workers, `--trace on`) contra a `main` do back, já com a B380, num banco e num bucket próprios e numa janela combinada com a global;
+  - o relatório traz a tabela de diferenças entre a simulação e o back, rota por rota, tirada dos traces. A diferença da simulação é corrigida aqui. A falha que é do produto não é contornada no teste: vai para a global, com o trace, e ela decide a tarefa;
+  - a tarefa fecha com cada teste do ensaio verde, ou com a causa e o dono da falha registrados pela global.
+
+**F266 · Manutenção do épico 14 (achados médios e baixos)**
+- dep: F264, B381
+- modelo: sonnet
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
+- Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
+- Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
+
+**F267 · Portão do épico 14**
+- tipo: portao
+- dep: F260, F261, F262, F263, F264, F265, F266
+- modelo: sonnet
+- Aceite: o mesmo da F254, com as telas do épico 14 provadas pelo `pnpm e2e:visual`. O ensaio da F265 é repetido no modo real contra a `main` do back, num banco e num bucket próprios e numa janela combinada com a global: todos os testes de `e2e/epic-14/` passam.
