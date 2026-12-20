@@ -42,6 +42,7 @@ describe('leituras do Simular', () => {
       order: [],
       groups: [],
       components: [],
+      workflow_dependencies: [],
       updated_at: '2026-12-19T10:00:00Z',
       updated_by: { id: '5f0c2a8e-4b1d-4c3e-9a77-1d2e3f4a5b6c', name: 'Ana Souza' },
     };

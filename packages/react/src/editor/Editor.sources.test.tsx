@@ -38,7 +38,7 @@ vi.mock('../formula', async (importOriginal) => ({
 
 const SLOW = { timeout: 4000 };
 const WORKFLOW_ID = CAMPAIGN.workflow_id;
-const ITEMS_ID = CAMPAIGN.definition.root.batch_source!.dataset_id;
+const ITEMS_ID = CAMPAIGN.definition.root.batch_source!.dataset_id!;
 const ITEMS = { ...ITEMS_DATASET, id: ITEMS_ID, name: 'Itens da nota' };
 const GOALS = { ...GOALS_DATASET, name: 'Metas por loja' };
 const VARIABLES: Record<string, Schemas['Variable'][]> = {

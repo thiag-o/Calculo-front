@@ -88,7 +88,7 @@ const LISTS = ['links', 'filters', 'order_by', 'outputs'] as const;
 export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
   const { definition, analyzedDefinition, problems, symbols, dependencies, problemsOutdated, analysisFailed, change } = useDraftEditor();
   const datasets = useDatasetList();
-  const variables = useDatasetVariables(node.dataset_id);
+  const variables = useDatasetVariables(node.dataset_id ?? '');
   const [pendingDataset, setPendingDataset] = useState<string | null>(null);
   const [confirmingAccept, setConfirmingAccept] = useState(false);
   const [modeRefusal, setModeRefusal] = useState<{ message: string; node: SourceNode } | null>(null);
@@ -168,7 +168,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
     value: dataset.id,
     label: `${dataset.name} · ${DATASET_TYPE_LABELS[dataset.type]}`,
   }));
-  if (datasets.data && !datasets.data.some((dataset) => dataset.id === node.dataset_id)) {
+  if (node.dataset_id !== null && datasets.data && !datasets.data.some((dataset) => dataset.id === node.dataset_id)) {
     datasetOptions.push({ value: node.dataset_id, label: 'Dataset fora do catálogo' });
   }
   const pendingName = datasets.data?.find((dataset) => dataset.id === pendingDataset)?.name ?? '';
@@ -216,7 +216,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
           <PathSelect
             label="Dataset"
             scope={node.name}
-            value={node.dataset_id}
+            value={node.dataset_id ?? ''}
             options={datasetOptions}
             path={path('dataset_id')}
             problems={fieldProblems('dataset_id')}

@@ -20,7 +20,7 @@ const ANALYSIS = `POST /v1/workflows/${RUN.workflow_id}/draft/analysis`;
 /** The answer of the analysis with every field of the contract, typed by it: a new field breaks the typecheck here. The
  *  editor's helper is not imported (this vertical cannot), so the shape stays local. */
 function emptyAnalysis(): Schemas['Analysis'] {
-  return { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] };
+  return { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [], workflow_dependencies: [] };
 }
 
 function held() {

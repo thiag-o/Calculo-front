@@ -16,7 +16,7 @@ const ORIGIN = completed({
   id: ORIGIN_ID,
   status: 'completed_with_errors',
   workflow_version: 1,
-  totals: { read: 100, ok: 88, ok_with_warnings: 0, error: 12, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 100, ok: 88, ok_with_warnings: 0, error: 12, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   files_read: [{ dataset_id: SALES_ID, dataset_name: 'Vendas', excel_file_id: 'f1', file_name: 'vendas-out.xlsx', sha256: HASH, corrected: false }],
 });
 

@@ -5,7 +5,7 @@ import type { Schemas } from '../../api';
 
 /** The answer of the analysis: every field the contract requires (no problems, no symbols, no instances), with `changes` over it. */
 export function analysisResponse(changes: Partial<Schemas['Analysis']> = {}): Schemas['Analysis'] {
-  return { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [], ...changes };
+  return { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [], workflow_dependencies: [], ...changes };
 }
 
 /** The answer of the analysis of `draft`: what the draft already carries (problems, symbols, dependencies, order, groups, components). */

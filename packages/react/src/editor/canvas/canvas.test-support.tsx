@@ -162,6 +162,7 @@ export function exampleDraft(changes: Partial<Schemas['Draft']> = {}): Schemas['
     dependencies: EXAMPLE_DEPENDENCIES,
     order: ['td_elegibilidade', 'calc_pontos', 'calc_total'],
     components: [],
+    workflow_dependencies: [],
     groups: [],
     updated_at: '2026-11-18T14:05:00Z',
     updated_by: BRUNO,

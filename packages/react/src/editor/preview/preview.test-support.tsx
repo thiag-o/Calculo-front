@@ -159,6 +159,7 @@ export const DRAFT: Schemas['Draft'] = {
   dependencies: [{ node_id: 'calc_pontos', reads: ['fator', 'valor_item'] }],
   order: ['produto', 'campanha', 'fatores', 'grp_pontuacao'],
   components: [],
+  workflow_dependencies: [],
   groups: [{ node_id: 'grp_pontuacao', inputs: ['fator', 'valor_item'], outputs: ['pontos'], order: ['calc_pontos'] }],
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,

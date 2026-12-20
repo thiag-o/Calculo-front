@@ -20,12 +20,12 @@ const RUN = completed({
   id: ID,
   status: 'completed_with_errors',
   workflow_version: 2,
-  totals: { read: 600, ok: 597, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 600, ok: 597, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [GROUP, KEY_GROUP],
 });
 
 function summary(resultKey: string | null, nota: string): Schemas['ExecutionRecordSummary'] {
-  return { result_key: resultKey, record_key: { nota_id: nota }, status: 'error', error_node_id: 'calc_pontos', error_code: 'numeric_overflow', error_path: null };
+  return { result_key: resultKey, record_key: { nota_id: nota }, status: 'error', error_node_id: 'calc_pontos', error_code: 'numeric_overflow', error_path: null, blocked_by: null };
 }
 
 const FIRST = 'a'.repeat(64);

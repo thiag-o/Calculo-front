@@ -17,6 +17,9 @@ export const ABORT_GUIDANCE: Readonly<Record<Schemas['AbortReason'], string>> = 
   duplicate_record_key: 'Corrija a origem ou a chave do registro no workflow e execute o lote de novo.',
   state_initial_value: 'Confira o valor inicial do estado (a consulta ao dataset ou o valor fixo) e execute o lote de novo. O estado não mudou.',
   catalog_changed: 'Publique uma versão nova do workflow, com o catálogo de hoje, e execute o lote de novo.',
+  // Epic 13: provisional texts until F248.
+  dependency_failed: 'Veja a execução do workflow de origem, corrija a causa e execute o lote de novo.',
+  dependency_result_unavailable: 'Execute o lote de novo, para o resultado do workflow de origem voltar a existir.',
   internal_error: 'Execute o lote de novo. Se voltar a acontecer, avise o suporte com o id desta execução.',
 };
 

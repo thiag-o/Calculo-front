@@ -18,6 +18,8 @@ const NO_PERMISSION_TEXT: Readonly<Record<Execution['mode'], string>> = {
   simulation: 'Só quem executa simulações pode decidir.',
   reprocessing: 'Só quem reprocessa execuções pode decidir.',
   failure_retry: 'Só quem reprocessa execuções pode decidir.',
+  // Epic 13: provisional text until F248.
+  dependency: 'Só quem executa lotes pode decidir.',
 };
 
 /** The result of the pre-validation as dot + word. */

@@ -63,6 +63,7 @@ function finishedBatch(partial: Partial<Execution> = {}): Execution {
 
 function record(index: number, partial: Partial<RecordSummary> = {}): RecordSummary {
   return {
+    blocked_by: null,
     result_key: `rk_${index}`,
     record_key: { nf_id: String(index), item_seq: '1' },
     status: 'ok',

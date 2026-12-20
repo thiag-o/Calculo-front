@@ -419,7 +419,7 @@ function ItemTypes({ trace, definition, components, nodes, symbols }: TraceParts
 }
 
 function DatasetTypes({ trace, definition, components, node, rest, symbols }: TraceParts & { node: MultipleNode; rest: readonly MultipleNode[]; symbols: TraceSymbols }) {
-  const variables = useDatasetVariables(node.dataset_id);
+  const variables = useDatasetVariables(node.dataset_id ?? '');
   const own: TraceSymbols[number][] = [];
   for (const output of node.outputs) {
     const variable = variables.data?.find((item) => item.id === output.variable_id);

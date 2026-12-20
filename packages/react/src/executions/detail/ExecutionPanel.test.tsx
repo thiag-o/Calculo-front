@@ -53,6 +53,7 @@ function finished(partial: Partial<Execution> = {}): Execution {
 
 function summary(partial: Partial<RecordSummary> = {}): RecordSummary {
   return {
+    blocked_by: null,
     result_key: RESULT_KEY,
     record_key: { nf_id: '10', item_seq: '1' },
     status: 'ok',
@@ -111,6 +112,7 @@ const FROZEN: Schemas['ExecutionDefinition'] = {
 function storedRecord(level: Schemas['TraceLevel']): Schemas['ExecutionRecord'] {
   const minimal = level === 'minimal';
   return {
+    blocked_by: null,
     execution_id: ID,
     trace_level: level,
     record_key: { nf_id: '10', item_seq: '1' },
@@ -294,7 +296,7 @@ describe('Painel da execução: progresso, resumo e totais', () => {
   });
 
   it('totais: lidos, ok, com avisos, com erro, ignorados e filtrados', async () => {
-    api.respond(GET, json(finished({ totals: { read: 1300, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 100, filtered: 8, dismissed: 0 } })));
+    api.respond(GET, json(finished({ totals: { read: 1300, ok: 1160, ok_with_warnings: 20, error: 12, ignored: 100, filtered: 8, dismissed: 0, blocked: 0 } })));
     renderPanel();
     const totals = await screen.findByRole('region', { name: 'Totais' });
     expect(totals).toHaveTextContent('Lidos1.300');

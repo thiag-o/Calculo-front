@@ -20,6 +20,8 @@ const recordStatus: Record<Schemas['UnitRunStatus'], { tone: StatusTone; word: s
   error: { tone: 'red', word: 'erro' },
   ignored: { tone: 'gray', word: 'ignorado' },
   filtered: { tone: 'multi', word: 'filtrado' },
+  // Epic 13 (E13-48): provisional label until F249; the dot is the "decision" one (estilos.md §7.5).
+  blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
 const MODE_LABELS: Record<Schemas['SourceMode'], string> = { linear: 'Linear', filter: 'Filtro', multiple: 'Múltiplo' };

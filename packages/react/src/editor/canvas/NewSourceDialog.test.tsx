@@ -107,6 +107,7 @@ function draft(): Schemas['Draft'] {
     dependencies: [],
     order: [],
     components: [],
+    workflow_dependencies: [],
     groups: [],
     updated_at: '2026-11-21T10:15:00Z',
     updated_by: { id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Bruno Lima' },

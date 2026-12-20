@@ -376,6 +376,7 @@ describe('Painel da execução (épico 9): o Estado na gaveta do trace', () => {
 
   function stored(level: Schemas['TraceLevel'], node: ReturnType<typeof stateNode>, status: Schemas['UnitRunStatus'] = 'ok'): Schemas['ExecutionRecord'] {
     return {
+      blocked_by: null,
       execution_id: ID,
       trace_level: level,
       record_key: { cliente_id: '10', item_seq: '2' },

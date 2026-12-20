@@ -50,7 +50,7 @@ function reprocessing(partial: Partial<Execution> = {}): Execution {
     workflow_version: 2,
     total_records: 10000,
     progress: { chunks_done: 4, records_done: 10000 },
-    totals: { read: 10000, ok: 10000, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 10000, ok: 10000, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     started_at: '2026-12-11T09:00:02Z',
     data_read_at: '2026-12-11T09:00:03Z',
     origin_execution: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c41', mode: 'batch', created_at: '2026-12-09T10:00:00Z' },

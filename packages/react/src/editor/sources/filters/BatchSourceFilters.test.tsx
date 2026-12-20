@@ -14,7 +14,7 @@ import { analysisOf } from '../../draft/analysis.test-support';
 // parameter: the editor opens it, and the filters show as in the Source block (F135). The settings are complete here.
 
 const SLOW = { timeout: 4000 };
-const ITEMS_ID = CAMPAIGN.definition.root.batch_source!.dataset_id;
+const ITEMS_ID = CAMPAIGN.definition.root.batch_source!.dataset_id!;
 const VARIABLES: Schemas['Variable'][] = ['nota_id', 'item_seq', 'cod_produto', 'valor_item', 'emissao', 'cancelado'].map((name, index) => ({
   id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
   dataset_id: ITEMS_ID,

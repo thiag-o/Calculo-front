@@ -21,7 +21,7 @@ const definitionWith = (scale: number): Definition =>
 /** The answer of the analysis with one symbol: every field of the contract, typed by it. */
 function analysis(name: string): Schemas['Analysis'] {
   const symbol: Schemas['Symbol'] = { name, type: 'decimal', scale: 2, cardinality: 'linear', list: null, origin: 'input', node_id: null, group_id: null, scope: null };
-  return { problems: [], symbols: [symbol], dependencies: [], order: [], groups: [], components: [] };
+  return { problems: [], symbols: [symbol], dependencies: [], order: [], groups: [], components: [], workflow_dependencies: [] };
 }
 
 afterEach(() => {

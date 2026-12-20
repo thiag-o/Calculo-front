@@ -86,9 +86,9 @@ function version(number: number, status: Schemas['WorkflowVersion']['status']): 
 /** v2 published, v1 superseded (newest first, as the API lists). */
 export const VERSIONS: Schemas['WorkflowVersionList'] = { items: [version(2, 'published'), version(1, 'superseded')], next_cursor: null };
 
-const text = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'text', text: value });
-const code = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'code', text: value });
-const fixed = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'value', text: value });
+const text = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'text', text: value, workflow_id: null, version: null });
+const code = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'code', text: value, workflow_id: null, version: null });
+const fixed = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'value', text: value, workflow_id: null, version: null });
 
 /** The description of v2 (shape of the contract example `DescriptionVersion2`, with fewer sections). */
 export const DESCRIPTION_V2: Schemas['Description'] = {

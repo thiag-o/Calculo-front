@@ -125,6 +125,7 @@ function draft(changes: Partial<Draft>): Draft {
     dependencies: [],
     order: [],
     components: [],
+    workflow_dependencies: [],
     groups: [],
     updated_at: '2026-11-21T10:15:00Z',
     updated_by: BRUNO,

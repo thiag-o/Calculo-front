@@ -54,7 +54,7 @@ function withErrors(partial: Partial<Execution> = {}): Execution {
     id: ID,
     status: 'completed_with_errors',
     workflow_version: 1,
-    totals: { read: 100, ok: 88, ok_with_warnings: 0, error: 12, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 100, ok: 88, ok_with_warnings: 0, error: 12, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     files_read: [FILE_READ],
     ...partial,
   });

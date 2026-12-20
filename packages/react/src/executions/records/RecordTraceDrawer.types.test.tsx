@@ -12,6 +12,7 @@ const RUN = execution({ status: 'completed', workflow_id: WORKFLOW_ID });
 const RESULT_KEY = 'a'.repeat(64);
 
 const STORED: Schemas['ExecutionRecord'] = {
+  blocked_by: null,
   execution_id: RUN.id,
   trace_level: 'standard',
   record_key: { nota_id: '10', item_seq: '2' },

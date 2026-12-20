@@ -23,7 +23,7 @@ afterEach(() => {
 type Trace = Schemas['UnitRunTrace'];
 
 const DRAFT = groupedDraft(true);
-const ANALYSIS: Schemas['Analysis'] = { problems: [], symbols: DRAFT.symbols, dependencies: DRAFT.dependencies, order: DRAFT.order, groups: DRAFT.groups, components: DRAFT.components };
+const ANALYSIS: Schemas['Analysis'] = { problems: [], symbols: DRAFT.symbols, dependencies: DRAFT.dependencies, order: DRAFT.order, groups: DRAFT.groups, components: DRAFT.components, workflow_dependencies: DRAFT.workflow_dependencies };
 
 /** The record that failed in Pontos, inside the group Pontuação (collapsed in the definition); Bônus did not run. */
 const TRACE: Trace = {

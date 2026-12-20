@@ -114,6 +114,7 @@ const ANALYSIS: Schemas['Analysis'] = {
   dependencies: [{ node_id: INSTANCE_ID, reads: ['categoria', 'quantidade', 'teto_pontos_item', 'valor_item'] }],
   order: [INSTANCE_ID],
   components: [USAGE],
+  workflow_dependencies: [],
   groups: [],
 };
 
@@ -167,6 +168,8 @@ const VERSIONS = [
 ];
 
 const EXECUTION: Schemas['Execution'] = {
+  parent_execution: null,
+  dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,
   workflow_name: WORKFLOW.name,
@@ -190,7 +193,7 @@ const EXECUTION: Schemas['Execution'] = {
   finished_at: '2026-12-14T09:00:09Z',
   total_records: 1,
   progress: { chunks_done: 1, records_done: 1 },
-  totals: { read: 1, ok: 1, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 1, ok: 1, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [],
   output: { available: false, expires_at: null, rows: null },
   pre_validation: null,
@@ -390,7 +393,7 @@ describe('O Auditor lê o componente, a interface e o Usado em', () => {
     api.set({
       [`GET /v1/workflows/${FUNCTION_ID}/usages`]: json({
         latest_version: 2,
-        items: [{ workflow: { id: WORKFLOW_ID, name: WORKFLOW.name, kind: 'batch' }, node_id: INSTANCE_ID, node_name: 'Pontuação', draft_version: 1, published_version: 1 }],
+        items: [{ workflow: { id: WORKFLOW_ID, name: WORKFLOW.name, kind: 'batch' }, relation: 'contains', alias: null, node_id: INSTANCE_ID, node_name: 'Pontuação', draft_version: 1, published_version: 1 }],
       } satisfies Schemas['WorkflowUsages']),
     });
     render(<FluxoCalculo apiUrl={API} navigation="url" />);

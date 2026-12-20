@@ -13,6 +13,7 @@ const RECORD = `GET /v1/executions/${RUN.id}/records/${RESULT_KEY}`;
 const DOWN = 'O armazenamento está fora do ar. Tente de novo em instantes.';
 
 const STORED: Schemas['ExecutionRecord'] = {
+  blocked_by: null,
   execution_id: RUN.id,
   trace_level: 'standard',
   record_key: { nota_id: '10', item_seq: '2' },

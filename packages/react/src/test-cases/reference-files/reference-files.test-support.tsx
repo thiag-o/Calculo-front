@@ -158,6 +158,7 @@ export function savedDraft(
     dependencies: [],
     order: [],
     components: [],
+    workflow_dependencies: [],
     groups: [],
     updated_at: '2026-11-24T14:00:00Z',
     updated_by: ANA,
@@ -167,6 +168,8 @@ export function savedDraft(
 /** The simulation created (contract example `ExecutionSimulationPending`, in short). */
 export function simulation(partial: Partial<Schemas['Execution']> = {}): Schemas['Execution'] {
   return {
+    parent_execution: null,
+    dependencies: [],
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c20',
     workflow_id: WORKFLOW_ID,
     workflow_name: 'Pontuação de exemplo',
@@ -188,7 +191,7 @@ export function simulation(partial: Partial<Schemas['Execution']> = {}): Schemas
     next_retry_at: null,
     total_records: null,
     progress: { chunks_done: 0, records_done: 0 },
-    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     mode: 'simulation',

@@ -14,6 +14,7 @@ const RECORDS = `GET /v1/executions/${RUN.id}/records`;
 const RECORD = `GET /v1/executions/${RUN.id}/records/${RESULT_KEY}`;
 
 const STORED: Schemas['ExecutionRecord'] = {
+  blocked_by: null,
   execution_id: RUN.id,
   trace_level: 'standard',
   record_key: { nota_id: '10', item_seq: '2' },

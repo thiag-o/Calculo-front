@@ -100,6 +100,8 @@ const LINE: Schemas['StatementLine'] = {
 };
 
 const EXECUTION: Schemas['Execution'] = {
+  parent_execution: null,
+  dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,
   workflow_name: 'Campanha de referência — orçamento',
@@ -123,7 +125,7 @@ const EXECUTION: Schemas['Execution'] = {
   finished_at: '2026-11-27T14:05:12Z',
   total_records: 48,
   progress: { chunks_done: 1, records_done: 48 },
-  totals: { read: 48, ok: 48, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 48, ok: 48, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [],
   output: { available: true, expires_at: '2026-12-04T14:05:12Z', rows: 48 },
   pre_validation: null,

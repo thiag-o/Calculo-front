@@ -14,6 +14,8 @@ export const RECORD_STATUS: Readonly<Record<RecordStatus, { tone: StatusTone; wo
   filtered: { tone: 'multi', word: 'filtrado' },
   // Epic 11 (E11-7): an error record ignored with a justification.
   dismissed: { tone: 'gray', word: 'ignorado com justificativa' },
+  // Epic 13 (E13-48): provisional label until F249.
+  blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
 /** The status filter of the records, in the order of estilos.md §7.5. */

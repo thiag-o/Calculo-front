@@ -258,7 +258,7 @@ describe('definição completada na leitura', () => {
 describe('análise do editor com rascunho antigo', () => {
   it('manda a definição na versão 7 e completa, sem mudar a que está na tela', async () => {
     const api = simulateApi();
-    const analysis: Schemas['Analysis'] = { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] };
+    const analysis: Schemas['Analysis'] = { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [], workflow_dependencies: [] };
     const route = `POST /v1/workflows/${DRAFT.workflow_id}/draft/analysis`;
     api.respond(route, json(analysis));
     const { queryClient } = moduleWithSession();

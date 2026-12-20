@@ -21,7 +21,7 @@ function run(groups: Schemas['ErrorGroup'][]) {
     id: ID,
     status: 'completed_with_errors',
     workflow_version: 2,
-    totals: { read: 600, ok: 597, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 600, ok: 597, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     error_groups: groups,
   });
 }

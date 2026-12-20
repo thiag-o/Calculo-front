@@ -194,6 +194,7 @@ describe('Painel da execução (épico 8): gaveta do trace com o bloco Múltiplo
 
   function stored(level: Schemas['TraceLevel'], items: TraceItems): Schemas['ExecutionRecord'] {
     return {
+      blocked_by: null,
       execution_id: ID,
       trace_level: level,
       record_key: { nf_id: '10', item_seq: '1' },

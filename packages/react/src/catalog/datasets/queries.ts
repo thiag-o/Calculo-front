@@ -237,6 +237,8 @@ export function useDatasetVariables(datasetId: string) {
     queryFn: ({ signal }) =>
       dataOrError(client.GET('/v1/datasets/{id}/variables', { params: { path: { id: datasetId } }, signal })),
     select: (data) => data.items,
+    // Epic 13: a source that reads the result of a workflow has no dataset (`dataset_id` null, passed as ''): nothing to fetch.
+    enabled: datasetId !== '',
   });
 }
 

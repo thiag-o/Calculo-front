@@ -118,7 +118,7 @@ const OPERATOR_TEXT: Readonly<Record<BatchSourceFilter['operator'], string>> = {
 export function BatchSourceFields({ source, renderFilters }: BatchSourceFieldsProps) {
   const { problems, analyzedDefinition } = useDraftEditor();
   const datasets = useDatasetList();
-  const variables = useDatasetVariables(source.dataset_id);
+  const variables = useDatasetVariables(source.dataset_id ?? '');
   const catalog = variables.data;
 
   const outputPaths = source.outputs.map((output) => analyzedOutputPath(analyzedDefinition, output));

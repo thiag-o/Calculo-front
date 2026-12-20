@@ -397,6 +397,8 @@ describe('a tela da versão a partir do Início, do sino e da Auditoria', () => 
 
 describe('Abrir catálogo no painel da execução', () => {
   const ABORTED: Schemas['Execution'] = {
+    parent_execution: null,
+    dependencies: [],
     id: EXECUTION_ID,
     workflow_id: WORKFLOW_ID,
     workflow_name: WORKFLOW_NAME,
@@ -420,7 +422,7 @@ describe('Abrir catálogo no painel da execução', () => {
     finished_at: '2026-11-21T13:35:12Z',
     total_records: 1200,
     progress: { chunks_done: 0, records_done: 0 },
-    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     pre_validation: null,

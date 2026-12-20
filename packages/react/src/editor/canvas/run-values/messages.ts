@@ -17,6 +17,8 @@ export const RECORD_RUN_STATUS: Readonly<Record<RecordRunStatus, { tone: StatusT
   error: { tone: 'red', word: 'erro' },
   ignored: { tone: 'gray', word: 'ignorado' },
   filtered: { tone: 'multi', word: 'filtrado' },
+  // Epic 13 (E13-48): provisional label until F249; the dot is the "decision" one (estilos.md §7.5).
+  blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
 /** What the accessible name of a node adds after a run: "ok no último cálculo". Never only the color (estilos §11). */

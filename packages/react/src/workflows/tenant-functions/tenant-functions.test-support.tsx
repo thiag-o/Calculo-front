@@ -29,6 +29,8 @@ export const USAGES: Schemas['WorkflowUsages'] = {
   latest_version: 2,
   items: [
     {
+      relation: 'contains',
+      alias: null,
       workflow: { id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d22', name: 'Campanha de referência — componente', kind: 'batch' },
       node_id: 'grp_pontuacao',
       node_name: 'Pontuação',

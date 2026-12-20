@@ -136,6 +136,7 @@ export const DRAFT: Schemas['Draft'] = {
   ],
   order: ['td_elegibilidade', 'calc_historico', 'calc_pontos'],
   components: [],
+  workflow_dependencies: [],
   groups: [],
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: BRUNO,

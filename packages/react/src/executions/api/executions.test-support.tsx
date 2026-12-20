@@ -77,6 +77,8 @@ let sequence = 0;
 export function execution(partial: Partial<Execution> = {}): Execution {
   sequence += 1;
   return {
+    parent_execution: null,
+    dependencies: [],
     id: `6a7b8c9d-0e1f-4a2b-8c3d-${String(sequence).padStart(12, '0')}`,
     workflow_id: WORKFLOW_ID,
     workflow_name: 'Pontuação de exemplo',
@@ -98,7 +100,7 @@ export function execution(partial: Partial<Execution> = {}): Execution {
     next_retry_at: null,
     total_records: null,
     progress: { chunks_done: 0, records_done: 0 },
-    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     mode: 'batch',
@@ -129,7 +131,7 @@ export function completed(partial: Partial<Execution> = {}): Execution {
     next_retry_at: null,
     total_records: 1180,
     progress: { chunks_done: 3, records_done: 1180 },
-    totals: { read: 1180, ok: 1160, ok_with_warnings: 20, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 1180, ok: 1160, ok_with_warnings: 20, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     output: { available: true, expires_at: '2026-11-28T15:04:17Z', rows: 1180 },
     ...partial,
   });
@@ -231,6 +233,7 @@ export function savedDraft(
     dependencies: [],
     order: [],
     components: [],
+    workflow_dependencies: [],
     groups: [],
     updated_at: '2026-11-21T14:00:00Z',
     updated_by: ANA,

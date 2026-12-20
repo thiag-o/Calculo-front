@@ -51,6 +51,7 @@ const DRAFT: Schemas['Draft'] = {
   dependencies: [],
   order: [],
   components: [],
+  workflow_dependencies: [],
   groups: [],
   updated_at: '2026-11-18T14:05:00Z',
   updated_by: ANA,
@@ -58,6 +59,8 @@ const DRAFT: Schemas['Draft'] = {
 
 function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Schemas['Execution'] {
   return {
+    parent_execution: null,
+    dependencies: [],
     id,
     workflow_id: WORKFLOW_ID,
     workflow_name: WORKFLOW_NAME,
@@ -79,7 +82,7 @@ function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Sch
     finished_at: null,
     total_records: 9,
     progress: { chunks_done: 1, records_done: 4 },
-    totals: { read: 9, ok: 4, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+    totals: { read: 9, ok: 4, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
     error_groups: [],
     output: { available: false, expires_at: null, rows: null },
     mode: 'batch',
@@ -135,7 +138,7 @@ const SIMULATION = execution(SIMULATION_ID, {
   status: 'completed',
   finished_at: '2026-11-21T15:04:17Z',
   progress: { chunks_done: 3, records_done: 58 },
-  totals: { read: 58, ok: 58, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 58, ok: 58, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   reference_file: REFERENCE_FILE,
   comparison: COMPARISON,
 });

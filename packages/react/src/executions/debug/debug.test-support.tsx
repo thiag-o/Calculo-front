@@ -12,7 +12,7 @@ import { RecordDebug, type RecordCanvasRenderProps, type RecordDebugProps, type 
 export const RUN = completed({
   workflow_id: WORKFLOW_ID,
   workflow_version: 2,
-  totals: { read: 1180, ok: 1177, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 1180, ok: 1177, ok_with_warnings: 0, error: 3, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [{ node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow', count: 3, paths: [] }],
 });
 
@@ -76,6 +76,7 @@ export const ANALYSIS: Schemas['Analysis'] = {
   ],
   order: ['calc_base', 'td_fator', 'calc_pontos'],
   components: [],
+  workflow_dependencies: [],
   groups: [],
 };
 
@@ -105,6 +106,7 @@ export function failedRecord(key: string = KEYS[1], level: Schemas['TraceLevel']
     warnings: [],
   };
   return {
+    blocked_by: null,
     execution_id: RUN.id,
     trace_level: level,
     record_key: recordKey,

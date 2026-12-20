@@ -10,6 +10,8 @@ const ANA = { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' };
 
 /** The execution the API creates for the batch (`pending`). */
 const CREATED: Schemas['Execution'] = {
+  parent_execution: null,
+  dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,
   workflow_name: 'Pontuação de exemplo',
@@ -31,7 +33,7 @@ const CREATED: Schemas['Execution'] = {
   finished_at: null,
   total_records: null,
   progress: { chunks_done: 0, records_done: 0 },
-  totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [],
   output: { available: false, expires_at: null, rows: null },
   mode: 'batch',

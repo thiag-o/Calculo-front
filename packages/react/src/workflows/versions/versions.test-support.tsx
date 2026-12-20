@@ -131,8 +131,8 @@ export const WORKFLOW_V2_OPEN: Schemas['Workflow'] = {
   open_version: { number: 2, status: 'in_review' },
 };
 
-const text = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'text', text: value });
-const fixed = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'value', text: value });
+const text = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'text', text: value, workflow_id: null, version: null });
+const fixed = (value: string): Schemas['DescriptionSegment'] => ({ kind: 'value', text: value, workflow_id: null, version: null });
 
 /** The diff of v2 against v1 (`DescriptionDiffVersion2`), with the client's test whose expected output changed and one of the configurator. */
 export const DIFF_V2: Schemas['DescriptionDiff'] = {

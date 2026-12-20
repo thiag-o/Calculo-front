@@ -33,7 +33,7 @@ const OLD: Schemas['WorkflowDefinition'] = {
     output: { fields: [] },
   },
 };
-const ANALYSIS: Schemas['Analysis'] = { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [] };
+const ANALYSIS: Schemas['Analysis'] = { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [], workflow_dependencies: [] };
 
 afterEach(() => {
   vi.unstubAllGlobals();

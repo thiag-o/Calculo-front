@@ -17,6 +17,7 @@ const SETTINGS = { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' 
 const EMPTY_ROOT = { batch_source: null, inputs: [], nodes: [], output: { fields: [] } };
 
 const STORED: Schemas['ExecutionRecord'] = {
+  blocked_by: null,
   execution_id: RUN.id,
   trace_level: 'standard',
   record_key: KEY,

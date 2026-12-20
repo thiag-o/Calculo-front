@@ -44,6 +44,8 @@ function definition(type: Schemas['DataType'], scale: number | null): Schemas['W
 }
 
 const EXECUTION: Schemas['Execution'] = {
+  parent_execution: null,
+  dependencies: [],
   id: EXECUTION_ID,
   workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',
   workflow_name: 'Campanha de referência — teto por cliente',
@@ -67,7 +69,7 @@ const EXECUTION: Schemas['Execution'] = {
   finished_at: '2026-03-02T12:00:09Z',
   total_records: 1,
   progress: { chunks_done: 1, records_done: 1 },
-  totals: { read: 1, ok: 1, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 1, ok: 1, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [],
   output: { available: true, expires_at: '2026-03-09T12:00:09Z', rows: 1 },
   pre_validation: null,

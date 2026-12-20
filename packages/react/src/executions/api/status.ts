@@ -40,6 +40,8 @@ export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresent
   // Epic 11 (E11-19): the reprocessing waits for the confirmation of the diff; a wait, amber without pulse.
   awaiting_confirmation: { label: 'Aguardando confirmação', tone: 'amber', pulsing: false },
   awaiting_source: { label: 'Aguardando fonte', tone: 'amber', pulsing: false },
+  // Epic 13 (E13-15): provisional label until F248; a wait, amber without pulse.
+  awaiting_dependencies: { label: 'Aguardando dependências', tone: 'amber', pulsing: false },
   completed: { label: 'Entregue', tone: 'green', pulsing: false },
   completed_with_errors: { label: 'Com erros', tone: 'red', pulsing: false },
   aborted: { label: 'Abortada', tone: 'red', pulsing: false },

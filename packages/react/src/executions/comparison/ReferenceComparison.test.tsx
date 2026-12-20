@@ -338,6 +338,7 @@ describe('Comparação com o arquivo de referência', () => {
     api.respond(GET, json(simulation({ comparison: ONE_DIFFERENT })));
     api.respond(COMPARISON, diffPage([compared()]));
     const record: Schemas['ExecutionRecord'] = {
+      blocked_by: null,
       execution_id: ID,
       trace_level: 'minimal',
       record_key: { nf_id: '10', item_seq: '1' },
@@ -366,6 +367,7 @@ describe('Comparação com o arquivo de referência', () => {
   it('a gaveta do trace recebe a ação do registro pela mesma render prop do painel', async () => {
     api.respond(COMPARISON, diffPage([compared()]));
     const record: Schemas['ExecutionRecord'] = {
+      blocked_by: null,
       execution_id: ID,
       trace_level: 'minimal',
       record_key: { nf_id: '10', item_seq: '1' },

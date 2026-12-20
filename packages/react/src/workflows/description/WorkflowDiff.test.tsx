@@ -75,9 +75,9 @@ describe('DiffList', () => {
     renderScreen(
       <DiffList
         changes={[
-          { section: 'output', node_id: null, kind: 'removed', segments: [{ kind: 'text', text: 'Saída removida.' }] },
-          { section: 'records', node_id: 'a', kind: 'added', segments: [{ kind: 'code', text: 'nota_id' }] },
-          { section: 'steps', node_id: 'b', kind: 'moved', segments: [{ kind: 'text', text: 'Mudou de lugar.' }] },
+          { section: 'output', node_id: null, kind: 'removed', segments: [{ kind: 'text', text: 'Saída removida.', workflow_id: null, version: null }] },
+          { section: 'records', node_id: 'a', kind: 'added', segments: [{ kind: 'code', text: 'nota_id', workflow_id: null, version: null }] },
+          { section: 'steps', node_id: 'b', kind: 'moved', segments: [{ kind: 'text', text: 'Mudou de lugar.', workflow_id: null, version: null }] },
         ]}
       />,
     );

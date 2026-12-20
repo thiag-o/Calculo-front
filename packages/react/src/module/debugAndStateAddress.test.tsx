@@ -59,10 +59,13 @@ const ANALYSIS: Schemas['Analysis'] = {
   ],
   order: ['calc_base', 'calc_pontos'],
   components: [],
+  workflow_dependencies: [],
   groups: [],
 };
 
 const EXECUTION: Schemas['Execution'] = {
+  parent_execution: null,
+  dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,
   workflow_name: 'Campanha de referência',
@@ -86,7 +89,7 @@ const EXECUTION: Schemas['Execution'] = {
   finished_at: '2026-03-02T12:00:09Z',
   total_records: 1,
   progress: { chunks_done: 1, records_done: 1 },
-  totals: { read: 1, ok: 0, ok_with_warnings: 0, error: 1, ignored: 0, filtered: 0, dismissed: 0 },
+  totals: { read: 1, ok: 0, ok_with_warnings: 0, error: 1, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
   error_groups: [{ node_id: 'calc_pontos', node_name: 'Pontos', code: 'numeric_overflow', count: 1, paths: [] }],
   output: { available: false, expires_at: null, rows: null },
   pre_validation: null,
@@ -106,6 +109,7 @@ const EXECUTION: Schemas['Execution'] = {
 const RECORD_KEY = { nota_id: '22', item_seq: '2' };
 
 const RECORD: Schemas['ExecutionRecord'] = {
+  blocked_by: null,
   execution_id: EXECUTION_ID,
   trace_level: 'standard',
   record_key: RECORD_KEY,

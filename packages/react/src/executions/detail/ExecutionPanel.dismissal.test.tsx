@@ -48,7 +48,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const TOTALS = { read: 600, ok: 580, ok_with_warnings: 10, error: 9, ignored: 0, filtered: 0, dismissed: 0 };
+const TOTALS = { read: 600, ok: 580, ok_with_warnings: 10, error: 9, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 };
 const GROUP = { node_id: 'fator', node_name: 'Fator da categoria', code: 'multiple_rows' as const, count: 9, paths: [] };
 const OTHER_GROUP = { node_id: null, node_name: null, code: 'empty_row' as const, count: 2, paths: [] };
 
@@ -71,6 +71,7 @@ function afterDismissal(): Execution {
 
 function record(index: number, partial: Partial<RecordSummary> = {}): RecordSummary {
   return {
+    blocked_by: null,
     result_key: `rk_${index}`,
     record_key: { nf_id: String(index), item_seq: '1' },
     status: 'ok',

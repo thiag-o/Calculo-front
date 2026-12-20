@@ -32,6 +32,8 @@ export const recordStatus: Record<UnitRun['status'], { tone: StatusTone; word: s
   error: { tone: 'red', word: 'erro' },
   ignored: { tone: 'gray', word: 'ignorado' },
   filtered: { tone: 'multi', word: 'filtrado' },
+  // Epic 13 (E13-48): provisional label until F249; the dot is the "decision" one (estilos.md §7.5).
+  blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
 /** The block status, as the record's; a block that did not run is gray (estilos.md §7.5 and §8, "Debug"). */
@@ -49,6 +51,8 @@ const NO_OUTPUTS: Record<UnitRun['status'], string> = {
   error: 'Sem saídas: o registro deu erro.',
   ignored: 'Sem saídas: o registro foi ignorado.',
   filtered: 'Sem saídas: o registro foi filtrado.',
+  // Epic 13: provisional text until F246.
+  blocked: 'Sem saídas: um registro da origem falhou.',
 };
 
 /** The batch source in place of a block name (a message with `node_id` null). */

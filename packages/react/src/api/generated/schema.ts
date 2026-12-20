@@ -912,6 +912,13 @@ export interface paths {
         /**
          * Remove um dataset
          * @description Remove o dataset e as variáveis dele. Auditado como `dataset_deleted`.
+         *
+         *     Dataset em uso (épico 13, D274): `409 dataset_in_use`, com os usos em
+         *     `usages` (até 20). Contam os rascunhos, as versões `in_review`,
+         *     `approved` e `published`, as versões `superseded` que outro workflow
+         *     fixa e os estados com valor inicial lido do dataset; uma versão antiga
+         *     que ninguém usa não prende o dataset. Se alguém salvar um rascunho no
+         *     mesmo instante, continua valendo a mensagem clara de hoje na execução.
          */
         delete: operations["delete_dataset"];
         options?: never;
@@ -1408,6 +1415,14 @@ export interface paths {
          *     - Na carga, o retrato do catálogo de hoje é conferido contra o
          *       congelado na versão: uma variável apagada, ou com outro tipo ou
          *       outras casas, aborta a execução com `catalog_changed`.
+         *
+         *     Épico 13 (dependências): o disparo resolve, numa transação, a origem de
+         *     cada fonte `dependency` (reaproveita, se junta a uma execução igual ou cria a
+         *     filha). Se uma origem usa Estado e não tem resultado válido,
+         *     `409 dependency_needs_execution`; se o valor de um parâmetro não é permitido
+         *     no workflow de origem, `409 dependency_parameter_not_allowed`. Os dois trazem
+         *     a `dependency` para a tela montar a ação. No agendamento viram "Não
+         *     disparou". O `workflow_busy` vale também se alguma trava não sair a tempo.
          */
         post: operations["trigger_execution"];
         delete?: never;
@@ -1965,6 +1980,11 @@ export interface paths {
          *     - Os erros do disparo do lote, menos a sobreposição: `409
          *       draft_conflict`, `409 draft_has_problems`, `409 no_batch_source`,
          *       `409 workflow_busy`, `422 missing_parameter`, `422 invalid_parameter`.
+         *     - Épico 13 (dependências): os mesmos erros da simulação sem arquivo,
+         *       `409 dependency_needs_execution` (uma origem usa Estado e não tem resultado
+         *       válido para estes parâmetros) e `409 dependency_parameter_not_allowed` (o valor
+         *       de um parâmetro não é permitido no workflow de origem). Os dois trazem a
+         *       `dependency` para a tela montar a ação.
          *     - Uma variável da chave ou um campo do arquivo que sumiu do rascunho
          *       ou mudou de tipo: `409 reference_file_mismatch`.
          *     - Arquivo guardado que não pode ser lido (falha do armazenamento, da
@@ -3085,6 +3105,16 @@ export interface paths {
          *       de 20, `422 invalid_data`; a definição trocada com problemas (versão
          *       não publicada, tipos que deixam de bater), `409 draft_has_problems`.
          *       Um workflow função não roda sozinho: `409 function_not_runnable`.
+         *
+         *     Épico 13 (dependências): a simulação resolve, numa transação, a origem de
+         *     cada fonte `dependency` (reaproveita, se junta a uma execução igual ou cria a
+         *     filha). Se uma origem usa Estado e não tem resultado válido,
+         *     `409 dependency_needs_execution`; se o valor de um parâmetro não é permitido
+         *     no workflow de origem, `409 dependency_parameter_not_allowed`. Os dois trazem
+         *     a `dependency` para a tela montar a ação. No agendamento viram "Não
+         *     disparou". O `workflow_busy` vale também se alguma trava não sair a tempo.
+         *     A simulação roda a origem sem estado em modo `dependency`: nenhuma entrega da
+         *     origem nem do workflow, e um lote real depois não aproveita esse resultado.
          */
         post: operations["simulate_workflow"];
         delete?: never;
@@ -3136,6 +3166,10 @@ export interface paths {
          *     cálculo, sem diff e sem entrega. Quando a origem aplicou Estado, a
          *     aplicação é só simulada, a partir do valor de antes da aplicação
          *     original (E11-8), e o diff traz o `state_notice`.
+         *
+         *     Épico 13: uma execução no modo `dependency` não é reprocessável
+         *     (409, `execution_not_reprocessable`). Os erros das dependências são os do
+         *     disparo (`dependency_needs_execution`, `dependency_parameter_not_allowed`).
          */
         post: operations["reprocess_execution"];
         delete?: never;
@@ -3218,6 +3252,12 @@ export interface paths {
          *       que falham de novo ficam `error` na execução nova. A origem não muda.
          *       Os arquivos lidos ficam em `files_read` (`corrected: true` no
          *       enviado).
+         *
+         *     Épico 13: relê os registros `error` e os `blocked` (E13-20): primeiro se
+         *     resolve a origem, depois o reprocessar falhas do workflow que a usa. O
+         *     erro 409 `no_failed_records` só vem quando não há nenhum dos dois. Uma execução
+         *     no modo `dependency` responde 409 com `execution_not_reprocessable`; os erros das
+         *     dependências são os do disparo.
          */
         post: operations["retry_execution_failures"];
         delete?: never;
@@ -3242,16 +3282,19 @@ export interface paths {
         put?: never;
         /**
          * Ignora registros com erro, com justificativa
-         * @description Marca registros `error` da execução como ignorados com justificativa
+         * @description Marca registros `error` (e, no épico 13, `blocked`) da execução como ignorados com justificativa
          *     (E11-7; design §10, "Falha aceitável"), por `result_keys` (de 1 a
          *     1.000) **ou** por `error_group` (todas as chaves `error` daquele nó e
          *     código, sem limite), com a `justification` (de 10 a 500 caracteres,
          *     sem texto em branco). Os dois, ou nenhum: `422 invalid_data`.
-         *     - Tudo ou nada: alguma chave que não é `error` (ou já foi ignorada):
+         *     - Tudo ou nada: alguma chave que não é `error` nem `blocked` (ou já foi
+         *       ignorada):
          *       `409 record_not_failed`, com até 100 `result_keys`, e nada é
          *       gravado; chave que não é da execução: `422 unknown_records`.
          *     - A execução precisa estar terminada (`409 execution_not_finished`);
-         *       simulação: `409 execution_not_reprocessable`.
+         *       simulação: `409 execution_not_reprocessable`. Uma execução em modo
+         *       `dependency` continua aceita nesta rota (épico 13): ignorar com
+         *       justificativa destrava quem a usa.
          *     - Grava quem, quando e por quê em `record_dismissals` (só de inclusão;
          *       não se desfaz no MVP) e o evento `execution_records_dismissed` (a
          *       contagem e a justificativa, sem as chaves).
@@ -3377,6 +3420,10 @@ export interface paths {
          *     - o grupo usa parâmetro (`@nome` em qualquer fórmula, célula, filtro
          *       ou âncora de dentro dele): `409 group_uses_parameters`, com os
          *       nomes em `parameters`;
+         *     - o grupo lê o resultado de outro workflow (uma fonte `dependency`, em
+         *       qualquer nível dentro dele): `409 group_uses_dependencies`, com os
+         *       apelidos em `dependencies` (com parâmetro e dependência no mesmo
+         *       grupo, vale o `group_uses_parameters`);
          *     - nome repetido no tenant, como na criação do workflow:
          *       `409 workflow_exists`;
          *     - o workflow ficaria com problemas além do `component_without_version`
@@ -3452,11 +3499,99 @@ export interface paths {
          *     (`published_version`) fixam este workflow função como componente, com
          *     o nó da instância (épico 12, E12-16), lidos do índice de referências
          *     entre workflows. `latest_version` é a última versão publicada do
-         *     componente, para o aviso da versão antiga. Workflow de lote: `items`
-         *     vazio. Se o índice muda nas três leituras seguidas, `409 workflow_busy`:
+         *     componente, para o aviso da versão antiga. Épico 13: o workflow de lote
+         *     deixa de responder sempre vazio; os que dependem dele (uma fonte
+         *     `dependency` para ele) aparecem com `relation` `depends_on` e o `alias`
+         *     da dependência, e os que o contêm como componente, com `relation`
+         *     `contains`. Se o índice muda nas três leituras seguidas, `409 workflow_busy`:
          *     nada é devolvido, basta tentar de novo.
          */
         get: operations["list_workflow_usages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/versions/{number}/result-interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve as colunas e os parâmetros do resultado de uma versão
+         * @description As colunas que uma fonte `dependency` pode usar e os parâmetros do
+         *     workflow de origem (épico 13, E13-3, C2), tirados da definição
+         *     congelada da versão: as variáveis da chave do registro (`origin: key`) e
+         *     os campos de saída (`origin: output`), com o `variable_id` em UUID5.
+         *     Uma saída com o mesmo nome de uma coluna da chave aparece duas vezes.
+         *     - Workflow função: `409 not_a_batch_workflow`;
+         *     - versão `in_review`, `approved` sem publicar ou `returned`:
+         *       `409 version_not_published`;
+         *     - número que não existe: `404 version_not_found`.
+         *     A lista de workflows que podem ser origem é a de hoje, `GET
+         *     /v1/workflows?kind=batch`, com `published_version` preenchida.
+         */
+        get: operations["get_result_interface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{id}/execution-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mostra o que o disparo faria com as origens do workflow
+         * @description O plano do disparo (épico 13, C4), só leitura: serve aos diálogos
+         *     **Executar lote** e **Simular** para dizer antes o que vai acontecer
+         *     com cada workflow de origem, na ordem topológica. `mode` `batch`
+         *     (padrão) pede `executions.trigger` e exige `version`; `mode`
+         *     `simulation` pede `simulations.run` e, sem `version`, vale o rascunho
+         *     salvo. Cada item diz `reuse`, `join`, `run_and_deliver`, `run_only` ou
+         *     `blocked`. Um workflow sem dependência devolve `items` vazio. O plano é
+         *     uma prévia: o disparo resolve tudo de novo dentro da transação.
+         *     - Os erros do próprio pedido são os do disparo: `missing_parameter`,
+         *       `invalid_parameter`, `no_published_version`,
+         *       `published_version_changed` e `draft_has_problems`.
+         *     - Workflow função: `409 function_not_runnable`.
+         */
+        post: operations["get_execution_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devolve a árvore de execuções compostas
+         * @description A árvore a partir da raiz (épico 13, C5, design §15), com até 31 nós.
+         *     Pedir por uma execução filha devolve a árvore do pai dela, com o nó
+         *     pedido em `requested_id`; uma execução sem pai nem origem devolve só
+         *     ela. Cada nó traz o workflow, a versão, o estado, como serviu
+         *     (`how`) e as execuções de que depende.
+         */
+        get: operations["get_execution_tree"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4240,9 +4375,61 @@ export interface components {
          *     de bloco Fonte do componente, ligada a uma variável calculada),
          *     `duplicate_name` (o `name` de uma saída), `parameter_not_available` e
          *     `period_without_part` (o `@` da ligação).
+         *     Do épico 13 (Contratos, "Dependências e execução composta"), no fim da
+         *     lista; todos impedem enviar, aprovar e publicar. `{alias}`,
+         *     `{workflow}` e `{n}` (e {nome}, {tipo} e {nó}) são os nomes do caso:
+         *     - `dependency_not_found`: A dependência {alias} aponta para um workflow
+         *       que não existe.
+         *     - `dependency_version_missing`: Escolha a versão de {workflow} na
+         *       dependência {alias}.
+         *     - `dependency_version_not_published`: A versão {n} de {workflow} não
+         *       está publicada. Escolha uma versão publicada.
+         *     - `dependency_is_function`: {workflow} é um workflow função e não tem
+         *       resultado em lote. Use-o como componente.
+         *     - `dependency_cycle`: Ciclo entre workflows: A → B → A. ("contém" e
+         *       "depende" juntos, pelo id do workflow; um ciclo que passa por uma
+         *       dependência sai com este código, e o `component_cycle` fica para o
+         *       ciclo só de componentes.)
+         *     - `dependency_depth_exceeded`: As dependências passam de 5 níveis: A →
+         *       B → C → D → E → F. (Conta os workflows do caminho mais longo, com o
+         *       próprio: com 5 passa, com 6 é problema.)
+         *     - `dependency_total_exceeded`: Contando as dependências das
+         *       dependências, este workflow usa {n} resultados. O máximo é 30. (A
+         *       conta é por soma, como a dos componentes; o problema aparece uma vez
+         *       só, na dependência que faz a soma passar de 30.)
+         *     - `dependency_parameter_missing`: Preencha o parâmetro {nome} de
+         *       {workflow}. Ele é obrigatório. (Também quando um parâmetro
+         *       obrigatório é ligado a um opcional sem valor padrão, que pode chegar
+         *       vazio.)
+         *     - `dependency_parameter_unknown`: {workflow} v{n} não tem o parâmetro
+         *       {nome}.
+         *     - `dependency_parameter_type_mismatch`: O parâmetro {nome} de
+         *       {workflow} é {tipo}, e o valor é {tipo}. (O mesmo tipo; inteiro serve
+         *       a decimal; decimal serve a decimal com casas iguais ou maiores;
+         *       período só a período; lista só a lista do mesmo tipo de item.)
+         *     - `unknown_dependency`: O bloco {nó} usa a dependência {alias}, que não
+         *       foi declarada.
+         *     - `unknown_result_column`: A coluna usada em {nó} não existe no
+         *       resultado de {workflow} v{n}.
+         *     - `dependency_links_missing`: O bloco {nó} usa o resultado de
+         *       {workflow} sem nenhuma ligação. Ligue ao menos uma coluna. (Só na
+         *       fonte Linear: a Linear sem ligação sobre um dataset segue sendo a
+         *       tabela de parâmetros.)
+         *     - `dependency_unused`: A dependência {alias} não é usada por nenhuma
+         *       fonte. Remova-a ou use o resultado. (É problema, e não aviso: uma
+         *       dependência esquecida faria o workflow de origem rodar e entregar à
+         *       toa.)
+         *     - `dependency_in_function`: Um workflow função não pode depender de
+         *       outro workflow. Receba o valor por uma entrada.
+         *
+         *     O `path` aponta `dependencies[n].version`, `dependencies[n].parameters`
+         *     ou `dependencies[n].parameters[m].value` nos da dependência, e
+         *     `…dependency` ou o caminho da coluna nos da fonte; o `node_id` só vem
+         *     nos três da fonte (`unknown_dependency`, `unknown_result_column` e
+         *     `dependency_links_missing`, este com o caminho `…links`).
          * @enum {string}
          */
-        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link" | "unknown_state" | "state_from_other_workflow" | "duplicate_state" | "state_key_mismatch" | "state_key_type_mismatch" | "state_symbol_not_allowed" | "state_symbol_shadows_variable" | "state_update_uses_state" | "state_outside_root" | "unknown_component" | "component_not_function" | "component_without_version" | "component_version_unavailable" | "component_input_missing" | "component_input_unknown" | "component_input_type_mismatch" | "component_input_cardinality" | "component_input_fields" | "component_output_unknown" | "component_output_empty" | "component_cycle" | "component_too_deep" | "too_many_components" | "batch_source_in_function" | "parameter_in_function" | "filter_in_function" | "state_in_function" | "function_without_output";
+        ProblemCode: "syntax_error" | "formula_empty" | "formula_too_long" | "formula_too_complex" | "unknown_variable" | "unknown_function" | "wrong_argument_count" | "type_mismatch" | "invalid_constant" | "operator_not_allowed" | "function_not_allowed_here" | "multiple_outside_aggregation" | "multiple_without_brackets" | "linear_with_brackets" | "more_than_one_list" | "nested_aggregation" | "aggregation_without_multiple" | "cycle" | "duplicate_name" | "duplicate_node_id" | "reserved_name" | "output_type_mismatch" | "multiple_in_output" | "missing_default_value" | "empty_decision_table" | "rule_width" | "inputs_with_batch_source" | "unknown_dataset" | "unknown_catalog_variable" | "variable_not_from_dataset" | "not_visible" | "link_to_calculated" | "link_type_mismatch" | "filter_outside_root" | "filter_type_mismatch" | "parameter_not_available" | "scale_above_engine_limit" | "group_too_deep" | "empty_group_output" | "missing_batch_source_key" | "missing_order_by" | "definition_invalid" | "unknown_parameter" | "parameter_type_mismatch" | "period_without_part" | "list_outside_in" | "invalid_parameter_default" | "invalid_allowed_value" | "output_field_conflicts_with_key" | "allowed_values_type_mismatch" | "parameter_in_allowed_values" | "where_outside_aggregation" | "multiple_in_link" | "unknown_state" | "state_from_other_workflow" | "duplicate_state" | "state_key_mismatch" | "state_key_type_mismatch" | "state_symbol_not_allowed" | "state_symbol_shadows_variable" | "state_update_uses_state" | "state_outside_root" | "unknown_component" | "component_not_function" | "component_without_version" | "component_version_unavailable" | "component_input_missing" | "component_input_unknown" | "component_input_type_mismatch" | "component_input_cardinality" | "component_input_fields" | "component_output_unknown" | "component_output_empty" | "component_cycle" | "component_too_deep" | "too_many_components" | "batch_source_in_function" | "parameter_in_function" | "filter_in_function" | "state_in_function" | "function_without_output" | "dependency_not_found" | "dependency_version_missing" | "dependency_version_not_published" | "dependency_is_function" | "dependency_cycle" | "dependency_depth_exceeded" | "dependency_total_exceeded" | "dependency_parameter_missing" | "dependency_parameter_unknown" | "dependency_parameter_type_mismatch" | "unknown_dependency" | "unknown_result_column" | "dependency_links_missing" | "dependency_unused" | "dependency_in_function";
         /**
          * @description Falhas de dado de um registro (Contratos, "Execução unitária"). O aviso de
          *     uma política tem o mesmo código da falha. `multiple_rules_matched` é
@@ -4295,10 +4482,12 @@ export interface components {
          * @description Status do registro. `ignored`: um bloco Fonte com `no_match: discard`
          *     não achou linha (o motivo vem nos `warnings`); `filtered`: o registro
          *     não passou num filtro (da fonte do lote ou de um bloco Fonte `filter`),
-         *     sem erro.
+         *     sem erro. `blocked` (épico 13, E13-18): a fonte alcançaria um registro
+         *     do resultado de outro workflow que falhou; o registro não é calculado.
+         *     Vale no trace do registro, no Calcular e na Prévia.
          * @enum {string}
          */
-        UnitRunStatus: "ok" | "ok_with_warnings" | "error" | "ignored" | "filtered";
+        UnitRunStatus: "ok" | "ok_with_warnings" | "error" | "ignored" | "filtered" | "blocked";
         /**
          * @description Status de um nó: `not_run` quando um nó anterior, na ordem topológica,
          *     falhou com a política `error`.
@@ -4435,10 +4624,10 @@ export interface components {
          *     forma: voltam em `problems`, e o rascunho é salvo mesmo assim. O corpo
          *     que a leva tem até 1 MB (`413 definition_too_large`).
          *
-         *     O workflow novo é `{"schema_version": 7, "kind": "batch", "settings":
+         *     O workflow novo é `{"schema_version": 8, "kind": "batch", "settings":
          *     {"error_policy": "error", "rounding": {"scale": 2, "mode": "half_up"}},
          *     "root": {"inputs": [], "nodes": [], "output": {"fields": []}}}`. O
-         *     workflow função novo é `{"schema_version": 7, "kind": "function",
+         *     workflow função novo é `{"schema_version": 8, "kind": "function",
          *     "settings": {"error_policy": "error", "rounding": {"scale": 2, "mode":
          *     "half_up"}}, "root": {"inputs": [], "nodes": [], "output": {"fields":
          *     []}}}`, sem `parameters`.
@@ -4478,13 +4667,23 @@ export interface components {
          *     a saída vazia é `function_without_output`. Definições nas versões 1 a
          *     6 são aceitas e lidas como 7, sem mudar nada; a gravação sai sempre na
          *     7.
+         *
+         *     Versão 8 (E13-1): as dependências do workflow (`dependencies`, de 0 a
+         *     10, `WorkflowDependency`) e, na fonte do lote e nos três modos do bloco
+         *     Fonte, o resultado de um workflow (`dependency`, o apelido) no lugar do
+         *     `dataset_id`, que passa a aceitar nulo. A tabela de parâmetros, os
+         *     valores permitidos por consulta e o valor inicial do Estado continuam só
+         *     com dataset. Definições nas versões 1 a 7 são aceitas e lidas como 8,
+         *     com `dependencies: []` e `dependency: null`; a gravação sai sempre na 8.
+         *     Versões e execuções já congeladas não são regravadas. Nenhuma permissão
+         *     nova.
          */
         WorkflowDefinition: {
             /**
-             * @description `7` é a versão atual; `1` a `6` são lidas como 7.
+             * @description `8` é a versão atual; `1` a `7` são lidas como 8.
              * @enum {integer}
              */
-            schema_version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+            schema_version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
             kind: components["schemas"]["WorkflowKind"];
             settings: components["schemas"]["WorkflowSettings"];
             /**
@@ -4494,7 +4693,58 @@ export interface components {
              * @default []
              */
             parameters?: components["schemas"]["WorkflowParameter"][];
+            /**
+             * @description Os workflows de que este usa o resultado (épico 13, E13-1), de 0 a
+             *     10, com o apelido único entre eles. Opcional: uma definição nas
+             *     versões 1 a 7 não o tem (a gravação o escreve sempre). Cada fonte
+             *     aponta para um deles pelo apelido (`dependency`).
+             * @default []
+             */
+            dependencies?: components["schemas"]["WorkflowDependency"][];
             root: components["schemas"]["WorkflowRoot"];
+        };
+        /**
+         * @description Um workflow de que este usa o resultado (épico 13, E13-1): o workflow
+         *     de origem, numa versão fixada, e os valores dos parâmetros dele. O
+         *     `alias` segue a regra de nome de nó, com até 59 caracteres, e é único
+         *     entre as dependências (repetido é erro de forma, `422 invalid_data` no
+         *     caminho `dependencies[n].alias`: "Este apelido já foi usado."). A
+         *     `version` pode ser nula no rascunho (problema
+         *     `dependency_version_missing`); publicar a versão nova do workflow de
+         *     origem não muda a versão fixada (E13-2).
+         */
+        WorkflowDependency: {
+            /** @description O apelido da dependência, usado pelas fontes (`dependency`). */
+            alias: string;
+            /**
+             * Format: uuid
+             * @description O workflow de origem, do tenant.
+             */
+            workflow_id: string;
+            /**
+             * @description A versão fixada (`published` ou `superseded`); nula no rascunho
+             *     sem versão escolhida (`dependency_version_missing`).
+             */
+            version: number | null;
+            /** @description Os valores dos parâmetros do workflow de origem, um por nome. */
+            parameters: components["schemas"]["DependencyParameter"][];
+        };
+        /**
+         * @description O valor de um parâmetro do workflow de origem (épico 13, E13-5): um
+         *     `@parametro` de quem usa, `@periodo.inicio`, `@periodo.fim` ou um
+         *     literal da linguagem de fórmula, como nos filtros. O parâmetro
+         *     obrigatório sem valor é o problema `dependency_parameter_missing`; o
+         *     opcional sem valor usa o padrão do workflow de origem. Nome repetido é
+         *     erro de forma (`422 invalid_data`).
+         */
+        DependencyParameter: {
+            /** @description O nome do parâmetro do workflow de origem. */
+            name: string;
+            /**
+             * @description `@parametro`, `@periodo.inicio`, `@periodo.fim` ou um literal
+             *     (`"\"A\""`, `"1500.00"`, `"verdadeiro"`).
+             */
+            value: string;
         };
         WorkflowSettings: {
             /** @default error */
@@ -4757,7 +5007,8 @@ export interface components {
         /**
          * @description O rascunho do workflow, com os problemas, os símbolos, as dependências e
          *     a ordem. Desde o épico 12, também as instâncias de componente
-         *     (`components`), como na `Analysis`.
+         *     (`components`) e, desde o épico 13, as dependências do workflow
+         *     (`workflow_dependencies`), como na `Analysis`.
          */
         Draft: {
             /** Format: uuid */
@@ -4789,6 +5040,12 @@ export interface components {
              *     fixada, a última publicada e o aviso de versão nova.
              */
             components: components["schemas"]["ComponentUsage"][];
+            /**
+             * @description As dependências do workflow (épico 13, D335), com a versão fixada,
+             *     a última publicada e o aviso de versão nova. Não é o `dependencies`
+             *     acima, que diz o que cada nó lê.
+             */
+            workflow_dependencies: components["schemas"]["DependencyUsage"][];
             /** Format: date-time */
             updated_at: string;
             updated_by: components["schemas"]["UserRef"];
@@ -4805,7 +5062,8 @@ export interface components {
         };
         /**
          * @description Os problemas, os símbolos, as dependências e a ordem de uma definição.
-         *     Desde o épico 12, também as instâncias de componente (`components`).
+         *     Desde o épico 12, também as instâncias de componente (`components`) e,
+         *     desde o épico 13, as dependências do workflow (`workflow_dependencies`).
          */
         Analysis: {
             problems: components["schemas"]["WorkflowProblem"][];
@@ -4822,6 +5080,12 @@ export interface components {
              *     fixada, a última publicada e o aviso de versão nova.
              */
             components: components["schemas"]["ComponentUsage"][];
+            /**
+             * @description As dependências do workflow (épico 13, D335), com a versão fixada,
+             *     a última publicada e o aviso de versão nova. Não é o `dependencies`
+             *     acima, que diz o que cada nó lê.
+             */
+            workflow_dependencies: components["schemas"]["DependencyUsage"][];
         };
         /**
          * @description Um valor na API (E4-14): `integer` e `decimal` vão como texto (`"1500.00"`,
@@ -5019,10 +5283,20 @@ export interface components {
          */
         BatchSource: {
             /**
-             * Format: uuid
-             * @description O dataset do catálogo do tenant.
+             * @description O dataset do catálogo do tenant; nulo quando a fonte do lote lê o resultado de
+             *     um workflow (`dependency`). Exatamente um dos dois.
              */
-            dataset_id: string;
+            dataset_id: string | null;
+            /**
+             * @description O apelido (`dependencies[].alias`) do workflow cujo resultado a fonte do lote lê,
+             *     no lugar do dataset (épico 13, E13-1). Os dois preenchidos: `422
+             *     invalid_data` em `…dependency`, "Escolha um dataset ou o resultado de
+             *     um workflow, não os dois.". Nenhum dos dois: `422 invalid_data` em
+             *     `…dataset_id`, "Escolha um dataset ou o resultado de um workflow.".
+             *     Um apelido que não foi declarado é o problema `unknown_dependency`.
+             * @default null
+             */
+            dependency?: string | null;
             /** @description Os nomes (em `outputs`) das variáveis que identificam o registro, em ordem. */
             key: string[];
             filters: components["schemas"]["BatchSourceFilter"][];
@@ -5149,10 +5423,20 @@ export interface components {
              */
             mode: "linear";
             /**
-             * Format: uuid
-             * @description O dataset do catálogo do tenant.
+             * @description O dataset do catálogo do tenant; nulo quando o bloco lê o resultado de
+             *     um workflow (`dependency`). Exatamente um dos dois.
              */
-            dataset_id: string;
+            dataset_id: string | null;
+            /**
+             * @description O apelido (`dependencies[].alias`) do workflow cujo resultado o bloco lê,
+             *     no lugar do dataset (épico 13, E13-1). Os dois preenchidos: `422
+             *     invalid_data` em `…dependency`, "Escolha um dataset ou o resultado de
+             *     um workflow, não os dois.". Nenhum dos dois: `422 invalid_data` em
+             *     `…dataset_id`, "Escolha um dataset ou o resultado de um workflow.".
+             *     Um apelido que não foi declarado é o problema `unknown_dependency`.
+             * @default null
+             */
+            dependency?: string | null;
             /** @description De 0 a 10; zero é a tabela de parâmetros. */
             links: components["schemas"]["SourceLink"][];
             filters: components["schemas"]["SourceFilter"][];
@@ -5188,10 +5472,20 @@ export interface components {
              */
             mode: "filter";
             /**
-             * Format: uuid
-             * @description O dataset do catálogo do tenant.
+             * @description O dataset do catálogo do tenant; nulo quando o bloco lê o resultado de
+             *     um workflow (`dependency`). Exatamente um dos dois.
              */
-            dataset_id: string;
+            dataset_id: string | null;
+            /**
+             * @description O apelido (`dependencies[].alias`) do workflow cujo resultado o bloco lê,
+             *     no lugar do dataset (épico 13, E13-1). Os dois preenchidos: `422
+             *     invalid_data` em `…dependency`, "Escolha um dataset ou o resultado de
+             *     um workflow, não os dois.". Nenhum dos dois: `422 invalid_data` em
+             *     `…dataset_id`, "Escolha um dataset ou o resultado de um workflow.".
+             *     Um apelido que não foi declarado é o problema `unknown_dependency`.
+             * @default null
+             */
+            dependency?: string | null;
             /** @description De 1 a 10 (o `filter` precisa de pelo menos uma ligação). */
             links: components["schemas"]["SourceLink"][];
             filters: components["schemas"]["SourceFilter"][];
@@ -5237,10 +5531,20 @@ export interface components {
              */
             mode: "multiple";
             /**
-             * Format: uuid
-             * @description O dataset do catálogo do tenant.
+             * @description O dataset do catálogo do tenant; nulo quando o bloco lê o resultado de
+             *     um workflow (`dependency`). Exatamente um dos dois.
              */
-            dataset_id: string;
+            dataset_id: string | null;
+            /**
+             * @description O apelido (`dependencies[].alias`) do workflow cujo resultado o bloco lê,
+             *     no lugar do dataset (épico 13, E13-1). Os dois preenchidos: `422
+             *     invalid_data` em `…dependency`, "Escolha um dataset ou o resultado de
+             *     um workflow, não os dois.". Nenhum dos dois: `422 invalid_data` em
+             *     `…dataset_id`, "Escolha um dataset ou o resultado de um workflow.".
+             *     Um apelido que não foi declarado é o problema `unknown_dependency`.
+             * @default null
+             */
+            dependency?: string | null;
             /** @description O nome da lista na fórmula (`pontuacoes[]`). */
             list_name: string;
             /** @description De 1 a 10, só por variáveis lidas e visíveis, como no `linear`. */
@@ -5451,6 +5755,24 @@ export interface components {
             /** @description A versão fixada na instância; nula sem versão escolhida. */
             version: number | null;
             /** @description A última versão publicada do componente; nula sem versão publicada. */
+            latest_version: number | null;
+            newer_available: boolean;
+        };
+        /**
+         * @description Uma dependência do próprio workflow na análise (épico 13): o workflow
+         *     de origem, a versão fixada e a última publicada. `newer_available` é
+         *     verdadeiro quando `latest_version` é maior que `version`: é só um
+         *     aviso, não é problema e não bloqueia nada (E13-2).
+         */
+        DependencyUsage: {
+            alias: string;
+            /** Format: uuid */
+            workflow_id: string;
+            /** @description O nome do workflow de origem; nulo quando ele não existe mais (`dependency_not_found`). */
+            workflow_name: string | null;
+            /** @description A versão fixada na dependência; nula sem versão escolhida. */
+            version: number | null;
+            /** @description A última versão publicada do workflow de origem; nula sem versão publicada. */
             latest_version: number | null;
             newer_available: boolean;
         };
@@ -6129,10 +6451,19 @@ export interface components {
          *     `completed`; o reprocessar falhas segue o caminho do lote, sem o
          *     limite de erro.
          *
+         *     Épico 13 (E13-15): `pending` → `awaiting_dependencies` → `loading`.
+         *     - `awaiting_dependencies`: o pai espera, fora do worker, as execuções
+         *       de que depende (`dependencies`); é acordado quando a última termina.
+         *       Cancelar ali tem efeito imediato. Se uma origem falha, o pai termina
+         *       `aborted` com `dependency_failed`, sem ler fonte, sem registros e sem
+         *       entrega. O modo `dependency` termina direto de `calculating` (ou de
+         *       `applying_state`, com o Estado simulado) para `completed` ou
+         *       `completed_with_errors`, sem passar por `delivering` nem `comparing`.
+         *
          *     Um estado final não muda mais.
          * @enum {string}
          */
-        ExecutionStatus: "pending" | "loading" | "pre_validating" | "awaiting_decision" | "awaiting_source" | "calculating" | "awaiting_state" | "applying_state" | "delivering" | "comparing" | "awaiting_confirmation" | "completed" | "completed_with_errors" | "aborted" | "cancelled";
+        ExecutionStatus: "pending" | "awaiting_dependencies" | "loading" | "pre_validating" | "awaiting_decision" | "awaiting_source" | "calculating" | "awaiting_state" | "applying_state" | "delivering" | "comparing" | "awaiting_confirmation" | "completed" | "completed_with_errors" | "aborted" | "cancelled";
         /**
          * @description Por que a execução abortou, com a mensagem fixa em pt-BR de cada um (a
          *     `message` do `ExecutionAbort`):
@@ -6168,6 +6499,13 @@ export interface components {
          *       do dataset {dataset} mudou desde a versão {n} ({antes} → {agora}).
          *       Publique uma versão nova." O nome da coluna pode mudar: a leitura usa
          *       a coluna de hoje.
+         *     - `dependency_failed` (épico 13): Um workflow de que este depende não
+         *       terminou. Nada foi entregue. É a mensagem fixa da API; o nome de quem
+         *       falhou vem em `dependencies`. No sino, o texto é "{workflow} não
+         *       terminou, e {B} depende dele. Nada foi entregue.".
+         *     - `dependency_result_unavailable` (épico 13): O resultado de um
+         *       workflow de que este depende não está mais disponível. Execute de
+         *       novo. Nada foi entregue.
          *
          *     `schema_drift`, `source_read_denied`, `parameter_table_rows`,
          *     `connection_not_allowed` e `excel_file_unreadable` abortam na hora, sem nova tentativa. O `internal_error` nunca leva o texto da
@@ -6175,7 +6513,7 @@ export interface components {
          *     calcular qualquer registro (`pre_validation.status` `blocked`).
          * @enum {string}
          */
-        AbortReason: "error_limit_exceeded" | "source_unavailable" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "internal_error" | "connection_not_allowed" | "excel_file_unreadable" | "duplicate_record_key" | "state_initial_value" | "catalog_changed";
+        AbortReason: "error_limit_exceeded" | "source_unavailable" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "internal_error" | "connection_not_allowed" | "excel_file_unreadable" | "duplicate_record_key" | "state_initial_value" | "catalog_changed" | "dependency_failed" | "dependency_result_unavailable";
         /** @description O motivo do aborto e a mensagem fixa dele. */
         ExecutionAbort: {
             code: components["schemas"]["AbortReason"];
@@ -6197,8 +6535,11 @@ export interface components {
          *     - `empty_row`: Linha toda vazia na fonte do lote. Todas as colunas lidas
          *       vieram nulas; o registro nunca vira `null_record_key` e não entra nos
          *       `error_groups`.
+         *
+         *     E o código do grupo de erro do registro `blocked` (épico 13, E13-18):
+         *     - `dependency_blocked`: "Um registro de {workflow} usado aqui falhou."
          */
-        RecordFailureCode: components["schemas"]["FailureCode"] | ("duplicate_record_key" | "empty_row" | "null_record_key");
+        RecordFailureCode: components["schemas"]["FailureCode"] | ("dependency_blocked" | "duplicate_record_key" | "empty_row" | "null_record_key");
         /** @description O avanço, atualizado no fim de cada chunk confirmado. */
         ExecutionProgress: {
             chunks_done: number;
@@ -6206,8 +6547,10 @@ export interface components {
         };
         /**
          * @description As contagens dos registros lidos até agora, por status. `read` é a soma
-         *     dos outros seis. `dismissed` (épico 11) conta os registros `error`
-         *     ignorados com justificativa, que saem de `error`.
+         *     dos outros sete. `dismissed` (épico 11) conta os registros `error`
+         *     ignorados com justificativa, que saem de `error`. `blocked` (épico 13)
+         *     conta os registros que a fonte não leu porque o registro de origem
+         *     correspondente falhou; soma com `error` no limite de erro (E13-19).
          */
         ExecutionTotals: {
             read: number;
@@ -6217,6 +6560,7 @@ export interface components {
             ignored: number;
             filtered: number;
             dismissed: number;
+            blocked: number;
         };
         /**
          * @description Os erros dos registros somados por nó e código, no fim de cada chunk,
@@ -6279,6 +6623,13 @@ export interface components {
          *     execução terminada (`origin_execution`); o reprocessamento traz a
          *     `confirmation`; o diff contra as entregas, o `diff_summary`; e toda
          *     execução, os arquivos Excel lidos (`files_read`).
+         *
+         *     Épico 13: a execução composta. `parent_execution` é quem disparou esta
+         *     como filha (nulo nas outras); `dependencies` lista as origens que ela
+         *     usa, na ordem da definição, com o jeito de cada uma (`how`). O estado
+         *     `awaiting_dependencies` é a espera por elas; os registros que a fonte
+         *     não leu por causa de uma origem com erro ficam `blocked`, com o
+         *     `blocked_by`.
          *
          *     Épico 12: a simulação sem arquivo com `component_versions` guarda a
          *     troca em `component_overrides`; a definição congelada já traz a
@@ -6425,6 +6776,16 @@ export interface components {
              *     outros casos.
              */
             component_overrides: components["schemas"]["ComponentVersionOverride"][] | null;
+            /**
+             * @description A execução que disparou esta como filha de uma dependência (épico
+             *     13); nula nas outras.
+             */
+            parent_execution: components["schemas"]["ExecutionRef"] | null;
+            /**
+             * @description As origens que esta execução usa (épico 13, E13-28), na ordem de
+             *     `dependencies` da definição congelada; vazia sem dependências.
+             */
+            dependencies: components["schemas"]["ExecutionDependency"][];
         };
         /**
          * @description A aplicação do Estado numa execução (E9-7 a E9-9). `applied` só vira
@@ -6577,6 +6938,11 @@ export interface components {
              *     não foi calculado (épico 7); nulo nos outros registros.
              */
             error_code: components["schemas"]["RecordFailureCode"] | null;
+            /**
+             * @description Só no registro `blocked` (épico 13): o primeiro registro de origem
+             *     com erro, na ordem da chave, e quantos são. Nulo nos outros.
+             */
+            blocked_by: components["schemas"]["BlockedBy"] | null;
         };
         ExecutionRecordList: {
             items: components["schemas"]["ExecutionRecordSummary"][];
@@ -6604,6 +6970,11 @@ export interface components {
             } | null;
             /** @description O trace do registro; nulo no `minimal`. */
             trace: components["schemas"]["UnitRunTrace"] | null;
+            /**
+             * @description Só no registro `blocked` (épico 13): o primeiro registro de origem
+             *     com erro, na ordem da chave, e quantos são. Nulo nos outros.
+             */
+            blocked_by: components["schemas"]["BlockedBy"] | null;
         };
         /**
          * @description Os valores permitidos de um parâmetro lidos de um dataset do catálogo
@@ -6678,9 +7049,17 @@ export interface components {
          *     - `failure_retry`: o reprocessar falhas, que relê só as chaves com
          *       erro da origem e entrega as que agora dão certo, sem confirmação e
          *       sem o limite de erro.
+         *
+         *     Épico 13 (E13-12): `dependency`: Calcula e guarda o resultado para
+         *     outro workflow, sem entregar. É a execução filha que serve a quem usa
+         *     o resultado quando o escopo dela não deve ou não pode entregar (ou a
+         *     que serve a uma simulação). Não conta para a sobreposição, não tem CSV,
+         *     não pode ser reprocessada nem ter as falhas reprocessadas
+         *     (`409 execution_not_reprocessable`). O limite de erro vale, menos
+         *     quando ela serve a uma simulação.
          * @enum {string}
          */
-        ExecutionMode: "batch" | "simulation" | "reprocessing" | "failure_retry";
+        ExecutionMode: "batch" | "simulation" | "reprocessing" | "failure_retry" | "dependency";
         /**
          * @description Corpo da simulação pelo arquivo de referência: `revision` (o rascunho
          *     salvo) **ou** `version` (uma versão em qualquer estado menos
@@ -6988,7 +7367,9 @@ export interface components {
          *     `skipped_overlap` (o escopo já foi entregue ou está em execução; nada
          *     foi criado) ou `failed` (valor fora dos valores permitidos, parâmetro
          *     obrigatório sem valor, ou definição congelada com problemas; nada foi
-         *     criado).
+         *     criado). No épico 13, a recusa de uma dependência
+         *     (`dependency_needs_execution`, `dependency_parameter_not_allowed`)
+         *     também é `failed`: o "Não disparou", com o motivo na `message`.
          * @enum {string}
          */
         ScheduleRunOutcome: "triggered" | "skipped_overlap" | "failed";
@@ -8431,14 +8812,20 @@ export interface components {
          * @description `text` (texto corrido), `code` (fórmulas e nomes de variável e de
          *     coluna, como foram escritos, com ponto) ou `value` (valores fixos de
          *     células e de filtros, já no padrão brasileiro: `1,10`, `10/12/2026`,
-         *     `verdadeiro`).
+         *     `verdadeiro`) ou `link` (épico 13, D243: o nome de um componente ou de
+         *     uma dependência, com o `workflow_id` e a `version`; no Markdown sai só
+         *     o nome, sem endereço).
          * @enum {string}
          */
-        DescriptionSegmentKind: "text" | "code" | "value";
+        DescriptionSegmentKind: "text" | "code" | "value" | "link";
         /** @description Um pedaço de uma frase. */
         DescriptionSegment: {
             kind: components["schemas"]["DescriptionSegmentKind"];
             text: string;
+            /** @description O workflow do link; nulo nos outros tipos de segmento. */
+            workflow_id: string | null;
+            /** @description A versão do link; nula nos outros tipos de segmento. */
+            version: number | null;
         };
         /**
          * @description Um item de uma seção: um bloco (`node_id`) ou um assunto sem bloco
@@ -8592,10 +8979,11 @@ export interface components {
          *     (`UnitRunStatus`) mais `dismissed` (épico 11, E11-7), o registro
          *     `error` ignorado com justificativa ("Ignorado com justificativa"). O
          *     `ignored` continua com o sentido de hoje (`no_match: discard`,
-         *     `no_items`, `empty_row`).
+         *     `no_items`, `empty_row`). `blocked` (épico 13) é o registro que a fonte
+         *     de um resultado não leu porque o registro de origem falhou (`blocked_by`).
          * @enum {string}
          */
-        ExecutionRecordStatus: "ok" | "ok_with_warnings" | "error" | "ignored" | "filtered" | "dismissed";
+        ExecutionRecordStatus: "ok" | "ok_with_warnings" | "error" | "ignored" | "filtered" | "dismissed" | "blocked";
         /** @description A execução de onde esta saiu (o `run_pai_id` do design §12). */
         ExecutionOrigin: {
             /** Format: uuid */
@@ -9011,7 +9399,8 @@ export interface components {
         /**
          * @description O `Problem` dos `409` da componentização. `current_revision` só vem no
          *     `draft_conflict`; `problems`, só no `draft_has_problems` e no
-         *     `componentization_breaks_draft`; e `parameters`, só no `group_uses_parameters`.
+         *     `componentization_breaks_draft`; `parameters`, só no `group_uses_parameters`;
+         *     e `dependencies`, só no `group_uses_dependencies` (épico 13).
          */
         ComponentizationConflictProblem: {
             /** @default about:blank */
@@ -9032,6 +9421,8 @@ export interface components {
             problems?: components["schemas"]["WorkflowProblem"][];
             /** @description Os nomes dos parâmetros que o grupo usa, sem o `@`, em ordem alfabética. */
             parameters?: string[];
+            /** @description Os apelidos das dependências que o grupo usa (épico 13), em ordem alfabética. */
+            dependencies?: string[];
         };
         /** @description Um workflow função com versão publicada, na lista de componentes do tenant. */
         ComponentSummary: {
@@ -9091,7 +9482,9 @@ export interface components {
         /**
          * @description Os workflows que usam um workflow função como componente (o "Usado
          *     em"), lidos do índice de referências entre workflows, e a última
-         *     versão publicada dele. Um workflow de lote tem `items` vazio.
+         *     versão publicada dele. Desde o épico 13, o workflow de lote deixa de
+         *     responder sempre vazio: os que dependem dele aparecem com `relation`
+         *     `depends_on`.
          */
         WorkflowUsages: {
             /** @description A última versão publicada do componente; nula sem versão publicada. */
@@ -9101,21 +9494,292 @@ export interface components {
         /**
          * @description Uma instância do componente num workflow: a versão fixada no rascunho
          *     (`draft_version`) e na versão publicada (`published_version`); nula
-         *     onde não fixam o componente.
+         *     onde não fixam o componente. Desde o épico 13, `relation` diz se é
+         *     `contains` (o componente, `alias` nulo) ou `depends_on` (a dependência,
+         *     com o `alias` dela; `node_id` e `node_name` vêm com o apelido,
+         *     `dep:<alias>`).
          */
         WorkflowUsage: {
             workflow: components["schemas"]["WorkflowUsageRef"];
+            relation: components["schemas"]["UsageRelation"];
+            /** @description O apelido da dependência; nulo no componente. */
+            alias: string | null;
             node_id: string;
             node_name: string;
             draft_version: number | null;
             published_version: number | null;
         };
+        /**
+         * @description Como o workflow usa o outro (épico 13, C9): `contains` (o workflow
+         *     função como componente) ou `depends_on` (o resultado do workflow de
+         *     lote, por uma dependência).
+         * @enum {string}
+         */
+        UsageRelation: "contains" | "depends_on";
         /** @description O workflow que usa o componente, pelo id, pelo nome e pelo tipo. */
         WorkflowUsageRef: {
             /** Format: uuid */
             id: string;
             name: string;
             kind: components["schemas"]["WorkflowKind"];
+        };
+        /**
+         * @description De onde vem a coluna do resultado de um workflow (épico 13, E13-3):
+         *     `key` é uma variável da chave do registro; `output` é um campo de saída.
+         * @enum {string}
+         */
+        ResultColumnOrigin: "key" | "output";
+        /**
+         * @description Uma coluna do resultado de uma versão de um workflow de lote: as
+         *     variáveis da chave do registro e os campos de saída, com o `variable_id`
+         *     em UUID5, que não muda de uma versão para outra (E13-3). Uma saída com o
+         *     mesmo nome de uma coluna da chave aparece duas vezes, com `origin`
+         *     diferente: o editor mostra a origem.
+         */
+        ResultColumn: {
+            /**
+             * Format: uuid
+             * @description O id que a ligação e a saída da fonte (`column_variable_id`, `variable_id`) usam.
+             */
+            variable_id: string;
+            name: string;
+            origin: components["schemas"]["ResultColumnOrigin"];
+            type: components["schemas"]["DataType"];
+            /** @description As casas do `decimal`; nulo nos outros tipos. */
+            scale: number | null;
+        };
+        /** @description Um parâmetro do workflow de origem, para o editor montar o mapeamento da dependência. */
+        ResultParameter: {
+            name: string;
+            type: components["schemas"]["ParameterType"];
+            /** @description O parâmetro é obrigatório (sem valor, o problema `dependency_parameter_missing`). */
+            required: boolean;
+            /** @description O parâmetro tem valor padrão. */
+            has_default: boolean;
+        };
+        /**
+         * @description As colunas e os parâmetros de uma versão publicada de um workflow de
+         *     lote (épico 13, E13-3): o que uma fonte `dependency` pode ligar, filtrar
+         *     e trazer. Tirada da definição congelada da versão.
+         */
+        ResultInterface: {
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            version: number;
+            parameters: components["schemas"]["ResultParameter"][];
+            columns: components["schemas"]["ResultColumn"][];
+        };
+        /**
+         * @description `batch` (padrão): o plano do diálogo Executar lote, que pede
+         *     `executions.trigger`. `simulation`: o do diálogo Simular, que pede
+         *     `simulations.run`.
+         * @enum {string}
+         */
+        ExecutionPlanMode: "batch" | "simulation";
+        /**
+         * @description Corpo do plano do disparo (épico 13, C4). `version` é obrigatória no
+         *     `batch` (a que a pessoa viu como publicada) e, na `simulation`, sem ela
+         *     vale o rascunho salvo.
+         */
+        ExecutionPlanRequest: {
+            /** @default batch */
+            mode?: components["schemas"]["ExecutionPlanMode"];
+            /**
+             * @description Os valores dos parâmetros de execução, por nome; o ausente usa o padrão.
+             * @default {}
+             */
+            parameters?: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+            /** @description O número da versão publicada (obrigatório no `batch`) ou da versão simulada. */
+            version?: number;
+        };
+        /**
+         * @description O que o disparo faria com a origem (E13-10 a E13-14):
+         *     - `reuse`: aproveita o resultado de uma execução terminada, no mesmo
+         *       escopo e dentro da validade;
+         *     - `join`: se junta a uma execução igual que está em andamento;
+         *     - `run_and_deliver`: cria uma execução de lote normal, que entrega o
+         *       CSV (versão publicada com o escopo ainda sem entrega);
+         *     - `run_only`: cria uma execução `dependency`, que só calcula e guarda o
+         *       resultado, sem entregar;
+         *     - `blocked`: o disparo seria recusado (`code` e `message`).
+         * @enum {string}
+         */
+        ExecutionPlanAction: "reuse" | "join" | "run_and_deliver" | "run_only" | "blocked";
+        /**
+         * @description Uma origem do plano. `execution_id`, `finished_at` e `records_failed`
+         *     só vêm em `reuse` (em `join` vem só o `execution_id`); `code` e
+         *     `message` só em `blocked`. `records_failed` soma `error` e `blocked`.
+         *     `parameters` tem a forma do campo `parameters` da `Execution`, com os
+         *     valores resolvidos da origem.
+         */
+        ExecutionPlanItem: {
+            workflow: components["schemas"]["WorkflowRef"];
+            version: number;
+            action: components["schemas"]["ExecutionPlanAction"];
+            execution_id: string | null;
+            finished_at: string | null;
+            records_failed: number | null;
+            /** @description O código do erro que o disparo daria (`dependency_needs_execution`); nulo fora de `blocked`. */
+            code: string | null;
+            /** @description A mensagem do erro, em pt-BR; nula fora de `blocked`. */
+            message: string | null;
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /**
+         * @description O plano do disparo (épico 13, C4): uma prévia, só leitura. A ordem é a
+         *     topológica, a origem antes de quem a usa. Um workflow sem dependência
+         *     devolve `items` vazio. O disparo resolve tudo de novo dentro da
+         *     transação.
+         */
+        ExecutionPlan: {
+            items: components["schemas"]["ExecutionPlanItem"][];
+        };
+        /**
+         * @description Como a execução obteve o resultado da origem (E13-14): `triggered`, a
+         *     execução criou a filha; `reused`, aproveitou um resultado pronto;
+         *     `joined`, se juntou a uma execução igual em andamento.
+         * @enum {string}
+         */
+        DependencyHow: "triggered" | "reused" | "joined";
+        /** @description A execução da origem que serve a esta, pelo id, pelo modo e pelo estado de agora. */
+        ExecutionDependencyRun: {
+            /** Format: uuid */
+            id: string;
+            mode: components["schemas"]["ExecutionMode"];
+            status: components["schemas"]["ExecutionStatus"];
+        };
+        /**
+         * @description A origem que uma execução usou (épico 13, E13-28), na ordem de
+         *     `dependencies` da definição. `unmatched_failed_records` é o aviso da
+         *     E13-18: os registros da origem com erro que não puderam bloquear
+         *     ninguém.
+         */
+        ExecutionDependency: {
+            alias: string;
+            workflow: components["schemas"]["WorkflowRef"];
+            version: number;
+            execution: components["schemas"]["ExecutionDependencyRun"];
+            how: components["schemas"]["DependencyHow"];
+            unmatched_failed_records: number;
+        };
+        /**
+         * @description Por que o registro ficou `blocked` (E13-18): o primeiro registro da
+         *     origem com erro que a fonte alcançaria, na ordem da chave, e quantos
+         *     são. Fica na coluna `blocked_by` do trace do chunk, em todos os níveis.
+         */
+        BlockedBy: {
+            /** @description A fonte que alcançaria o registro da origem (ou a fonte do lote). */
+            node_id: string;
+            alias: string;
+            workflow_name: string;
+            /**
+             * Format: uuid
+             * @description A execução da origem.
+             */
+            execution_id: string;
+            record_key: components["schemas"]["ExecutionRecordKey"];
+            /** @description O `result_key` desse registro na execução da origem. */
+            result_key: string;
+            blocked_records: number;
+        };
+        /** @description Uma execução da árvore, com o workflow, a versão, o estado e as execuções de que depende. */
+        ExecutionTreeNode: {
+            /** Format: uuid */
+            execution: string;
+            workflow: components["schemas"]["WorkflowRef"];
+            version: number | null;
+            status: components["schemas"]["ExecutionStatus"];
+            /** @description Como esta execução serviu a quem a usa; nulo na raiz. */
+            how: components["schemas"]["DependencyHow"] | null;
+            /** @description As execuções de origem desta, na ordem de `dependencies`. */
+            depends_on: string[];
+        };
+        /**
+         * @description A árvore de execuções compostas (design §15), a partir da raiz, com até
+         *     31 nós. Pedir por uma filha devolve a árvore do pai dela, com o nó
+         *     pedido em `requested_id`; uma execução sem pai nem origem devolve só
+         *     ela.
+         */
+        ExecutionTree: {
+            /** Format: uuid */
+            root_id: string;
+            /** Format: uuid */
+            requested_id: string;
+            nodes: components["schemas"]["ExecutionTreeNode"][];
+        };
+        /**
+         * @description A dependência de que o erro fala, para a tela montar a ação (C4):
+         *     `parameters` são os valores resolvidos da origem.
+         */
+        DependencyRef: {
+            alias: string;
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            version: number;
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+        };
+        /**
+         * @description O `Problem` dos `409` das dependências no disparo, na simulação, no
+         *     reprocessamento, no reprocessar falhas, no Calcular e na Prévia
+         *     (`dependency_needs_execution`, `dependency_parameter_not_allowed` e
+         *     `dependency_result_missing`): traz a `dependency`.
+         */
+        DependencyProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            dependency: components["schemas"]["DependencyRef"];
+        };
+        /**
+         * @description Onde o workflow usa o dataset (D274): `draft` (o rascunho), `version`
+         *     (uma versão `in_review`, `approved` ou `published`, ou `superseded` que
+         *     outro workflow fixa) ou `state` (o valor inicial de um estado lido do
+         *     dataset). Uma versão antiga que ninguém usa não prende o dataset.
+         * @enum {string}
+         */
+        DatasetUsageWhere: "draft" | "version" | "state";
+        /** @description Um workflow que usa o dataset, e onde. */
+        DatasetUsage: {
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            where: components["schemas"]["DatasetUsageWhere"];
+        };
+        /**
+         * @description O `Problem` do `409 dataset_in_use` do `DELETE /v1/datasets/{id}`:
+         *     `usages` lista até 20 usos.
+         */
+        DatasetInUseProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            usages: components["schemas"]["DatasetUsage"][];
         };
     };
     responses: {
@@ -11407,6 +12071,18 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
+            /**
+             * @description `dataset_in_use`: o dataset é usado por workflows; troque a fonte
+             *     neles antes de apagar.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DatasetInUseProblem"];
+                };
+            };
             422: components["responses"]["InvalidId"];
         };
     };
@@ -11913,13 +12589,14 @@ export interface operations {
              *     - `state_initial_value` (épico 9): o valor inicial de um estado
              *       global, lido de um dataset porque o estado ainda não tem valor,
              *       não veio de exatamente uma linha com valor.
+             *     - `dependency_result_missing` (épico 13): ainda não há resultado do workflow de origem para estes parâmetros; simule-o e calcule de novo (o Calcular e a Prévia nunca disparam a origem).
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -11998,13 +12675,14 @@ export interface operations {
              *     - `state_initial_value` (épico 9): o valor inicial de um estado
              *       (o global, ou a chave do registro), lido de um dataset porque
              *       ainda não tem valor, não veio de exatamente uma linha com valor.
+             *     - `dependency_result_missing` (épico 13): ainda não há resultado do workflow de origem para estes parâmetros; simule-o e calcule de novo (o Calcular e a Prévia nunca disparam a origem).
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -12069,13 +12747,15 @@ export interface operations {
              *     - `scope_already_delivered`: o escopo já foi entregue ou está em
              *       execução (`overlapping`); confirme com `confirm_overlap: true`;
              *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
+             *     - `dependency_needs_execution` (épico 13): um workflow de origem usa Estado e não tem resultado válido para estes parâmetros; reprocesse-o e dispare de novo (a `dependency` diz qual);
+             *     - `dependency_parameter_not_allowed` (épico 13): o valor de um parâmetro não é permitido no workflow de origem (a `dependency` diz qual);
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["TriggerConflictProblem"];
+                    "application/problem+json": components["schemas"]["TriggerConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -12892,13 +13572,15 @@ export interface operations {
              *     - `reference_file_mismatch`: as colunas do arquivo não batem mais com o rascunho;
              *     - `reference_file_unreadable`: o arquivo guardado não pode ser lido;
              *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
+             *     - `dependency_needs_execution` (épico 13): um workflow de origem usa Estado e não tem resultado válido para estes parâmetros; reprocesse-o e dispare de novo (a `dependency` diz qual);
+             *     - `dependency_parameter_not_allowed` (épico 13): o valor de um parâmetro não é permitido no workflow de origem (a `dependency` diz qual);
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -13997,13 +14679,14 @@ export interface operations {
              *       conexão que a versão lê não pôde ser lida (D44);
              *     - `state_initial_value`: o valor inicial de um estado, lido de um
              *       dataset, não veio de exatamente uma linha com valor.
+             *     - `dependency_result_missing` (épico 13): ainda não há resultado do workflow de origem para estes parâmetros; simule-o e calcule de novo (o Calcular e a Prévia nunca disparam a origem).
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -14817,13 +15500,15 @@ export interface operations {
              *     - `no_batch_source`: o workflow não tem fonte do lote;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s;
              *     - `function_not_runnable` (épico 12): o workflow é um workflow função, que não roda sozinho.
+             *     - `dependency_needs_execution` (épico 13): um workflow de origem usa Estado e não tem resultado válido para estes parâmetros; reprocesse-o e dispare de novo (a `dependency` diz qual);
+             *     - `dependency_parameter_not_allowed` (épico 13): o valor de um parâmetro não é permitido no workflow de origem (a `dependency` diz qual);
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -14873,13 +15558,15 @@ export interface operations {
              *       registros do período saíram da retenção; reprocesse o período
              *       inteiro;
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
+             *     - `dependency_needs_execution` (épico 13): um workflow de origem usa Estado e não tem resultado válido para estes parâmetros; reprocesse-o e dispare de novo (a `dependency` diz qual);
+             *     - `dependency_parameter_not_allowed` (épico 13): o valor de um parâmetro não é permitido no workflow de origem (a `dependency` diz qual);
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"];
+                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -14973,13 +15660,15 @@ export interface operations {
              *     - `reprocessing_pending`: outro reprocessar falhas do mesmo período
              *       não terminou (`pending_execution`);
              *     - `workflow_busy`: um apagar ou atualizar o workflow o segura por mais de 5 s.
+             *     - `dependency_needs_execution` (épico 13): um workflow de origem usa Estado e não tem resultado válido para estes parâmetros; reprocesse-o e dispare de novo (a `dependency` diz qual);
+             *     - `dependency_parameter_not_allowed` (épico 13): o valor de um parâmetro não é permitido no workflow de origem (a `dependency` diz qual);
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"];
+                    "application/problem+json": components["schemas"]["ReprocessingConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             /**
@@ -15080,7 +15769,7 @@ export interface operations {
             403: components["responses"]["ForbiddenMutation"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `record_not_failed`: alguma chave não é `error` (`result_keys`);
+             * @description - `record_not_failed`: alguma chave não é `error` nem `blocked` (`result_keys`);
              *       nada foi gravado;
              *     - `execution_not_reprocessable`: a execução é uma simulação;
              *     - `execution_not_finished`: a execução ainda não terminou.
@@ -15206,6 +15895,7 @@ export interface operations {
              * @description - `draft_conflict`: a `revision` não é a atual (`current_revision`);
              *     - `draft_has_problems`: o rascunho salvo tem problemas (`problems`);
              *     - `group_uses_parameters`: o grupo usa parâmetros (`parameters`);
+             *     - `group_uses_dependencies` (épico 13): o grupo lê o resultado de outro workflow (`dependencies`);
              *     - `workflow_exists`: já existe um workflow com esse nome;
              *     - `componentization_breaks_draft`: a função nova ou o rascunho
              *       ficariam com problemas (`problems`).
@@ -15354,6 +16044,125 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["InvalidId"];
+        };
+    };
+    get_result_interface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+                /**
+                 * @description O número da versão no workflow. Um valor que não é inteiro a partir de
+                 *     1 dá `422 invalid_data` com `fields.number`.
+                 */
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As colunas e os parâmetros do resultado da versão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultInterface"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["VersionNotFound"];
+            /**
+             * @description - `not_a_batch_workflow`: o workflow é uma função e não tem resultado em lote;
+             *     - `version_not_published`: a versão não está publicada nem foi substituída.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["InvalidVersionPath"];
+        };
+    };
+    get_execution_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutionPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description O plano, com um item por workflow de origem. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionPlan"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `no_published_version`: o workflow não tem versão publicada;
+             *     - `published_version_changed`: a `version` não é a publicada
+             *       (`current_version`);
+             *     - `draft_has_problems`: o rascunho tem problemas (simulação do rascunho);
+             *     - `no_batch_source`: o workflow não tem fonte do lote;
+             *     - `function_not_runnable`: o workflow é uma função, que não roda sozinha.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TriggerConflictProblem"] | components["schemas"]["DraftRunConflictProblem"];
+                };
+            };
+            415: components["responses"]["InvalidBodyContentType"];
+            422: components["responses"]["RunParametersRejected"];
+        };
+    };
+    get_execution_tree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A árvore de execuções. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionTree"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
         };
     };
