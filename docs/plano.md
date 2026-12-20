@@ -3542,12 +3542,13 @@ Decisões só do front, aceitas junto com as do back:
 - arquivos: `packages/react/src/editor/dependencies/` (novo: `DependenciesSection.tsx`, `DependencyItem.tsx`, `AddDependencyDialog.tsx`, `queries.ts`, `messages.ts`, `index.ts` e os testes; sem as subpastas das outras tarefas), `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a seção), `packages/react/src/editor/problems/problemGroups.ts` e o teste dele (só os códigos novos e para onde cada um leva), `packages/react/src/editor/draft/` (só expor os `workflow_dependencies` da análise, D335; o `dependencies`, com as leituras dos nós, não muda), `packages/react/src/editor/definition/` (só o apelido e a dependência na definição), `packages/react/src/editor/index.ts` (só exportar, se precisar), e os ajudantes de teste do editor que montam a definição ou a análise (só os campos novos)
 - Fazer (E13-41, E13-42, E13-50; C1 a C3):
   - a lista, o diálogo **Adicionar dependência**, a troca de versão (só `published` e `superseded`), o apelido editável e **Remover dependência**;
-  - renomear o apelido troca também o `dependency` de toda fonte que o usa, dentro de grupos inclusive, numa edição só, com um desfazer só. Apelido inválido ou repetido não é gravado e mostra o motivo no campo: "Use letras sem acento, números e sublinhado, começando por letra." ou "Este apelido já foi usado.";
+  - renomear o apelido troca também o `dependency` de toda fonte que o usa, dentro de grupos inclusive, numa edição só, com um desfazer só. Apelido inválido ou repetido não é gravado e mostra o motivo no campo: "Use de 1 a 59 caracteres: letras minúsculas sem acento, números e _, começando por letra." (o texto da API, D340) ou "Este apelido já foi usado.";
   - remover uma dependência em uso pede confirmação, com os nomes dos blocos que a usam. As fontes ficam com o apelido, e a análise acusa `unknown_dependency`;
   - com 10 dependências, o botão fica desabilitado com "O máximo é 10 dependências.";
   - `useResultInterface(workflowId, version)` e `useOriginWorkflows(search)`, com os erros e o **Tentar de novo**;
   - cada item mostra os problemas com `path` em `dependencies[n]`. No painel de problemas, o clique leva ao item. `dependency_cycle`, `dependency_depth_exceeded` e `dependency_total_exceeded` aparecem no item e uma vez só na lista;
   - sem `workflows.edit`, tudo fica só para leitura, com o motivo de hoje.
+  - (D340) o problema `dependency_links_missing` (fonte Linear sobre um resultado, sem ligação) entra no `problemGroups.ts`, e o clique leva ao bloco, nas ligações.
 - Aceite: testes:
   - de adicionar a "— origem" (a busca, o item com o badge da versão, a definição salva com `alias` "campanha", `version` 1 e os parâmetros vazios nesta tarefa);
   - do próprio workflow desabilitado com o motivo, e dos quatro estados da lista (carregando, erro, vazia e cheia);
@@ -3732,6 +3733,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D325, da F237) `<SignIn>` e `<ResetPassword>` ganham o mesmo limite de erro das telas avulsas, com a mensagem e o **Tentar de novo**;
   - (D326, da B327 do back) em **Reprocessar falhas**, o arquivo com `initial_value_only` mostra a ajuda "Vale só para as chaves que ainda não têm valor no Estado.". Os outros arquivos não mudam. Gere a cópia do contrato antes;
   - (D329, do portão F223) o editor não pede `POST …/draft/test-runs` quando o rascunho aberto já tem problema que bloqueia os testes, porque o back responde `409`. Quando o problema sai, o pedido sai. O `editor-bar.spec.ts` volta a exigir o console sem nenhum erro;
+  - (D340) no detalhe da auditoria, o campo `dependency` do evento de aceitar a primeira linha aparece como "Dependência", e o `dataset_id` ausente não deixa linha vazia;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
