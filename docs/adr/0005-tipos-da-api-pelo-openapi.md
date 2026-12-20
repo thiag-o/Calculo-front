@@ -1,6 +1,6 @@
 # 0005. Tipos da API gerados do contrato OpenAPI do backend
 
-- **Status:** aceita
+- **Status:** aceita (complementada por [0111](0111-definicao-completada-na-leitura-e-tipos-com-opcionais.md))
 - **Data:** 2026-11-15
 - **Quem decidiu:** dono do produto (resposta G7 do plano global, 2026-11-15)
 - **Relacionadas:** backend ADR 0005; [0003](0003-codigo-por-verticais.md)

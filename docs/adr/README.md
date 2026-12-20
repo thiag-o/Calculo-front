@@ -24,7 +24,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0002](0002-pacote-react-sem-iframe.md) | Front como pacote `@fluxo/react` sem iframe; app casca como hospedeiro zero | aceita | 2026-11-15 |
 | [0003](0003-codigo-por-verticais.md) | Código organizado por verticais, com fronteiras verificadas | aceita (exceção pontual em 0098; complementada por 0103) | 2026-11-15 |
 | [0004](0004-monorepo-pnpm-vite-changesets.md) | Monorepo pnpm, Vite em modo biblioteca, Changesets e GitHub Packages | aceita | 2026-11-15 |
-| [0005](0005-tipos-da-api-pelo-openapi.md) | Tipos da API gerados do contrato OpenAPI do backend (openapi-typescript + openapi-fetch) | aceita | 2026-11-15 |
+| [0005](0005-tipos-da-api-pelo-openapi.md) | Tipos da API gerados do contrato OpenAPI do backend (openapi-typescript + openapi-fetch) | aceita (complementada por 0111) | 2026-11-15 |
 | [0006](0006-roteamento-interno-e-configuracao-do-modulo.md) | Roteamento interno com react-router e `apiUrl` no `<FluxoCalculo>` | aceita | 2026-11-15 |
 | [0007](0007-ferramentas-de-lint-e-typescript-6.md) | Fixar TypeScript 6 e usar o resolver TypeScript no eslint-plugin-boundaries | aceita, revisar no checkpoint (complementada por 0009) | 2026-11-15 |
 | [0008](0008-consumo-da-api-pelas-verticais.md) | Verticais consomem a API por `useClienteApi()`, `dadosOuErro()` e `ErroApi.codigo` | aceita, revisar no checkpoint | 2026-11-15 |
@@ -130,6 +130,7 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0108](0108-simulacao-do-componente-por-contexto-so-com-a-navegacao.md) | A faixa de versão nova monta o diálogo Simular, e o módulo entrega só a navegação ao painel por contexto (`ComponentSimulationProvider`) (complementa 0104) | aceita, revisar no checkpoint | 2026-12-18 |
 | [0109](0109-use-draft-editor-expoe-components.md) | `useDraftEditor()` expõe `components`, o uso de componentes derivado da análise; o aviso de versão nova nasce daí (complementa 0053 e 0042) | aceita, revisar no checkpoint | 2026-12-18 |
 | [0110](0110-evento-de-mutacao-do-editor-pelo-cache-de-mutacoes.md) | Evento que nasce de mutação do editor sai do cache de mutações (`watchComponentization`), assinado pela tela do editor (complementa 0090) | aceita, revisar no checkpoint | 2026-12-19 |
+| [0111](0111-definicao-completada-na-leitura-e-tipos-com-opcionais.md) | Definição completada na leitura (`completeDefinition`), gravada e analisada na versão atual (`toWrittenDefinition`), e tipos gerados com `--default-non-nullable=false` (complementa 0005) | aceita, revisar no checkpoint | 2026-12-19 |
 
 ## Pendentes (sem ADR ainda)
 
