@@ -3719,7 +3719,7 @@ Decisões só do front, aceitas junto com as do back:
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 12 verdes. O modo real é exercitado no teste de integração do CK13.
 
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
-- dep: F251
+- dep: F251, B361
 - modelo: sonnet
 - arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
@@ -3727,6 +3727,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D324) a lista de sugestões vazia do editor de fórmula diz "Nenhuma sugestão.", e não "No suggestions.". Confira os outros textos do Monaco que aparecem para a pessoa;
   - (D324) a simulação do e2e fica igual ao back nas diferenças sem efeito da tabela do relatório `ensaio-epico-12-resultado.md`: `settings` da função nova, definição congelada, `error_path` dos registros, corpos da auditoria, `collapsed` do componente, `anchor` ausente e `next_cursor` fora de `GET …/test-cases`;
   - (D325, da F237) `<SignIn>` e `<ResetPassword>` ganham o mesmo limite de erro das telas avulsas, com a mensagem e o **Tentar de novo**;
+  - (D326, da B327 do back) em **Reprocessar falhas**, o arquivo com `initial_value_only` mostra a ajuda "Vale só para as chaves que ainda não têm valor no Estado.". Os outros arquivos não mudam. Gere a cópia do contrato antes;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F254 · Portão do épico 13**
