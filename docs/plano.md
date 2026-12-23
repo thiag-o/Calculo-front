@@ -3765,13 +3765,14 @@ Decisões só do front, aceitas junto com as do back:
 **F256 · Ctrl K acha também o que passa da primeira página (achado da integração do CK12)**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/module/shell/CommandPalette.tsx`, `packages/react/src/module/shell/commandSearch.ts` e `ShellLayout.test.tsx`, `packages/react/src/workflows/queries.ts` e `packages/react/src/states/` (só a consulta da lista, se precisar), `packages/react/src/module/shell/CommandPalette.test.tsx` (novo), `e2e/epic-11/needs-you-and-search.spec.ts`
+- arquivos: `packages/react/src/module/shell/CommandPalette.tsx`, `packages/react/src/module/shell/commandSearch.ts` e `ShellLayout.test.tsx`, `packages/react/src/workflows/queries.ts` e `packages/react/src/states/` (só a consulta da lista, se precisar), `packages/react/src/module/shell/CommandPalette.test.tsx` (novo), `e2e/epic-11/needs-you-and-search.spec.ts`, `packages/react/src/module/shell/command-palette.css` (só `.fc-command-option-more` e `.fc-command-option-link`, D362)
 - Fazer (D334, muda a E11-25): hoje a busca filtra só a primeira página (50 itens), e um workflow ou um Estado mais antigo não aparece, sem aviso nenhum.
   - ao digitar a primeira letra, a busca lê as páginas que faltam de workflows e de Estados pelo `next_cursor`, uma por vez, até 1.000 itens de cada. O filtro continua no navegador, e por isso continua sem diferenciar acentos: o filtro `name` da API diferencia. Os datasets já vêm inteiros;
   - os resultados aparecem conforme chegam, sem mudar a opção marcada. Enquanto faltar página, aparece o texto de carregando que já existe, e "Nenhum resultado" só depois da última;
   - fechar a busca cancela as leituras. Abrir sem digitar não lê nada além da primeira página;
   - com mais de 1.000, o grupo termina com "Há mais itens. Procure na lista de workflows." (ou "de Estados"), com o link para a lista;
   - a falha de uma página mostra o erro que já existe para o grupo e mantém o que já foi achado.
+  - (D362) a última linha do grupo ("Há mais itens. Procure na lista de workflows.") é uma opção da lista (`role="option"`), que abre a lista de workflows com Enter ou clique, como as outras opções da busca; não é um `<a>` solto, para a seta e o Enter funcionarem do mesmo jeito. As duas classes novas usam os mesmos tamanhos das linhas vizinhas do arquivo;
 - Aceite: testes: um workflow da segunda página e um Estado da segunda página achados pelo nome, também sem acento; nenhum "Nenhum resultado" antes da última página; a opção marcada não muda quando chega outra página; fechar cancela; o limite de 1.000 com o aviso; a falha da segunda página. No e2e simulado, a lista tem mais de 50 workflows e o "— falhas" fora da primeira página.
 
 **F254 · Portão do épico 13**
