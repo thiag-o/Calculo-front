@@ -57,6 +57,9 @@ export type { RecordCanvasRenderProps, RecordDebugProps, RenderRecordCanvas } fr
 export { SimulationDialog, SIMULATION_NOTE } from './simulation';
 export type { ComponentSwap, SimulationDialogProps, SimulationTarget } from './simulation';
 
+// The plan of the origins (E13-46), for the "Simular" by reference file of the "test-cases" vertical too.
+export { ExecutionPlanSection, blockedReason, useExecutionPlan } from './plan';
+
 // **Reprocessar** (E11-18): the dialog (the published version, every record of the period or the selected ones) that the
 // panel, its records and the overlap of "Executar lote" open, and its permission, for whoever shows the entry elsewhere.
 export { ReprocessDialog, REPROCESS_PERMISSION as EXECUTIONS_REPROCESS_PERMISSION } from './reprocessing';

@@ -17,6 +17,15 @@ import {
 } from '../api/executions.test-support';
 import { ReprocessDialog, type ReprocessDialogProps } from '.';
 
+/** The `dependency` of a `DependencyProblem` (épico 13): the origin the `409` is about. */
+const DEPENDENCY = {
+  alias: 'campanha',
+  workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+  workflow_name: 'Campanha de referência — origem',
+  version: 1,
+  parameters: { periodo: { start: '2026-02-01', end: '2026-02-28' } },
+};
+
 const ORIGIN_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c31';
 const GET_ORIGIN = `GET /v1/executions/${ORIGIN_ID}`;
 const REPROCESS = `POST /v1/executions/${ORIGIN_ID}/reprocessings`;
@@ -149,8 +158,10 @@ describe('Reprocessar: o diálogo', () => {
     ['execution_not_finished', 'A execução ainda não terminou.'],
     ['execution_not_reprocessable', 'Uma simulação não é reprocessada.'],
     ['workflow_busy', 'O workflow está ocupado. Tente de novo em instantes.'],
+    ['dependency_needs_execution', 'Campanha de referência — origem usa Estado e não tem resultado válido para estes parâmetros.'],
+    ['dependency_parameter_not_allowed', 'O valor de periodo não está entre os valores permitidos de Campanha de referência — origem.'],
   ])('o 409 %s mostra o texto da API', async (code, detail) => {
-    api.respond(REPROCESS, problem(409, code, { detail }));
+    api.respond(REPROCESS, problem(409, code, { detail, dependency: DEPENDENCY }));
     const { user, onReprocessed } = renderDialog();
     const dialog = await screen.findByRole('dialog', { name: 'Reprocessar' });
     await within(dialog).findByText('Versão 1 (publicada)');

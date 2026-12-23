@@ -1,10 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { ApiError, type Schemas } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
-import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../parameter-form';
+import {
+  ParameterForm,
+  parameterErrorsFrom,
+  readParameters,
+  scheduleFormValues,
+  useParameterForm,
+  type ParameterValue,
+  type WorkflowParameter,
+} from '../parameter-form';
+import { ExecutionPlanSection, blockedReason, useExecutionPlan } from '../plan';
 import {
   DRAFT_CHANGED_CODES,
   SENDING_REASON,
@@ -50,6 +59,12 @@ export interface SimulationDialogProps {
   onSimulated: (execution: Execution) => void;
   /** Who gets focus on close (the button that opened the dialog). */
   focusOnClose?: DialogProps['focusOnClose'];
+  /**
+   * The values the form starts with, by parameter name (E13-47: the parameters of the run that lacked a result). Read only when
+   * the dialog opens and the source is read: a parameter the source does not declare is ignored, and later changes of this
+   * prop do not touch what is typed.
+   */
+  initialParameters?: Readonly<Record<string, ParameterValue>>;
 }
 
 /** What the dialog runs, as the two kinds of target give it. */
@@ -152,6 +167,7 @@ function SimulationView({
   onClose,
   onSimulated,
   focusOnClose,
+  initialParameters,
   source,
 }: SimulationDialogProps & { source: Source }) {
   const formId = useId();
@@ -160,6 +176,28 @@ function SimulationView({
   const sending = simulate.isPending;
   const form = useParameterForm(source.parameters, { workflowId });
   const { body: target, problems } = source;
+  // `initialParameters` fill the form once, when the source is read (its declaration is what turns a value into a field).
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded && target !== null) {
+    setSeeded(true);
+    if (initialParameters) {
+      const fixed = Object.fromEntries(Object.entries(initialParameters).map(([name, value]) => [name, { kind: 'fixed' as const, value }]));
+      form.formProps.onChange(scheduleFormValues(source.parameters, fixed));
+    }
+  }
+  // The plan of the origins (E13-46): the draft has no `version`. While the saved draft has problems the server would refuse it.
+  const typedValues = form.formProps.values;
+  const plannedParameters = useMemo(() => {
+    const reading = readParameters(source.parameters, typedValues);
+    return reading.ok ? reading.parameters : null;
+  }, [source.parameters, typedValues]);
+  const plan = useExecutionPlan(workflowId, {
+    mode: 'simulation',
+    parameters: plannedParameters,
+    ...(target !== null && 'version' in target ? { version: target.version } : {}),
+    enabled: target !== null && problems === 0,
+  });
+  const planBlock = blockedReason(plan.items);
   // A parameter error is shown at its field; any other error, in the note.
   const failure = simulate.error && parameterErrorsFrom(simulate.error) === null ? simulationErrorMessage(simulate.error) : null;
   // The problems of the draft are told once: by the `409` note when it is the one on screen, otherwise by the warning.
@@ -167,7 +205,7 @@ function SimulationView({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!target || problems > 0 || sending) return;
+    if (!target || problems > 0 || sending || planBlock !== undefined) return;
     simulate.reset();
     const reading = form.read();
     if (!reading.ok) return;
@@ -231,6 +269,7 @@ function SimulationView({
           </Notice>
         ) : null}
         <ParameterForm {...form.formProps} disabled={sending} />
+        <ExecutionPlanSection plan={plan} />
         {failure ? (
           <Notice type="error" title={failure.title}>
             {failure.message}
@@ -267,7 +306,7 @@ function SimulationView({
                   ? source.unreadTitle
                   : problems > 0
                     ? problemsReason(problems)
-                    : undefined
+                    : planBlock
             }
             showReason="beside"
           >

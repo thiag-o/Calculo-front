@@ -1,0 +1,57 @@
+/*
+ * The section "Origens" of the "Executar lote" and "Simular" dialogs (estilos.md §7.6, §7.7 and §14). Only fc- classes and
+ * --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-plan {
+  min-width: 0;
+}
+
+/* The live region is always there; without content it takes no space in the gap of the form. */
+.fc-plan:empty {
+  margin-top: calc(-1 * var(--fc-space-16));
+}
+
+.fc-plan-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-plan-section > h3 {
+  margin: 0;
+}
+
+.fc-plan-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background: var(--fc-background-100);
+}
+
+.fc-plan-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  padding: var(--fc-space-12) var(--fc-space-16);
+  overflow-wrap: anywhere;
+}
+
+.fc-plan-item + .fc-plan-item {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-plan-origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--fc-space-8);
+}
+
+.fc-plan-blocked {
+  color: var(--fc-red-900);
+}

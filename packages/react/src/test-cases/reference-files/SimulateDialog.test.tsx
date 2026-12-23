@@ -252,3 +252,117 @@ describe('Simular numa versão (E10-30)', () => {
     expect(await within(dialog).findByText('Este workflow não tem essa versão. Volte para a lista de versões.')).toBeInTheDocument();
   });
 });
+
+// The plan of the origins (E13-46, D351): the same as in the "Simular" without a file.
+describe('Simular com arquivo: as origens', () => {
+  const PLAN_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/execution-plan`;
+  const DEFINITION_ROUTE = `GET /v1/workflows/${WORKFLOW_ID}/versions/2/definition`;
+  const WAIT = { timeout: 3000 };
+  const ORIGIN = { id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31', name: 'Campanha de referência — origem' };
+  const ITEM = { workflow: ORIGIN, version: 1, execution_id: null, finished_at: null, records_failed: null, code: null, message: null, parameters: {} };
+  const BLOCKED_MESSAGE = 'Campanha de referência — origem usa Estado e não tem resultado válido para estes parâmetros.';
+  const BLOCKED = { ...ITEM, action: 'blocked', code: 'dependency_needs_execution', message: BLOCKED_MESSAGE };
+
+  async function openVersion(api: ReturnType<typeof simulateApi>) {
+    api.respond(LIST_ROUTE, fileList([COMPARED_FILE]));
+    api.respond(DEFINITION_ROUTE, json({ draft_revision: 31, definition: savedDraft(31).definition }));
+    const user = userEvent.setup({ delay: null });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
+    render(
+      <FluxoRoot theme="light">
+        <ApiProvider apiUrl={API}>
+          <QueryClientProvider client={queryClient}>
+            <SimulateDialog workflowId={WORKFLOW_ID} file={COMPARED_FILE} version={2} onClose={vi.fn()} onSimulated={vi.fn()} />
+          </QueryClientProvider>
+        </ApiProvider>
+      </FluxoRoot>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Simular' });
+    return { user, dialog };
+  }
+
+  const simulate = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Simular' });
+
+  it('no rascunho, pede o plano da simulação sem version e mostra a seção', async () => {
+    const api = simulateApi();
+    api.respond(LIST_ROUTE, fileList([COMPARED_FILE]));
+    api.respond(DRAFT_ROUTE, json(savedDraft(5)));
+    api.respond(PLAN_ROUTE, json({ items: [{ ...ITEM, action: 'run_only' }] }));
+    const { user } = renderTestCases();
+
+    const dialog = await openSimulate(user);
+
+    expect(await within(dialog).findByText('Vai rodar sem entregar.', {}, WAIT)).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Origens' })).toBeInTheDocument();
+    expect(await api.callsTo(PLAN_ROUTE)[0]!.json()).toEqual({ mode: 'simulation', parameters: {} });
+  });
+
+  it('numa versão, o plano leva o número dela', async () => {
+    const api = simulateApi();
+    api.respond(PLAN_ROUTE, json({ items: [{ ...ITEM, action: 'run_and_deliver' }] }));
+    const { dialog } = await openVersion(api);
+
+    expect(await within(dialog).findByText('Vai rodar e entregar o CSV dela.', {}, WAIT)).toBeInTheDocument();
+    expect(await api.callsTo(PLAN_ROUTE)[0]!.json()).toEqual({ mode: 'simulation', parameters: {}, version: 2 });
+  });
+
+  it('um workflow sem dependência não mostra a seção', async () => {
+    const api = simulateApi();
+    api.respond(PLAN_ROUTE, json({ items: [] }));
+    const { dialog } = await openVersion(api);
+
+    await waitFor(() => expect(api.callsTo(PLAN_ROUTE)).toHaveLength(1), WAIT);
+    expect(within(dialog).queryByText('Origens')).not.toBeInTheDocument();
+  });
+
+  it('com uma origem bloqueada, o Simular fica desabilitado com a mensagem da API e nada é enviado', async () => {
+    const api = simulateApi();
+    api.respond(PLAN_ROUTE, json({ items: [BLOCKED] }));
+    const { user, dialog } = await openVersion(api);
+
+    const list = await waitFor(() => within(dialog).getByRole('list'), WAIT);
+    expect(within(list).getByText(BLOCKED_MESSAGE)).toBeInTheDocument();
+    expect(simulate(dialog)).toHaveAttribute('aria-disabled', 'true');
+    expect(simulate(dialog)).toHaveAccessibleDescription(BLOCKED_MESSAGE);
+    await user.click(simulate(dialog));
+    expect(api.callsTo(SIMULATION_ROUTE)).toHaveLength(0);
+  });
+
+  it('com o plano em falha, avisa e a simulação continua possível', async () => {
+    const api = simulateApi();
+    api.respond(PLAN_ROUTE, problem(500, 'internal_error'));
+    api.respond(SIMULATION_ROUTE, json(simulation(), 202));
+    const { user, dialog } = await openVersion(api);
+
+    expect(await within(dialog).findByText('Não foi possível ver as origens. O disparo continua possível.', {}, WAIT)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    await user.click(simulate(dialog));
+
+    await waitFor(() => expect(api.callsTo(SIMULATION_ROUTE)).toHaveLength(1));
+    expect(await api.callsTo(SIMULATION_ROUTE)[0]!.json()).toEqual({ version: 2, parameters: {} });
+  });
+
+  it.each([
+    ['dependency_needs_execution', BLOCKED_MESSAGE],
+    ['dependency_parameter_not_allowed', 'O valor de periodo não está entre os valores permitidos de Campanha de referência — origem.'],
+  ])('o 409 %s mostra o texto da API', async (code, detail) => {
+    const api = simulateApi();
+    api.respond(PLAN_ROUTE, json({ items: [] }));
+    api.respond(
+      SIMULATION_ROUTE,
+      new Response(JSON.stringify({ ...problemBody(409, code), detail, dependency: { alias: 'campanha', workflow_id: ORIGIN.id, workflow_name: ORIGIN.name, version: 1, parameters: {} } }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    );
+    const { user, dialog } = await openVersion(api);
+    await waitFor(() => expect(simulate(dialog)).not.toHaveAttribute('aria-disabled'));
+
+    await user.click(simulate(dialog));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível simular');
+    expect(alert).toHaveTextContent(detail);
+  });
+});

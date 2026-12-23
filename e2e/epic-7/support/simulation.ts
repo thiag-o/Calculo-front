@@ -484,6 +484,9 @@ export class Epic7Simulation {
         return denied('workflows.edit', 'simulations.run') ?? this.withWorkflow(id, (w) => this.unitRun(w, request));
       case 'GET /v1/workflows/{id}/parameters/{name}/allowed-values':
         return denied('executions.trigger', 'executions.schedule', 'workflows.edit', 'simulations.run') ?? this.withWorkflow(id, (w) => this.allowedValues(w, second, url));
+      // The plan of the origins (C4): no workflow here has a dependency, so there is nothing to show.
+      case 'POST /v1/workflows/{id}/execution-plan':
+        return denied('executions.trigger', 'simulations.run') ?? this.withWorkflow(id, () => json(200, { items: [] } satisfies Schemas['ExecutionPlan']));
       case 'POST /v1/workflows/{id}/executions':
         return denied('executions.trigger') ?? this.withWorkflow(id, (w) => this.trigger(w, request, caller));
       case 'POST /v1/workflows/{id}/schedules':

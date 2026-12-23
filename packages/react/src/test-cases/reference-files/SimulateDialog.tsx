@@ -1,8 +1,17 @@
-import { useId, type FormEvent } from 'react';
+import { useId, useMemo, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
-import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../../executions';
+import {
+  ExecutionPlanSection,
+  ParameterForm,
+  blockedReason,
+  parameterErrorsFrom,
+  readParameters,
+  useExecutionPlan,
+  useParameterForm,
+  type WorkflowParameter,
+} from '../../executions';
 import { isSameSessionData } from '../../session';
 import { recordCount } from './format';
 import {
@@ -132,12 +141,25 @@ function SimulateDialogView({ workflowId, file, onClose, onSimulated, focusOnClo
   const sending = simulate.isPending;
   const form = useParameterForm(source.parameters, { workflowId });
   const { problems, target } = source;
+  // The plan of the origins (E13-46): the draft has no `version`. While the saved draft has problems the server would refuse it.
+  const typedValues = form.formProps.values;
+  const plannedParameters = useMemo(() => {
+    const reading = readParameters(source.parameters, typedValues);
+    return reading.ok ? reading.parameters : null;
+  }, [source.parameters, typedValues]);
+  const plan = useExecutionPlan(workflowId, {
+    mode: 'simulation',
+    parameters: plannedParameters,
+    ...(target !== null && 'version' in target ? { version: target.version } : {}),
+    enabled: target !== null && problems === 0,
+  });
+  const planBlock = blockedReason(plan.items);
   // A parameter error is shown at its field; any other error, in the note.
   const error = simulate.error && parameterErrorsFrom(simulate.error) === null ? simulateErrorMessage(simulate.error) : null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!target || problems > 0 || sending) return;
+    if (!target || problems > 0 || sending || planBlock !== undefined) return;
     simulate.reset();
     const reading = form.read();
     if (!reading.ok) return;
@@ -195,6 +217,7 @@ function SimulateDialogView({ workflowId, file, onClose, onSimulated, focusOnClo
           </Notice>
         ) : null}
         <ParameterForm {...form.formProps} disabled={sending} />
+        <ExecutionPlanSection plan={plan} />
         {/* The problems read again are already in the note above. */}
         {error && !(simulate.error instanceof ApiError && simulate.error.code === 'draft_has_problems' && problems > 0) ? (
           <Notice type="error" title={error.title}>
@@ -232,7 +255,7 @@ function SimulateDialogView({ workflowId, file, onClose, onSimulated, focusOnClo
                   ? source.unreadReason
                   : problems > 0
                     ? problemsReason(problems)
-                    : undefined
+                    : planBlock
             }
             showReason="beside"
           >

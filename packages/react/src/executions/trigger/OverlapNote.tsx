@@ -19,6 +19,8 @@ export interface OverlapNoteProps {
   formId: string;
   /** The trigger is in flight: **Executar mesmo assim** shows it. */
   sending: boolean;
+  /** Why nothing can be sent (a `blocked` origin of the plan): **Executar mesmo assim** is disabled with it. */
+  disabledReason?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface OverlapNoteProps {
  * delivered (or is running), what running again does, and the executions of that scope, each with state, when, who and a
  * link; then **Reprocessar** (primary) and **Executar mesmo assim** (secondary, the `confirm_overlap`).
  */
-export function OverlapNote({ executions, onOpenExecution, onReprocess, reprocessRef, formId, sending }: OverlapNoteProps) {
+export function OverlapNote({ executions, onOpenExecution, onReprocess, reprocessRef, formId, sending, disabledReason }: OverlapNoteProps) {
   return (
     <Notice
       type="warning"
@@ -38,7 +40,7 @@ export function OverlapNote({ executions, onOpenExecution, onReprocess, reproces
               Reprocessar
             </Button>
           ) : null}
-          <Button type="submit" form={formId} loading={sending}>
+          <Button type="submit" form={formId} loading={sending} disabledReason={disabledReason}>
             Executar mesmo assim
           </Button>
         </>

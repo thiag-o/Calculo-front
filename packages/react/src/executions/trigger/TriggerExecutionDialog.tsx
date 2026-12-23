@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { ApiError } from '../../api';
 import { isSameSessionData, useSession } from '../../session';
 import { useTriggerExecution, type Execution } from '../api';
-import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../parameter-form';
+import { ParameterForm, parameterErrorsFrom, readParameters, useParameterForm, type WorkflowParameter } from '../parameter-form';
+import { ExecutionPlanSection, blockedReason, useExecutionPlan } from '../plan';
 import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
 import {
   NO_PUBLISHED_REASON,
@@ -78,7 +79,16 @@ export function TriggerExecutionDialog({
   const reading = readingWorkflow || (version !== undefined && definitionQuery.isPending);
   const noVersion = workflow !== undefined && published === null;
   const ready = workflow !== undefined && definition !== undefined && version !== undefined;
-  const form = useParameterForm(definition?.definition.parameters ?? NO_PARAMETERS, { workflowId });
+  const declared = definition?.definition.parameters ?? NO_PARAMETERS;
+  const form = useParameterForm(declared, { workflowId });
+  // The plan of the origins (E13-46) is asked while the parameters read well; it never stops the trigger, only a `blocked` origin does.
+  const typedValues = form.formProps.values;
+  const plannedParameters = useMemo(() => {
+    const reading = readParameters(declared, typedValues);
+    return reading.ok ? reading.parameters : null;
+  }, [declared, typedValues]);
+  const plan = useExecutionPlan(workflowId, { mode: 'batch', parameters: plannedParameters, version, enabled: ready });
+  const planBlock = blockedReason(plan.items);
 
   // A parameter error is shown at its field; any other error, in the note.
   const triggerError =
@@ -112,7 +122,7 @@ export function TriggerExecutionDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || sending) return;
+    if (!ready || sending || planBlock !== undefined) return;
     trigger.reset();
     const parametersReading = form.read();
     if (!parametersReading.ok) return;
@@ -187,6 +197,7 @@ export function TriggerExecutionDialog({
           </Text>
         </div>
         <ParameterForm {...formProps} disabled={sending} />
+        <ExecutionPlanSection plan={plan} />
         {overlapNote ? (
           <OverlapNote
             executions={overlapNote}
@@ -195,6 +206,7 @@ export function TriggerExecutionDialog({
             reprocessRef={reprocessButton}
             formId={formId}
             sending={sending}
+            disabledReason={planBlock}
           />
         ) : null}
         {triggerError ? (
@@ -235,7 +247,7 @@ export function TriggerExecutionDialog({
                     ? NO_PUBLISHED_REASON
                     : !ready
                       ? 'Não foi possível ler a versão publicada'
-                      : undefined
+                      : planBlock
               }
               showReason="beside"
             >
