@@ -3590,6 +3590,7 @@ Decisões só do front, aceitas junto com as do back:
   - vale nos três modos. Trocar de origem usa o `DatasetChangeDialog` de hoje, com o texto "As ligações, os filtros, a ordem e as saídas desta fonte serão apagados.";
   - trocar a versão da dependência não apaga nada, porque os ids das colunas não mudam. Uma coluna que sumiu mostra o nome gravado, se houver, ou "coluna removida", com o problema `unknown_result_column`;
   - os textos de ajuda que dizem "linha do dataset" dizem "linha do resultado" quando a origem é um resultado.
+  - (D350, da F241) no bloco Fonte Linear sobre um resultado, a seção Ligações aparece, e o clique no problema `dependency_links_missing` leva até ela. Hoje a F241 só seleciona o bloco, porque a seção ainda não existe nesse caso;
 - Aceite: testes:
   - montar o bloco `itens` do roteiro (Múltiplo, `nota_id` → `nota_id`, ordem `item_seq`, saída `pontos`), com a definição salva igual à da C1, e `dataset_id` nulo;
   - o mesmo pelo **Incluir bloco Fonte**, nos três modos;
