@@ -3650,7 +3650,7 @@ Decisões só do front, aceitas junto com as do back:
 **F248 · Painel da execução: dependências, espera, falha e cancelamento**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/dependency-tree/` (novo), `packages/react/src/executions/detail/` (só a seção, o modo novo, a espera e a falha), `packages/react/src/executions/list/` (só o modo e o estado), `packages/react/src/executions/api/status.ts` e `packages/react/src/executions/api/execution.ts`, com os testes deles (só os valores novos), `packages/react/src/module/standalone/StandaloneScreens.test.tsx` (só a fixture `EXECUTION` com `dependencies` e `parent_execution`, D363)
+- arquivos: `packages/react/src/executions/dependency-tree/` (novo), `packages/react/src/executions/detail/` (só a seção, o modo novo, a espera e a falha), `packages/react/src/executions/list/` (só o modo e o estado), `packages/react/src/executions/api/status.ts` e `packages/react/src/executions/api/execution.ts`, com os testes deles (só os valores novos), `packages/react/src/module/standalone/StandaloneScreens.test.tsx` (só a fixture `EXECUTION` com `dependencies` e `parent_execution`, D363), `packages/react/src/executions/detail/StateSection.tsx` e o teste dele (só a `dependency` com aplicação de Estado como simulada, D364)
 - Fazer (E13-15 a E13-17, E13-49; C5):
   - "Aguardando dependências", âmbar e sem pulso, no painel, na lista e no filtro de estado. O filtro de modo ganha "Cálculos para outro workflow";
   - a seção **Dependências**, só quando a execução tem origens ou faz parte de uma árvore:
@@ -3664,6 +3664,7 @@ Decisões só do front, aceitas junto com as do back:
   - no modo `dependency`, "Sem entrega", sem **Baixar CSV**, **Reprocessar** nem **Reprocessar falhas**. **Ignorar com justificativa** continua.
   - (D363) os botões **Cancelar execução** e **Prosseguir** numa execução `dependency` pedem `executions.trigger`, como está; o texto "Só quem executa lotes pode decidir." fica;
   - (D363) na árvore, um nó concluído cujo modo não se conhece fica sem o estado de entrega, para nunca mostrar algo falso. A F253 passa a mostrar sempre, quando a B357 trouxer `mode` no nó;
+  - (D364) toda execução `dependency` com `state_application` é tratada como simulada, como a `simulation`: aviso de que o estado real não muda, sem o selo "provisório" eterno. A regra vem da E13-13: num lote real, uma origem com Estado é recusada com `409 dependency_needs_execution`, então só uma simulação cria essa filha. Um comentário no código cita a E13-13;
 - Aceite: testes: cada valor de `how`; a árvore de 3 níveis pedida pela folha; uma execução sem dependência sem a seção e sem pedido da árvore; a espera que passa para "Calculando" sem recarregar a página; a falha com o link da origem certa; o cancelamento com e sem filha viva; o modo `dependency` sem os três botões; os filtros da lista no endereço; a árvore lida como lista pelo leitor de tela; e os testes do painel e da lista seguem verdes.
 
 **F249 · Registro bloqueado: totais, lista, gaveta, ignorar e reprocessar falhas**
