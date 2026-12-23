@@ -3,7 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Request } from '@playwright/test';
 import { resolveRun } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas } from './contract';
-import { expectedOf, runTests } from './versions-campaign';
+import { expectedOf } from './versions-campaign';
+import { runTestsOn } from './versions-simulation-test-runs';
 import { type TestCase, type TestRun, type ConfigurationEvent, type TestChange, type StoredVersion, type StoredWorkflow, type Caller, type RouteResponse, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, readJson, readMultipartFile, isObject, iso } from './versions-simulation-http';
 import { analysisOf, unitRunOf } from './versions-simulation-engine';
@@ -28,11 +29,11 @@ export class SimulationTests extends SimulationWorkflows {
     // The back refuses to run the tests over a draft with problems: `409 draft_has_problems`, with the problems.
     const { problems } = analysisOf(workflow.draft.definition, this.world());
     if (problems.length > 0) return problem({ ...EXAMPLES.SourceRemovedFromCatalog, detail: 'Corrija os problemas do rascunho e tente de novo.', problems });
-    return json(200, runTests(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true));
+    return json(200, runTestsOn(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true));
   }
 
   protected versionRun(stored: StoredVersion, withTrace: boolean): TestRun {
-    return runTests(stored.tests, stored.definition, versionTarget(stored.body), iso(this.now()), withTrace);
+    return runTestsOn(stored.tests, stored.definition, versionTarget(stored.body), iso(this.now()), withTrace);
   }
 
   protected mayEdit(test: TestCase, caller: Caller): RouteResponse | null {

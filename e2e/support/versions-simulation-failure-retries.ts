@@ -15,7 +15,7 @@ export class SimulationFailureRetries extends SimulationConfirmations {
   protected retryFailures(origin: StoredExecution, request: Request, caller: Caller): RouteResponse {
     const { body: originBody } = origin;
     if (!['batch', 'reprocessing', 'failure_retry'].includes(originBody.mode)) return problem(EXAMPLES.ExecutionNotReprocessable);
-    if (!this.isFinal(this.settled(origin).body)) return problem(EXAMPLES.ExecutionNotFinished);
+    if (!this.isFinal(this.current(origin))) return problem(EXAMPLES.ExecutionNotFinished);
     const workflow = this.workflows.find((each) => each.id === originBody.workflow_id);
     if (!workflow) return problem(EXAMPLES.NotFound);
     const failed = origin.records.filter((record) => record.status === 'error' && record.resultKey !== null && !origin.dismissals.has(record.resultKey));

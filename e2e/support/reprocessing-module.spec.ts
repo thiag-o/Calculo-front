@@ -38,7 +38,16 @@ async function copyWithBatch(page: Page, epic10: Epic10): Promise<{ copy: Versio
     confirm_overlap: false,
   } satisfies Schemas['NewExecution']);
   expect(triggered.status, `executar o lote da v1 (${String(triggered.code)})`).toBe(202);
-  return { copy, origin: triggered.body as Execution };
+  // The execution is born `pending`: each read finds it one phase further, until it ends.
+  const path = `/v1/executions/${(triggered.body as Execution).id}`;
+  let origin = triggered.body as Execution;
+  await expect
+    .poll(async () => {
+      origin = (await callApi(page, copy.apiOrigin, 'GET', path)).body as Execution;
+      return origin.finished_at;
+    })
+    .not.toBeNull();
+  return { copy, origin };
 }
 
 /** The roteiro up to the v2 published, through the API (the Configurador changes, the Aprovador decides). */

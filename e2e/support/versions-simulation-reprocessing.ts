@@ -2,7 +2,7 @@
 import type { Request } from '@playwright/test';
 import { resolveRun, type ParameterValues } from '../epic-7/support/engine';
 import { EXAMPLES } from './contract';
-import { CONFIRMATION_DAYS, executionDiffOf } from './reprocessing-simulation';
+import { CONFIRMATION_DAYS } from './reprocessing-simulation';
 import type { Definition, StoredWorkflow, StoredExecution, Caller, RouteResponse } from './versions-simulation-model';
 import { json, problem, readJson, iso, versionNotPublished } from './versions-simulation-http';
 import { SimulationDiffs } from './versions-simulation-diff';
@@ -39,9 +39,9 @@ export class SimulationReprocessings extends SimulationDiffs {
     if (!resolved.ok) return problem(resolved.problem);
     const execution = this.run(workflow, definition, resolved.values, caller, { mode: 'simulation', revision, version: versionNumber, file: null, overrides: overrides.size > 0 ? overrides : undefined });
     execution.scope = execution.records;
-    execution.diff = executionDiffOf(workflow.id, execution.records, execution.records, this.deliveries, this.scopeHash(execution.records));
+    execution.diff = this.diffAgainstDeliveries(workflow.id, execution.records, execution.records, this.deliveries);
     execution.body.diff_summary = execution.diff.counts;
-    return json(202, execution.body);
+    return json(202, this.born(execution));
   }
 
   /**
@@ -67,7 +67,7 @@ export class SimulationReprocessings extends SimulationDiffs {
   protected reprocess(origin: StoredExecution, request: Request, caller: Caller): RouteResponse {
     const { body: originBody } = origin;
     if (!['batch', 'reprocessing', 'failure_retry'].includes(originBody.mode)) return problem(EXAMPLES.ExecutionNotReprocessable);
-    if (!this.isFinal(this.settled(origin).body)) return problem(EXAMPLES.ExecutionNotFinished);
+    if (!this.isFinal(this.current(origin))) return problem(EXAMPLES.ExecutionNotFinished);
     const workflow = this.workflows.find((each) => each.id === originBody.workflow_id);
     if (!workflow) return problem(EXAMPLES.NotFound);
     const published = this.published(workflow);
@@ -100,7 +100,7 @@ export class SimulationReprocessings extends SimulationDiffs {
       only,
     });
     execution.scope = only ? origin.records.filter((record) => record.resultKey !== null && only.has(record.resultKey)) : origin.records;
-    execution.diff = executionDiffOf(workflow.id, execution.records, execution.scope, this.deliveries, this.scopeHash(execution.scope));
+    execution.diff = this.diffAgainstDeliveries(workflow.id, execution.records, execution.scope, this.deliveries);
     execution.body = {
       ...execution.body,
       status: 'awaiting_confirmation',

@@ -11,7 +11,7 @@ export class SimulationDismissals extends SimulationFailureRetries {
   protected dismiss(stored: StoredExecution, request: Request, caller: Caller): RouteResponse {
     const { body } = stored;
     if (body.mode === 'simulation') return problem(EXAMPLES.ExecutionNotReprocessable);
-    if (!this.isFinal(this.settled(stored).body)) return problem(EXAMPLES.ExecutionNotFinished);
+    if (!this.isFinal(this.current(stored))) return problem(EXAMPLES.ExecutionNotFinished);
     const input = readJson(request);
     const justification = typeof input?.justification === 'string' ? input.justification.trim() : '';
     if (justification === '') return problem({ ...EXAMPLES.InvalidData, fields: { justification: 'Escreva a justificativa.' } });

@@ -1,27 +1,32 @@
-// Epic 12 simulated API: the definition of a workflow function as the real backend writes it on the wire. A function leaves out what
-// is optional with a default in the contract: `parameters` when empty, `root.batch_source` when null, and the settings added by the
-// versions 3 and 4 while they hold the default. The simulation keeps the complete definition and answers with this one, so the
-// screens meet the same missing fields they meet with the real backend (ensaio do épico 12, item 1).
+// Epic 12 simulated API: the definition as the real backend writes it on the wire. A function leaves out what is optional with a
+// default in the contract (`parameters` when empty, `root.batch_source` when null) and no definition carries an `anchor` that is
+// `null`. The simulation keeps the complete definition and answers with this one, so the screens meet the same missing fields
+// they meet with the real backend (rehearsals 1 and 2 of the epic 12).
 import type { Definition } from './versions-simulation-model';
 
-const DEFAULT_ERROR_LIMIT_PERCENT = '5';
-const DEFAULT_TRACE_LEVEL = 'standard';
-const DEFAULT_PRE_VALIDATION_ALERT_PERCENT = '1';
+type Node = Definition['root']['nodes'][number];
 
-/** The definition as the backend answers it: a function without the optional fields at their defaults; any other kind, untouched. */
+/** The filters of the Fonte blocks without the `anchor` they do not use: the backend leaves it out and the contract reads it as `null`. */
+function withoutNullAnchors(nodes: readonly Node[]): Node[] {
+  return nodes.map((node): Node => {
+    if (node.type === 'group') return { ...node, nodes: withoutNullAnchors(node.nodes) };
+    if (node.type !== 'source' || !('filters' in node)) return node;
+    return { ...node, filters: node.filters.map(({ anchor, ...filter }) => (anchor === null || anchor === undefined ? filter : { ...filter, anchor })) };
+  });
+}
+
+/**
+ * The definition as the backend answers it: no `anchor` where a filter does not use one, and a function without the optional
+ * `parameters` (when empty) and `batch_source` (when null). The `settings` go as they were saved: the backend keeps what it was
+ * given (a function born in Componentizar has the five of the batch it came from; a new one has `error_policy` and `rounding`).
+ */
 export function onTheWire(definition: Definition): Definition {
-  if (definition.kind !== 'function') return definition;
-  const { parameters, root, settings, ...rest } = definition;
+  const root = { ...definition.root, nodes: withoutNullAnchors(definition.root.nodes) };
+  if (definition.kind !== 'function') return { ...definition, root };
+  const { parameters, ...rest } = definition;
   const { batch_source: batchSource, ...restOfRoot } = root;
-  const { error_limit_percent: errorLimit, trace_level: traceLevel, pre_validation_alert_percent: alertPercent, ...restOfSettings } = settings;
   return {
     ...rest,
-    settings: {
-      ...restOfSettings,
-      ...(errorLimit === undefined || errorLimit === DEFAULT_ERROR_LIMIT_PERCENT ? {} : { error_limit_percent: errorLimit }),
-      ...(traceLevel === undefined || traceLevel === DEFAULT_TRACE_LEVEL ? {} : { trace_level: traceLevel }),
-      ...(alertPercent === undefined || alertPercent === DEFAULT_PRE_VALIDATION_ALERT_PERCENT ? {} : { pre_validation_alert_percent: alertPercent }),
-    },
     ...(parameters === undefined || parameters.length === 0 ? {} : { parameters }),
     root: { ...restOfRoot, ...(batchSource ? { batch_source: batchSource } : {}) },
   };

@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import type { Request } from '@playwright/test';
 import { EXAMPLES, type Schemas } from './contract';
 import { instancesOf, sourceOutputs } from './components-simulation-expand';
-import { runTests, withMultiplier } from './versions-campaign';
+import { withMultiplier } from './versions-campaign';
+import { runTestsOn } from './versions-simulation-test-runs';
 import type { Definition, StoredExecution, StoredWorkflow, StoredVersion, Caller, RouteResponse, Version } from './versions-simulation-model';
 import { json, problem, readJson, iso } from './versions-simulation-http';
 import { analysisOf } from './versions-simulation-engine';
@@ -74,7 +75,8 @@ export class SimulationComponents extends SimulationDismissals {
       name: found.group.name,
       description: found.group.description,
       position: found.group.position,
-      collapsed: found.group.collapsed,
+      // The instance of a component comes collapsed (the blocks inside are read with Expandir), as the backend writes it.
+      collapsed: true,
       ref: { workflow_id: created.id, version: null },
       inputs: created.draft.definition.root.inputs.map((input) => ({ name: input.name, variable: input.name })),
       outputs: found.group.outputs.map((output) => ({ field: output, name: output })),
@@ -87,8 +89,8 @@ export class SimulationComponents extends SimulationDismissals {
     workflow.draft = { revision: workflow.draft.revision + 1, definition, analysis: analysisOf(definition, this.world()), updatedAt: at, updatedBy: caller.user };
     workflow.updatedAt = at;
     workflow.updatedBy = caller.user;
-    this.event(created, 'workflow_created', caller, null, { name, kind: 'function', componentized_from: { workflow_id: workflow.id, group_id: found.group.id } });
-    this.event(workflow, 'workflow_group_componentized', caller, null, { group_id: found.group.id, function_workflow_id: created.id });
+    this.event(created, 'workflow_created', caller, null, { kind: 'function', name, objective: created.objective, componentized_from: { group_id: found.group.id, workflow_id: workflow.id } });
+    this.event(workflow, 'workflow_group_componentized', caller, { name: found.group.name, group_id: found.group.id }, { node_id: found.group.id, function_name: name, test_cases_renamed: renamed, function_workflow_id: created.id });
     return json(201, {
       function: this.workflowBody(created),
       draft: { revision: workflow.draft.revision, problems: workflow.draft.analysis.problems },
@@ -268,7 +270,7 @@ export class SimulationComponents extends SimulationDismissals {
       superseded_at: null,
       test_changes: { total: 0, client_expected_changed: 0 },
     };
-    const run = runTests(workflow.tests, definition, { kind: 'version', revision: workflow.draft.revision, version: number }, iso(at), true);
+    const run = runTestsOn(workflow.tests, definition, { kind: 'version', revision: workflow.draft.revision, version: number }, iso(at), true);
     body.test_run = { ran_at: run.ran_at, ...run.summary };
     workflow.versions.push({ body, definition: structuredClone(definition), tests: structuredClone(workflow.tests), run });
     return number;

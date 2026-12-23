@@ -5,7 +5,68 @@ import { iso } from './versions-simulation-http';
 import { csvOf } from './versions-simulation-csv';
 import { SimulationVersions } from './versions-simulation-versions';
 
+/** How long each phase of a run lasts on the clock of the simulation; a read of the execution also counts as one phase. */
+export const PHASE_MS = 250;
+
+const BATCH_PHASES = ['pending', 'loading', 'pre_validating', 'calculating'] as const;
+/** A simulation still compares after calculating, before it ends. */
+const SIMULATION_PHASES = [...BATCH_PHASES, 'comparing'] as const;
+type Phase = (typeof SIMULATION_PHASES)[number];
+
+/**
+ * The execution in a phase, as the backend answers it (rehearsal 2 of the epic 12): each phase knows a bit more. The source file
+ * is read before the pre-validation, the pre-validation comes before the calculation, and the counts only when it has ended.
+ */
+function inPhase(body: Execution, phase: Phase): Execution {
+  const read = phase === 'pre_validating' || phase === 'calculating' || phase === 'comparing';
+  const checked = phase === 'calculating' || phase === 'comparing';
+  const calculated = phase === 'comparing';
+  return {
+    ...body,
+    status: phase,
+    started_at: phase === 'pending' ? null : body.created_at,
+    data_read_at: read ? body.created_at : null,
+    finished_at: null,
+    total_records: read ? body.total_records : null,
+    progress: calculated ? body.progress : { chunks_done: 0, records_done: 0 },
+    totals: calculated ? body.totals : { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
+    error_groups: calculated ? body.error_groups : [],
+    source_counts: calculated ? body.source_counts : [],
+    output: { available: false, expires_at: null, rows: null },
+    pre_validation: checked ? body.pre_validation : null,
+    files_read: read ? body.files_read : [],
+    comparison: null,
+    diff_summary: null,
+  };
+}
+
 export class SimulationLifecycle extends SimulationVersions {
+  /** The answer to the request that created the execution: a run that takes time is born `pending`. */
+  protected born(stored: StoredExecution): Execution {
+    return stored.phases ? inPhase(stored.body, 'pending') : stored.body;
+  }
+
+  /** The execution as it is now on the clock of the simulation, without counting as a read. */
+  protected current(stored: StoredExecution): Execution {
+    const { phases, body } = this.settled(stored);
+    if (!phases) return body;
+    const order = body.mode === 'simulation' ? SIMULATION_PHASES : BATCH_PHASES;
+    const phase = order[Math.floor((this.now() - phases.since) / PHASE_MS) + phases.reads];
+    if (phase) return inPhase(body, phase);
+    stored.phases = null;
+    return body;
+  }
+
+  /**
+   * The execution as a read of the API answers it: the phase it is in now, and each read moves it on by one phase, so no test
+   * has to wait for the clock. The first read right after the request still finds it `pending`.
+   */
+  protected read(stored: StoredExecution): Execution {
+    const seen = this.current(stored);
+    if (stored.phases) stored.phases.reads += 1;
+    return seen;
+  }
+
   /** The execution a settled `delivering` reprocessing became: delivered, with its CSV, at the first read after the confirmation. */
   protected settled(stored: StoredExecution): StoredExecution {
     this.expire(stored);

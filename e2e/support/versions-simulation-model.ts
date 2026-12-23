@@ -62,6 +62,11 @@ export interface StoredExecution {
   scope: readonly BatchRecord[];
   /** A confirmed reprocessing that is still `delivering`: the next read settles it. */
   settling: boolean;
+  /**
+   * A batch or a simulation that has not reached its end yet: the instant it was born and how many times it was read. `body` holds
+   * the finished execution from the start; what the routes answer meanwhile is the projection of the phase (lifecycle module).
+   */
+  phases: { since: number; reads: number } | null;
   dismissals: Dismissals;
 }
 

@@ -1,19 +1,32 @@
 // Epic 10/11 simulated API: the batch on the published version, the run of an execution to its end, its CSV, records and comparison.
 import { createHash, randomUUID } from 'node:crypto';
 import type { Request } from '@playwright/test';
-import { compare, resolveRun, sourceCounts, type BatchRecord, type ParameterValues } from '../epic-7/support/engine';
+import { FACTORS } from '../epic-5/support/campaign';
+import { compare, preValidation, resolveRun, sourceCounts, type BatchRecord, type ParameterValues } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas } from './contract';
 import { CORRECTED_FILE_NAME, REPEATED_EXCEL_FILE_ID, REPEATED_FACTORS, REPEATED_FILE_NAME, readsRepeatedFactors, withRepeatedFactor } from './failures-campaign';
 import { deliveryId, outputsOf } from './reprocessing-simulation';
 import { type Definition, type Execution, type StoredReferenceFile, type StoredWorkflow, type StoredExecution, type Caller, type RouteResponse, OUTPUT_DAYS } from './versions-simulation-model';
 import { json, problem, readJson, readCursor, writeCursor, iso } from './versions-simulation-http';
 import { csvOf } from './versions-simulation-csv';
-import { runBatch } from './versions-simulation-engine';
+import { datasetBody, runBatch } from './versions-simulation-engine';
 import { SimulationNotifications } from './versions-simulation-notifications';
 
 const RECORDS_PAGE = 50;
 
 export class SimulationExecutions extends SimulationNotifications {
+  /**
+   * The plan of the origins (epic 13, D351): read only. A definition without dependencies has no item; with them, the answer
+   * is the example of the contract for the mode. The batch reads the published version; the simulation, the draft.
+   */
+  protected executionPlan(workflow: StoredWorkflow, request: Request, can: (...permissions: string[]) => boolean): RouteResponse {
+    const simulation = readJson(request)?.mode === 'simulation';
+    if (!can(simulation ? 'simulations.run' : 'executions.trigger')) return problem(EXAMPLES.NoPermission);
+    const definition = simulation ? workflow.draft.definition : this.published(workflow)?.definition;
+    if (!definition?.dependencies?.length) return json(200, EXAMPLES.ExecutionPlanEmpty);
+    return json(200, simulation ? EXAMPLES.ExecutionPlanRunOnly : EXAMPLES.ExecutionPlanRunAndDeliver);
+  }
+
   /** "Executar lote" (E10-16): the published version, by its number; the body carries no `revision`. */
   protected trigger(workflow: StoredWorkflow, request: Request, caller: Caller): RouteResponse {
     const body = readJson(request);
@@ -48,7 +61,7 @@ export class SimulationExecutions extends SimulationNotifications {
     });
     const newest = overlapping[0];
     if (newest) execution.body.overlap_of = { id: newest.id, created_at: newest.created_at };
-    return json(202, execution.body);
+    return json(202, this.born(execution));
   }
 
   /**
@@ -59,7 +72,7 @@ export class SimulationExecutions extends SimulationNotifications {
   protected overlapping(workflow: StoredWorkflow, values: ParameterValues): Execution[] {
     const scope = JSON.stringify(values);
     return this.executions
-      .map((each) => this.settled(each).body)
+      .map((each) => this.current(each))
       .filter((each) => each.workflow_id === workflow.id && (each.mode === 'batch' || each.mode === 'reprocessing'))
       .filter((each) => each.status === 'completed' || each.status === 'completed_with_errors')
       .filter((each) => JSON.stringify(each.parameters) === scope)
@@ -86,7 +99,10 @@ export class SimulationExecutions extends SimulationNotifications {
   ): StoredExecution {
     const definition = structuredClone(source);
     const repeated = readsRepeatedFactors(definition);
-    const calculated = runBatch(definition, values, caller.tenantId, workflow.id, this.world(origin.overrides)).records;
+    const batch = runBatch(definition, values, caller.tenantId, workflow.id, this.world(origin.overrides));
+    const calculated = batch.records;
+    // A batch and a simulation take their time; a reprocessing and a failure retry are not in the rehearsal and end at once.
+    const takesTime = origin.mode === 'batch' || origin.mode === 'simulation';
     const all = repeated && !origin.corrected ? calculated.map(withRepeatedFactor) : calculated;
     // A reprocessing by key and a failure retry run only the keys they were asked for.
     const only = origin.only;
@@ -102,6 +118,7 @@ export class SimulationExecutions extends SimulationNotifications {
       diff: null,
       scope: [],
       settling: false,
+      phases: takesTime ? { since: this.now(), reads: 0 } : null,
       dismissals: new Map(),
       body: {
         id: randomUUID(),
@@ -132,7 +149,7 @@ export class SimulationExecutions extends SimulationNotifications {
         parent_execution: null,
         dependencies: [],
         output: { available: false, expires_at: null, rows: null },
-        pre_validation: null,
+        pre_validation: takesTime ? preValidation({ ...batch, records }, definition.settings.pre_validation_alert_percent ?? '1') : null,
         source_counts: sourceCounts(definition, records),
         overlap_of: null,
         reference_file: origin.file ? { id: origin.file.body.id, name: origin.file.body.name } : null,
@@ -141,7 +158,8 @@ export class SimulationExecutions extends SimulationNotifications {
         origin_execution: null,
         confirmation: null,
         diff_summary: null,
-        files_read: repeated ? [repeatedFileRead(origin.corrected === true)] : [],
+        files_read: repeated ? [repeatedFileRead(origin.corrected === true)] : takesTime && readsFactors(records) ? [factorsFileRead()] : [],
+        derived_executions: [],
         cancellation_reason: null,
         state_reprocessing: null,
       },
@@ -190,14 +208,14 @@ export class SimulationExecutions extends SimulationNotifications {
     const items = this.executions
       .filter((each) => workflowId === null || each.body.workflow_id === workflowId)
       .filter((each) => mode === null || each.body.mode === mode)
-      .filter((each) => statuses.length === 0 || statuses.includes(each.body.status))
-      .map((each) => this.settled(each).body)
+      .map((each) => this.read(each))
+      .filter((each) => statuses.length === 0 || statuses.includes(each.status))
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
     return json(200, { items, next_cursor: null } satisfies Schemas['ExecutionList']);
   }
 
   protected output(execution: StoredExecution): RouteResponse {
-    if (!execution.body.output.available) return problem(EXAMPLES.OutputNotAvailable);
+    if (!this.current(execution).output.available) return problem(EXAMPLES.OutputNotAvailable);
     return { status: 200, contentType: 'text/csv', body: execution.csv ?? '', headers: { 'content-disposition': `attachment; filename="execution-${execution.body.id}.csv"` } };
   }
 
@@ -222,7 +240,7 @@ export class SimulationExecutions extends SimulationNotifications {
       status: statusOf(record),
       error_node_id: record.errorNodeId,
       error_code: record.errorCode,
-      error_path: null,
+      error_path: record.trace?.error?.path ?? null,
       blocked_by: null,
     }));
     const next = offset + RECORDS_PAGE < matching.length ? writeCursor(offset + RECORDS_PAGE) : null;
@@ -280,6 +298,23 @@ function errorGroups(records: readonly BatchRecord[], definition: Definition): S
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+/** Whether the records read the sheet of the factors of the campaign (in a Fonte of the workflow or inside a function it uses). */
+function readsFactors(records: readonly BatchRecord[]): boolean {
+  return records.some((record) => record.trace?.inputs.some((input) => input.origin?.dataset === FACTORS.name));
+}
+
+/** The Excel of the factors as the backend froze it in the run (file name and hash of the rehearsal 2 of the epic 12). */
+function factorsFileRead(): Schemas['FileRead'] {
+  return {
+    dataset_id: FACTORS.id,
+    dataset_name: FACTORS.name,
+    excel_file_id: datasetBody(FACTORS).excel_file_id!,
+    file_name: 'campanha-fatores.xlsx',
+    sha256: '25cbcee746c8acb3b0d8406825e799ade4acd699a49e23d457e12577556e00b5',
+    corrected: false,
+  };
 }
 
 /** The Excel file a run of the "— falhas" read: the repeated sheet, or the corrected `fatores.xlsx` of a failure retry. */

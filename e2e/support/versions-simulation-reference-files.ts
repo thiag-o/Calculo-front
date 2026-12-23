@@ -83,6 +83,6 @@ export class SimulationReferenceFiles extends SimulationExecutions {
     const resolved = resolveRun(definition.parameters ?? [], body?.parameters, new Date(this.now()));
     if (!resolved.ok) return problem(resolved.problem);
     const execution = this.run(workflow, definition, resolved.values, caller, { mode: 'simulation', revision, version: versionNumber, file });
-    return json(202, execution.body);
+    return json(202, this.born(execution));
   }
 }

@@ -35,12 +35,31 @@ const withoutOutput = (definition: Source): Schemas['WorkflowProblem'][] =>
     ? [{ code: 'function_without_output', message: 'A função precisa de uma saída.', path: 'root.output', node_id: null, start: null, end: null, suggestion: null }]
     : [];
 
+/**
+ * What the back says of a Cálculo that gives something other than a number (`output_type_mismatch`): the expression, when it is a text
+ * literal, and the type of the output. A Cálculo only gives `integer` or `decimal`; the epic 5 engine does not check it.
+ */
+function calculationTypeProblems(nodes: readonly Source['root']['nodes'][number][], base: string): Schemas['WorkflowProblem'][] {
+  return nodes.flatMap((node, index): Schemas['WorkflowProblem'][] => {
+    const path = `${base}[${String(index)}]`;
+    if (node.type === 'group') return calculationTypeProblems(node.nodes, `${path}.nodes`);
+    if (node.type !== 'calculation' || node.output.type === 'integer' || node.output.type === 'decimal') return [];
+    const literal = /^"[^"]*"$/.test(node.expression.trim());
+    return [
+      ...(literal
+        ? [{ code: 'output_type_mismatch', message: `O Cálculo precisa dar um número, mas ${node.expression.trim()} é um texto.`, path: `${path}.expression`, node_id: node.id, start: 0, end: node.expression.length, suggestion: null } as const]
+        : []),
+      { code: 'output_type_mismatch', message: `O Cálculo só dá número: a saída ${node.output.name} precisa ser inteiro ou decimal.`, path: `${path}.output.type`, node_id: node.id, start: null, end: null, suggestion: null } as const,
+    ];
+  });
+}
+
 export const analysisOf = (definition: Source, world?: ComponentWorld): Schemas['Analysis'] => {
   const expanded = expansionOf(definition, world);
   const analysis = expanded
     ? projectAnalysis(engineAnalysis(asCampaignFactors(expanded.expansion.definition)), definition, expanded.expansion, usageOf(definition, expanded.world.latest, expanded.world.nameOf))
     : engineAnalysis(asCampaignFactors(definition));
-  return { ...analysis, problems: [...analysis.problems, ...withoutOutput(definition)] };
+  return { ...analysis, problems: [...analysis.problems, ...withoutOutput(definition), ...calculationTypeProblems(definition.root.nodes, 'root.nodes')] };
 };
 /**
  * What a test line can name in a workflow that uses components (`TestLineInput`): what the instances read inside comes qualified
@@ -115,18 +134,36 @@ function explainedFailure(trace: Trace, definition: Source): Trace {
   return { ...trace, error: { ...error, message: `Divisão por zero em ${node.name}.`, values } };
 }
 
+/**
+ * The warning of a Fonte block that found more than one row, with the text and the values of the backend (rehearsal 2 of the
+ * epic 12: the number of rows, not the keys of the search). The epic 5 engine words it in its own way.
+ */
+function withBackendWarnings<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withBackendWarnings) as T;
+  if (value === null || typeof value !== 'object') return value;
+  const object = Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, withBackendWarnings(inner)])) as Record<string, unknown>;
+  const { code, message } = object;
+  const rows = typeof message === 'string' ? /achou (\d+) linhas .*; valeu a primeira pela ordenação\.$/.exec(message)?.[1] : undefined;
+  if (code !== 'multiple_rows' || rows === undefined) return object as T;
+  return {
+    ...object,
+    message: (message as string).replace('valeu a primeira pela ordenação.', 'foi usada a primeira pela ordenação, como pede a política do bloco.'),
+    ...('values' in object ? { values: { rows } } : {}),
+  } as T;
+}
+
 export const unitRunOf = (definition: Source, values: ParameterValues, key: Readonly<Record<string, unknown>>, world?: ComponentWorld) => {
   const expanded = expansionOf(definition, world);
   const expandedDefinition = expanded?.expansion.definition ?? definition;
   const raw = engineUnitRun(asCampaignFactors(expandedDefinition), values, key);
-  const trace = raw && explainedFailure(raw, expandedDefinition);
+  const trace = raw && withBackendWarnings(explainedFailure(raw, expandedDefinition));
   return trace && expanded ? componentizeTrace(trace, expanded.expansion.instances) : trace;
 };
 export const runBatch = (definition: Source, values: ParameterValues, tenantId: string, workflowId: string, world?: ComponentWorld) => {
   const expanded = expansionOf(definition, world);
   const expandedDefinition = expanded?.expansion.definition ?? definition;
   const raw = engineBatch(asCampaignFactors(expandedDefinition), values, tenantId, workflowId);
-  const batch = { ...raw, records: raw.records.map((record) => (record.trace ? { ...record, trace: explainedFailure(record.trace, expandedDefinition) } : record)) };
+  const batch = { ...raw, records: raw.records.map((record) => (record.trace ? { ...record, trace: withBackendWarnings(explainedFailure(record.trace, expandedDefinition)) } : record)) };
   if (!expanded) return batch;
   const { instances } = expanded.expansion;
   return {

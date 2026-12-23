@@ -214,7 +214,7 @@ export class VersionsSimulation extends SimulationComponents {
         return denied('workflows.view') ?? workflow(() => json(200, { items: [] } satisfies Schemas['StateDefinitionList']));
       // --- Tests of the workflow ---
       case 'GET /v1/workflows/{id}/test-cases':
-        return denied('workflows.view') ?? workflow((stored) => json(200, { items: stored.tests, next_cursor: null }));
+        return denied('workflows.view') ?? workflow((stored) => json(200, { items: stored.tests } satisfies Schemas['TestCaseList']));
       case 'POST /v1/workflows/{id}/test-cases':
         return denied('test_cases.edit') ?? workflow((stored) => this.createTest(stored, request, caller));
       case 'PUT /v1/workflows/{id}/test-cases/{test_id}':
@@ -289,10 +289,12 @@ export class VersionsSimulation extends SimulationComponents {
       // --- Executions (the batch on the published version, the simulation) ---
       case 'POST /v1/workflows/{id}/executions':
         return denied('executions.trigger') ?? workflow((stored) => this.trigger(stored, request, caller));
+      case 'POST /v1/workflows/{id}/execution-plan':
+        return workflow((stored) => this.executionPlan(stored, request, can));
       case 'GET /v1/executions':
         return denied('executions.view') ?? this.executionList(url);
       case 'GET /v1/executions/{id}':
-        return denied('executions.view') ?? execution((stored) => json(200, this.settled(stored).body));
+        return denied('executions.view') ?? execution((stored) => json(200, this.read(stored)));
       case 'GET /v1/executions/{id}/definition':
         return execution((stored) =>
           this.traceDenied(stored, can) ??

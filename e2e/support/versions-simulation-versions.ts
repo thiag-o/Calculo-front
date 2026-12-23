@@ -1,7 +1,8 @@
 // Epic 10 simulated API: the versions (send for review, approve, return, publish), their diff and the list of the tenant.
 import type { Request } from '@playwright/test';
 import { EXAMPLES, type Schemas } from './contract';
-import { diffOf, runTests } from './versions-campaign';
+import { diffOf } from './versions-campaign';
+import { runTestsOn } from './versions-simulation-test-runs';
 import { type TestCase, type Version, type TestChange, type StoredVersion, type StoredWorkflow, type Caller, type RouteResponse, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, readJson, iso } from './versions-simulation-http';
 import { SimulationTests } from './versions-simulation-tests';
@@ -20,7 +21,7 @@ export class SimulationVersions extends SimulationTests {
       });
     }
     if (workflow.draft.analysis.problems.length > 0) return problem(EXAMPLES.VersionDraftHasProblems);
-    const run = runTests(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true);
+    const run = runTestsOn(workflow.tests, workflow.draft.definition, draftTarget(workflow), iso(this.now()), true);
     if (run.summary.failed + run.summary.invalid > 0) {
       return problem({
         ...EXAMPLES.TestCasesFailing,
@@ -56,7 +57,15 @@ export class SimulationVersions extends SimulationTests {
       run: { ...run, target: { kind: 'version', revision: workflow.draft.revision, version: number } },
     });
     this.alert(workflow, 'version_submitted', 'Versão para revisão', `Versão ${String(number)} de ${workflow.name} enviada para revisão por ${caller.user.name}.`, number);
-    this.event(workflow, 'workflow_version_submitted', caller, null, { number, status: 'in_review' });
+    const changes = diffOf(base ? { definition: this.published(workflow)!.definition, target: versionTarget(base) } : null, { definition: workflow.draft.definition, target: draftTarget(workflow) }, []).changes.length;
+    this.event(workflow, 'workflow_version_submitted', caller, null, {
+      tests: { total: run.summary.total, passed: run.summary.passed },
+      number,
+      changes,
+      message: created.message,
+      base_version: created.base_version,
+      draft_revision: created.draft_revision,
+    });
     return json(201, created);
   }
 

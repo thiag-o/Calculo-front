@@ -2,12 +2,31 @@
 import { createHash } from 'node:crypto';
 import type { BatchRecord } from '../epic-7/support/engine';
 import { EXAMPLES, type Schemas } from './contract';
-import { diffPage, isDiffClass } from './reprocessing-simulation';
+import { diffPage, executionDiffOf, isDiffClass, type StoredDiff } from './reprocessing-simulation';
+import type { Deliveries } from './reprocessing-simulation';
 import type { StoredExecution, RouteResponse } from './versions-simulation-model';
 import { json, problem } from './versions-simulation-http';
 import { SimulationReferenceFiles } from './versions-simulation-reference-files';
 
 export class SimulationDiffs extends SimulationReferenceFiles {
+  /**
+   * The diff of a run against the deliveries, as the backend makes it (rehearsal 2 of the epic 12): the records the batch ignored or
+   * filtered are not part of the result, so only the ones that failed count as `failed`; and a record that failed has, on the `new`
+   * side, only its `status` and its `error` (no `outputs` and no `warnings`).
+   */
+  protected diffAgainstDeliveries(workflowId: string, records: readonly BatchRecord[], scope: readonly BatchRecord[], deliveries: Deliveries): StoredDiff {
+    const result = records.filter((record) => record.status !== 'ignored' && record.status !== 'filtered');
+    const diff = executionDiffOf(workflowId, result, scope, deliveries, this.scopeHash(scope));
+    return {
+      ...diff,
+      rows: diff.rows.map((row) => {
+        if (row.class !== 'failed' || !row.new) return row;
+        const failed = Object.fromEntries(Object.entries(row.new).filter(([name]) => name !== 'outputs' && name !== 'warnings'));
+        return { ...row, new: failed as unknown as typeof row.new };
+      }),
+    };
+  }
+
   protected scopeHash(records: readonly BatchRecord[]): string {
     return createHash('sha256').update(records.map((record) => record.resultKey ?? '').join(',')).digest('hex');
   }

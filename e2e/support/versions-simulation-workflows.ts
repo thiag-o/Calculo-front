@@ -12,10 +12,12 @@ import { onTheWire } from './versions-simulation-wire';
 
 const NAME_MAX = 200;
 
+// A function made by "Novo workflow" has only the two settings every version had: the backend does not add the later ones (rehearsal 2
+// of the epic 12). The one made by Componentizar has the five of the workflow it came from.
 const EMPTY_FUNCTION_DEFINITION: Definition = {
   schema_version: 8,
   kind: 'function',
-  settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
+  settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' } },
   parameters: [],
   root: { batch_source: null, inputs: [], nodes: [], output: { fields: [] } },
 };

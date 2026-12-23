@@ -258,7 +258,7 @@ export const CALCULATED_TEXT = 'rotulo';
 
 /**
  * A new batch workflow (made through the API, saved draft) with the campaign's batch source and its Fonte blocks and no group: the
- * "Pontuação" group is out, the output is empty and a Calculation `rotulo` (text, calculated) is in. Roteiro 11: the flow starts at
+ * "Pontuação" group is out, the output is empty and a Tabela de Decisão that gives `rotulo` (text, calculated) is in. Roteiro 11: the flow starts at
  * "Inserir componente". Its draft has no problems; the function it will use is published by `prepareComponentizedCopy`.
  */
 export async function prepareBatchWithoutGroup(page: Page, epic12: Epic12, name: string): Promise<VersionsCopy> {
@@ -272,17 +272,19 @@ export async function prepareBatchWithoutGroup(page: Page, epic12: Epic12, name:
   const workflow = created.body as Schemas['Workflow'];
   trackCreatedWorkflow(page, apiOrigin, workflow.id);
   const source = (draft.body as Schemas['Draft']).definition;
+  // A Tabela de Decisão with one rule that holds for every record: a Cálculo only gives a number (`output_type_mismatch`).
   const label: Node = {
-    id: 'calc_rotulo',
-    type: 'calculation',
+    id: 'td_rotulo',
+    type: 'decision_table',
     name: 'Rótulo',
     description: null,
     position: { x: 320, y: 0 },
-    expression: '"A"',
-    output: { name: CALCULATED_TEXT, type: 'text', scale: null },
+    hit_policy: 'first',
     rounding_mode: null,
     error_policy: null,
-    default_value: null,
+    conditions: [{ expression: 'quantidade' }],
+    results: [{ name: CALCULATED_TEXT, type: 'text', scale: null, default_value: null }],
+    rules: [{ when: ['-'], then: ['"A"'] }],
   };
   const definition: Definition = {
     ...source,
@@ -290,6 +292,7 @@ export async function prepareBatchWithoutGroup(page: Page, epic12: Epic12, name:
   };
   const saved = await callApi(page, apiOrigin, 'PUT', `/v1/workflows/${workflow.id}/draft`, { revision: workflow.draft.revision, definition } satisfies Schemas['DraftUpdate']);
   expect(saved.status, `gravar o rascunho pela API (${String(saved.code)})`).toBe(200);
+  expect((saved.body as Schemas['Draft']).problems, 'o rascunho sem o grupo não tem problema').toEqual([]);
   return { apiOrigin, id: workflow.id, name };
 }
 
