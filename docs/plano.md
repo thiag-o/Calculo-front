@@ -3745,7 +3745,7 @@ Decisões só do front, aceitas junto com as do back:
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
 - dep: F240
 - modelo: sonnet
-- arquivos: `e2e/support/versions-simulation*.ts`, `e2e/support/components-simulation-expand.ts`, `e2e/support/simulated-api.ts`, `e2e/support/contract-examples.spec.ts`, e, só para o que a correção mudar na tela, os specs do épico 12 e as imagens de `e2e/visual/`
+- arquivos: `e2e/support/versions-simulation*.ts`, `e2e/support/components-simulation-expand.ts`, `e2e/support/simulated-api.ts`, `e2e/support/contract-examples.spec.ts`, e, só para o que a correção mudar na tela, os specs do épico 12 e as imagens de `e2e/visual/`, `e2e/support/reprocessing-module.spec.ts` (só esperar o fim da execução depois do `202`, D352)
 - Fazer (D331): as diferenças da lista de `ensaio-epico-12-rodada2.md`. Cada resposta vem dos traces guardados do ensaio, e não de suposição.
   - primeiro as três que enganam um teste: o trace de `POST …/draft/test-runs` de uma função traz só os blocos dela; a contagem `failed` do diff por versão não soma os ignorados nem os filtrados; e um cálculo de número com saída de texto dá o problema `output_type_mismatch`. O `insert-component` passa a usar um rascunho que o back aceita;
   - a execução recém-criada nasce `pending` e passa pelas fases pelo relógio da simulação, sem espera real; um teste prova a tela nas fases;
@@ -3754,6 +3754,7 @@ Decisões só do front, aceitas junto com as do back:
   - o aviso `multiple_rows` com o texto e os valores do back; o nó do componente recolhido; `anchor` ausente quando não há; sem `next_cursor` em `GET …/test-cases`; `new` sem `outputs` nem `warnings` no registro que falhou; e os 5 campos de `settings` na função nova.
   - a simulação continua sem apagar função em uso: é de propósito.
   - (D351) a API simulada responde `POST /v1/workflows/{id}/execution-plan`: `{ "items": [] }` para o workflow sem dependência e o exemplo do contrato para o que tem. A F247 precisa dessa rota para o e2e dela;
+  - (D352) com a execução nascendo `pending` no `202`, como no back, o `copyWithBatch` de `e2e/support/reprocessing-module.spec.ts` espera o fim da execução antes de ler o resultado. Os testes dele não mudam o que conferem;
 - Aceite: um teste por diferença das três primeiras, que falha antes e passa depois; as respostas simuladas passam no schema do contrato; `pnpm e2e` simulado e `pnpm e2e:visual` inteiros verdes, com a lista das imagens trocadas e o motivo de cada uma; nenhum arquivo de `packages/react/src/` muda. Se a tela quebrar com uma resposta igual à do back, é defeito do produto: pare e avise a global.
 
 **F256 · Ctrl K acha também o que passa da primeira página (achado da integração do CK12)**
