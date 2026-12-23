@@ -3630,7 +3630,7 @@ Decisões só do front, aceitas junto com as do back:
 **F247 · Executar lote e Simular: o plano das origens**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/plan/` (novo), `packages/react/src/executions/trigger/`, `packages/react/src/executions/simulation/`, `packages/react/src/executions/reprocessing/messages.ts` e `ReprocessDialog.test.tsx` (só os erros novos das origens, que já caem no texto da API: o teste prova isso), `packages/react/src/executions/index.ts` (só exportar, se mudar)
+- arquivos: `packages/react/src/executions/plan/` (novo), `packages/react/src/executions/trigger/`, `packages/react/src/executions/simulation/`, `packages/react/src/executions/reprocessing/messages.ts` e `ReprocessDialog.test.tsx` (só os erros novos das origens, que já caem no texto da API: o teste prova isso), `packages/react/src/executions/index.ts` (só exportar, se mudar), `e2e/epic-6/support/simulation.ts` e `e2e/epic-7/support/simulation.ts` (só a rota do plano), `packages/react/src/test-cases/reference-files/SimulateDialog.tsx` e o teste dele (só o plano) (D351)
 - Fazer (E13-46; C4):
   - `useExecutionPlan(workflowId, {mode, parameters, version})`: pede o plano quando os parâmetros estão válidos, 400 ms depois da última mudança, e descarta a resposta antiga. Na simulação com arquivo, usa o mesmo plano;
   - a seção "Origens" no diálogo, só quando `items` não é vazio. Cada linha tem o nome, a versão e o texto da ação:
@@ -3642,6 +3642,8 @@ Decisões só do front, aceitas junto com as do back:
   - com algum `blocked`, o botão fica desabilitado com essa mensagem. Enquanto o plano carrega, ou se ele falhar, o botão continua ativo; a falha mostra "Não foi possível ver as origens. O disparo continua possível." com **Tentar de novo**;
   - os erros novos que vierem do próprio disparo, da simulação e do reprocessamento mostram o texto da API;
   - o `SimulationDialog` ganha `initialParameters`, usado só ao abrir.
+  - (D351) as APIs simuladas do e2e dos épicos 6 e 7 respondem `POST /v1/workflows/{id}/execution-plan` com `{ "items": [] }` quando o workflow não tem dependência. O `versions-simulation*.ts` é da F255, que acrescenta a mesma rota. A F247 só vai à verificação depois que a F255 estiver na `main`;
+  - (D351) o Simular por arquivo de referência (`SimulateDialog.tsx`) mostra o mesmo plano, com `mode: "simulation"`. Sem dependência, nada muda na tela;
 - Aceite: testes: cada ação com o exemplo do contrato; a troca de período refaz o plano e ignora a resposta velha; `blocked` desabilita com o motivo; plano com falha não impede o disparo; um workflow sem dependência não mostra a seção; a nota de período já entregue e o **Executar mesmo assim** continuam iguais; o corpo do disparo não muda; `initialParameters` preenche o formulário; a seção é anunciada ao leitor de tela quando muda.
 
 **F248 · Painel da execução: dependências, espera, falha e cancelamento**
@@ -3751,6 +3753,7 @@ Decisões só do front, aceitas junto com as do back:
   - a auditoria traz os corpos completos de `workflow_group_componentized`, `workflow_version_submitted` e `workflow_created`;
   - o aviso `multiple_rows` com o texto e os valores do back; o nó do componente recolhido; `anchor` ausente quando não há; sem `next_cursor` em `GET …/test-cases`; `new` sem `outputs` nem `warnings` no registro que falhou; e os 5 campos de `settings` na função nova.
   - a simulação continua sem apagar função em uso: é de propósito.
+  - (D351) a API simulada responde `POST /v1/workflows/{id}/execution-plan`: `{ "items": [] }` para o workflow sem dependência e o exemplo do contrato para o que tem. A F247 precisa dessa rota para o e2e dela;
 - Aceite: um teste por diferença das três primeiras, que falha antes e passa depois; as respostas simuladas passam no schema do contrato; `pnpm e2e` simulado e `pnpm e2e:visual` inteiros verdes, com a lista das imagens trocadas e o motivo de cada uma; nenhum arquivo de `packages/react/src/` muda. Se a tela quebrar com uma resposta igual à do back, é defeito do produto: pare e avise a global.
 
 **F256 · Ctrl K acha também o que passa da primeira página (achado da integração do CK12)**
