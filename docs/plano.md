@@ -3650,7 +3650,7 @@ Decisões só do front, aceitas junto com as do back:
 **F248 · Painel da execução: dependências, espera, falha e cancelamento**
 - dep: F240
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/dependency-tree/` (novo), `packages/react/src/executions/detail/` (só a seção, o modo novo, a espera e a falha), `packages/react/src/executions/list/` (só o modo e o estado), `packages/react/src/executions/api/status.ts` e `packages/react/src/executions/api/execution.ts`, com os testes deles (só os valores novos)
+- arquivos: `packages/react/src/executions/dependency-tree/` (novo), `packages/react/src/executions/detail/` (só a seção, o modo novo, a espera e a falha), `packages/react/src/executions/list/` (só o modo e o estado), `packages/react/src/executions/api/status.ts` e `packages/react/src/executions/api/execution.ts`, com os testes deles (só os valores novos), `packages/react/src/module/standalone/StandaloneScreens.test.tsx` (só a fixture `EXECUTION` com `dependencies` e `parent_execution`, D363)
 - Fazer (E13-15 a E13-17, E13-49; C5):
   - "Aguardando dependências", âmbar e sem pulso, no painel, na lista e no filtro de estado. O filtro de modo ganha "Cálculos para outro workflow";
   - a seção **Dependências**, só quando a execução tem origens ou faz parte de uma árvore:
@@ -3662,6 +3662,8 @@ Decisões só do front, aceitas junto com as do back:
   - `dependency_failed` mostra a mensagem da API e o nome da origem que falhou, com o link; `dependency_result_unavailable`, só a mensagem;
   - o diálogo de cancelar, com alguma origem `triggered` que ainda não terminou, acrescenta "As execuções que esta disparou, e que ninguém mais espera, também serão canceladas.";
   - no modo `dependency`, "Sem entrega", sem **Baixar CSV**, **Reprocessar** nem **Reprocessar falhas**. **Ignorar com justificativa** continua.
+  - (D363) os botões **Cancelar execução** e **Prosseguir** numa execução `dependency` pedem `executions.trigger`, como está; o texto "Só quem executa lotes pode decidir." fica;
+  - (D363) na árvore, um nó concluído cujo modo não se conhece fica sem o estado de entrega, para nunca mostrar algo falso. A F253 passa a mostrar sempre, quando a B357 trouxer `mode` no nó;
 - Aceite: testes: cada valor de `how`; a árvore de 3 níveis pedida pela folha; uma execução sem dependência sem a seção e sem pedido da árvore; a espera que passa para "Calculando" sem recarregar a página; a falha com o link da origem certa; o cancelamento com e sem filha viva; o modo `dependency` sem os três botões; os filtros da lista no endereço; a árvore lida como lista pelo leitor de tela; e os testes do painel e da lista seguem verdes.
 
 **F249 · Registro bloqueado: totais, lista, gaveta, ignorar e reprocessar falhas**
@@ -3745,6 +3747,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D360, da verificação da F247) no plano das origens (`executions/.../plan/`): o formatador de data e o bloco do plano que aparecem repetidos viram um só, usado pelos dois diálogos; o teste que anuncia o singular ("1 origem") passa a conferir o singular; a seção Origens entra numa captura do `e2e:visual` (Executar lote com uma origem reaproveitada e uma calculada);
   - (D361, da F241) o comentário de `editor/definition/index.ts` passa a dizer o que a ADR 0113 decidiu: a vertical aceita edições puras da definição, além das leituras;
   - (D361, da F241) com `editor/dependencies` como terceira subvertical no ciclo, as peças que as ADRs 0052 e 0068 mandam juntar vão para uma pasta comum do editor, sem mudar comportamento. A lista das peças movidas vai no relatório, e uma ADR nova registra a pasta. Os testes de hoje continuam verdes, e o `pnpm e2e:visual` roda antes do merge;
+  - (D363) (da F248) com o `mode` no `ExecutionTreeNode` (B357), todo nó concluído da árvore mostra "Entregue" ou "Sem entrega". Gere a cópia do contrato antes;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
