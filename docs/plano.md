@@ -3742,6 +3742,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D329, do portão F223) o editor não pede `POST …/draft/test-runs` quando o rascunho aberto já tem problema que bloqueia os testes, porque o back responde `409`. Quando o problema sai, o pedido sai. O `editor-bar.spec.ts` volta a exigir o console sem nenhum erro;
   - (D340) no detalhe da auditoria, o campo `dependency` do evento de aceitar a primeira linha aparece como "Dependência", e o `dataset_id` ausente não deixa linha vazia;
   - (D354, da conferência da F255) a API simulada do e2e (`e2e/support/versions-simulation*.ts`) age como o back em três pontos: os registros, o diff e a comparação de uma execução que ainda não terminou respondem como o back (sem o resultado final); cancelar um lote `pending` ou `calculating` é aceito, como no back; a listagem de execuções filtra pela fase gravada, sem avançar a fase antes. Rodar `pnpm e2e:visual` antes do merge;
+  - (D360, da verificação da F247) no plano das origens (`executions/.../plan/`): o formatador de data e o bloco do plano que aparecem repetidos viram um só, usado pelos dois diálogos; o teste que anuncia o singular ("1 origem") passa a conferir o singular; a seção Origens entra numa captura do `e2e:visual` (Executar lote com uma origem reaproveitada e uma calculada);
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
