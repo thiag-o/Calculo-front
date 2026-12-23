@@ -3584,7 +3584,7 @@ Decisões só do front, aceitas junto com as do back:
 **F243 · Editor: o resultado de workflow nos blocos Fonte**
 - dep: F241
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/origin/` (novo), `packages/react/src/editor/sources/source-block/`, `packages/react/src/editor/sources/filters/` (só aceitar as colunas do resultado e os dois grupos), `packages/react/src/editor/canvas/NewSourceDialog.tsx` e `packages/react/src/editor/canvas/blocks.ts`, com os testes deles (só criar a fonte com `dependency`)
+- arquivos: `packages/react/src/editor/dependencies/origin/` (novo), `packages/react/src/editor/sources/source-block/`, `packages/react/src/editor/sources/filters/` (só aceitar as colunas do resultado e os dois grupos), `packages/react/src/editor/canvas/NewSourceDialog.tsx` e `packages/react/src/editor/canvas/blocks.ts`, com os testes deles (só criar a fonte com `dependency`), as 12 capturas `epic5-source-block-*` e `epic8-multiple-properties-*` de `e2e/visual/` (só o controle Origem e o que fica abaixo dele), `design-system/form/Select.tsx` e `select.css` (só a opção `group`), `editor/canvas/WorkflowCanvas.tsx` (só devolver a origem do diálogo) e `editor/sources/index.ts` (só exportar `freeOutputs` e `NO_PAIR_RESULT_MESSAGE`) (D365)
 - Fazer (E13-44; C1, C2, C8):
   - o controle de origem, que recebe a fonte e devolve `{dataset_id}` ou `{dependency}`, nunca os dois. Em "Resultado de workflow", a lista traz os apelidos declarados, com o nome e a versão. Sem nenhum, o texto é "Nenhuma dependência declarada." com **Adicionar dependência**, que abre o diálogo da F241 e já escolhe a nova;
   - um hook único, `useSourceColumns(source)`, com as colunas do dataset ou da interface do resultado na mesma forma, para ligação, filtro, ordem e saída. As colunas do resultado vêm nos grupos "Chave do registro" e "Saídas", nessa ordem. Uma chave e uma saída de mesmo nome aparecem nos dois grupos;
@@ -3592,6 +3592,10 @@ Decisões só do front, aceitas junto com as do back:
   - trocar a versão da dependência não apaga nada, porque os ids das colunas não mudam. Uma coluna que sumiu mostra o nome gravado, se houver, ou "coluna removida", com o problema `unknown_result_column`;
   - os textos de ajuda que dizem "linha do dataset" dizem "linha do resultado" quando a origem é um resultado.
   - (D350, da F241) no bloco Fonte Linear sobre um resultado, a seção Ligações aparece, e o clique no problema `dependency_links_missing` leva até ela. Hoje a F241 só seleciona o bloco, porque a seção ainda não existe nesse caso;
+  - (D365) trocar de origem no Filtro e no Múltiplo segue a D49 do bloco novo: o diálogo pede a primeira ligação com a origem nova (só pares do mesmo tipo, reaproveitando o `NewSourceLinkFields`) e, no Múltiplo, a ordenação; a saída recomeça com os padrões. Sem par possível, a troca não acontece e o diálogo diz por quê. No Linear, a troca apaga como o brief diz. O contrato não muda;
+  - (D365) trocar de um apelido para outro do mesmo workflow não apaga ligações, filtros, ordem nem saídas, como a troca de versão: os ids das colunas são os mesmos. Uma coluna que não existir no resultado do outro apelido é acusada pela análise (`unknown_result_column`);
+  - (D365) os textos novos ficam como estão: "Origem", "Dependência", "Trocar origem", "Carregando as colunas do resultado", "Não foi possível carregar as colunas do resultado. …", "As colunas do resultado ainda não foram carregadas.", "Nenhuma variável do registro combina com as colunas deste resultado.", "{apelido} · N colunas" e "sem versão". Confira contra o `docs/estilos.md` (reticências e pontuação dos textos de carregamento) e ajuste só a forma;
+  - (D365) as 12 capturas são atualizadas só pelo controle Origem; o verificador abre ao menos 3 diferenças e confere que nada mais mudou;
 - Aceite: testes:
   - montar o bloco `itens` do roteiro (Múltiplo, `nota_id` → `nota_id`, ordem `item_seq`, saída `pontos`), com a definição salva igual à da C1, e `dataset_id` nulo;
   - o mesmo pelo **Incluir bloco Fonte**, nos três modos;
@@ -3749,6 +3753,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D361, da F241) o comentário de `editor/definition/index.ts` passa a dizer o que a ADR 0113 decidiu: a vertical aceita edições puras da definição, além das leituras;
   - (D361, da F241) com `editor/dependencies` como terceira subvertical no ciclo, as peças que as ADRs 0052 e 0068 mandam juntar vão para uma pasta comum do editor, sem mudar comportamento. A lista das peças movidas vai no relatório, e uma ADR nova registra a pasta. Os testes de hoje continuam verdes, e o `pnpm e2e:visual` roda antes do merge;
   - (D363) (da F248) com o `mode` no `ExecutionTreeNode` (B357), todo nó concluído da árvore mostra "Entregue" ou "Sem entrega". Gere a cópia do contrato antes;
+  - (D365) (D365, da F243) a descrição de **Incluir bloco Fonte** (`canvas/messages.ts`) deixa de falar só de dataset ("Escolha o dataset ou o resultado de um workflow…"), e os rótulos "Variável do dataset" viram "Variável do resultado" quando a fonte é um resultado;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
