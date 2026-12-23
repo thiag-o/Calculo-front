@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button, Dialog, DialogClose, Text } from '../../../design-system';
+import { DependenciesSection } from '../../dependencies';
 import { useDraftEditor } from '../../draft';
 import { ExecutionSection, ParametersSection } from '../../parameters';
 import {
@@ -45,7 +46,8 @@ export type WorkflowPropertiesProps = Pick<BatchSourceFieldsProps, 'renderFilter
  * The workflow settings, shown when nothing is selected: the error policy and the default rounding (places and mode) that
  * the blocks inherit, and where the records come from (E5-17): Entradas declaradas (values typed in "Calcular") or Fonte
  * do lote (each row of a catalog dataset is a record), with the batch source properties right below. Then the run
- * parameters and the run settings (error limit and trace level), from the "parameters" sub-vertical (E6-17).
+ * parameters and the run settings (error limit and trace level), from the "parameters" sub-vertical (E6-17), with the
+ * Dependências section between them (E13-41), from the "dependencies" sub-vertical.
  *
  * Switching asks for a confirmation that says what is lost. To the batch source, the declared inputs only leave when the
  * dataset is chosen (one change, one undo step); before that, nothing changed in the draft.
@@ -159,6 +161,7 @@ export function WorkflowProperties({ renderFilters }: WorkflowPropertiesProps) {
         </fieldset>
       )}
       <ParametersSection />
+      <DependenciesSection />
       <ExecutionSection />
       <Dialog
         open={confirming !== null}

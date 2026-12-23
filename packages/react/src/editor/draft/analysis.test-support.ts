@@ -8,7 +8,7 @@ export function analysisResponse(changes: Partial<Schemas['Analysis']> = {}): Sc
   return { problems: [], symbols: [], dependencies: [], order: [], groups: [], components: [], workflow_dependencies: [], ...changes };
 }
 
-/** The answer of the analysis of `draft`: what the draft already carries (problems, symbols, dependencies, order, groups, components). */
+/** The answer of the analysis of `draft`: what the draft already carries (problems, symbols, dependencies, order, groups, components, workflow_dependencies). */
 export function analysisOf(draft: Schemas['Draft'], changes: Partial<Schemas['Analysis']> = {}): Schemas['Analysis'] {
   return analysisResponse({
     problems: draft.problems,
@@ -17,6 +17,7 @@ export function analysisOf(draft: Schemas['Draft'], changes: Partial<Schemas['An
     order: draft.order,
     groups: draft.groups,
     components: draft.components,
+    workflow_dependencies: draft.workflow_dependencies,
     ...changes,
   });
 }

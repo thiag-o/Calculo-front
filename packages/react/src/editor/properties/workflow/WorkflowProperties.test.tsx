@@ -80,3 +80,20 @@ describe('Propriedades do workflow', () => {
     expect(screen.getByRole('combobox', { name: 'Modo de arredondamento' })).toBeDisabled();
   });
 });
+
+describe('Propriedades do workflow: Dependências', () => {
+  it('a seção Dependências vem depois de Parâmetros, e não aparece na função', () => {
+    simulateApi();
+    const { unmount } = renderPanel();
+
+    const parameters = screen.getByRole('group', { name: 'Parâmetros' });
+    const dependencies = screen.getByRole('group', { name: 'Dependências' });
+    expect(parameters.compareDocumentPosition(dependencies) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    unmount();
+    const draft = exampleDraft();
+    draft.definition = { ...draft.definition, kind: 'function' };
+    renderPanel({ draft });
+    expect(screen.queryByRole('group', { name: 'Dependências' })).not.toBeInTheDocument();
+  });
+});

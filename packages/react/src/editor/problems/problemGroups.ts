@@ -5,7 +5,7 @@ import { useDraftEditor, type EditorItem, type WorkflowDefinition, type Workflow
 export type ProblemOwnerKind = 'calculation' | 'decision_table' | 'component' | 'inputs' | 'output' | 'workflow';
 
 export interface ProblemGroup {
-  /** Stable key of the group (`node:calc_pontos`, `inputs`, `parameter:1`…). */
+  /** Stable key of the group (`node:calc_pontos`, `inputs`, `parameter:1`, `dependency:0`…). */
   key: string;
   item: EditorItem;
   kind: ProblemOwnerKind;
@@ -88,8 +88,26 @@ function problemParameter(problem: WorkflowProblem, definition: WorkflowDefiniti
   return parameter ? { index, name: parameter.name } : null;
 }
 
+/** `dependencies[1]` and anything under it (`dependencies[1].version`, `dependencies[1].parameters[0].value`). */
+const DEPENDENCY_PATH = /^dependencies\[(\d+)\](?:$|[.[])/;
+
 /**
- * The problems grouped by block (and inputs, output, workflow, and each run parameter on its own), in the order the API sends them (by `path`). The owner of
+ * The dependency a problem belongs to (E13-41), by the index of its `path` in the definition the problem was found in, or `null`. Like
+ * a parameter, a dependency has no item of its own: it is part of the workflow panel, which focuses the field of the `path`; in the
+ * Problems tab its problems get a group of their own, named after its alias. The ones of a source (`unknown_dependency`,
+ * `unknown_result_column`, `dependency_links_missing`) go with their block, by `node_id` or by the `root.nodes[i]…` path.
+ */
+function problemDependency(problem: WorkflowProblem, definition: WorkflowDefinition): { index: number; alias: string } | null {
+  if (problem.node_id) return null;
+  const match = DEPENDENCY_PATH.exec(problem.path ?? '');
+  if (!match) return null;
+  const index = Number(match[1]);
+  const dependency = definition.dependencies?.[index];
+  return dependency ? { index, alias: dependency.alias } : null;
+}
+
+/**
+ * The problems grouped by block (and inputs, output, workflow, and each run parameter and each dependency on its own), in the order the API sends them (by `path`). The owner of
  * each problem comes from `analyzedDefinition` (where it was found); the block name and type, from `currentDefinition`
  * when the block is still there.
  */
@@ -102,10 +120,15 @@ export function groupProblems(
   for (const problem of problems) {
     const item = problemItem(problem, analyzedDefinition);
     const parameter = item.type === 'workflow' ? problemParameter(problem, analyzedDefinition) : null;
-    const key = parameter ? `parameter:${parameter.index}` : itemKey(item);
+    const dependency = item.type === 'workflow' && !parameter ? problemDependency(problem, analyzedDefinition) : null;
+    const key = parameter ? `parameter:${parameter.index}` : dependency ? `dependency:${dependency.index}` : itemKey(item);
     let group = groups.get(key);
     if (!group) {
-      const named = parameter ? { kind: 'workflow' as const, title: `Parâmetro ${parameter.name}` } : owner(item, currentDefinition, analyzedDefinition);
+      const named = parameter
+        ? { kind: 'workflow' as const, title: `Parâmetro ${parameter.name}` }
+        : dependency
+          ? { kind: 'workflow' as const, title: `Dependência ${dependency.alias}` }
+          : owner(item, currentDefinition, analyzedDefinition);
       group = { key, item, ...named, problems: [] };
       groups.set(key, group);
     }

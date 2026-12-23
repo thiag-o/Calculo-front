@@ -163,3 +163,69 @@ describe('Problemas: parâmetros de execução', () => {
     expect(groups.map((group) => group.key)).toEqual(['workflow']);
   });
 });
+
+describe('Problemas: dependências de outros workflows (épico 13)', () => {
+  const declared = (alias: string) => ({ alias, workflow_id: '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f', version: 1, parameters: [] });
+  const withDependencies = { ...definition, dependencies: [declared('campanha'), declared('frete')] };
+  const coded = (code: WorkflowProblem['code'], path: string | null, nodeId: string | null = null): WorkflowProblem => ({
+    ...at(path, nodeId),
+    code,
+    message: `Texto da API de ${code}.`,
+  });
+
+  it('o problema com path dependencies[n] cai no item da dependência, no painel do workflow, um grupo por dependência', () => {
+    const problems = [
+      coded('dependency_version_missing', 'dependencies[0].version'),
+      coded('dependency_parameter_missing', 'dependencies[1].parameters'),
+      coded('dependency_parameter_type_mismatch', 'dependencies[1].parameters[0].value'),
+      at('settings.error_limit_percent'),
+    ];
+    const groups = groupProblems(problems, withDependencies);
+
+    expect(groups.map((group) => [group.key, group.title, group.problems.length])).toEqual([
+      ['dependency:0', 'Dependência campanha', 1],
+      ['dependency:1', 'Dependência frete', 2],
+      ['workflow', 'Workflow', 1],
+    ]);
+    expect(groups.every((group) => group.item.type === 'workflow')).toBe(true);
+    expect(countProblems(problems, withDependencies).workflow).toBe(4);
+  });
+
+  it('ciclo, profundidade e total aparecem uma vez só na lista, no grupo da dependência', () => {
+    const problems = [
+      coded('dependency_cycle', 'dependencies[0]'),
+      coded('dependency_depth_exceeded', 'dependencies[0].version'),
+      coded('dependency_total_exceeded', 'dependencies[1]'),
+    ];
+    const groups = groupProblems(problems, withDependencies);
+
+    expect(groups.map((group) => [group.key, group.problems.map((problem) => problem.code)])).toEqual([
+      ['dependency:0', ['dependency_cycle', 'dependency_depth_exceeded']],
+      ['dependency:1', ['dependency_total_exceeded']],
+    ]);
+  });
+
+  it('um índice que não é de dependência nenhuma, e o problema sem path, ficam no grupo do workflow', () => {
+    const groups = groupProblems([coded('dependency_in_function', null), at('dependencies[7].alias')], withDependencies);
+    expect(groups.map((group) => group.key)).toEqual(['workflow']);
+  });
+
+  it('o problema da fonte (dependency_links_missing, unknown_dependency) leva ao bloco, e o de dentro de um grupo também', () => {
+    const [table, calculation] = definition.root.nodes;
+    const inner = { ...table!, id: 'itens' };
+    const grouped = {
+      ...withDependencies,
+      root: {
+        ...definition.root,
+        nodes: [calculation!, { id: 'grp', type: 'group', name: 'Grupo', description: null, position: { x: 0, y: 0 }, collapsed: false, nodes: [inner], outputs: [] } as (typeof definition.root.nodes)[number]],
+      },
+    };
+
+    expect(problemItem(coded('dependency_links_missing', 'root.nodes[1].nodes[0].links', 'itens'), grouped)).toEqual({ type: 'node', id: 'itens' });
+    // Without the id, the path still finds the block, at any depth.
+    expect(problemItem(coded('dependency_links_missing', 'root.nodes[1].nodes[0].links'), grouped)).toEqual({ type: 'node', id: 'itens' });
+    expect(problemItem(coded('unknown_dependency', 'root.nodes[0].dependency', 'calc_pontos'), grouped)).toEqual({ type: 'node', id: 'calc_pontos' });
+    const [group] = groupProblems([coded('dependency_links_missing', 'root.nodes[1].nodes[0].links', 'itens')], grouped);
+    expect(group).toMatchObject({ key: 'node:itens', title: 'Elegibilidade' });
+  });
+});

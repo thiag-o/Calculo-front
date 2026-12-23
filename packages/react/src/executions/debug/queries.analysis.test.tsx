@@ -60,7 +60,7 @@ describe('useDefinitionAnalysis', () => {
 
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]?.definition).toMatchObject({ schema_version: 7, parameters: [], root: { batch_source: null } });
+    expect(bodies[0]?.definition).toMatchObject({ schema_version: 8, parameters: [], dependencies: [], root: { batch_source: null } });
     expect(bodies[0]?.definition.root.nodes).toEqual(OLD.root.nodes);
     expect(shown.schema_version).toBe(2);
   });

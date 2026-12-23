@@ -26,6 +26,8 @@ export type Dependency = Schemas['Dependency'];
 export type GroupInterface = Schemas['GroupInterface'];
 /** An instance of a component in the analysis: the pinned version, the latest one and whether a newer is available (E12-11). */
 export type ComponentUsage = Schemas['ComponentUsage'];
+/** A workflow whose result the definition uses, in the analysis: the pinned version and the latest one (E13-1, D335). Not `Dependency`. */
+export type DependencyUsage = Schemas['DependencyUsage'];
 /** The problems and the symbols of a definition (generated from the contract). */
 export type Analysis = Schemas['Analysis'];
 

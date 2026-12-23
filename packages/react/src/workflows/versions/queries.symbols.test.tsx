@@ -79,6 +79,6 @@ describe('useDefinitionSymbols: versão do schema', () => {
     const { result } = renderHook(() => useDefinitionSymbols(WORKFLOW_ID, ['v'], old), { wrapper });
 
     await waitFor(() => expect(result.current).toBeDefined());
-    expect(bodies[0]?.definition).toMatchObject({ schema_version: 7, parameters: [], root: { batch_source: null } });
+    expect(bodies[0]?.definition).toMatchObject({ schema_version: 8, parameters: [], dependencies: [], root: { batch_source: null } });
   });
 });

@@ -70,9 +70,10 @@ describe('useExecutionDefinition', () => {
   it('uma definição já completa chega com o mesmo conteúdo', async () => {
     const complete: Schemas['WorkflowDefinition'] = {
       ...OLD_BATCH,
-      schema_version: 7,
+      schema_version: 8,
       settings: { ...OLD_BATCH.settings, error_limit_percent: '8', trace_level: 'full', pre_validation_alert_percent: '3' },
       parameters: [],
+      dependencies: [],
       root: { ...OLD_BATCH.root, batch_source: null },
     };
     const body = frozen(complete, complete);

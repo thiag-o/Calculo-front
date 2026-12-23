@@ -1,6 +1,6 @@
 # 0061. `editor/definition/` é a pasta comum do editor para leituras puras da definição
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0113](0113-definition-aceita-edicao-pura-usada-pela-renomeacao.md): aceita edição pura que segue uma referência pela definição)
 - **Data:** 2026-11-22
 - **Quem decidiu:** orquestração (tarefa F109, D33 opção A, decidida pela sessão global)
 - **Relacionadas:** ADRs 0003, 0042, 0047, 0052, 0057, 0059 (complementa 0057 e 0059); `packages/react/src/editor/definition/`

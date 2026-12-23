@@ -13,11 +13,13 @@ export type CompleteSettings = Settings & Required<Pick<Settings, 'error_limit_p
 export type CompleteRoot = Root & Required<Pick<Root, 'batch_source'>>;
 
 /**
- * The definition with what the contract leaves optional filled in: `parameters` (empty), `root.batch_source` (`null`) and the
- * three settings of the versions 3 and 4 (their defaults). The screens receive this one, so none reads a missing field.
+ * The definition with what the contract leaves optional filled in: `parameters` and `dependencies` (empty), `root.batch_source`
+ * (`null`) and the three settings of the versions 3 and 4 (their defaults). The screens receive this one, so none reads a missing
+ * field. The `dependency` of a source stays as it came: missing and `null` are read the same way (E13-1, D343).
  */
-export type CompleteDefinition = Omit<AnsweredDefinition, 'parameters' | 'settings' | 'root'> & {
+export type CompleteDefinition = Omit<AnsweredDefinition, 'parameters' | 'dependencies' | 'settings' | 'root'> & {
   parameters: NonNullable<AnsweredDefinition['parameters']>;
+  dependencies: NonNullable<AnsweredDefinition['dependencies']>;
   settings: CompleteSettings;
   root: CompleteRoot;
 };
@@ -37,11 +39,11 @@ function isCompleteRoot(root: Root): root is CompleteRoot {
 
 /** Whether the definition has all of it already (then `completeDefinition` gives back the very same object). */
 function isCompleteDefinition(definition: AnsweredDefinition): definition is CompleteDefinition {
-  return definition.parameters !== undefined && isCompleteSettings(definition.settings) && isCompleteRoot(definition.root);
+  return definition.parameters !== undefined && definition.dependencies !== undefined && isCompleteSettings(definition.settings) && isCompleteRoot(definition.root);
 }
 
 /**
- * Completes a definition where it is read, in one place: the backend leaves out `parameters`, `root.batch_source` and the settings
+ * Completes a definition where it is read, in one place: the backend leaves out `parameters`, `dependencies`, `root.batch_source` and the settings
  * at their defaults when a function is new or came from Componentizar (and a draft of an older version lacks the settings).
  * What is there stays as it is, `schema_version` included (only writing sets it), and what is already set stays the same object
  * (ADR 0044). Reading never makes the draft changed: the content of a complete definition does not change.
@@ -52,6 +54,7 @@ export function completeDefinition(definition: AnsweredDefinition): CompleteDefi
   return {
     ...definition,
     parameters: definition.parameters ?? [],
+    dependencies: definition.dependencies ?? [],
     settings: isCompleteSettings(settings)
       ? settings
       : {
@@ -64,8 +67,8 @@ export function completeDefinition(definition: AnsweredDefinition): CompleteDefi
   };
 }
 
-/** The only version of the schema the editor writes: it reads 1 to 7, and the API refuses an older one that has what a newer one added. */
-export const DEFINITION_SCHEMA_VERSION = 7;
+/** The only version of the schema the editor writes: it reads 1 to 8, and the API refuses an older one that has what a newer one added. */
+export const DEFINITION_SCHEMA_VERSION = 8;
 
 /**
  * The definition as it is written, and as it is sent to the analysis: the same completion the read does, in the current version

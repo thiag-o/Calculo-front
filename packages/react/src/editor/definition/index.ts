@@ -3,3 +3,13 @@
 // one lives once. A leaf: it imports only the draft's type. Edits of the definition stay in the sub-vertical that owns them.
 export { allNodes, declaredVariableNames, locateNode, nodeVariableNames, producedNames, variableNameCounts } from './nodes';
 export type { ComponentNode, DefinitionNode, GroupNode, NodePlace } from './nodes';
+export {
+  ALIAS_MAX,
+  ALIAS_PATTERN,
+  BATCH_SOURCE_USER_NAME,
+  DEPENDENCIES_MAX,
+  dependencyUsers,
+  renameDependencyInSources,
+  suggestAlias,
+} from './dependencies';
+export type { DependencyDeclaration, DependencyUser } from './dependencies';
