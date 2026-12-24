@@ -3825,9 +3825,9 @@ Decisões só do front, aceitas junto com as do back:
 **F259 · Manutenção do épico 13, terceira parte: fonte do lote e tolerância das capturas (D400)**
 - dep: F244
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a confirmação "Usar a fonte do lote"), `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` e o teste dele, `playwright.config.ts` e a configuração do `e2e:visual` (só a tolerância), `docs/adr/` (se a tolerância ficar como está)
+- arquivos: `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a confirmação "Usar a fonte do lote"), `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` e o teste dele, `playwright.config.ts` e a configuração do `e2e:visual` (só a tolerância), `docs/adr/` (se a tolerância ficar como está), `packages/react/src/editor/properties/workflow/RecordsOrigin.test.tsx` (só o teste da confirmação, D403)
 - Fazer:
-  - (D400, da F244) a confirmação "Usar a fonte do lote" fala do resultado quando a origem é um resultado, sem "quando você escolher o dataset";
+  - (D400, da F244) a confirmação "Usar a fonte do lote" diz "quando você escolher a origem dos registros", porque abre antes de a origem existir (D403);
   - (D400) voltar o controle para "Dataset" enquanto as colunas do resultado carregam ou deram erro cancela a escolha: quando as colunas chegarem, a fonte fica no dataset; com teste que falha antes;
   - (D400) o lado que está na tela vai ao pai sem efeito só para avisar (derivado no render ou no evento), e o `eslint-disable` comentado sai;
   - (D400) a tolerância do `toHaveScreenshot` (`threshold: 0.2`) deixa passar a troca da cor de um ícone. Medir `0.1` na `main`: se as 113 capturas passarem duas vezes seguidas sem regravar, adotar `0.1`; se não, ficar com `0.2` e registrar na ADR por que, com o caso do ícone de "Rótulo" como exemplo.
