@@ -24,6 +24,7 @@ import {
   versionOptionLabel,
 } from './messages';
 import { useOriginVersions, useResultInterface, type OriginVersion } from './queries';
+import { DependencyVersionNotice } from './version-notice';
 
 export interface DependencyItemProps {
   dependency: DependencyDeclaration;
@@ -106,6 +107,14 @@ export function DependencyItem({ dependency, at, usage, problems, aliases, onRem
           {name === null ? null : <span className={textClasses({ variant: 'label-13', medium: true })}>{name}</span>}
           {dependency.version === null ? null : <Badge>{`v${dependency.version}`}</Badge>}
         </div>
+        <DependencyVersionNotice
+          workflowId={dependency.workflow_id}
+          version={dependency.version}
+          name={name ?? dependency.alias}
+          versions={versions.data}
+          readOnly={readOnly}
+          onUpdate={chooseVersion}
+        />
         <VersionField
           dependency={dependency}
           versions={versions}

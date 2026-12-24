@@ -50,9 +50,9 @@ export function problemsText(count: number): string {
   return count === 1 ? '1 problema' : `${count.toLocaleString('pt-BR')} problemas`;
 }
 
-/** The accessible name of a block on the canvas: "Pontos, Cálculo, 1 problema". */
-export function blockLabel(name: string, block: Block, problems: number): string {
-  return [name, blockKindLabel(block), problems > 0 ? problemsText(problems) : null].filter(Boolean).join(', ');
+/** The accessible name of a block on the canvas: "Pontos, Cálculo, 1 problema"; a Fonte over a result, "Itens, campanha · v1, Fonte". */
+export function blockLabel(name: string, block: Block, problems: number, origin?: string): string {
+  return [name, origin, blockKindLabel(block), problems > 0 ? problemsText(problems) : null].filter(Boolean).join(', ');
 }
 
 /**

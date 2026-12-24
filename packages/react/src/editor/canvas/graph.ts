@@ -4,6 +4,7 @@
 // Input of a group comes from the `groups` of the analysis (E5-5). Pure functions, tested without React Flow.
 import type { ComponentBoxView } from '../component-instance';
 import { nodeVariableNames } from '../definition';
+import { resultOrigin, type ResultOrigin } from '../dependencies/version-notice';
 import type { Dependency, DraftSymbol, GroupInterface, WorkflowDefinition } from '../draft';
 import {
   BLOCK_WIDTH,
@@ -94,6 +95,8 @@ export interface BlockView {
    * a Fonte Múltiplo's list (`pontuacoes[]`) and the fields of the list (`valor_compra[]`); an Estado block's outputs.
    */
   outputs: Port[];
+  /** A Fonte over the result of a dependency: "{apelido} · v1" (E13-45). Absent with a dataset. */
+  origin?: ResultOrigin;
 }
 
 /** An instance of a component: the box with the ports of the interface, one per link of an input and per output used. */
@@ -303,6 +306,10 @@ function samePort(a: Port, b: Port): boolean {
   return a.handle === b.handle && a.label === b.label && a.type === b.type;
 }
 
+function sameOrigin(a: ResultOrigin | undefined, b: ResultOrigin | undefined): boolean {
+  return a === b || (!!a && !!b && a.text === b.text && a.workflowId === b.workflowId && a.version === b.version);
+}
+
 function sameGroupPort(a: GroupPort, b: GroupPort): boolean {
   return samePort(a, b) && a.inner === b.inner;
 }
@@ -449,8 +456,13 @@ export function canvasGraph(
       const before = previousBlocks.get(node.id);
       const reads = keepList(before?.reads, (readsByNode.get(node.id) ?? []).map((name) => namePort(name, byName.get(name))), samePort);
       const outputs = keepList(before?.outputs, blockOutputs(node, byName), samePort);
+      const origin = node.type === 'source' ? (resultOrigin(definition.dependencies, node.dependency) ?? undefined) : undefined;
       const same = before && before.block === node && before.parent === parent && before.hidden === hidden && before.reads === reads;
-      blockViews.push(same && before.outputs === outputs ? before : { block: node, parent, hidden, reads, outputs });
+      blockViews.push(
+        same && before.outputs === outputs && sameOrigin(before.origin, origin)
+          ? before
+          : { block: node, parent, hidden, reads, outputs, ...(origin ? { origin } : {}) },
+      );
     }
   }
   const views = keepList(previous?.blocks, blockViews, Object.is);

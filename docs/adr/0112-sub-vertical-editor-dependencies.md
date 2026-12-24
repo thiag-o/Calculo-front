@@ -1,6 +1,6 @@
 # 0112. Sub-vertical `editor/dependencies/`, com ciclo permitido com `properties/workflow` e consultas próprias
 
-- **Status:** aceita, revisar no checkpoint (complementada por [0114](0114-controle-de-origem-em-dependencies-origin-sem-ciclo-de-arquivos.md): `sources` e `canvas` importam `dependencies/origin`, sem ciclo de arquivos com `sources`; e por [0115](0115-falta-de-resultado-em-dependencies-missing-result.md): `unit-run` e `preview` importam `dependencies/missing-result`)
+- **Status:** aceita, revisar no checkpoint (complementada por [0114](0114-controle-de-origem-em-dependencies-origin-sem-ciclo-de-arquivos.md): `sources` e `canvas` importam `dependencies/origin`, sem ciclo de arquivos com `sources`; e por [0115](0115-falta-de-resultado-em-dependencies-missing-result.md): `unit-run` e `preview` importam `dependencies/missing-result`; e por [0117](0117-versao-nova-da-dependencia-em-dependencies-version-notice.md): `canvas`, `layers` e `sources/batch-source` importam `dependencies/version-notice`)
 - **Data:** 2026-12-23
 - **Quem decidiu:** orquestração (tarefa F241)
 - **Relacionadas:** ADRs 0003, 0038, 0047, 0052, 0068, 0105 (complementa 0047, 0052 e 0068); plano E13-40 a E13-42; `packages/react/src/editor/dependencies/`

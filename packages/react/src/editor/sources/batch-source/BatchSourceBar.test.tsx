@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DraftSymbol } from '../../draft';
-import { exampleBatchSource, renderWithDraft, simulateApi } from './batch-source.test-support';
+import { exampleBatchSource, exampleDraft, renderWithDraft, simulateApi } from './batch-source.test-support';
 import { BatchSourceBar } from './BatchSourceBar';
 
 vi.mock('../../../formula', () => ({ FormulaEditor: () => null }));
@@ -65,5 +65,33 @@ describe('Barra Fonte do lote do canvas', () => {
 
     expect(await screen.findByText(/Não foi possível carregar o dataset\. Falha ao ler o catálogo\./)).toBeInTheDocument();
     expect(screen.queryByText('Carregando dataset')).not.toBeInTheDocument();
+  });
+});
+
+describe('Barra Fonte do lote sobre um resultado: a versão nova', () => {
+  const source = () => exampleBatchSource({ dataset_id: null, dependency: 'campanha' });
+  const workflowId = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+  const draft = (latest: number) => {
+    const result = exampleDraft({ batchSource: source() });
+    result.definition = { ...result.definition, schema_version: 8, dependencies: [{ alias: 'campanha', workflow_id: workflowId, version: 1, parameters: [] }] };
+    result.workflow_dependencies = [
+      { alias: 'campanha', workflow_id: workflowId, workflow_name: 'Campanha de referência', version: 1, latest_version: latest, newer_available: latest > 1 },
+    ];
+    return result;
+  };
+
+  it('tem o ponto "v2 disponível" ao lado do nome, sem ler a lista de versões', () => {
+    const api = simulateApi();
+    renderWithDraft(<BatchSourceBar source={source()} symbols={[]} />, { draft: draft(2) });
+
+    expect(screen.getByText('Resultado de Campanha de referência · v1')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'v2 disponível' })).toBeInTheDocument();
+    expect(api.requests().filter((route) => route.endsWith('/versions'))).toEqual([]);
+  });
+
+  it('sem versão nova não há ponto', () => {
+    simulateApi();
+    renderWithDraft(<BatchSourceBar source={source()} symbols={[]} />, { draft: draft(1) });
+    expect(screen.queryByRole('img', { name: /disponível/ })).not.toBeInTheDocument();
   });
 });

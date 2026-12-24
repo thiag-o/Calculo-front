@@ -116,6 +116,19 @@
   white-space: nowrap;
 }
 
+/* A source over a result: the name and, beside it, its origin, both cut with an ellipsis. */
+.fc-layers-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--fc-space-6);
+  min-width: 0;
+}
+
+.fc-layers-title > .fc-layers-label {
+  flex: 0 1 auto;
+}
+
 .fc-layers-problem {
   flex: none;
   display: inline-flex;

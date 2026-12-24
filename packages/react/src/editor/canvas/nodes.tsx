@@ -4,6 +4,7 @@ import { Handle, Position as Side, type Node, type NodeProps } from '@xyflow/rea
 import { memo } from 'react';
 import { textClasses } from '../../design-system';
 import { ComponentBoxNode, type ComponentBoxNodeType } from '../component-instance';
+import { ResultOriginMark } from '../dependencies/version-notice';
 import type { DraftSymbol } from '../draft';
 import { GroupBoxNode, type GroupBoxNodeType } from '../groups';
 import { BatchSourceBar, type BatchSource } from '../sources/batch-source';
@@ -96,6 +97,12 @@ export const BlockNode = memo(function BlockNode({ id, data, selected }: NodePro
         <ProblemMark count={data.problems} />
         <NodeMenu id={id} name={block.name || block.id} />
       </div>
+      {data.view.origin ? (
+        // Its own line: in the head of a 200px block it left no room for the name.
+        <div className="fc-dependencies-origin-line">
+          <ResultOriginMark origin={data.view.origin} />
+        </div>
+      ) : null}
       {data.run ? <BlockRunValues name={block.name || block.id} run={data.run} /> : null}
       {reads.length > 0 ? (
         <ul className="fc-canvas-ports" aria-label={isSource ? 'Liga por' : 'Lê'}>

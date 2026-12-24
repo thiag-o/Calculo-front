@@ -1,8 +1,5 @@
-import { Badge } from '../../../design-system';
-import { NewerVersionIcon } from './icons';
-import { newerBadgeText } from './messages';
+import { NewerVersionBadgeMark, NewerVersionDotMark } from './marks';
 import { useNewerVersion } from './newerVersion';
-import './version-notice.css';
 
 export interface NewerVersionProps {
   /** The instance (`node_id`): the analysis tells, by it, whether a newer version of its function is available. */
@@ -12,18 +9,12 @@ export interface NewerVersionProps {
 }
 
 /**
- * "v2 disponível" on the instance (E12-28): the blue informative badge (estilos §7.4), icon and text, from the analysis (no
- * request of its own). Nothing when the pinned version is the latest, when there is none or before the analysis knows the instance.
+ * "v2 disponível" on the instance (E12-28): the badge, from the analysis (no request of its own). Nothing when the pinned
+ * version is the latest, when there is none or before the analysis knows the instance.
  */
 export function NewerVersionBadge({ nodeId, version }: NewerVersionProps) {
   const newer = useNewerVersion(nodeId, version);
-  if (newer === null) return null;
-  return (
-    <Badge tone="blue" className="fc-newer-badge">
-      <NewerVersionIcon size={12} />
-      {newerBadgeText(newer)}
-    </Badge>
-  );
+  return newer === null ? null : <NewerVersionBadgeMark latest={newer} />;
 }
 
 /**
@@ -32,6 +23,5 @@ export function NewerVersionBadge({ nodeId, version }: NewerVersionProps) {
  */
 export function NewerVersionDot({ nodeId, version }: NewerVersionProps) {
   const newer = useNewerVersion(nodeId, version);
-  if (newer === null) return null;
-  return <span className="fc-newer-dot" role="img" aria-label={newerBadgeText(newer)} />;
+  return newer === null ? null : <NewerVersionDotMark latest={newer} />;
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { originDraft } from '../dependencies/version-notice/version-notice.test-support';
 import type { WorkflowDefinition } from '../draft';
 import { EXAMPLE_DEPENDENCIES, EXAMPLE_SYMBOLS, exampleDefinition, stateDraft } from './canvas.test-support';
 import { moveBlocks } from './blocks';
-import { INPUTS_ID, OUTPUT_ID, canvasGraph, readersOf } from './graph';
+import { INPUTS_ID, OUTPUT_ID, canvasGraph, readersOf, type CanvasGraph } from './graph';
 
 function linksOf(definition: WorkflowDefinition, symbols = EXAMPLE_SYMBOLS, dependencies = EXAMPLE_DEPENDENCIES) {
   return canvasGraph(definition, symbols, dependencies).links.map((link) => `${link.source}.${link.name} -> ${link.target}`);
@@ -186,5 +187,35 @@ describe('canvasGraph com a fonte do lote', () => {
     const state = graph.blocks.find((view) => view.block.id === 'orcamento')!;
     expect(state.reads.map((port) => port.label)).toEqual(['pontos']);
     expect(graph.links.map((link) => `${link.source}.${link.name} -> ${link.target}`)).not.toContain('calc_final.estado_depois -> orcamento');
+  });
+});
+
+describe('canvasGraph: a origem de uma fonte sobre um resultado (E13-45)', () => {
+  const originOf = (definition: WorkflowDefinition, previous?: CanvasGraph) =>
+    canvasGraph(definition, EXAMPLE_SYMBOLS, [], previous).blocks.find((view) => view.block.id === 'do_resultado')!;
+
+  it('dá "apelido · vN" da versão fixada; a fonte com dataset não tem origem', () => {
+    const graph = canvasGraph(originDraft().definition, EXAMPLE_SYMBOLS, []);
+    expect(graph.blocks.find((view) => view.block.id === 'do_resultado')!.origin).toMatchObject({ text: 'campanha · v1', version: 1 });
+    expect(graph.blocks.find((view) => view.block.id === 'do_dataset')!).not.toHaveProperty('origin');
+  });
+
+  it('sem versão diz "sem versão"', () => {
+    expect(originOf(originDraft({ version: null }).definition).origin?.text).toBe('campanha · sem versão');
+  });
+
+  it('com um apelido que nenhuma dependência declara, mostra só o apelido', () => {
+    const { definition } = originDraft();
+    expect(originOf({ ...definition, dependencies: [] }).origin?.text).toBe('campanha');
+  });
+
+  it('trocar a versão da dependência redesenha o bloco; sem mudança, a vista é a mesma', () => {
+    const { definition } = originDraft();
+    const before = canvasGraph(definition, EXAMPLE_SYMBOLS, []);
+    const same = originOf({ ...definition }, before);
+    expect(same).toBe(before.blocks.find((view) => view.block.id === 'do_resultado'));
+
+    const updated = { ...definition, dependencies: definition.dependencies!.map((dependency) => ({ ...dependency, version: 2 })) };
+    expect(originOf(updated, before).origin?.text).toBe('campanha · v2');
   });
 });

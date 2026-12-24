@@ -1,6 +1,6 @@
 # 0107. O painel da instância importa as peças de `properties/` por arquivo, e o `PropertiesPanel` importa `component-instance/properties`
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0117](0117-versao-nova-da-dependencia-em-dependencies-version-notice.md): `dependencies/version-notice` também importa por arquivo, de `component-instance/version-notice`)
 - **Data:** 2026-12-18
 - **Quem decidiu:** orquestração (tarefa F214)
 - **Relacionadas:** ADRs 0003, 0042, 0047, 0105, 0106 (complementa 0105 e 0047); plano E12-26; `editor/component-instance/properties/`, `editor/properties/PropertiesPanel.tsx`

@@ -3,6 +3,7 @@ import { Button, Menu, textClasses } from '../../design-system';
 import { useBlockRemoval } from '../canvas';
 import { useAnnouncement } from '../canvas/announcement';
 import { INSERT_COMPONENT_ACTION, InsertComponentDialog, NewerVersionDot } from '../component-instance';
+import { NewerDependencyDot, ResultOriginMark, resultOrigin, type ResultOrigin } from '../dependencies/version-notice';
 import { WORKFLOW_ITEM, sameItem, useDraftEditor, type EditorItem, type WorkflowDefinition } from '../draft';
 import { isGroup, type DefinitionNode } from '../groups';
 import { useProblemCounts, type ProblemCounts } from '../problems';
@@ -44,6 +45,10 @@ interface Row {
   siblings: number;
   /** A component instance: its id and the pinned version, for the dot of a newer one (E12-28). */
   instance?: { nodeId: string; version: number | null };
+  /** A Fonte over the result of a dependency: "{apelido} · v1" after the name, with the dot of a newer version (E13-45). */
+  origin?: ResultOrigin;
+  /** The Fonte do lote over a result: only the dot of a newer version, as on its bar (D404). */
+  batchOrigin?: ResultOrigin;
 }
 
 const KIND_TEXT: Partial<Record<RowKind, string>> = {
@@ -84,6 +89,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
   const isFunction = definition.kind === 'function';
   const inputsItem: EditorItem = { type: 'inputs' };
   const outputItem: EditorItem = { type: 'output' };
+  const batchOrigin = resultOrigin(definition.dependencies, batchSource?.dependency);
 
   rows.push({
     key: 'inputs',
@@ -94,6 +100,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
     label: batchSource ? 'Fonte do lote' : isFunction ? 'Entradas do componente' : 'Entradas',
     item: inputsItem,
     own: true,
+    ...(batchOrigin ? { batchOrigin } : {}),
     problems: counts.inputs,
     hasChildren: batchSource ? batchSource.outputs.length > 0 : inputs.length > 0,
     position: 1,
@@ -153,6 +160,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
       const inside = isGroup(node) ? node.nodes : [];
       const fields = node.type === 'source' && node.mode === 'multiple' ? node.outputs : [];
       const item: EditorItem = { type: 'node', id: node.id };
+      const origin = node.type === 'source' ? resultOrigin(definition.dependencies, node.dependency) : null;
       rows.push({
         key,
         level,
@@ -163,6 +171,7 @@ function treeRows(definition: WorkflowDefinition, counts: ProblemCounts): Row[] 
         own: true,
         problems: counts.byNode.get(node.id) ?? 0,
         ...(node.type === 'component' ? { instance: { nodeId: node.id, version: node.ref.version } } : {}),
+        ...(origin ? { origin } : {}),
         hasChildren: inside.length > 0 || fields.length > 0,
         // On the first level, Entradas comes first; inside a group, the count starts again.
         position: parent === null ? index + 2 : index + 1,
@@ -382,9 +391,20 @@ export function Layers() {
                 <span className="fc-layers-toggle" aria-hidden="true" />
               )}
               {hasSquare(row) ? <span className="fc-layers-category" data-kind={row.kind} aria-hidden="true" /> : null}
-              <span className={`fc-layers-label ${textClasses({ variant: 'mono-13' })}`}>{row.label}</span>
+              {row.origin ? (
+                <span className="fc-layers-title">
+                  <span className={`fc-layers-label ${textClasses({ variant: 'mono-13' })}`} title={row.label}>
+                    {row.label}
+                  </span>
+                  <span className="fc-layers-visually-hidden">, </span>
+                  <ResultOriginMark origin={row.origin} />
+                </span>
+              ) : (
+                <span className={`fc-layers-label ${textClasses({ variant: 'mono-13' })}`}>{row.label}</span>
+              )}
               {KIND_TEXT[row.kind] ? <span className="fc-layers-visually-hidden">, {KIND_TEXT[row.kind]}</span> : null}
               {row.instance ? <NewerVersionDot nodeId={row.instance.nodeId} version={row.instance.version} /> : null}
+              {row.batchOrigin ? <NewerDependencyDot workflowId={row.batchOrigin.workflowId} version={row.batchOrigin.version} /> : null}
               {row.problems > 0 ? (
                 <span className="fc-layers-problem" role="img" aria-label={problemsText(row.problems)}>
                   <AlertIcon size={14} />

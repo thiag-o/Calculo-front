@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { ApiError } from '../../../api';
 import { DATASET_TYPE_LABELS, useDatasetList } from '../../../catalog';
 import { textClasses } from '../../../design-system';
+import { NewerDependencyDot } from '../../dependencies/version-notice';
 import { useDraftEditor, type DraftSymbol } from '../../draft';
 import { batchSourceBarRows, type BatchSource, type BatchSourceBarRow } from './batchSource';
 import { KeyIcon } from './icons';
@@ -38,9 +39,9 @@ export const BatchSourceBar = memo(function BatchSourceBar({ source, symbols, se
   const { definition, workflowDependencies } = useDraftEditor();
   const datasets = useDatasetList();
   const alias = source.dependency ?? null;
+  const declared = alias === null ? undefined : definition.dependencies.find((candidate) => candidate.alias === alias);
   let result: string | null = null;
   if (alias !== null) {
-    const declared = definition.dependencies.find((candidate) => candidate.alias === alias);
     const usage = workflowDependencies.find((candidate) => candidate.alias === alias && candidate.workflow_id === declared?.workflow_id);
     result = declared ? resultOriginLabel(usage?.workflow_name ?? alias, declared.version) : `Resultado de ${alias}`;
   }
@@ -58,6 +59,7 @@ export const BatchSourceBar = memo(function BatchSourceBar({ source, symbols, se
           {result ?? (dataset ? dataset.name : datasetLabel(datasets))}
         </span>
         {dataset ? <span> · {DATASET_TYPE_LABELS[dataset.type]}</span> : null}
+        {declared ? <NewerDependencyDot workflowId={declared.workflow_id} version={declared.version} /> : null}
       </p>
       {rows.length > 0 ? (
         <ul className="fc-canvas-ports" aria-label="Variáveis da fonte do lote">

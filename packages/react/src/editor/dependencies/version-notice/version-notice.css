@@ -1,0 +1,47 @@
+/*
+ * Editor › dependencies › version notice (estilos.md §2.3, §7.4 and §8; E13-45): the origin beside the name of a source over a
+ * result and the dot of a newer version. The strip uses the classes of the component's one. Only fc- classes and --fc-*
+ * variables; no global reset (ADR 0002).
+ */
+
+/* The dot is a flex item wherever it goes, so it keeps its 8px. */
+.fc-dependencies-newer-dot {
+  flex: none;
+  display: inline-flex;
+  align-self: center;
+  margin-left: var(--fc-space-4);
+}
+
+/* The line under the head of a block, aligned with its name. */
+.fc-dependencies-origin-line {
+  display: flex;
+  min-width: 0;
+  margin-top: calc(-1 * var(--fc-space-4));
+  padding: 0 var(--fc-space-8) var(--fc-space-6) calc(var(--fc-space-8) + 8px + var(--fc-space-6));
+}
+
+/* Under the name of a block or beside it in Camadas: 11px secondary. Short of room, the alias ends in an ellipsis. */
+.fc-dependencies-source-mark {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  /* Some of the alias, the version and the dot are always left. */
+  min-width: 9ch;
+  color: var(--fc-text-secondary);
+  font-family: var(--fc-font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.fc-dependencies-source-mark-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-dependencies-source-mark-version {
+  flex: none;
+  margin-left: 1ch;
+}

@@ -428,7 +428,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         measured: measured.get(id),
         draggable,
         deletable: false,
-        ariaLabel: withRunStatus(blockLabel(view.block.name, view.block, problems), run?.status, ofRecord),
+        ariaLabel: withRunStatus(blockLabel(view.block.name, view.block, problems, view.origin?.text), run?.status, ofRecord),
         domAttributes: { 'aria-current': own ? 'true' : undefined },
       }));
     });
