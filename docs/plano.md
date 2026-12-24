@@ -3566,7 +3566,7 @@ Decisões só do front, aceitas junto com as do back:
 **F242 · Editor: os parâmetros da origem**
 - dep: F241
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/parameters/` (novo), `packages/react/src/editor/dependencies/DependencyItem.tsx` e `packages/react/src/editor/dependencies/AddDependencyDialog.tsx`, com os testes deles (só o lugar da seção no item e a ligação automática ao adicionar)
+- arquivos: `packages/react/src/editor/dependencies/parameters/` (novo), `packages/react/src/editor/dependencies/DependencyItem.tsx` e `packages/react/src/editor/dependencies/AddDependencyDialog.tsx`, com os testes deles (só o lugar da seção no item e a ligação automática ao adicionar), `editor/dependencies/DependenciesSection.test.tsx` (só o mock, D372)
 - Fazer (E13-43; C1 a C3):
   - uma linha por parâmetro da interface de A, com o nome, o tipo e "obrigatório" ou "opcional"; o opcional vazio mostra "Usa o padrão de {workflow}.";
   - cada linha aceita um `@parametro` de B ou um valor digitado do tipo. Para data, também `@periodo.inicio` e `@periodo.fim`. A lista mostra só os compatíveis pela regra da C3, numa função pura testada à parte;
@@ -3574,6 +3574,7 @@ Decisões só do front, aceitas junto com as do back:
   - um parâmetro gravado que a versão não tem continua na lista, com o problema da API e o botão **Remover**;
   - usa o campo de valor que os filtros já têm (`editor/sources/filters/`, pelo que ele exporta), sem mudar essa pasta. Se faltar uma exportação, a tarefa cria o campo em `parameters/`.
   - (D371) (1) `scale` e `list` do parâmetro da origem vêm do `ResultParameter` (a B366 acrescenta ao contrato). A F242 faz o resto da tela já e liga a conferência de escala e lista quando a B366 estiver na main do back (gere a cópia do contrato antes); (2) parâmetro da origem do tipo lista ou período só aceita `＠parametro` de B (lista do mesmo tipo; período para período); texto, número e data aceitam também `@periodo.inicio`, `@periodo.fim` e literal; (3) um `＠parametro` opcional e sem padrão de B fica fora da lista e da ligação automática para um parâmetro obrigatório da origem, porque pode chegar vazio;
+  - (D372) a conferência de escala e de lista sai da F242 e vai para a F258, que espera a B366. A F242 é verificada e integrada sem ela; o aceite de casas decimais e de lista passa para a F258;
 - Aceite: testes:
   - adicionar a "— origem" num workflow com `@periodo` já liga `periodo` ← `@periodo`; com um `@periodo` de texto, não liga;
   - inteiro em decimal aparece; decimal de 3 casas em decimal de 2 não aparece;
@@ -3794,9 +3795,17 @@ Decisões só do front, aceitas junto com as do back:
   - (D362) a última linha do grupo ("Há mais itens. Procure na lista de workflows.") é uma opção da lista (`role="option"`), que abre a lista de workflows com Enter ou clique, como as outras opções da busca; não é um `<a>` solto, para a seta e o Enter funcionarem do mesmo jeito. As duas classes novas usam os mesmos tamanhos das linhas vizinhas do arquivo;
 - Aceite: testes: um workflow da segunda página e um Estado da segunda página achados pelo nome, também sem acento; nenhum "Nenhum resultado" antes da última página; a opção marcada não muda quando chega outra página; fechar cancela; o limite de 1.000 com o aviso; a falha da segunda página. No e2e simulado, a lista tem mais de 50 workflows e o "— falhas" fora da primeira página.
 
+
+**F258 · Escala e lista no mapeamento dos parâmetros da dependência (D372)**
+- dep: F242, B366
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/parameters/` e os testes dele, e a cópia do contrato (`packages/react/src/api/` ou onde a cópia gerada fica), só pelo `ResultParameter`
+- Fazer:
+  - (D372) gerar a cópia do contrato com `list` e `scale` do `ResultParameter` (B366) e ligá-los em `targetOf` (`compatibility.ts`): só são oferecidos `＠parametro` de B com a mesma lista e, no `decimal`, com escala que cabe na da origem (escala de B menor ou igual à de A); o resto da regra da D371 continua;
+- Aceite: os aceites de casas decimais e de lista que eram da F242, com teste de cada caso (decimal com escala maior fica fora; lista para não lista fica fora); `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm e2e` verdes.
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
