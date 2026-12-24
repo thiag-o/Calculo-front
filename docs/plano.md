@@ -3862,9 +3862,19 @@ Decisões só do front, aceitas junto com as do back:
   - (D424) as barras Entradas e Saída contam como ocupadas: num canvas cheio, o bloco novo não para sobre elas e fica na área visível (ou o canvas rola até ele);
 - Aceite: um teste por item, com um canvas cheio; medido no Chromium a 1180 e 1440; `pnpm e2e:visual` sozinho na máquina, com `FLUXO_BACKEND_DIR`.
 
+**F270 · Manutenção do épico 13, sexta parte: acabamento da posição do bloco novo (D432)**
+- dep: F269
+- modelo: sonnet
+- arquivos: `.changeset/` (um arquivo novo), `packages/react/src/editor/canvas/WorkflowCanvas.test.tsx` e os testes de `packages/react/src/editor/placement/`
+- Fazer (D432, da F269):
+  - changeset da F268 e da F269 (posição do bloco novo e barras ocupadas), no tom dos changesets anteriores;
+  - teste da rolagem quando o bloco novo fica sob um controle flutuante: o canvas rola até ele;
+  - os ids de fixture `cheio_N` em `WorkflowCanvas.test.tsx` passam para inglês (`full_N`).
+- Aceite: um teste por item de comportamento; `pnpm lint`, `typecheck` e o vitest de `src/editor` verdes; sem `e2e:visual`, porque nenhuma tela muda.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
