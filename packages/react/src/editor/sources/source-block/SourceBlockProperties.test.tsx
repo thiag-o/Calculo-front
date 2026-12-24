@@ -199,7 +199,8 @@ describe('propriedades do bloco Fonte', () => {
       no_match: 'error',
       multiple_rows: 'error',
       order_by: [{ variable_id: variableId(CAMPANHA, 'cod_prod'), direction: 'asc' }],
-      outputs: VARIABLES[CAMPANHA]!.map((variable) => ({ variable_id: variable.id, name: variable.name })),
+      // `cod_prod` is already a variable of the workflow, as in a new block.
+      outputs: VARIABLES[CAMPANHA]!.map((variable) => ({ variable_id: variable.id, name: variable.name === 'cod_prod' ? 'cod_prod_2' : variable.name })),
     });
   });
 

@@ -8,7 +8,7 @@ import { Layers } from './layers';
 import type { RenderTestTrace } from '../test-cases';
 import { EditorScreen, type BottomTab } from './layout';
 import { PREVIEW_LABEL, PREVIEW_TAB, PreviewPanel, canRunPreview } from './preview';
-import { PropertiesPanel } from './properties';
+import { PropertiesPanel } from './properties/PropertiesPanel';
 import { FilterList, SourceBlockProperties, type FilterEntry, type FilterVariable } from './sources';
 import { BatchSourceProperties, type BatchSourceFilter, type BatchSourceFiltersProps } from './sources/batch-source';
 import { StateBlockProperties } from './states';

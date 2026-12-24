@@ -109,3 +109,7 @@
 .fc-source-help {
   margin: 0;
 }
+
+.fc-source-output-group {
+  margin: var(--fc-space-8) 0 var(--fc-space-4);
+}

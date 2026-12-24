@@ -45,7 +45,7 @@ describe('bloco Fonte no modo Múltiplo', () => {
     simulateApi();
     renderSource();
     await loaded();
-    expect(screen.getAllByRole('radio').slice(0, 3).map((radio) => radio.textContent)).toEqual(['Linear', 'Múltiplo', 'Filtro']);
+    expect(within(screen.getByRole('radiogroup', { name: /^Modo/ })).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Linear', 'Múltiplo', 'Filtro']);
   });
 
   it('mostra os campos do Múltiplo na ordem da E8-18, com as ajudas e as saídas como campos da lista', async () => {

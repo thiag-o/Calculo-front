@@ -3,7 +3,7 @@ import { Button, Menu, TextField, type SelectOption } from '../../../design-syst
 import { SuggestionList, suggestionId, useSuggestionKeys, type ParameterReference } from '../../../formula';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
 import { PathSelect, scopedName, useFieldsState, useFocusOnSelection } from '../../properties';
-import { fromLiteral, toLiteral } from '../../sources';
+import { fromLiteral, toLiteral } from '../../literals';
 import { NOT_SAVED_NOTE } from '../messages';
 import type { TargetParameter } from './compatibility';
 import { NO_PARAMETER_FITS, NO_VALUE, USE_PARAMETER, VALUE_LABEL } from './messages';

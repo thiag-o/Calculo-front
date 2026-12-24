@@ -1,12 +1,13 @@
 import { useId } from 'react';
 import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Notice, Select, textClasses } from '../../../design-system';
+import type { SourceColumn } from '../../dependencies/origin';
 import { useDraftEditor } from '../../draft';
 import { SegmentedControl } from '../../properties';
 import { variableOptionLabel } from '../filters/FilterList';
 import { DIRECTION_OPTIONS, MODE_LABELS, ORDER_HELP_MULTIPLE, sourceModes } from './labels';
-import { NO_PAIR_MESSAGE, type LinkPair, type NewSourceChoices } from './newSource';
-import type { CatalogVariable, SourceMode } from './sourceNode';
+import { NO_PAIR_MESSAGE, NO_PAIR_RESULT_MESSAGE, type LinkPair, type NewSourceChoices } from './newSource';
+import type { SourceMode } from './sourceNode';
 import './source-block.css';
 
 
@@ -29,8 +30,10 @@ export interface NewSourceLinkFieldsProps {
   choices: NewSourceChoices;
   /** The workflow variables that can link, each with the dataset variables of its type (`linkPairs`). */
   pairs: readonly LinkPair[];
-  /** The variables of the chosen dataset. */
-  variables: readonly CatalogVariable[];
+  /** The columns of the chosen origin. */
+  variables: readonly SourceColumn[];
+  /** The origin is the result of a workflow. */
+  fromResult?: boolean;
   onChange: (choices: NewSourceChoices) => void;
 }
 
@@ -38,17 +41,17 @@ export interface NewSourceLinkFieldsProps {
  * What a new Filtro or Múltiplo needs besides the dataset (D49): the first link, only between variables of the same type,
  * and, in the Múltiplo, the ordering of the items. Without any pair, it says so and there is nothing to choose.
  */
-export function NewSourceLinkFields({ choices, pairs, variables, onChange }: NewSourceLinkFieldsProps) {
+export function NewSourceLinkFields({ choices, pairs, variables, fromResult = false, onChange }: NewSourceLinkFieldsProps) {
   const helpId = `fc-source-new-order-help-${useId()}`;
   if (choices.mode === 'linear') return null;
-  if (pairs.length === 0) return <Notice type="warning">{NO_PAIR_MESSAGE}</Notice>;
+  if (pairs.length === 0) return <Notice type="warning">{fromResult ? NO_PAIR_RESULT_MESSAGE : NO_PAIR_MESSAGE}</Notice>;
 
   const pair = pairs.find((candidate) => candidate.symbol.name === choices.variable);
   const symbolOptions = pairs.map(({ symbol }) => ({
     value: symbol.name,
     label: symbol.type === null ? symbol.name : `${symbol.name} · ${DATA_TYPE_LABELS[symbol.type]}`,
   }));
-  const columnOptions = (pair?.columns ?? []).map((variable) => ({ value: variable.id, label: variableOptionLabel(variable) }));
+  const columnOptions = (pair?.columns ?? []).map((variable) => ({ value: variable.id, label: variableOptionLabel(variable), group: variable.group }));
 
   return (
     <>
@@ -86,7 +89,7 @@ export function NewSourceLinkFields({ choices, pairs, variables, onChange }: New
             <Select
               label="Variável"
               value={choices.orderBy}
-              options={variables.map((variable) => ({ value: variable.id, label: variableOptionLabel(variable) }))}
+              options={variables.map((variable) => ({ value: variable.id, label: variableOptionLabel(variable), group: variable.group }))}
               className="fc-properties-mono"
               onValueChange={(orderBy) => onChange({ ...choices, orderBy })}
             />

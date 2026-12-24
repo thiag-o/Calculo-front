@@ -1,6 +1,7 @@
 // A new Fonte block in the mode chosen in the "Incluir bloco Fonte" dialog (E8-18, D49): the Linear needs only the
 // dataset; the Filtro and the Múltiplo need the first link (the contract refuses them without one), and the Múltiplo also
 // the ordering. A link pairs a workflow variable with a dataset variable of the same type.
+import type { SourceColumn } from '../../dependencies/origin';
 import type { DraftSymbol, WorkflowDefinition } from '../../draft';
 import {
   linkCandidates,
@@ -37,29 +38,40 @@ export interface NewSourceChoices {
 export const EMPTY_CHOICES: Omit<NewSourceChoices, 'mode'> = { variable: '', column: '', orderBy: '', direction: 'asc' };
 
 export const NO_PAIR_MESSAGE = 'Nenhuma variável do registro combina com as colunas deste dataset.';
+export const NO_PAIR_RESULT_MESSAGE = 'Nenhuma variável do registro combina com as colunas deste resultado.';
 export const CHOOSE_LINK_MESSAGE = 'Escolha a ligação: a variável do workflow e a variável do dataset.';
 export const CHOOSE_ORDER_MESSAGE = 'Escolha a ordenação dos itens da lista.';
 
 /** A workflow variable that can link the new block, with the dataset variables of its type. */
 export interface LinkPair {
   symbol: DraftSymbol;
-  columns: CatalogVariable[];
+  columns: SourceColumn[];
 }
 
 /**
- * The workflow variables a new block can link by, each with the dataset variables of the same type: read, linear and
- * visible in the root group (where the block is included), and only the ones with at least one such dataset variable.
+ * The workflow variables a block can link by, each with the columns of the same type: read, linear and visible where the
+ * block is (a new one goes in the root group), and only the ones with at least one such column.
  */
-export function linkPairs(symbols: readonly DraftSymbol[], variables: readonly CatalogVariable[]): LinkPair[] {
-  return linkCandidates(symbols, '', [])
+export function linkPairs(
+  symbols: readonly DraftSymbol[],
+  variables: readonly SourceColumn[],
+  nodeId = '',
+  groups: readonly string[] = [],
+): LinkPair[] {
+  return linkCandidates(symbols, nodeId, groups)
     .map((symbol) => ({ symbol, columns: variables.filter((variable) => variable.type === symbol.type) }))
     .filter((pair) => pair.columns.length > 0);
 }
 
 /** The setup the choices make, or why the block cannot be included yet. */
-export function newSourceSetup(choices: NewSourceChoices, pairs: readonly LinkPair[], variables: readonly CatalogVariable[]): NewSourceSetup | string {
+export function newSourceSetup(
+  choices: NewSourceChoices,
+  pairs: readonly LinkPair[],
+  variables: readonly SourceColumn[],
+  noPair: string = NO_PAIR_MESSAGE,
+): NewSourceSetup | string {
   if (choices.mode === 'linear') return { mode: 'linear' };
-  if (pairs.length === 0) return NO_PAIR_MESSAGE;
+  if (pairs.length === 0) return noPair;
   const pair = pairs.find((candidate) => candidate.symbol.name === choices.variable);
   if (!pair || !pair.columns.some((column) => column.id === choices.column)) return CHOOSE_LINK_MESSAGE;
   const link: SourceLink = { variable: pair.symbol.name, column_variable_id: choices.column };

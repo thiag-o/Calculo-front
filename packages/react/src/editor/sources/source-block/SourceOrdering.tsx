@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Button, FieldMessage, textClasses, type SelectOption } from '../../../design-system';
+import type { SourceColumn } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor } from '../../draft';
 import { PathSelect, problemsAt, useFieldsState } from '../../properties';
 import { variableOptionLabel } from '../filters/FilterList';
@@ -7,13 +8,15 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '../filters/icon
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';
 import { indexOfItem, itemKey, moveItem, removeItem, replaceItem } from './identity';
 import { DIRECTION_OPTIONS, ONE_ORDER, ONE_ORDER_MULTIPLE, ORDER_HELP_MULTIPLE, OUTSIDE_DATASET } from './labels';
-import { ORDER_MAX, withRows, type CatalogVariable, type RowsSourceNode, type SortDirection, type SourceNode, type SourceOrder } from './sourceNode';
+import { ORDER_MAX, withRows, type RowsSourceNode, type SortDirection, type SourceNode, type SourceOrder } from './sourceNode';
 
 export interface SourceOrderingProps {
   node: RowsSourceNode;
   analyzedNode: SourceNode | null;
   at: string | null;
-  variables: readonly CatalogVariable[];
+  variables: readonly SourceColumn[];
+  /** What a column that is no longer there is called. */
+  missingLabel?: string;
   update: (apply: (node: SourceNode) => SourceNode) => void;
 }
 
@@ -21,7 +24,7 @@ export interface SourceOrderingProps {
  * The ordering of a Linear or a Múltiplo (E5-18, E8-18; required): variable and direction per item, moved up and down. In
  * the Linear it decides which row is worth with "Aceitar a primeira linha"; in the Múltiplo, the order of the items.
  */
-export function SourceOrdering({ node, analyzedNode, at, variables, update }: SourceOrderingProps) {
+export function SourceOrdering({ node, analyzedNode, at, variables, missingLabel = OUTSIDE_DATASET, update }: SourceOrderingProps) {
   const { problems } = useDraftEditor();
   const { readOnly } = useFieldsState();
   const helpId = `fc-source-order-help-${useId()}`;
@@ -65,8 +68,12 @@ export function SourceOrdering({ node, analyzedNode, at, variables, update }: So
           const scope = `critério ${index + 1}`;
           const variablePath = fieldPath(itemAt, 'variable_id');
           const directionPath = fieldPath(itemAt, 'direction');
-          const options: SelectOption[] = variables.map((variable) => ({ value: variable.id, label: variableOptionLabel(variable) }));
-          if (!variables.some((variable) => variable.id === item.variable_id)) options.push({ value: item.variable_id, label: OUTSIDE_DATASET });
+          const options: SelectOption[] = variables.map((variable) => ({
+            value: variable.id,
+            label: variableOptionLabel(variable),
+            group: variable.group,
+          }));
+          if (!variables.some((variable) => variable.id === item.variable_id)) options.push({ value: item.variable_id, label: missingLabel });
           const reason = (fallback: string | undefined) => (readOnly ? READ_ONLY_REASON : fallback);
           return (
             <li key={itemKey(item)} className="fc-source-item">

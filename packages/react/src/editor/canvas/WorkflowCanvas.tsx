@@ -61,6 +61,7 @@ import {
 } from '../groups';
 import { usePanelWidths } from '../layout';
 import { isToolbarCompact, useCanvasWidth, useToolbarPlacement } from './useCanvasWidth';
+import type { SourceOrigin } from '../dependencies/origin';
 import { useProblemCounts } from '../problems';
 import { BATCH_SOURCE_PATH, isBatchSourceCode } from '../sources/batch-source';
 import { withNewSourceSetup, type NewSourceSetup, type SourceMode } from '../sources';
@@ -876,11 +877,11 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   };
 
   /** The dataset is chosen in the "Fonte" dialog: the block is included over its variables, at the center of the view. */
-  const addSource = (datasetId: string, variables: readonly { id: string; name: string }[], setup: NewSourceSetup) => {
+  const addSource = (origin: SourceOrigin, variables: readonly { id: string; name: string }[], setup: NewSourceSetup) => {
     const center = viewCenter();
     let added: Block | null = null;
     change((current) => {
-      const linear = newSourceBlock(current, datasetId, variables, freePosition(current, center));
+      const linear = newSourceBlock(current, origin, variables, freePosition(current, center));
       // The mode chosen in the dialog, with its first link and ordering (D49).
       const block = linear?.type === 'source' ? withNewSourceSetup(linear, setup, variables, current) : linear;
       if (!block) return current;
@@ -1015,7 +1016,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
         {addingSource !== null && !readOnly ? (
           <NewSourceDialog
             initialMode={addingSource}
-            onCreate={(dataset, variables, setup) => addSource(dataset.id, variables, setup)}
+            onCreate={addSource}
             onClose={() => setAddingSource(null)}
             focusOnClose={() => toolButton.current ?? frame.current}
           />

@@ -1,0 +1,6 @@
+/* The choice of the origin of a source (E13-44): the sides and, below, the dataset or the dependency. */
+.fc-origin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}

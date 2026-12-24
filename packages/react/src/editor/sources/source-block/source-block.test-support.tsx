@@ -309,7 +309,7 @@ export function simulateApi({ datasets = DATASETS, variables = VARIABLES }: Cata
 
 /** Shows the definition being edited and the Source block `id` in it. */
 function Probe({ id }: { id: string }) {
-  const { definition, undo } = useDraftEditor();
+  const { definition, undo, select, problems } = useDraftEditor();
   const node = findSourceNode(definition, id);
   return (
     <>
@@ -317,6 +317,12 @@ function Probe({ id }: { id: string }) {
       <button type="button" onClick={undo}>
         Desfazer
       </button>
+      {/* As a click on the first problem in the Problems tab does. */}
+      {problems.length > 0 ? (
+        <button type="button" onClick={() => select({ type: 'node', id }, problems[0]!.path)}>
+          Ir ao problema
+        </button>
+      ) : null}
       {node ? <SourceBlockProperties key={node.id} node={node} /> : null}
     </>
   );

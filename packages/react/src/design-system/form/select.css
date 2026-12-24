@@ -106,6 +106,15 @@
   padding: var(--fc-space-4);
 }
 
+.fc-select-group-label {
+  padding: var(--fc-space-8) var(--fc-space-8) var(--fc-space-4);
+  color: var(--fc-text-secondary);
+  /* label-12 */
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
 .fc-select-item {
   box-sizing: border-box;
   display: flex;

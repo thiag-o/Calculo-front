@@ -108,3 +108,17 @@ export function listed(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
 }
+
+/** Changing the origin (dataset ↔ result of a workflow, or another dependency; E13-44). */
+export const ORIGIN_CHANGE_TITLE = 'Trocar origem';
+export const ORIGIN_CHANGE_MESSAGE = 'As ligações, os filtros, a ordem e as saídas desta fonte serão apagados.';
+
+/** The help texts that name a row: of the dataset or of the result (E13-44). */
+export function rowTexts(fromResult: boolean) {
+  const row = fromResult ? 'linha do resultado' : 'linha do dataset';
+  return {
+    noRow: `O que fazer quando nenhuma ${row} casa com o registro`,
+    manyRows: `O que fazer quando mais de uma ${row} casa com o registro`,
+    noFilters: `Nenhum filtro: todas as linhas do ${fromResult ? 'resultado' : 'dataset'} entram.`,
+  };
+}

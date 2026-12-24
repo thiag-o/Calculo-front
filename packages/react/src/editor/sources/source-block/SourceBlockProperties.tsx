@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useDatasetList, useDatasetVariables } from '../../../catalog';
+import { useDatasetList } from '../../../catalog';
 import { Button, Dialog, DialogClose, FieldMessage, Loading, Notice, type SelectOption } from '../../../design-system';
+import { OriginField, useSourceColumns, REMOVED_COLUMN, type SourceColumns, type SourceOrigin } from '../../dependencies/origin';
 import { useDraftEditor, type WorkflowDefinition } from '../../draft';
 import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, problemsAt, useFieldsState } from '../../properties';
 import { SourceFilterList, type FilterVariable, type SourceFilterEntry } from '../filters/FilterList';
@@ -33,6 +34,7 @@ import {
   ROW_LIMIT_LABEL,
   ROW_LIMIT_MESSAGE,
   SOURCE_TITLE,
+  rowTexts,
   sourceModes,
 } from './labels';
 import { SourceLinks } from './SourceLinks';
@@ -53,7 +55,6 @@ import {
   toLinearMode,
   toMultipleMode,
   updateSourceNode,
-  type CatalogVariable,
   type SourceFilter,
   type SourceMode,
   type SourceNode,
@@ -72,7 +73,7 @@ const EXISTS_OPTIONS = [
 ] as const;
 
 /** The fields of the block whose problems show beside them (the rest shows at the top of the panel). */
-const FIELDS = ['name', 'description', 'dataset_id', 'mode', 'exists', 'no_match', 'multiple_rows', 'list_name', 'no_items', 'row_limit'] as const;
+const FIELDS = ['name', 'description', 'dataset_id', 'dependency', 'mode', 'exists', 'no_match', 'multiple_rows', 'list_name', 'no_items', 'row_limit'] as const;
 /** The lists of the block: each row, and the list itself, shows its own problems. */
 const LISTS = ['links', 'filters', 'order_by', 'outputs'] as const;
 
@@ -88,8 +89,8 @@ const LISTS = ['links', 'filters', 'order_by', 'outputs'] as const;
 export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
   const { definition, analyzedDefinition, problems, symbols, dependencies, problemsOutdated, analysisFailed, change } = useDraftEditor();
   const datasets = useDatasetList();
-  const variables = useDatasetVariables(node.dataset_id ?? '');
-  const [pendingDataset, setPendingDataset] = useState<string | null>(null);
+  const source = useSourceColumns(node);
+  const [pendingOrigin, setPendingOrigin] = useState<{ target: SourceOrigin; name: string } | null>(null);
   const [confirmingAccept, setConfirmingAccept] = useState(false);
   const [modeRefusal, setModeRefusal] = useState<{ message: string; node: SourceNode } | null>(null);
   const [pendingMode, setPendingMode] = useState<SourceMode | null>(null);
@@ -109,21 +110,42 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
     change((current) => updateSourceNode(current, node.id, (item) => apply(item, current)), mergeKey ? { mergeKey } : undefined);
   }
 
-  const catalogVariables = variables.data;
-  const filterVariables: FilterVariable[] = (catalogVariables ?? []).map((variable) => ({
-    key: variable.id,
-    name: variable.name,
-    type: variable.type,
-    scale: variable.scale,
+  const columns = source.columns;
+  const filterVariables: FilterVariable[] = (columns ?? []).map((column) => ({
+    key: column.id,
+    name: column.name,
+    type: column.type,
+    scale: column.scale,
+    group: column.group,
   }));
+  const texts = rowTexts(source.fromResult);
+
+  /** Another origin: erasing anything asks first (E13-44); another dataset always does (D22). */
+  function chooseOrigin(target: SourceOrigin, name: string) {
+    const sameOrigin = target.dataset_id === node.dataset_id && (target.dependency ?? null) === (node.dependency ?? null);
+    if (sameOrigin) return;
+    // Another alias of the same workflow has the same column ids: nothing is erased, as in a version change (D365).
+    const workflowOf = (alias: string | null | undefined) => definition.dependencies.find((dependency) => dependency.alias === alias)?.workflow_id;
+    const workflow = workflowOf(node.dependency);
+    if (target.dependency !== null && workflow !== undefined && workflow === workflowOf(target.dependency)) {
+      update((current) => ({ ...current, ...target }));
+      return;
+    }
+    const toResult = target.dependency !== null || (node.dependency ?? null) !== null;
+    const filled =
+      node.links.length > 0 || node.filters.length > 0 || (node.mode !== 'filter' && (node.order_by.length > 0 || node.outputs.length > 0));
+    if (toResult && !filled) update((current) => ({ ...current, ...target }));
+    else setPendingOrigin({ target, name });
+  }
 
   /** The block in `mode`, or why it cannot be. */
   function inMode(mode: SourceMode, current: SourceNode, within: WorkflowDefinition): SourceNode | string {
     if (mode === 'filter') return current.links.length === 0 ? FILTER_NEEDS_LINK : toFilterMode(current);
-    if (!catalogVariables) return 'As variáveis do dataset ainda não foram carregadas.';
-    if (mode === 'linear') return toLinearMode(current, catalogVariables) ?? LINEAR_NEEDS_VARIABLES;
+    if (!columns) return source.fromResult ? 'As colunas do resultado ainda não foram carregadas.' : 'As variáveis do dataset ainda não foram carregadas.';
+    const taken = sourceNameCounts(within).keys();
+    if (mode === 'linear') return toLinearMode(current, columns, taken) ?? LINEAR_NEEDS_VARIABLES;
     if (current.links.length === 0) return MULTIPLE_NEEDS_LINK;
-    return toMultipleMode(current, catalogVariables, suggestListName(within, current.id)) ?? MULTIPLE_NEEDS_VARIABLES;
+    return toMultipleMode(current, columns, suggestListName(within, current.id), taken) ?? MULTIPLE_NEEDS_VARIABLES;
   }
 
   function applyMode(mode: SourceMode) {
@@ -161,8 +183,10 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
   // Linear | Múltiplo | Filtro, in this order (estilos §7.2; E8-18); a workflow função has no Filtro (E12-24).
   const modeOptions = sourceModes(definition.kind, node.mode).map((value) => ({ value, label: MODE_LABELS[value] }));
   const names = sourceNameCounts(definition);
-  // "Registro atual" only does something over the batch source's dataset (Contratos, `CurrentRecordPolicy`).
-  const overBatchSource = definition.root.batch_source?.dataset_id === node.dataset_id;
+  // "Registro atual" only does something over the batch source's own origin (Contratos, `CurrentRecordPolicy`): the same
+  // dataset or the same dependency (two results have both datasets null).
+  const batch = definition.root.batch_source;
+  const overBatchSource = !!batch && batch.dataset_id === node.dataset_id && (batch.dependency ?? null) === (node.dependency ?? null);
 
   const datasetOptions: SelectOption[] = (datasets.data ?? []).map((dataset) => ({
     value: dataset.id,
@@ -171,7 +195,6 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
   if (node.dataset_id !== null && datasets.data && !datasets.data.some((dataset) => dataset.id === node.dataset_id)) {
     datasetOptions.push({ value: node.dataset_id, label: 'Dataset fora do catálogo' });
   }
-  const pendingName = datasets.data?.find((dataset) => dataset.id === pendingDataset)?.name ?? '';
 
   // The problems of the block that match no field on screen show at the top of the panel, so none is hidden.
   const fields: readonly string[] = overBatchSource ? [...FIELDS, 'current_record'] : FIELDS;
@@ -206,23 +229,34 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
       />
 
       <div ref={datasetField} className="fc-source-dataset">
-        {datasets.isPending ? (
-          <Loading label="Carregando os datasets do catálogo" rows={1} />
-        ) : datasets.isError ? (
-          <Notice type="error" actions={<Button onClick={() => void datasets.refetch()}>Tentar de novo</Button>}>
-            Não foi possível carregar os datasets do catálogo.
-          </Notice>
-        ) : (
-          <PathSelect
-            label="Dataset"
-            scope={node.name}
-            value={node.dataset_id ?? ''}
-            options={datasetOptions}
-            path={path('dataset_id')}
-            problems={fieldProblems('dataset_id')}
-            onChange={setPendingDataset}
-          />
-        )}
+        <OriginField
+          source={node}
+          scope={node.name}
+          path={path('dependency')}
+          problems={fieldProblems('dependency')}
+          onChange={(target) => chooseOrigin(target, target.dependency ?? '')}
+          dataset={
+            datasets.isPending ? (
+              <Loading label="Carregando os datasets do catálogo" rows={1} />
+            ) : datasets.isError ? (
+              <Notice type="error" actions={<Button onClick={() => void datasets.refetch()}>Tentar de novo</Button>}>
+                Não foi possível carregar os datasets do catálogo.
+              </Notice>
+            ) : (
+              <PathSelect
+                label="Dataset"
+                scope={node.name}
+                value={node.dataset_id ?? ''}
+                options={datasetOptions}
+                path={path('dataset_id')}
+                problems={fieldProblems('dataset_id')}
+                onChange={(id) =>
+                  chooseOrigin({ dataset_id: id, dependency: null }, datasets.data?.find((dataset) => dataset.id === id)?.name ?? '')
+                }
+              />
+            )
+          }
+        />
       </div>
 
       <div ref={modeField} className="fc-field">
@@ -268,7 +302,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
         node={node}
         analyzedNode={analyzedNode}
         at={at}
-        variables={variables}
+        source={source}
         filterVariables={filterVariables}
         candidates={candidates}
         update={update}
@@ -281,7 +315,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
             scope={node.name}
             value={node.no_match}
             options={NO_MATCH_OPTIONS}
-            tooltip="O que fazer quando nenhuma linha do dataset casa com o registro"
+            tooltip={texts.noRow}
             path={path('no_match')}
             problems={fieldProblems('no_match')}
             onChange={(value) => {
@@ -295,7 +329,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
               scope={node.name}
               value={node.multiple_rows}
               options={MULTIPLE_ROWS_OPTIONS}
-              tooltip="O que fazer quando mais de uma linha do dataset casa com o registro"
+              tooltip={texts.manyRows}
               path={path('multiple_rows')}
               problems={fieldProblems('multiple_rows')}
               onChange={(value) => {
@@ -312,7 +346,7 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
             scope={node.name}
             value={node.no_items}
             options={NO_ITEMS_OPTIONS}
-            tooltip="O que fazer quando nenhuma linha do dataset casa com o registro"
+            tooltip={texts.noRow}
             path={path('no_items')}
             problems={fieldProblems('no_items')}
             onChange={(value) => {
@@ -363,20 +397,27 @@ export function SourceBlockProperties({ node }: SourceBlockPropertiesProps) {
         />
       ) : null}
 
-      {node.mode !== 'filter' && catalogVariables ? (
-        <SourceOutputs node={node} analyzedNode={analyzedNode} at={at} variables={catalogVariables} update={update} />
+      {node.mode !== 'filter' && columns ? (
+        <SourceOutputs
+          node={node}
+          analyzedNode={analyzedNode}
+          at={at}
+          variables={columns}
+          missingLabel={source.fromResult ? REMOVED_COLUMN : undefined}
+          update={update}
+        />
       ) : null}
 
-      {pendingDataset !== null ? (
+      {pendingOrigin !== null ? (
         <DatasetChangeDialog
           node={node}
-          datasetId={pendingDataset}
-          datasetName={pendingName}
-          before={catalogVariables ?? []}
+          target={pendingOrigin.target}
+          targetName={pendingOrigin.name}
+          before={columns ?? []}
           focusOnClose={() => datasetField.current?.querySelector<HTMLElement>('[role="combobox"]')}
-          onCancel={() => setPendingDataset(null)}
+          onCancel={() => setPendingOrigin(null)}
           onConfirm={(next) => {
-            setPendingDataset(null);
+            setPendingOrigin(null);
             update(() => next);
           }}
         />
@@ -442,25 +483,29 @@ interface DatasetSectionsProps {
   node: SourceNode;
   analyzedNode: SourceNode | null;
   at: string | null;
-  variables: ReturnType<typeof useDatasetVariables>;
+  source: SourceColumns;
   filterVariables: readonly FilterVariable[];
   candidates: ReturnType<typeof linkCandidates>;
   update: (apply: (current: SourceNode) => SourceNode, mergeKey?: string) => void;
 }
 
-/** The parts that need the dataset's variables before the policies: links, filters and, in the Linear, the ordering. */
-function DatasetSections({ node, analyzedNode, at, variables, filterVariables, candidates, update }: DatasetSectionsProps) {
+/** The parts that need the columns before the policies: links, filters and, in the Linear, the ordering. */
+function DatasetSections({ node, analyzedNode, at, source, filterVariables, candidates, update }: DatasetSectionsProps) {
   const { problems } = useDraftEditor();
   const { readOnly } = useFieldsState();
-  if (variables.isPending) return <Loading label="Carregando as variáveis do dataset" rows={4} />;
-  if (variables.isError) {
+  const { fromResult } = source;
+  // Nothing to read (an alias that is not declared, or without version): the problem shows on the origin.
+  if (source.status === 'unavailable') return null;
+  if (source.status === 'loading') return <Loading label={fromResult ? 'Carregando as colunas do resultado' : 'Carregando as variáveis do dataset'} rows={4} />;
+  if (!source.columns) {
     return (
-      <Notice type="error" actions={<Button onClick={() => void variables.refetch()}>Tentar de novo</Button>}>
-        Não foi possível carregar as variáveis do dataset. As ligações, os filtros e a saída aparecem quando elas carregarem.
+      <Notice type="error" actions={<Button onClick={source.refetch}>Tentar de novo</Button>}>
+        Não foi possível carregar {fromResult ? 'as colunas do resultado' : 'as variáveis do dataset'}. As ligações, os filtros e a saída aparecem quando elas carregarem.
       </Notice>
     );
   }
-  const catalogVariables: readonly CatalogVariable[] = variables.data;
+  const columns = source.columns;
+  const missingLabel = fromResult ? REMOVED_COLUMN : undefined;
   const filters = node.filters;
   const entries: SourceFilterEntry[] = filters.map((filter) => ({ variable: filter.variable_id, operator: filter.operator, values: filter.values, anchor: filter.anchor }));
   const filterPaths = filters.map((filter) => {
@@ -477,10 +522,18 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
 
   return (
     <>
-      {catalogVariables.length === 0 && !readOnly ? (
+      {columns.length === 0 && !readOnly ? (
         <Notice type="warning">O dataset não tem variáveis. Crie as variáveis no catálogo para ligar, filtrar e trazer colunas.</Notice>
       ) : null}
-      <SourceLinks node={node} analyzedNode={analyzedNode} at={at} variables={catalogVariables} candidates={candidates} update={update} />
+      <SourceLinks
+        node={node}
+        analyzedNode={analyzedNode}
+        at={at}
+        variables={columns}
+        candidates={candidates}
+        fromResult={fromResult}
+        update={update}
+      />
       <SourceFilterList
         filters={entries}
         keys={filters.map((filter) => itemKey(filter))}
@@ -488,6 +541,8 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
         variableField="variable_id"
         variables={filterVariables}
         recordVariables={candidates}
+        missingLabel={missingLabel}
+        emptyText={rowTexts(fromResult).noFilters}
         problems={problems}
         mergeKeyPrefix={`source:${node.id}`}
         onAdd={(entry) =>
@@ -503,7 +558,7 @@ function DatasetSections({ node, analyzedNode, at, variables, filterVariables, c
         }}
       />
       {node.mode !== 'filter' ? (
-        <SourceOrdering node={node} analyzedNode={analyzedNode} at={at} variables={catalogVariables} update={update} />
+        <SourceOrdering node={node} analyzedNode={analyzedNode} at={at} variables={columns} missingLabel={missingLabel} update={update} />
       ) : null}
     </>
   );

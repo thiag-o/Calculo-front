@@ -12,6 +12,32 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** Heading the option goes under. Options of the same group come one after the other. */
+  group?: string;
+}
+
+/** The options in the order given, the ones of the same group (one after the other) together. */
+function grouped(options: readonly SelectOption[]): { group: string | undefined; options: SelectOption[] }[] {
+  const groups: { group: string | undefined; options: SelectOption[] }[] = [];
+  for (const option of options) {
+    const last = groups[groups.length - 1];
+    if (last && last.group === option.group) last.options.push(option);
+    else groups.push({ group: option.group, options: [option] });
+  }
+  return groups;
+}
+
+function Item({ option }: { option: SelectOption }) {
+  return (
+    <RadixSelect.Item value={option.value} disabled={option.disabled} className="fc-select-item">
+      <RadixSelect.ItemText>
+        <span className="fc-select-item-text">{option.label}</span>
+      </RadixSelect.ItemText>
+      <RadixSelect.ItemIndicator className="fc-select-mark">
+        <BrandIcon />
+      </RadixSelect.ItemIndicator>
+    </RadixSelect.Item>
+  );
 }
 
 export interface SelectProps extends FieldProps {
@@ -90,16 +116,17 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           <RadixSelect.Portal container={portal}>
             <RadixSelect.Content className="fc-select-content" position="popper" updatePositionStrategy="always" sideOffset={4} collisionPadding={8}>
               <RadixSelect.Viewport className="fc-select-list">
-                {options.map((option) => (
-                  <RadixSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="fc-select-item">
-                    <RadixSelect.ItemText>
-                      <span className="fc-select-item-text">{option.label}</span>
-                    </RadixSelect.ItemText>
-                    <RadixSelect.ItemIndicator className="fc-select-mark">
-                      <BrandIcon />
-                    </RadixSelect.ItemIndicator>
-                  </RadixSelect.Item>
-                ))}
+                {grouped(options).map(({ group, options: items }) => {
+                  const rows = items.map((option) => <Item key={option.value} option={option} />);
+                  return group === undefined ? (
+                    rows
+                  ) : (
+                    <RadixSelect.Group key={group}>
+                      <RadixSelect.Label className="fc-select-group-label">{group}</RadixSelect.Label>
+                      {rows}
+                    </RadixSelect.Group>
+                  );
+                })}
               </RadixSelect.Viewport>
             </RadixSelect.Content>
           </RadixSelect.Portal>

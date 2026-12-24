@@ -37,6 +37,8 @@ export interface FilterVariable {
   name: string;
   type: DataType;
   scale: number | null;
+  /** A heading of the options (the columns of a result, E13-44). */
+  group?: string;
 }
 
 /** A filter, whatever names its variable (`variable_id` in the Source block, `variable` in the batch source). */
@@ -73,6 +75,10 @@ interface CommonProps {
   /** Where the merge keys of the typed values start (`source:produto`): one undo step per value being typed. */
   mergeKeyPrefix: string;
   onRemove: (index: number) => void;
+  /** What a variable that is no longer there is called. Default: "Variável fora do dataset". */
+  missingLabel?: string;
+  /** The text without any filter. Default: the one of a dataset. */
+  emptyText?: string;
   /** The most filters (20 in the contract). */
   max?: number;
 }
@@ -172,6 +178,8 @@ function Filters({
   max = FILTERS_MAX,
   refuseParameters,
   recordVariables,
+  missingLabel = 'Variável fora do dataset',
+  emptyText = 'Nenhum filtro: todas as linhas do dataset entram.',
 }: FiltersProps) {
   const { readOnly } = useFieldsState();
   const created = newFilter(variables);
@@ -187,7 +195,7 @@ function Filters({
     <fieldset className="fc-properties-group fc-filters">
       <legend className="fc-properties-group-title">Filtros</legend>
       {filters.length === 0 ? (
-        <p className="fc-filters-empty">Nenhum filtro: todas as linhas do dataset entram.</p>
+        <p className="fc-filters-empty">{emptyText}</p>
       ) : (
         <ol className="fc-filters-list" aria-label="Filtros">
           {filters.map((filter, index) => (
@@ -201,6 +209,7 @@ function Filters({
               recordVariables={recordVariables}
               problems={problems}
               mergeKey={`${mergeKeyPrefix}.filter:${keys[index] ?? index}`}
+              missingLabel={missingLabel}
               refuseParameters={refuseParameters}
               onChange={(next, mergeKey) => onChange(index, next, mergeKey)}
               onRemove={() => onRemove(index)}
@@ -233,6 +242,7 @@ interface FilterRowProps {
   recordVariables: readonly RecordVariable[] | null;
   problems: readonly WorkflowProblem[];
   mergeKey: string;
+  missingLabel: string;
   refuseParameters: string | undefined;
   onChange: (filter: SourceFilterEntry, mergeKey?: string) => void;
   onRemove: () => void;
@@ -240,7 +250,7 @@ interface FilterRowProps {
 
 const KIND_LABELS: Readonly<Record<FilterValueKind, string>> = { value: 'Valor', variable: 'Variável', relative: 'Data relativa' };
 
-function FilterRow({ filter, number, at, variableField, variables, recordVariables, problems, mergeKey, refuseParameters, onChange, onRemove }: FilterRowProps) {
+function FilterRow({ filter, number, at, variableField, variables, recordVariables, problems, mergeKey, missingLabel, refuseParameters, onChange, onRemove }: FilterRowProps) {
   const { readOnly } = useFieldsState();
   // What the value was last seen or chosen as: "Variável" with no name yet (picked, or cleared) stays "Variável", since the
   // empty values alone would read as a fixed value.
@@ -252,8 +262,12 @@ function FilterRow({ filter, number, at, variableField, variables, recordVariabl
   // The operator of the select: the relative date has none of its own (its sentence takes the select's place).
   const listed: FilterOperator | null = filter.operator === 'last_days' ? null : filter.operator;
 
-  const variableOptions: SelectOption[] = variables.map((candidate) => ({ value: candidate.key, label: variableOptionLabel(candidate) }));
-  if (!variable) variableOptions.push({ value: filter.variable, label: 'Variável fora do dataset' });
+  const variableOptions: SelectOption[] = variables.map((candidate) => ({
+    value: candidate.key,
+    label: variableOptionLabel(candidate),
+    group: candidate.group,
+  }));
+  if (!variable) variableOptions.push({ value: filter.variable, label: missingLabel });
 
   const allowed = type ? operatorsFor(type) : FILTER_OPERATORS;
   const operators = listed === null || allowed.includes(listed) ? allowed : [...allowed, listed];

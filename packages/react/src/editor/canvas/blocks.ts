@@ -1,9 +1,10 @@
 // The canvas edits of the definition: include, move and remove a block (at any depth of the groups). Pure functions that
 // keep the same objects for everything that did not change (ADR 0044): the problem marks of the other blocks stay on
 // them while the analysis of the edit is on the way.
+import type { SourceOrigin } from '../dependencies/origin';
 import type { WorkflowDefinition } from '../draft';
 import { clampInside, declaredNames, findEntry, firstFree, freeNodeId, removeNode, treeEntries, updateNodes } from '../groups';
-import { defaultOutputs, toLinearMode } from '../sources';
+import { freeOutputs, toLinearMode } from '../sources';
 import { BLOCK_WIDTH, type Block, type NewBlockKind } from './graph';
 
 export interface Position {
@@ -66,15 +67,15 @@ export function newBlock(definition: WorkflowDefinition, kind: NewBlockKind, pos
 }
 
 /**
- * A new Linear Fonte block over a catalog dataset, at `position`: it brings the variables of the dataset (up to 100, each
- * with its catalog name, or a free one when the name is already a variable of the workflow), orders by the first one,
+ * A new Linear Fonte block over a catalog dataset or the result of a dependency, at `position`: it brings their columns (up to 100,
+ * each with its name, or a free one when the name is already a variable of the workflow), orders by the first one,
  * has no link (a parameter table) and "Gerar erro" in both policies (the defaults of `sources`). The shape the contract
- * asks (an output and an ordering at least), so the draft is never saved with a shape error (ADR 0046). `null` when the
- * dataset has no variable.
+ * asks (an output and an ordering at least), so the draft is never saved with a shape error (ADR 0046). `null` when there
+ * is no column.
  */
 export function newSourceBlock(
   definition: WorkflowDefinition,
-  datasetId: string,
+  origin: SourceOrigin,
   variables: readonly { id: string; name: string }[],
   position: Position,
 ): Block | null {
@@ -87,7 +88,8 @@ export function newSourceBlock(
       description: null,
       position: { x: position.x, y: position.y },
       mode: 'filter',
-      dataset_id: datasetId,
+      // A dataset source keeps no `dependency` (D343).
+      ...(origin.dependency === null ? { dataset_id: origin.dataset_id } : origin),
       links: [],
       filters: [],
       exists: true,
@@ -95,14 +97,7 @@ export function newSourceBlock(
     variables,
   );
   if (!linear) return null;
-  const taken = declaredNames(definition);
-  const outputs = defaultOutputs(variables).map((output) => {
-    let name = output.name;
-    for (let number = 2; taken.has(name); number++) name = `${output.name}_${number}`;
-    taken.add(name);
-    return { ...output, name };
-  });
-  return { ...linear, outputs };
+  return { ...linear, outputs: freeOutputs(variables, declaredNames(definition)) };
 }
 
 /** The definition with the block at the end of `root.nodes`. */

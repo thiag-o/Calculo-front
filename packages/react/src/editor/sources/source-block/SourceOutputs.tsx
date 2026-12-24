@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Button, Checkbox, FieldMessage, textClasses } from '../../../design-system';
+import type { SourceColumn } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor } from '../../draft';
 import { CommitTextField, problemsAt, useFieldsState } from '../../properties';
 import { InfoIcon, TrashIcon } from '../filters/icons';
@@ -12,7 +13,6 @@ import {
   OUTPUTS_MAX,
   sourceNameCounts,
   withRows,
-  type CatalogVariable,
   type RowsSourceNode,
   type SourceNode,
   type SourceOutput,
@@ -22,8 +22,21 @@ export interface SourceOutputsProps {
   node: RowsSourceNode;
   analyzedNode: SourceNode | null;
   at: string | null;
-  variables: readonly CatalogVariable[];
+  variables: readonly SourceColumn[];
+  /** What a column that is no longer there is called. */
+  missingLabel?: string;
   update: (apply: (node: SourceNode) => SourceNode, mergeKey?: string) => void;
+}
+
+/** The columns of each group together (the dataset has none). */
+function groupsOf(columns: readonly SourceColumn[]) {
+  const groups: { group: string | undefined; columns: SourceColumn[] }[] = [];
+  for (const column of columns) {
+    const last = groups[groups.length - 1];
+    if (last && last.group === column.group) last.columns.push(column);
+    else groups.push({ group: column.group, columns: [column] });
+  }
+  return groups;
 }
 
 const validateName = (text: string) => (NAME_PATTERN.test(text) ? null : NAME_RULE_MESSAGE);
@@ -33,7 +46,7 @@ const validateName = (text: string) => (NAME_PATTERN.test(text) ? null : NAME_RU
  * the workflow from the block on, each with its name in the workflow (by default, the name in the catalog), which can be
  * changed. In the Múltiplo they are the fields of the list, shown with `[]` (`valor_compra[]`).
  */
-export function SourceOutputs({ node, analyzedNode, at, variables, update }: SourceOutputsProps) {
+export function SourceOutputs({ node, analyzedNode, at, variables, missingLabel = OUTSIDE_DATASET, update }: SourceOutputsProps) {
   const { definition, problems } = useDraftEditor();
   const outputs = node.outputs;
   const listPath = fieldPath(at, 'outputs');
@@ -54,6 +67,30 @@ export function SourceOutputs({ node, analyzedNode, at, variables, update }: Sou
     }, mergeKey);
   }
 
+  const outputRow = (variable: SourceColumn) => {
+    const output = outputs.find((candidate) => candidate.variable_id === variable.id);
+    return (
+      <OutputRow
+        key={variable.id}
+        variable={variable}
+        output={output}
+        at={output ? outputAt(output) : null}
+        last={output !== undefined && outputs.length <= 1}
+        full={output === undefined && outputs.length >= OUTPUTS_MAX}
+        names={names}
+        multiple={multiple}
+        onCheck={(checked) =>
+          setOutputs((all) =>
+            checked ? [...all, { variable_id: variable.id, name: variable.name }] : all.filter((item) => item.variable_id !== variable.id),
+          )
+        }
+        onRename={(name) => {
+          if (output) setOutputs((all) => replaceItem(all, output, (current) => ({ ...current, name })), `source:${node.id}.output:${itemKey(output)}.name`);
+        }}
+      />
+    );
+  };
+
   return (
     <fieldset className="fc-properties-group fc-source-section">
       <legend className="fc-properties-group-title">Saída</legend>
@@ -63,29 +100,18 @@ export function SourceOutputs({ node, analyzedNode, at, variables, update }: Sou
         </FieldMessage>
       ))}
       <ol className="fc-source-list" aria-label={multiple ? 'Campos da lista' : 'Variáveis da saída'}>
-        {variables.map((variable) => {
-          const output = outputs.find((candidate) => candidate.variable_id === variable.id);
-          return (
-            <OutputRow
-              key={variable.id}
-              variable={variable}
-              output={output}
-              at={output ? outputAt(output) : null}
-              last={output !== undefined && outputs.length <= 1}
-              full={output === undefined && outputs.length >= OUTPUTS_MAX}
-              names={names}
-              multiple={multiple}
-              onCheck={(checked) =>
-                setOutputs((all) =>
-                  checked ? [...all, { variable_id: variable.id, name: variable.name }] : all.filter((item) => item.variable_id !== variable.id),
-                )
-              }
-              onRename={(name) => {
-                if (output) setOutputs((all) => replaceItem(all, output, (current) => ({ ...current, name })), `source:${node.id}.output:${itemKey(output)}.name`);
-              }}
-            />
-          );
-        })}
+        {groupsOf(variables).map(({ group, columns }) =>
+          group === undefined ? (
+            columns.map(outputRow)
+          ) : (
+            <li key={group}>
+              <div role="group" aria-label={group}>
+                <p className={`fc-source-output-group ${textClasses({ variant: 'label-12', emphasis: 'secondary' })}`}>{group}</p>
+                <ol className="fc-source-list">{columns.map(outputRow)}</ol>
+              </div>
+            </li>
+          ),
+        )}
         {outside.map((output) => (
           <OutsideOutputRow
             key={itemKey(output)}
@@ -93,6 +119,7 @@ export function SourceOutputs({ node, analyzedNode, at, variables, update }: Sou
             at={outputAt(output)}
             last={outputs.length <= 1}
             multiple={multiple}
+            missingLabel={missingLabel}
             onRemove={() => setOutputs((all) => removeItem(all, output))}
           />
         ))}
@@ -102,7 +129,7 @@ export function SourceOutputs({ node, analyzedNode, at, variables, update }: Sou
 }
 
 interface OutputRowProps {
-  variable: CatalogVariable;
+  variable: SourceColumn;
   output: SourceOutput | undefined;
   at: string | null;
   /** The only output: a Linear needs one, so it cannot be unchecked. */
@@ -179,11 +206,12 @@ interface OutsideOutputRowProps {
   at: string | null;
   last: boolean;
   multiple: boolean;
+  missingLabel: string;
   onRemove: () => void;
 }
 
 /** An output whose variable is not in the dataset (removed from the catalog, or of another dataset): it can only leave. */
-function OutsideOutputRow({ output, at, last, multiple, onRemove }: OutsideOutputRowProps) {
+function OutsideOutputRow({ output, at, last, multiple, missingLabel, onRemove }: OutsideOutputRowProps) {
   const { problems } = useDraftEditor();
   const { readOnly } = useFieldsState();
   return (
@@ -194,7 +222,7 @@ function OutsideOutputRow({ output, at, last, multiple, onRemove }: OutsideOutpu
             {output.name}
             {multiple ? '[]' : null}
           </span>
-          <span className={textClasses({ variant: 'label-13', emphasis: 'secondary' })}>{OUTSIDE_DATASET}</span>
+          <span className={textClasses({ variant: 'label-13', emphasis: 'secondary' })}>{missingLabel}</span>
         </p>
         {rowProblems(problems, at, []).map((problem, index) => (
           <FieldMessage key={`${problem.code}-${index}`} type="error">

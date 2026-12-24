@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useDatasetVariables, type Dataset, type Variable } from '../../catalog';
 import { Button, Dialog, DialogClose, Loading, Notice, Text } from '../../design-system';
+import { noVersionText, OriginField, useSourceColumns, type SourceColumn, type SourceOrigin } from '../dependencies/origin';
 import { useDraftEditor } from '../draft';
 import {
   EMPTY_CHOICES,
+  NO_PAIR_RESULT_MESSAGE,
   NewSourceLinkFields,
   SourceModeChoice,
   linkPairs,
@@ -29,12 +30,18 @@ const NO_VARIABLES: Readonly<Record<SourceMode, string>> = {
   filter: 'Este dataset não tem variáveis. Crie as variáveis no catálogo para incluir uma Fonte Filtro.',
 };
 
+/** The origin chosen, and what it is called: the dataset name or the alias of the dependency. */
+interface Chosen {
+  origin: SourceOrigin;
+  name: string;
+}
+
 export interface NewSourceDialogProps {
   /**
-   * The dataset is chosen, its variables are in and, in the Filtro and the Múltiplo, the first link (and the Múltiplo's
-   * ordering) is chosen: the Fonte block is included over them, in the mode of `setup`.
+   * The origin is chosen (a dataset or the result of a dependency), its columns are in and, in the Filtro and the Múltiplo,
+   * the first link (and the Múltiplo's ordering) is chosen: the Fonte block is included over them, in the mode of `setup`.
    */
-  onCreate: (dataset: Dataset, variables: readonly Variable[], setup: NewSourceSetup) => void;
+  onCreate: (origin: SourceOrigin, columns: readonly SourceColumn[], setup: NewSourceSetup) => void;
   onClose: () => void;
   /** Who gets the focus back when the dialog closes (the "Fonte" button). */
   focusOnClose?: () => HTMLElement | null | undefined;
@@ -43,14 +50,18 @@ export interface NewSourceDialogProps {
 }
 
 /**
- * The "Fonte" button of the toolbar (E5-18, E8-18, D49): the mode (Linear | Múltiplo | Filtro) and a dataset of the
- * catalog, with at least one variable. A Filtro or a Múltiplo also needs its first link, only between variables of the
- * same type, and a Múltiplo its ordering: "Incluir Fonte" waits until everything is chosen. Without a pair of the same
- * type, the dialog says so and does not include the block.
+ * The "Fonte" button of the toolbar (E5-18, E8-18, D49): the mode (Linear | Múltiplo | Filtro) and the origin, a dataset of
+ * the catalog or the result of a workflow (E13-44), with at least one column. A Filtro or a Múltiplo also needs its first
+ * link, only between variables of the same type, and a Múltiplo its ordering: "Incluir Fonte" waits until everything is
+ * chosen. Without a pair of the same type, the dialog says so and does not include the block.
  */
 export function NewSourceDialog({ onCreate, onClose, focusOnClose, initialMode = 'linear' }: NewSourceDialogProps) {
-  const [dataset, setDataset] = useState<Dataset | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
   const [choices, setChoices] = useState<NewSourceChoices>({ mode: initialMode, ...EMPTY_CHOICES });
+  const choose = (next: Chosen) => {
+    setChosen(next);
+    setChoices((current) => ({ mode: current.mode, ...EMPTY_CHOICES }));
+  };
   return (
     <Dialog
       open
@@ -68,79 +79,101 @@ export function NewSourceDialog({ onCreate, onClose, focusOnClose, initialMode =
     >
       <div className="fc-canvas-new-source">
         <SourceModeChoice value={choices.mode} onChange={(mode) => setChoices((current) => ({ ...current, mode }))} />
-        {dataset === null ? (
-          <DatasetSearch
-            value={null}
-            path={null}
-            autoFocus
-            onChoose={(chosen) => {
-              setDataset(chosen);
-              setChoices((current) => ({ mode: current.mode, ...EMPTY_CHOICES }));
-            }}
+        {chosen === null ? (
+          <OriginField
+            source={{ dataset_id: null }}
+            onChange={(origin) => choose({ origin, name: origin.dependency ?? '' })}
+            dataset={
+              <DatasetSearch
+                value={null}
+                path={null}
+                autoFocus
+                onChoose={(dataset) => choose({ origin: { dataset_id: dataset.id, dependency: null }, name: dataset.name })}
+              />
+            }
           />
         ) : (
-          <ChosenDataset dataset={dataset} choices={choices} onChoices={setChoices} onChange={() => setDataset(null)} onCreate={onCreate} />
+          <ChosenOrigin chosen={chosen} choices={choices} onChoices={setChoices} onChange={() => setChosen(null)} onCreate={onCreate} />
         )}
       </div>
     </Dialog>
   );
 }
 
-interface ChosenDatasetProps {
-  dataset: Dataset;
+interface ChosenOriginProps {
+  chosen: Chosen;
   choices: NewSourceChoices;
   onChoices: (choices: NewSourceChoices) => void;
   onChange: () => void;
   onCreate: NewSourceDialogProps['onCreate'];
 }
 
-/** The dataset chosen: its variables load, then the link and the ordering the mode needs; "Incluir Fonte" waits for them. */
-function ChosenDataset({ dataset, choices, onChoices, onChange, onCreate }: ChosenDatasetProps) {
+/** The origin chosen: its columns load, then the link and the ordering the mode needs; "Incluir Fonte" waits for them. */
+function ChosenOrigin({ chosen, choices, onChoices, onChange, onCreate }: ChosenOriginProps) {
   const { symbols } = useDraftEditor();
-  const variables = useDatasetVariables(dataset.id);
-  if (variables.isPending) return <Loading label="Carregando as variáveis do dataset" rows={3} />;
-  if (variables.isError) {
+  const source = useSourceColumns(chosen.origin);
+  const { fromResult } = source;
+  const change = fromResult ? 'Trocar origem' : 'Trocar dataset';
+  const columns = source.columns;
+  if (source.status === 'loading') {
+    return <Loading label={fromResult ? 'Carregando as colunas do resultado' : 'Carregando as variáveis do dataset'} rows={3} />;
+  }
+  if (source.status === 'unavailable' && fromResult) {
+    return (
+      <Notice
+        type="warning"
+        actions={
+          <Button size="small" variant="ghost" onClick={onChange}>
+            {change}
+          </Button>
+        }
+      >
+        {noVersionText(chosen.name)}
+      </Notice>
+    );
+  }
+  if (!columns) {
     return (
       <Notice
         type="error"
-        title={NEW_SOURCE_VARIABLES_ERROR}
+        title={fromResult ? 'Não foi possível carregar as colunas do resultado.' : NEW_SOURCE_VARIABLES_ERROR}
         actions={
           <>
-            <Button size="small" loading={variables.isFetching} onClick={() => void variables.refetch()}>
+            <Button size="small" onClick={source.refetch}>
               Tentar de novo
             </Button>
             <Button size="small" variant="ghost" onClick={onChange}>
-              Trocar dataset
+              {change}
             </Button>
           </>
         }
       >
-        Tente de novo ou escolha outro dataset.
+        {fromResult ? 'Tente de novo ou escolha outra origem.' : 'Tente de novo ou escolha outro dataset.'}
       </Notice>
     );
   }
-  const empty = variables.data.length === 0;
-  const pairs = linkPairs(symbols, variables.data);
-  const setup = empty ? NO_VARIABLES[choices.mode] : newSourceSetup(choices, pairs, variables.data);
+  const empty = columns.length === 0;
+  const pairs = linkPairs(symbols, columns);
+  const setup = empty ? NO_VARIABLES[choices.mode] : newSourceSetup(choices, pairs, columns, fromResult ? NO_PAIR_RESULT_MESSAGE : undefined);
   return (
     <>
       <Text as="p" variant="label-13">
-        {newSourceDatasetText(dataset.name, variables.data.length)}
+        {fromResult ? `${chosen.name} · ${columns.length} ${columns.length === 1 ? 'coluna' : 'colunas'}` : newSourceDatasetText(chosen.name, columns.length)}
       </Text>
       {empty ? (
         <Notice type="warning">{NO_VARIABLES[choices.mode]}</Notice>
       ) : (
-        <NewSourceLinkFields choices={choices} pairs={pairs} variables={variables.data} onChange={onChoices} />
+        <NewSourceLinkFields choices={choices} pairs={pairs} variables={columns} fromResult={fromResult} onChange={onChoices} />
       )}
       <div className="fc-canvas-new-source-actions">
         <Button variant="ghost" onClick={onChange}>
-          Trocar dataset
+          {change}
         </Button>
         <Button
           variant="primary"
           disabledReason={typeof setup === 'string' ? setup : undefined}
           onClick={() => {
-            if (typeof setup !== 'string') onCreate(dataset, variables.data, setup);
+            if (typeof setup !== 'string') onCreate(chosen.origin, columns, setup);
           }}
         >
           {NEW_SOURCE_CONFIRM}

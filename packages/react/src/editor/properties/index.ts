@@ -1,14 +1,12 @@
-// Sub-vertical "properties" of the "editor" vertical (ADR 0003): the Propriedades panel, with the form of the selected item
-// (workflow settings, declared inputs, output fields and Calculation; the Fonte, group, Decision Table and batch source forms
-// come in by the panel's render props, from their own sub-verticals). Every change goes to the draft through
-// useDraftEditor().change (ADR 0042); each problem shows beside its field, by `path`.
-export { PropertiesPanel } from './PropertiesPanel';
-export type { PropertiesPanelProps } from './PropertiesPanel';
+// Sub-vertical "properties" of the "editor" vertical (ADR 0003): the forms of the Propriedades panel (declared inputs, output
+// fields and Calculation) and the pieces other sub-verticals reuse. Every change goes to the draft through
+// useDraftEditor().change (ADR 0042); each problem shows beside its field, by `path`. The panel itself (PropertiesPanel.tsx),
+// which puts together the forms of the other sub-verticals, is imported by its file, only by the editor screen: exporting it
+// here would make a cycle with every sub-vertical that uses these pieces (ADR 0114).
 export { CalculationProperties } from './CalculationProperties';
 export type { CalculationPropertiesProps } from './CalculationProperties';
 export { InputsProperties } from './InputsProperties';
 export { OutputProperties } from './OutputProperties';
-export { WorkflowProperties } from './workflow';
 
 // The pieces the other block forms reuse (the Decision Table's, F54): the frame with the read-only reason, the fields bound
 // to the definition, the policy selects with "Herdar do workflow", the segmented control and the problem paths.

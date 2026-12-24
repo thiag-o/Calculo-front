@@ -1,12 +1,14 @@
+import { useRef } from 'react';
 import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Button, FieldMessage, Notice, type SelectOption } from '../../../design-system';
+import { REMOVED_COLUMN, type SourceColumn } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor, type DraftSymbol } from '../../draft';
-import { PathSelect, problemsAt, useFieldsState } from '../../properties';
+import { PathSelect, problemsAt, useFieldsState, useFocusOnSelection } from '../../properties';
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';
 import { PlusIcon, TrashIcon } from '../filters/icons';
 import { indexOfItem, itemKey, removeItem, replaceItem } from './identity';
 import { ONE_LINK_IN_FILTER, ONE_LINK_IN_MULTIPLE, OUTSIDE_DATASET, PARAMETER_TABLE_NOTE, PARAMETER_TABLE_TITLE } from './labels';
-import { LINKS_MAX, linkableTypes, type CatalogVariable, type SourceLink, type SourceNode } from './sourceNode';
+import { LINKS_MAX, linkableTypes, type SourceLink, type SourceNode } from './sourceNode';
 
 export interface SourceLinksProps {
   node: SourceNode;
@@ -14,8 +16,10 @@ export interface SourceLinksProps {
   analyzedNode: SourceNode | null;
   /** The block's `path` in the analysed definition, or `null`. */
   at: string | null;
-  /** The variables of the block's dataset. */
-  variables: readonly CatalogVariable[];
+  /** The columns of the block's origin. */
+  variables: readonly SourceColumn[];
+  /** The columns are the ones of a result: without links it is a problem, not a parameter table (D340). */
+  fromResult: boolean;
   /** The workflow variables a link can use here (read, linear and visible). */
   candidates: readonly DraftSymbol[];
   update: (apply: (node: SourceNode) => SourceNode) => void;
@@ -29,7 +33,7 @@ function optionLabel(name: string, type: DraftSymbol['type']): string {
  * The new link: the first variable that is not linked yet, to the dataset variable of the same name (or, failing that, of
  * a type it links to, or the first one).
  */
-function newLink(node: SourceNode, candidates: readonly DraftSymbol[], variables: readonly CatalogVariable[]): SourceLink | null {
+function newLink(node: SourceNode, candidates: readonly DraftSymbol[], variables: readonly SourceColumn[]): SourceLink | null {
   const linked = new Set(node.links.map((link) => link.variable));
   const symbol = candidates.find((candidate) => !linked.has(candidate.name)) ?? candidates[0];
   if (!symbol || variables.length === 0) return null;
@@ -44,10 +48,13 @@ function newLink(node: SourceNode, candidates: readonly DraftSymbol[], variables
  * The links of the block (E5-18): "variável visível → variável do dataset", with the type of both and a warning while
  * the types do not link. Without links, a Linear is a parameter table; the Filtro and the Múltiplo need at least one.
  */
-export function SourceLinks({ node, analyzedNode, at, variables, candidates, update }: SourceLinksProps) {
+export function SourceLinks({ node, analyzedNode, at, variables, fromResult, candidates, update }: SourceLinksProps) {
   const { problems } = useDraftEditor();
   const { readOnly } = useFieldsState();
   const listPath = fieldPath(at, 'links');
+  const addButton = useRef<HTMLButtonElement>(null);
+  // A click on `dependency_links_missing` lands here (D350).
+  useFocusOnSelection(listPath, () => addButton.current);
   const created = newLink(node, candidates, variables);
   const addReason = readOnly
     ? READ_ONLY_REASON
@@ -71,7 +78,7 @@ export function SourceLinks({ node, analyzedNode, at, variables, candidates, upd
         </FieldMessage>
       ))}
       {node.links.length === 0 ? (
-        node.mode === 'linear' ? (
+        node.mode === 'linear' && !fromResult ? (
           <div className="fc-source-note" role="note" aria-label={PARAMETER_TABLE_TITLE}>
             <p className="fc-source-note-title">{PARAMETER_TABLE_TITLE}</p>
             <p className="fc-source-note-text">{PARAMETER_TABLE_NOTE}</p>
@@ -88,6 +95,7 @@ export function SourceLinks({ node, analyzedNode, at, variables, candidates, upd
                 number={index + 1}
                 at={at === null || analyzedIndex < 0 ? null : `${at}.links[${analyzedIndex}]`}
                 variables={variables}
+                fromResult={fromResult}
                 candidates={candidates}
                 removeReason={readOnly ? READ_ONLY_REASON : only ? onlyReason : undefined}
                 onChange={(apply) => update((current) => ({ ...current, links: replaceItem(current.links, link, apply) }))}
@@ -98,6 +106,7 @@ export function SourceLinks({ node, analyzedNode, at, variables, candidates, upd
         </ol>
       )}
       <Button
+        ref={addButton}
         size="small"
         icon={<PlusIcon size={14} />}
         className="fc-properties-add"
@@ -116,14 +125,15 @@ interface LinkRowProps {
   link: SourceLink;
   number: number;
   at: string | null;
-  variables: readonly CatalogVariable[];
+  variables: readonly SourceColumn[];
+  fromResult: boolean;
   candidates: readonly DraftSymbol[];
   removeReason: string | undefined;
   onChange: (apply: (link: SourceLink) => SourceLink) => void;
   onRemove: () => void;
 }
 
-function LinkRow({ link, number, at, variables, candidates, removeReason, onChange, onRemove }: LinkRowProps) {
+function LinkRow({ link, number, at, variables, fromResult, candidates, removeReason, onChange, onRemove }: LinkRowProps) {
   const { problems, symbols } = useDraftEditor();
   const scope = `ligação ${number}`;
   const variablePath = fieldPath(at, 'variable');
@@ -136,8 +146,12 @@ function LinkRow({ link, number, at, variables, candidates, removeReason, onChan
   if (!candidates.some((candidate) => candidate.name === link.variable)) {
     variableOptions.push({ value: link.variable, label: optionLabel(link.variable, symbol?.type ?? null) });
   }
-  const columnOptions: SelectOption[] = variables.map((variable) => ({ value: variable.id, label: optionLabel(variable.name, variable.type) }));
-  if (!column) columnOptions.push({ value: link.column_variable_id, label: OUTSIDE_DATASET });
+  const columnOptions: SelectOption[] = variables.map((variable) => ({
+    value: variable.id,
+    label: optionLabel(variable.name, variable.type),
+    group: variable.group,
+  }));
+  if (!column) columnOptions.push({ value: link.column_variable_id, label: fromResult ? REMOVED_COLUMN : OUTSIDE_DATASET });
 
   const loose = rowProblems(problems, at, [variablePath, columnPath]);
   const analysed = problemsAt(problems, variablePath).length + problemsAt(problems, columnPath).length + loose.length > 0;

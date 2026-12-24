@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
-import { PropertiesPanel } from '../properties';
+import { PropertiesPanel } from '../properties/PropertiesPanel';
 import { keepLastUnitRun } from '../unit-run/lastRun';
 import { BUDGET_STATE, WORKFLOW_ID, blockOf, budgetBlock, renderWithDraft, stateDraft } from './canvas.test-support';
 import { readersOf } from './graph';

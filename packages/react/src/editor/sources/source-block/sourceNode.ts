@@ -7,6 +7,7 @@
 //   `no_items`, `row_limit` (1 to 10.000) and `current_record`, without `exists`, `no_match` nor `multiple_rows`.
 import type { Schemas } from '../../../api';
 import { variableNameCounts } from '../../definition';
+import type { SourceOrigin } from '../../dependencies/origin';
 import type { Dependency, DraftSymbol, WorkflowDefinition } from '../../draft';
 
 /** The types of the contract used by the Source block (generated, ADR 0005). */
@@ -90,6 +91,14 @@ export function updateSourceNode(definition: WorkflowDefinition, id: string, upd
   return nodes === definition.root.nodes ? definition : { ...definition, root: { ...definition.root, nodes: [...nodes] } };
 }
 
+/** What the dataset variables and the columns of a result have in common (E13-44). */
+export type ColumnLike = Pick<CatalogVariable, 'id' | 'name' | 'type' | 'scale'>;
+
+/** The origin fields of the block: `dependency` only goes along when the block has it (D343, absent is not filled in). */
+function originOf(node: SourceNode): Pick<SourceNode, 'dataset_id' | 'dependency'> {
+  return { dataset_id: node.dataset_id, ...(node.dependency === undefined ? {} : { dependency: node.dependency }) };
+}
+
 /** The outputs a Linear gets by default: the dataset variables (up to 100), each with its name in the catalog. */
 export function defaultOutputs(variables: readonly Pick<CatalogVariable, 'id' | 'name'>[]): SourceOutput[] {
   return variables.slice(0, OUTPUTS_MAX).map((variable) => ({ variable_id: variable.id, name: variable.name }));
@@ -115,7 +124,7 @@ export function toFilterMode(node: SourceNode): FilterSourceNode {
     description: node.description,
     position: node.position,
     mode: 'filter',
-    dataset_id: node.dataset_id,
+    ...originOf(node),
     links: node.links,
     filters: node.filters,
     exists: true,
@@ -135,9 +144,14 @@ export function withRows(node: SourceNode | null): RowsSourceNode | null {
 /**
  * The block in the Linear mode: it keeps the dataset, the links and the filters, and gets "Gerar erro" in both policies
  * and no `exists`. A Múltiplo keeps its ordering and outputs; a Filtro gets them by default (`defaultOrder`,
- * `defaultOutputs`). `null` when the dataset has no variables (a Linear needs an output).
+ * `freeOutputs`, with names outside `taken`, the ones the workflow already uses). `null` when the dataset has no variables
+ * (a Linear needs an output).
  */
-export function toLinearMode(node: SourceNode, variables: readonly Pick<CatalogVariable, 'id' | 'name'>[]): LinearSourceNode | null {
+export function toLinearMode(
+  node: SourceNode,
+  variables: readonly Pick<CatalogVariable, 'id' | 'name'>[],
+  taken: Iterable<string> = [],
+): LinearSourceNode | null {
   if (variables.length === 0) return null;
   const rows = withRows(node);
   return {
@@ -147,20 +161,20 @@ export function toLinearMode(node: SourceNode, variables: readonly Pick<CatalogV
     description: node.description,
     position: node.position,
     mode: 'linear',
-    dataset_id: node.dataset_id,
+    ...originOf(node),
     links: node.links,
     filters: node.filters,
     exists: null,
     no_match: 'error',
     multiple_rows: 'error',
     order_by: rows ? rows.order_by : defaultOrder(variables),
-    outputs: rows ? rows.outputs : defaultOutputs(variables),
+    outputs: rows ? rows.outputs : freeOutputs(variables, taken),
   };
 }
 
 /**
  * The block in the Múltiplo mode (E8-2): it keeps the dataset, the links and the filters; a Linear keeps its ordering and
- * outputs (they become the fields of the list), a Filtro gets them by default. "Lista vazia", 10.000 items per record and
+ * outputs (they become the fields of the list), a Filtro gets them by default, as in `toLinearMode`. "Lista vazia", 10.000 items per record and
  * "Excluir" the current record, the defaults of the contract. `null` when it cannot be a Múltiplo: without a link (the
  * Múltiplo needs one, `422 invalid_data`) or without variables in the dataset (it needs an output).
  */
@@ -168,6 +182,7 @@ export function toMultipleMode(
   node: SourceNode,
   variables: readonly Pick<CatalogVariable, 'id' | 'name'>[],
   listName: string,
+  taken: Iterable<string> = [],
 ): MultipleSourceNode | null {
   if (node.links.length === 0 || variables.length === 0) return null;
   const rows = withRows(node);
@@ -180,7 +195,7 @@ export function toMultipleMode(
     description: node.description,
     position: node.position,
     mode: 'multiple',
-    dataset_id: node.dataset_id,
+    ...originOf(node),
     list_name: multiple ? multiple.list_name : listName,
     links: node.links,
     filters: node.filters,
@@ -188,7 +203,7 @@ export function toMultipleMode(
     no_items: multiple ? multiple.no_items : 'empty_list',
     row_limit: multiple ? multiple.row_limit : ROW_LIMIT_DEFAULT,
     current_record: multiple ? multiple.current_record : 'exclude',
-    outputs: rows ? rows.outputs : defaultOutputs(variables),
+    outputs: rows ? rows.outputs : freeOutputs(variables, [...taken, listName]),
   };
 }
 
@@ -253,8 +268,8 @@ export interface DatasetChange {
 export function withDataset(
   node: SourceNode,
   datasetId: string,
-  before: readonly CatalogVariable[],
-  after: readonly CatalogVariable[],
+  before: readonly ColumnLike[],
+  after: readonly ColumnLike[],
 ): DatasetChange {
   const previous = new Map(before.map((variable) => [variable.id, variable]));
   const byName = new Map(after.map((variable) => [variable.name, variable]));
@@ -339,4 +354,50 @@ export function linkCandidates(symbols: readonly DraftSymbol[], nodeId: string, 
       symbol.node_id !== nodeId &&
       (symbol.group_id === null || around.has(symbol.group_id)),
   );
+}
+
+/** The defaults of the output, each with a name no other variable of the workflow has (a result repeats names in the key). */
+export function freeOutputs(variables: readonly Pick<CatalogVariable, 'id' | 'name'>[], taken: Iterable<string>): SourceOutput[] {
+  const used = new Set(taken);
+  return defaultOutputs(variables).map((output) => {
+    let name = output.name;
+    for (let number = 2; used.has(name); number++) name = `${output.name}_${number}`;
+    used.add(name);
+    return { ...output, name };
+  });
+}
+
+/** The first link of the new origin and, in the Múltiplo, the ordering of the items (D365, as in a new block). */
+export interface OriginSetup {
+  link?: SourceLink;
+  order?: SourceOrder;
+}
+
+/**
+ * The block over another origin (dataset ↔ result of a workflow, or another workflow; E13-44): the links and the filters go
+ * away and, in the Linear and the Múltiplo, the ordering and the output start over with the defaults of the new columns,
+ * which the contract requires. A Filtro and a Múltiplo need a link: `setup` brings it, and the Múltiplo's ordering (D365).
+ * `null` when it cannot be: no columns, or what the mode needs is missing.
+ */
+export function withOrigin(
+  node: SourceNode,
+  origin: SourceOrigin,
+  columns: readonly ColumnLike[],
+  definition: WorkflowDefinition,
+  setup: OriginSetup = {},
+): SourceNode | null {
+  const links = setup.link ? [setup.link] : [];
+  if (node.mode !== 'linear' && links.length === 0) return null;
+  if (node.mode === 'filter') return { ...node, ...origin, links, filters: [] };
+  if (columns.length === 0) return null;
+  // The names the block stops giving are free again; the list name of a Múltiplo stays.
+  const taken = sourceNameCounts(definition);
+  for (const { name } of node.outputs) {
+    const count = taken.get(name) ?? 0;
+    if (count <= 1) taken.delete(name);
+    else taken.set(name, count - 1);
+  }
+  const outputs = freeOutputs(columns, taken.keys());
+  if (node.mode === 'linear') return { ...node, ...origin, links, filters: [], order_by: defaultOrder(columns), outputs };
+  return setup.order ? { ...node, ...origin, links, filters: [], order_by: [setup.order], outputs } : null;
 }
