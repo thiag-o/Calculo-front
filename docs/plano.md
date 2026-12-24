@@ -3714,7 +3714,7 @@ Decisões só do front, aceitas junto com as do back:
   - `pnpm typecheck`, `pnpm lint`, `pnpm build` e o `pnpm e2e` dos épicos 4 a 12 verdes.
 
 **F252 · Testes ponta a ponta do épico 13**
-- dep: F251, F253
+- dep: F251, F253, F257
 - modelo: sonnet
 - arquivos: `e2e/epic-13/` (nova), `e2e/support/`, `e2e/visual/`, `README.md`
 - Fazer: **todos** os fluxos do épico 13 do plano global ("Fluxos ponta a ponta" e "Roteiro de teste"), no modo simulado. A lista abaixo é o mínimo (D30):
@@ -3739,7 +3739,7 @@ Decisões só do front, aceitas junto com as do back:
 - dep: F251, B361
 - modelo: sonnet
 - arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
-- Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
+- Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa. (D370) Os itens das telas de execução e da busca rápida foram para a F257.
   - (D324, do ensaio do épico 12) na tela Testes e no editor da linha, quando o rascunho tem `component_without_version`, um aviso só: "Publique {nome do componente} e escolha a versão para usar os testes.", com **Abrir componente**. Ele aparece no lugar dos erros de nome que vêm dessa falta ("grp_pontuacao.fator não é uma entrada deste workflow."); os outros problemas da linha continuam;
   - (D324) a lista de sugestões vazia do editor de fórmula diz "Nenhuma sugestão.", e não "No suggestions.". Confira os outros textos do Monaco que aparecem para a pessoa;
   - (D331, da F236) as duas leituras cruas do rascunho em `packages/react/src/test-cases/cases/queries.ts` (linhas 86 e 193) completam a definição, como as outras leituras. Os três mocks sem `components` (`ExecutionPanel.epic8.test.tsx`, `ExecutionPanel.state.test.tsx` e `RecordTraceDrawer.types.test.tsx`) passam a ter o campo, e o comentário do `saveDraft` deixa de citar a versão 6;
@@ -3749,15 +3749,22 @@ Decisões só do front, aceitas junto com as do back:
   - (D329, do portão F223) o editor não pede `POST …/draft/test-runs` quando o rascunho aberto já tem problema que bloqueia os testes, porque o back responde `409`. Quando o problema sai, o pedido sai. O `editor-bar.spec.ts` volta a exigir o console sem nenhum erro;
   - (D340) no detalhe da auditoria, o campo `dependency` do evento de aceitar a primeira linha aparece como "Dependência", e o `dataset_id` ausente não deixa linha vazia;
   - (D354, da conferência da F255) a API simulada do e2e (`e2e/support/versions-simulation*.ts`) age como o back em três pontos: os registros, o diff e a comparação de uma execução que ainda não terminou respondem como o back (sem o resultado final); cancelar um lote `pending` ou `calculating` é aceito, como no back; a listagem de execuções filtra pela fase gravada, sem avançar a fase antes. Rodar `pnpm e2e:visual` antes do merge;
-  - (D360, da verificação da F247) no plano das origens (`executions/.../plan/`): o formatador de data e o bloco do plano que aparecem repetidos viram um só, usado pelos dois diálogos; o teste que anuncia o singular ("1 origem") passa a conferir o singular; a seção Origens entra numa captura do `e2e:visual` (Executar lote com uma origem reaproveitada e uma calculada);
   - (D361, da F241) o comentário de `editor/definition/index.ts` passa a dizer o que a ADR 0113 decidiu: a vertical aceita edições puras da definição, além das leituras;
   - (D361, da F241) com `editor/dependencies` como terceira subvertical no ciclo, as peças que as ADRs 0052 e 0068 mandam juntar vão para uma pasta comum do editor, sem mudar comportamento. A lista das peças movidas vai no relatório, e uma ADR nova registra a pasta. Os testes de hoje continuam verdes, e o `pnpm e2e:visual` roda antes do merge;
-  - (D363) (da F248) com o `mode` no `ExecutionTreeNode` (B357), todo nó concluído da árvore mostra "Entregue" ou "Sem entrega". Gere a cópia do contrato antes;
   - (D365) (D365, da F243) a descrição de **Incluir bloco Fonte** (`canvas/messages.ts`) deixa de falar só de dataset ("Escolha o dataset ou o resultado de um workflow…"), e os rótulos "Variável do dataset" viram "Variável do resultado" quando a fonte é um resultado;
-  - (D368, da F256) busca rápida (Ctrl K): (1) uma invalidação com a busca aberta relê só a primeira página, e não todas; (2) o teste "Enter abre o Estado achado" deixa de depender de tempo (espera pelo resultado, sem prazo fixo); (3) as setas rolam a lista até a opção marcada (`scrollIntoView` com `block: "nearest"`), com teste;
-  - (D369, da F248) painel da execução com dependências: (a) o diálogo de cancelar uma execução `dependency` não fala em CSV nem em entrega, que esse modo não tem; (b) os links da árvore de execuções têm nomes acessíveis distintos (workflow, versão e estado); (c) teste do gate de permissão dos botões Cancelar execução e Prosseguir (com e sem `executions.trigger`); (d) a API simulada do e2e (`e2e/support/`) passa a servir `GET /v1/executions/{id}/tree`, e a seção Dependências ganha capturas no `e2e:visual` (claro e escuro, 1440), com `pnpm e2e:visual` antes do merge; (e) a seção Dependências passa pela revisão da skill `web-design-guidelines`, e os achados entram nesta tarefa;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
+
+**F257 · Manutenção do épico 13: telas de execução e busca rápida (achados médios e baixos)**
+- dep: F251, B361
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/`, `packages/react/src/module/shell/` (só a busca rápida), `e2e/support/` (só a rota `GET /v1/executions/{id}/tree` e o que os itens pedem), `e2e/visual/` (só as capturas novas da seção Dependências) e os testes desses arquivos
+- Fazer (D370, separada da F253 pela regra dos 15 itens; a global acrescenta itens desta área aqui, até 15):
+  - (D360, da verificação da F247) no plano das origens (`executions/.../plan/`): o formatador de data e o bloco do plano que aparecem repetidos viram um só, usado pelos dois diálogos; o teste que anuncia o singular ("1 origem") passa a conferir o singular; a seção Origens entra numa captura do `e2e:visual` (Executar lote com uma origem reaproveitada e uma calculada);
+  - (D363) (da F248) com o `mode` no `ExecutionTreeNode` (B357), todo nó concluído da árvore mostra "Entregue" ou "Sem entrega". Gere a cópia do contrato antes;
+  - (D368, da F256) busca rápida (Ctrl K): (1) uma invalidação com a busca aberta relê só a primeira página, e não todas; (2) o teste "Enter abre o Estado achado" deixa de depender de tempo (espera pelo resultado, sem prazo fixo); (3) as setas rolam a lista até a opção marcada (`scrollIntoView` com `block: "nearest"`), com teste;
+  - (D369, da F248) painel da execução com dependências: (a) o diálogo de cancelar uma execução `dependency` não fala em CSV nem em entrega, que esse modo não tem; (b) os links da árvore de execuções têm nomes acessíveis distintos (workflow, versão e estado); (c) teste do gate de permissão dos botões Cancelar execução e Prosseguir (com e sem `executions.trigger`); (d) a API simulada do e2e (`e2e/support/`) passa a servir `GET /v1/executions/{id}/tree`, e a seção Dependências ganha capturas no `e2e:visual` (claro e escuro, 1440), com `pnpm e2e:visual` antes do merge; (e) a seção Dependências passa pela revisão da skill `web-design-guidelines`, e os achados entram nesta tarefa;
+- Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` e `pnpm e2e:visual` verdes; nenhuma captura muda fora da seção Dependências.
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
 - dep: F240
 - modelo: sonnet
@@ -3788,7 +3795,7 @@ Decisões só do front, aceitas junto com as do back:
 
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
