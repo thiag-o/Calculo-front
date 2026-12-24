@@ -14,7 +14,8 @@ import {
   simulateApi,
 } from './dependencies.test-support';
 
-vi.mock('../../formula', () => ({ FormulaEditor: () => null }));
+// Only the Monaco editor is replaced: the parameters of a dependency use the rest of the vertical.
+vi.mock('../../formula', async (original) => ({ ...(await original<typeof import('../../formula')>()), FormulaEditor: () => null }));
 
 afterEach(() => {
   cleanup();

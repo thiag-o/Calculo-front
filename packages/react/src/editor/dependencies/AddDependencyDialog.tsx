@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ApiError } from '../../api';
 import { Badge, Button, Dialog, DialogClose, EmptyState, Loading, Notice, TextField, textClasses } from '../../design-system';
-import { DEPENDENCIES_MAX, suggestAlias } from '../definition';
+import { DEPENDENCIES_MAX, suggestAlias, type DependencyDeclaration } from '../definition';
 import { useDraftEditor } from '../draft';
 import { newDependency, updateDependencies } from './dependencyIdentity';
 import {
@@ -23,6 +23,7 @@ import {
   noMatchDescription,
   publishedText,
 } from './messages';
+import { linkMergeKey, useAutoLink } from './parameters';
 import { useOriginWorkflows, type OriginWorkflow } from './queries';
 import './dependencies.css';
 
@@ -45,6 +46,7 @@ export interface AddDependencyDialogProps {
  */
 export function AddDependencyDialog({ onClose, focusOnClose }: AddDependencyDialogProps) {
   const { change } = useDraftEditor();
+  const autoLink = useAutoLink();
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
@@ -57,11 +59,19 @@ export function AddDependencyDialog({ onClose, focusOnClose }: AddDependencyDial
   function choose(workflow: OriginWorkflow) {
     const published = workflow.published_version;
     if (published === null) return;
-    change((current) => {
-      if (current.dependencies.length >= DEPENDENCIES_MAX) return current;
-      const alias = suggestAlias(workflow.name, current.dependencies.map((dependency) => dependency.alias));
-      return updateDependencies(current, (all) => [...all, newDependency(alias, workflow, published.number)]);
-    });
+    const mergeKey = linkMergeKey();
+    let added: DependencyDeclaration | undefined;
+    change(
+      (current) => {
+        if (current.dependencies.length >= DEPENDENCIES_MAX) return current;
+        const alias = suggestAlias(workflow.name, current.dependencies.map((dependency) => dependency.alias));
+        const dependency = newDependency(alias, workflow, published.number);
+        added = dependency;
+        return updateDependencies(current, (all) => [...all, dependency]);
+      },
+      { mergeKey },
+    );
+    if (added) autoLink(added, published.number, mergeKey);
     onClose();
   }
 

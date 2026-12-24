@@ -1,0 +1,54 @@
+/*
+ * Editor › dependencies › parameters (estilos.md §3, §4 and §7.2): one row per parameter of the origin, inside the item of
+ * the dependency. Only fc- classes and --fc-* variables; no global reset (ADR 0002).
+ */
+
+.fc-dependency-parameters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-dependency-parameters-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  margin: 0;
+  padding: 0 0 0 var(--fc-space-12);
+  border-left: 1px solid var(--fc-border);
+  list-style: none;
+}
+
+.fc-dependency-parameter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-6);
+  min-width: 0;
+}
+
+.fc-dependency-parameter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--fc-space-6);
+  color: var(--fc-text);
+  overflow-wrap: anywhere;
+}
+
+/* The container of the suggestion list, which opens under the input (SuggestionList, formula.css). */
+.fc-dependency-parameter-value {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--fc-space-4);
+  min-width: 0;
+}
+
+/* Literals, numbers and parameters: mono-13, with tabular figures (estilos §3). */
+.fc-dependency-parameter-mono .fc-field-input {
+  font-family: var(--fc-font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

@@ -7,6 +7,7 @@ import { READ_ONLY_REASON, useDraftEditor, type DependencyUsage, type WorkflowPr
 import { PathSelect, TrashIcon, isUnder, useFieldsState, useFocusOnSelection } from '../properties';
 import { chosenName, indexOfDependency, updateDependency } from './dependencyIdentity';
 import type { DependencyProblems } from './dependencyProblems';
+import { DependencyParameters, linkMergeKey, useAutoLink } from './parameters';
 import {
   ALIAS_RULE_MESSAGE,
   ALIAS_TAKEN_MESSAGE,
@@ -68,6 +69,15 @@ export function DependencyItem({ dependency, at, usage, problems, aliases, onRem
   const versions = useOriginVersions(dependency.workflow_id);
   const result = useResultInterface(dependency.workflow_id, dependency.version);
   const name = usage?.workflow_name ?? chosenName(dependency) ?? result.data?.workflow_name ?? (usage ? WORKFLOW_UNKNOWN : null);
+  const autoLink = useAutoLink();
+  // While the parameters are not on screen, their problems show at the top of the item.
+  const interfaceOfVersion = dependency.version === null ? undefined : result.data;
+
+  function chooseVersion(version: number) {
+    const mergeKey = linkMergeKey();
+    change((current) => updateDependency(current, dependency, (item) => ({ ...item, version })), { mergeKey });
+    autoLink(dependency, version, mergeKey);
+  }
 
   const validateAlias = (text: string) => {
     if (!ALIAS_PATTERN.test(text)) return ALIAS_RULE_MESSAGE;
@@ -89,7 +99,7 @@ export function DependencyItem({ dependency, at, usage, problems, aliases, onRem
   return (
     <li className="fc-properties-item">
       <div ref={group} role="group" tabIndex={-1} aria-label={`Dependência ${dependency.alias}`} className="fc-properties-item-group">
-        {problemList([...problems.other, ...problems.parameters])}
+        {problemList(interfaceOfVersion ? problems.other : [...problems.other, ...problems.parameters])}
         <AliasField value={dependency.alias} validate={validateAlias} onCommit={rename} path={path('alias')} problems={problems.alias} />
         <div className="fc-dependencies-origin-head">
           {name === null ? null : <span className={textClasses({ variant: 'label-13', medium: true })}>{name}</span>}
@@ -100,9 +110,18 @@ export function DependencyItem({ dependency, at, usage, problems, aliases, onRem
           versions={versions}
           path={path('version')}
           problems={problems.version}
-          onChoose={(version) => change((current) => updateDependency(current, dependency, (item) => ({ ...item, version })))}
+          onChoose={chooseVersion}
         />
         <ResultSummary dependency={dependency} result={result} name={name} />
+        {interfaceOfVersion ? (
+          <DependencyParameters
+            dependency={dependency}
+            parameters={interfaceOfVersion.parameters}
+            workflowName={name}
+            at={at}
+            problems={problems.parameters}
+          />
+        ) : null}
         <Button
           size="small"
           className="fc-properties-add"
