@@ -3767,7 +3767,7 @@ Decisões só do front, aceitas junto com as do back:
 **F257 · Manutenção do épico 13: telas de execução e busca rápida (achados médios e baixos)**
 - dep: F251, B361
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/`, `packages/react/src/module/shell/` (só a busca rápida), `e2e/support/` (só a rota `GET /v1/executions/{id}/tree` e o que os itens pedem), `e2e/visual/` (só as capturas novas da seção Dependências) e os testes desses arquivos, `packages/react/src/dependencies/missing-result/` (D381), `packages/react/src/editor/unit-run/RecordRunPanel.tsx` e `packages/react/src/module/screens.tsx` (só o texto repetido, D381), os testes da Prévia que abrem o Simular (D381), as capturas novas do 409 e do registro bloqueado em `e2e/visual/` (D381)
+- arquivos: `packages/react/src/executions/`, `packages/react/src/module/shell/` (só a busca rápida), `e2e/support/` (só a rota `GET /v1/executions/{id}/tree` e o que os itens pedem), `e2e/visual/` (só as capturas novas da seção Dependências) e os testes desses arquivos, `packages/react/src/dependencies/missing-result/` (D381), `packages/react/src/editor/unit-run/RecordRunPanel.tsx` e `packages/react/src/module/screens.tsx` (só o texto repetido, D381), os testes da Prévia que abrem o Simular (D381), as capturas novas do 409 e do registro bloqueado em `e2e/visual/` (D381), `packages/react/src/executions/dismissals/` e `packages/react/src/executions/failure-retry/` (só os textos de motivo, D384)
 - Fazer (D370, separada da F253 pela regra dos 15 itens; a global acrescenta itens desta área aqui, até 15):
   - (D360, da verificação da F247) no plano das origens (`executions/.../plan/`): o formatador de data e o bloco do plano que aparecem repetidos viram um só, usado pelos dois diálogos; o teste que anuncia o singular ("1 origem") passa a conferir o singular; a seção Origens entra numa captura do `e2e:visual` (Executar lote com uma origem reaproveitada e uma calculada);
   - (D363) (da F248) com o `mode` no `ExecutionTreeNode` (B357), todo nó concluído da árvore mostra "Entregue" ou "Sem entrega". Gere a cópia do contrato antes;
@@ -3777,6 +3777,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D381) em `MissingResult.tsx`, a região `role="status"` existe vazia desde a montagem e recebe o texto depois, para os leitores de tela anunciarem; com teste;
   - (D381) "Só um registro calculado sem erro vira teste." fica numa constante só, na vertical `test-cases` (a regra é dela), importada pelas duas telas; se a fronteira das verticais não permitir, fica onde ela permite, com a decisão no relatório;
   - (D381) capturas no `e2e:visual` do 409 (falta de resultado da origem) e do registro bloqueado, no Calcular e na Prévia;
+  - (D384, da F249) com só registros bloqueados escolhidos, os textos de motivo de ignorar e de reprocessar falhas dizem "registro bloqueado", e não "registro com erro"; com a seleção mista, a contagem dos dois, como a F249 já faz; com teste dos três casos;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` e `pnpm e2e:visual` verdes; nenhuma captura muda fora da seção Dependências.
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
 - dep: F240
