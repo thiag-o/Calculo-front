@@ -3573,6 +3573,7 @@ Decisões só do front, aceitas junto com as do back:
   - a ligação automática pelo mesmo nome, só ao adicionar e ao trocar de versão (nesta, só para o parâmetro que ainda não tem valor);
   - um parâmetro gravado que a versão não tem continua na lista, com o problema da API e o botão **Remover**;
   - usa o campo de valor que os filtros já têm (`editor/sources/filters/`, pelo que ele exporta), sem mudar essa pasta. Se faltar uma exportação, a tarefa cria o campo em `parameters/`.
+  - (D371) (1) `scale` e `list` do parâmetro da origem vêm do `ResultParameter` (a B366 acrescenta ao contrato). A F242 faz o resto da tela já e liga a conferência de escala e lista quando a B366 estiver na main do back (gere a cópia do contrato antes); (2) parâmetro da origem do tipo lista ou período só aceita `＠parametro` de B (lista do mesmo tipo; período para período); texto, número e data aceitam também `@periodo.inicio`, `@periodo.fim` e literal; (3) um `＠parametro` opcional e sem padrão de B fica fora da lista e da ligação automática para um parâmetro obrigatório da origem, porque pode chegar vazio;
 - Aceite: testes:
   - adicionar a "— origem" num workflow com `@periodo` já liga `periodo` ← `@periodo`; com um `@periodo` de texto, não liga;
   - inteiro em decimal aparece; decimal de 3 casas em decimal de 2 não aparece;
