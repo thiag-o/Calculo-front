@@ -3853,9 +3853,18 @@ Decisões só do front, aceitas junto com as do back:
   - (D418) o changeset da F245.
 - Aceite: um teste por item de código; `pnpm e2e:visual` sozinho na máquina, com `FLUXO_BACKEND_DIR`.
 
+**F269 · Manutenção do épico 13, quinta parte: posição do bloco novo no canvas (D424)**
+- dep: F268
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/component-instance/insert/autoLink.ts` e o teste dele, `packages/react/src/editor/canvas/` (só a regra de posição do bloco novo e as áreas ocupadas), uma pasta folha nova para a regra comum se o ciclo exigir (ADR 0105)
+- Fazer:
+  - (D424, da F268) "Inserir componente" usa a mesma regra de posição do bloco novo do canvas (a altura real, sem os 24 px fixos), sem cobrir um vizinho; a regra comum mora numa pasta folha, sem ciclo de imports (`imports.test.ts` verde);
+  - (D424) as barras Entradas e Saída contam como ocupadas: num canvas cheio, o bloco novo não para sobre elas e fica na área visível (ou o canvas rola até ele);
+- Aceite: um teste por item, com um canvas cheio; medido no Chromium a 1180 e 1440; `pnpm e2e:visual` sozinho na máquina, com `FLUXO_BACKEND_DIR`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
