@@ -79,48 +79,52 @@ export function DependencyParameters({ dependency, parameters, workflowName, at,
         </FieldMessage>
       ))}
       <ul className="fc-dependency-parameters-list" aria-label={`${PARAMETERS_TITLE} de ${dependency.alias}`}>
-        {targets.map((target) => {
+        {targets.map((target, index) => {
           const value = dependency.parameters.find((stored) => stored.name === target.name)?.value ?? '';
           return (
-            <li key={target.name} role="group" aria-label={`Parâmetro ${target.name}`} className="fc-dependency-parameter">
-              <Heading target={target} />
-              <ParameterValueField
-                target={target}
-                scope={`${target.name}, ${dependency.alias}`}
-                value={value}
-                references={compatibleReferences(definition.parameters, target)}
-                onCommit={(next) => commit(target.name, next)}
-                path={pathOf(target.name)}
-                problems={byName.get(target.name)?.problems ?? []}
-              />
-              {!target.required && value === '' ? (
-                <p className={`fc-dependencies-summary ${textClasses({ variant: 'label-12', emphasis: 'secondary' })}`}>
-                  {defaultHint(workflowName)}
-                </p>
-              ) : null}
+            <li key={target.name}>
+              <div role="group" aria-label={`Parâmetro ${target.name}`} className="fc-dependency-parameter">
+                <Heading target={target} />
+                <ParameterValueField
+                  target={target}
+                  scope={`${target.name}, ${dependency.alias}`}
+                  value={value}
+                  references={compatibleReferences(definition.parameters, target)}
+                  onCommit={(next) => commit(target.name, next)}
+                  path={pathOf(target.name)}
+                  problems={byName.get(target.name)?.problems ?? []}
+                />
+                {!target.required && value === '' ? (
+                  <p className={`fc-dependencies-summary ${textClasses({ variant: 'label-12', emphasis: 'secondary' })}`}>
+                    {defaultHint(workflowName, parameters[index]!.has_default)}
+                  </p>
+                ) : null}
+              </div>
             </li>
           );
         })}
         {unknown.map((stored) => (
-          <li key={stored.name} role="group" aria-label={`Parâmetro ${stored.name}`} className="fc-dependency-parameter">
-            <div className="fc-dependency-parameter-head">
-              <span className={textClasses({ variant: 'mono-13', medium: true })}>{stored.name}</span>
-              <span className={textClasses({ variant: 'mono-12', emphasis: 'secondary' })}>{stored.value}</span>
+          <li key={stored.name}>
+            <div role="group" aria-label={`Parâmetro ${stored.name}`} className="fc-dependency-parameter">
+              <div className="fc-dependency-parameter-head">
+                <span className={textClasses({ variant: 'mono-13', medium: true })}>{stored.name}</span>
+                <span className={textClasses({ variant: 'mono-12', emphasis: 'secondary' })}>{stored.value}</span>
+              </div>
+              {(byName.get(stored.name)?.problems ?? []).map((problem, index) => (
+                <FieldMessage key={`${problem.code}-${index}`} type="error">
+                  {problem.message}
+                </FieldMessage>
+              ))}
+              <Button
+                size="small"
+                className="fc-properties-add"
+                aria-label={`${REMOVE} ${stored.name} (${dependency.alias})`}
+                disabledReason={readOnly ? READ_ONLY_REASON : undefined}
+                onClick={() => commit(stored.name, '')}
+              >
+                {REMOVE}
+              </Button>
             </div>
-            {(byName.get(stored.name)?.problems ?? []).map((problem, index) => (
-              <FieldMessage key={`${problem.code}-${index}`} type="error">
-                {problem.message}
-              </FieldMessage>
-            ))}
-            <Button
-              size="small"
-              className="fc-properties-add"
-              aria-label={`${REMOVE} ${stored.name} (${dependency.alias})`}
-              disabledReason={readOnly ? READ_ONLY_REASON : undefined}
-              onClick={() => commit(stored.name, '')}
-            >
-              {REMOVE}
-            </Button>
           </li>
         ))}
       </ul>
@@ -130,7 +134,7 @@ export function DependencyParameters({ dependency, parameters, workflowName, at,
 
 /** The name, the type and whether it is required. */
 function Heading({ target }: { target: TargetParameter }) {
-  const type = parameterTypeLabel({ type: target.type, scale: target.scale ?? null, list: target.list ?? false });
+  const type = parameterTypeLabel(target);
   return (
     <div className="fc-dependency-parameter-head">
       <span className={textClasses({ variant: 'mono-13', medium: true })}>{target.name}</span>

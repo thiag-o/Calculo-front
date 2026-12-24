@@ -3208,6 +3208,23 @@ const EXAMPLES_BASE = {
     },
     warnings: [],
   },
+  UnitRunBlocked: {
+    status: 'blocked',
+    record_key: { nota_id: '5' },
+    inputs: [],
+    nodes: [],
+    outputs: {},
+    input_hash: 'sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a',
+    output_hash: null,
+    error: {
+      path: null,
+      node_id: 'itens',
+      code: 'dependency_blocked',
+      message: 'Um registro de Campanha de referência — origem usado aqui falhou.',
+      values: {},
+    },
+    warnings: [],
+  },
   PreviewDraftHasProblems: {
     type: 'about:blank',
     title: 'Conflito',
@@ -24163,6 +24180,7 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
+      { node_id: 'itens', reads: ['nota_id'] },
       { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
       { node_id: 'calc_itens_pontuados', reads: ['itens'] },
     ],
@@ -24212,7 +24230,7 @@ const EXAMPLES_BASE = {
     problems: [
       {
         code: 'unknown_result_column',
-        message: 'A coluna usada em itens não existe no resultado de Campanha de referência — origem v1.',
+        message: 'A coluna usada em Itens da nota não existe no resultado de Campanha de referência — origem v1.',
         path: 'root.nodes[0].links[0].column_variable_id',
         node_id: 'itens',
         start: null,
@@ -24289,6 +24307,7 @@ const EXAMPLES_BASE = {
       },
     ],
     dependencies: [
+      { node_id: 'itens', reads: ['nota_id'] },
       { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
       { node_id: 'calc_itens_pontuados', reads: ['itens'] },
     ],
@@ -24310,7 +24329,7 @@ const EXAMPLES_BASE = {
     problems: [
       {
         code: 'dependency_links_missing',
-        message: 'O bloco itens usa o resultado de Campanha de referência — origem sem nenhuma ligação. Ligue ao menos uma coluna.',
+        message: 'O bloco Itens da nota usa o resultado de Campanha de referência — origem sem nenhuma ligação. Ligue ao menos uma coluna.',
         path: 'root.nodes[0].links',
         node_id: 'itens',
         start: null,
@@ -24342,22 +24361,11 @@ const EXAMPLES_BASE = {
         scope: null,
       },
       {
-        name: 'itens',
-        type: null,
-        scale: null,
-        cardinality: 'multiple',
-        list: null,
-        origin: 'source',
-        node_id: 'itens',
-        group_id: null,
-        scope: null,
-      },
-      {
         name: 'pontos_item',
         type: 'decimal',
         scale: 2,
-        cardinality: 'multiple',
-        list: 'itens',
+        cardinality: 'linear',
+        list: null,
         origin: 'source',
         node_id: 'itens',
         group_id: null,
@@ -24374,23 +24382,12 @@ const EXAMPLES_BASE = {
         group_id: null,
         scope: null,
       },
-      {
-        name: 'itens_pontuados',
-        type: 'integer',
-        scale: null,
-        cardinality: 'linear',
-        list: null,
-        origin: 'calculation',
-        node_id: 'calc_itens_pontuados',
-        group_id: null,
-        scope: null,
-      },
     ],
     dependencies: [
+      { node_id: 'itens', reads: [] },
       { node_id: 'calc_pontos_nota', reads: ['pontos_item'] },
-      { node_id: 'calc_itens_pontuados', reads: ['itens'] },
     ],
-    order: ['itens', 'calc_pontos_nota', 'calc_itens_pontuados'],
+    order: ['itens', 'calc_pontos_nota'],
     groups: [],
     components: [],
     workflow_dependencies: [
@@ -24409,7 +24406,7 @@ const EXAMPLES_BASE = {
     workflow_name: 'Campanha de referência — origem',
     version: 1,
     parameters: [
-      { name: 'periodo', type: 'period', required: true, has_default: true },
+      { name: 'periodo', type: 'period', required: true, list: false, scale: null, has_default: true },
     ],
     columns: [
       {

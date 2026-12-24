@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../../api';
 import { currentDefinition, problem, renderPanel } from '../../properties/properties.test-support';
 import { analysisResponse } from '../../draft/analysis.test-support';
-import type { WorkflowDefinition } from '../../draft';
+import { SAVE_DELAY_MS, type WorkflowDefinition } from '../../draft';
 import { CAMPAIGN_ID, INTERFACE, addButton, declared, draftWith, item, origin, version } from '../dependencies.test-support';
 
 // Only the Monaco editor is replaced: the parameters of a dependency use the rest of the vertical.
@@ -20,7 +20,15 @@ const UNKNOWN = 'Campanha de referência v1 não tem o parâmetro antigo.';
 type Target = Schemas['ResultParameter'];
 type Own = Schemas['WorkflowParameter'];
 
-const target = (name: string, type: Target['type'], required = true): Target => ({ name, type, required, has_default: !required });
+const target = (name: string, type: Target['type'], required = true, changes: Partial<Target> = {}): Target => ({
+  name,
+  type,
+  required,
+  has_default: !required,
+  scale: null,
+  list: false,
+  ...changes,
+});
 const own = (name: string, type: Own['type'], changes: Partial<Own> = {}) =>
   ({ name, type, scale: null, list: false, required: true, default: null, allowed_values: null, ...changes }) as unknown as Own;
 
@@ -44,9 +52,13 @@ function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 }
 
-/** The API: the result of each version of the campaign has the parameters given for it. */
+/**
+ * The API: the result of each version of the campaign has the parameters given for it. The read of the result fails while
+ * `state.fail` is set, and waits for `state.hold`.
+ */
 function simulate(byVersion: Record<number, Target[]>) {
   const saved: WorkflowDefinition[] = [];
+  const state: { fail: boolean; hold?: Promise<void> } = { fail: false };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
@@ -59,11 +71,15 @@ function simulate(byVersion: Record<number, Target[]>) {
       }
       if (pathname === '/v1/workflows') return json({ items: [origin({ name: 'Campanha de referência — origem' })], next_cursor: null });
       const match = /versions\/(\d+)\/result-interface$/.exec(pathname);
-      if (match) return json({ ...INTERFACE, parameters: byVersion[Number(match[1])] ?? [] });
+      if (match) {
+        await state.hold;
+        if (state.fail) return new Response(JSON.stringify({ code: 'internal_error', detail: 'Fora do ar.' }), { status: 500 });
+        return json({ ...INTERFACE, parameters: byVersion[Number(match[1])] ?? [] });
+      }
       return json({ items: [version(2, 'published'), version(1, 'published')], next_cursor: null });
     }),
   );
-  return { saved };
+  return { saved, state };
 }
 
 function draft(parameters: Own[], values: Schemas['DependencyParameter'][] | null = [], readOnlyProblems = false) {
@@ -94,6 +110,36 @@ describe('Parâmetros da origem: ao adicionar', () => {
     expect(currentDefinition().dependencies).toEqual([]);
   });
 
+  it('a leitura que falha é refeita por Tentar de novo, com a ligação', async () => {
+    const { state } = simulate({ 1: [target('periodo', 'period')] });
+    state.fail = true;
+    const { user } = renderPanel({ draft: draft([PERIOD], null) });
+
+    await add(user);
+    const retry = await within(item('campanha')).findByRole('button', { name: 'Tentar de novo' });
+    expect(values()).toEqual([]);
+    state.fail = false;
+    await user.click(retry);
+
+    await waitFor(() => expect(values()).toEqual([{ name: 'periodo', value: '@periodo' }]));
+  });
+
+  it('quem já saiu do editor não tem nada gravado pela ligação', async () => {
+    const { saved, state } = simulate({ 1: [target('periodo', 'period')] });
+    let release = () => {};
+    state.hold = new Promise<void>((resolve) => (release = resolve));
+    const { user, unmount } = renderPanel({ draft: draft([PERIOD], null) });
+
+    await add(user);
+    unmount();
+    await waitFor(() => expect(saved).toHaveLength(1));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, SAVE_DELAY_MS + 500));
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]!.dependencies?.[0]?.parameters).toEqual([]);
+  });
+
   it('com um @periodo de texto, não liga', async () => {
     simulate({ 1: [target('periodo', 'period')] });
     const { user } = renderPanel({ draft: draft([own('periodo', 'text')], null) });
@@ -102,6 +148,56 @@ describe('Parâmetros da origem: ao adicionar', () => {
 
     expect(await row('periodo')).toBeVisible();
     expect(values()).toEqual([]);
+  });
+});
+
+describe('Parâmetros da origem: casas e lista', () => {
+  const RATE = own('taxa', 'decimal', { scale: 3 });
+  const TARGET_RATE = target('taxa', 'decimal', true, { scale: 2 });
+
+  it('um decimal com mais casas que a origem fica fora da lista e da ligação', async () => {
+    simulate({ 1: [TARGET_RATE] });
+    const { user } = renderPanel({ draft: draft([RATE, own('meta', 'decimal', { scale: 2 })], null) });
+
+    await add(user);
+    await row('taxa');
+    expect(values()).toEqual([]);
+    await user.type(await field('taxa'), '@');
+
+    const list = screen.getByRole('listbox', { name: 'Sugestões de parâmetros (taxa, campanha)' });
+    expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['@metadecimal(2)']);
+  });
+
+  it('um decimal digitado com casas a mais não é salvo', async () => {
+    simulate({ 1: [TARGET_RATE] });
+    const { user } = renderPanel({ draft: draft([]) });
+
+    await user.type(await field('taxa'), '1,234');
+
+    expect(values()).toEqual([{ name: 'taxa', value: '1.23' }]);
+    expect(within(await row('taxa')).getByText(/a mudança não é salva/)).toBeVisible();
+  });
+
+  it('um parâmetro de lista é uma escolha, só entre as listas', async () => {
+    simulate({ 1: [target('lojas', 'text', true, { list: true })] });
+    const { user } = renderPanel({ draft: draft([own('lojas', 'text', { list: true }), own('nome', 'text')]) });
+
+    expect(within(await row('lojas')).queryByRole('textbox')).not.toBeInTheDocument();
+    await user.click(within(await row('lojas')).getByRole('combobox'));
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Sem valor', '@lojas']);
+  });
+
+  it('uma lista não serve a um parâmetro que não é lista', async () => {
+    simulate({ 1: [target('nome', 'text')] });
+    const { user } = renderPanel({ draft: draft([own('nome', 'text', { list: true })], null) });
+
+    await add(user);
+    await row('nome');
+    expect(values()).toEqual([]);
+    await user.type(await field('nome'), '@');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 });
 
@@ -125,6 +221,14 @@ describe('Parâmetros da origem: as linhas', () => {
     expect(await row('meta')).toHaveTextContent('inteiro · opcional');
     expect(await row('meta')).toHaveTextContent('Usa o padrão de Campanha de referência.');
     expect(await row('periodo')).not.toHaveTextContent('Usa o padrão');
+  });
+
+  it('o opcional sem padrão na origem diz que fica vazio', async () => {
+    simulate({ 1: [target('meta', 'integer', false, { has_default: false })] });
+    renderPanel({ draft: draft([]) });
+
+    expect(await row('meta')).toHaveTextContent('Sem padrão em Campanha de referência: fica vazio.');
+    expect(await row('meta')).not.toHaveTextContent('Usa o padrão');
   });
 
   it('limpar o periodo mostra o texto da API', async () => {

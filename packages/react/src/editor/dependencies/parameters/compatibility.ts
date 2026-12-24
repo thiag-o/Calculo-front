@@ -6,32 +6,26 @@ import { parameterReferences, type ParameterReference, type WorkflowParameter } 
 /** What decides whether a value fits: the type, the places of a `decimal` and whether it is a list. */
 export type ValueShape = Pick<WorkflowParameter, 'type' | 'scale' | 'list'>;
 
-/** A parameter of the workflow of origin. A `scale` or `list` that is not known (`undefined`) is not checked. */
-export interface TargetParameter {
+/** A parameter of the workflow of origin. */
+export interface TargetParameter extends ValueShape {
   name: string;
-  type: ValueShape['type'];
   required: boolean;
-  scale?: number | null;
-  list?: boolean;
 }
 
-/**
- * The parameter of the result of a version as the editor compares it. `result-interface` does not tell the places nor whether
- * it is a list yet: when the contract brings `scale` and `list` (B366), pass them on here (D371).
- */
+/** The parameter of the result of a version as the editor compares it (D371, D372). */
 export function targetOf(parameter: Schemas['ResultParameter']): TargetParameter {
-  return { name: parameter.name, type: parameter.type, required: parameter.required };
+  return { name: parameter.name, type: parameter.type, required: parameter.required, scale: parameter.scale, list: parameter.list };
 }
 
 /**
  * The same type; an integer serves a decimal; a decimal serves a decimal with as many places or more; a period serves only a
  * period; a list serves only a list of the same type of item (a decimal one with as many places or more).
  */
-export function typeFits(value: ValueShape, target: Pick<TargetParameter, 'type' | 'scale' | 'list'>): boolean {
-  if (target.list !== undefined && value.list !== target.list) return false;
-  if (value.type === 'integer' && target.type === 'decimal') return target.list !== true;
+export function typeFits(value: ValueShape, target: ValueShape): boolean {
+  if (value.list !== target.list) return false;
+  if (value.type === 'integer' && target.type === 'decimal') return !target.list;
   if (value.type !== target.type) return false;
-  return value.type !== 'decimal' || value.scale === null || (target.scale ?? null) === null || value.scale <= target.scale!;
+  return value.type !== 'decimal' || value.scale === null || target.scale === null || value.scale <= target.scale;
 }
 
 /**

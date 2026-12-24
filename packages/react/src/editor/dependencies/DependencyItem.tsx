@@ -7,7 +7,7 @@ import { READ_ONLY_REASON, useDraftEditor, type DependencyUsage, type WorkflowPr
 import { PathSelect, TrashIcon, isUnder, useFieldsState, useFocusOnSelection } from '../properties';
 import { chosenName, indexOfDependency, updateDependency } from './dependencyIdentity';
 import type { DependencyProblems } from './dependencyProblems';
-import { DependencyParameters, linkMergeKey, useAutoLink } from './parameters';
+import { DependencyParameters, linkMergeKey, useAutoLink, useRetryLink } from './parameters';
 import {
   ALIAS_RULE_MESSAGE,
   ALIAS_TAKEN_MESSAGE,
@@ -70,6 +70,7 @@ export function DependencyItem({ dependency, at, usage, problems, aliases, onRem
   const result = useResultInterface(dependency.workflow_id, dependency.version);
   const name = usage?.workflow_name ?? chosenName(dependency) ?? result.data?.workflow_name ?? (usage ? WORKFLOW_UNKNOWN : null);
   const autoLink = useAutoLink();
+  const retryLink = useRetryLink();
   // While the parameters are not on screen, their problems show at the top of the item.
   const interfaceOfVersion = dependency.version === null ? undefined : result.data;
 
@@ -112,7 +113,7 @@ export function DependencyItem({ dependency, at, usage, problems, aliases, onRem
           problems={problems.version}
           onChoose={chooseVersion}
         />
-        <ResultSummary dependency={dependency} result={result} name={name} />
+        <ResultSummary dependency={dependency} result={result} name={name} onRetry={() => retryLink(dependency)} />
         {interfaceOfVersion ? (
           <DependencyParameters
             dependency={dependency}
@@ -145,9 +146,14 @@ interface VersionFieldProps {
   onChoose: (version: number) => void;
 }
 
-function retry(query: { isFetching: boolean; refetch: () => unknown }) {
+function retry(query: { isFetching: boolean; refetch: () => unknown }, onRetry?: () => void) {
+  const again = () => {
+    void query.refetch();
+    // After the refetch, so that what follows reads the same request.
+    onRetry?.();
+  };
   return (
-    <Button size="small" loading={query.isFetching} onClick={() => void query.refetch()}>
+    <Button size="small" loading={query.isFetching} onClick={again}>
       {RETRY_LABEL}
     </Button>
   );
@@ -206,15 +212,17 @@ interface ResultSummaryProps {
   dependency: DependencyDeclaration;
   result: ReturnType<typeof useResultInterface>;
   name: string | null;
+  /** Called with **Tentar de novo**. */
+  onRetry: () => void;
 }
 
 /** What the result of the pinned version has: how many parameters and columns. */
-function ResultSummary({ dependency, result, name }: ResultSummaryProps) {
+function ResultSummary({ dependency, result, name, onRetry }: ResultSummaryProps) {
   if (dependency.version === null) return null;
   if (result.isPending) return <Loading label="Carregando o resultado" rows={1} />;
   if (result.isError) {
     return (
-      <Notice type="error" title={name === null ? LOAD_INTERFACE_TITLE : `${LOAD_INTERFACE_TITLE} de ${name}`} actions={retry(result)}>
+      <Notice type="error" title={name === null ? LOAD_INTERFACE_TITLE : `${LOAD_INTERFACE_TITLE} de ${name}`} actions={retry(result, onRetry)}>
         {errorText(result.error)}
       </Notice>
     );

@@ -52,16 +52,16 @@ describe('Parâmetros da origem: tipos compatíveis', () => {
     expect(typeFits(shape('integer', null, true), shape('decimal', 2, true))).toBe(false);
   });
 
-  it('sem saber as casas e se é lista, só o tipo filtra', () => {
-    expect(texts({ type: 'decimal' } as ValueShape)).toEqual(['@quantidade', '@taxa', '@meta']);
-    expect(texts({ type: 'text' } as ValueShape)).toEqual(['@lojas', '@nome']);
+  it('targetOf leva as casas e a lista do contrato', () => {
+    const target = targetOf({ name: 'taxas', type: 'decimal', required: true, has_default: false, scale: 2, list: true });
+    expect(target).toEqual({ name: 'taxas', type: 'decimal', required: true, scale: 2, list: true });
   });
 });
 
 describe('Parâmetros da origem: opcional sem padrão', () => {
   const optional = { ...parameter('nome', shape('text')), required: false };
   const withDefault = { ...optional, name: 'outro', default: { kind: 'fixed', value: '"A"' } } as WorkflowParameter;
-  const target: TargetParameter = { name: 'nome', type: 'text', required: true };
+  const target: TargetParameter = { name: 'nome', type: 'text', required: true, scale: null, list: false };
 
   it('fica fora da lista e da ligação automática de um parâmetro obrigatório', () => {
     expect(compatibleReferences([optional, withDefault], target).map((reference) => reference.text)).toEqual(['@outro']);
@@ -74,7 +74,7 @@ describe('Parâmetros da origem: opcional sem padrão', () => {
 });
 
 describe('Parâmetros da origem: ligação pelo mesmo nome', () => {
-  const period = targetOf({ name: 'periodo', type: 'period', required: true, has_default: true });
+  const period = targetOf({ name: 'periodo', type: 'period', required: true, has_default: true, scale: null, list: false });
 
   it('liga periodo ao @periodo; com um @periodo de texto, não liga', () => {
     expect(linksByName(OWN, [period], [])).toEqual([{ name: 'periodo', value: '@periodo' }]);

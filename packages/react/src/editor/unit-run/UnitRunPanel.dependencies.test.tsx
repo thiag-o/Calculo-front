@@ -42,19 +42,18 @@ const CAN_SIMULATE = ['workflows.view', 'workflows.edit', 'simulations.run', 'ex
 const CANNOT_SIMULATE = ['workflows.view', 'workflows.edit', 'test_cases.edit'];
 const WAIT = { timeout: 3000 };
 
-/** The record blocked by the item 3 of the origin (the contract example `ExecutionRecordBlocked`, as "Calcular" gives it). */
+/** The contract example `UnitRunBlocked`: the nota 5 of the closing, which reaches an item of the origin with an error. */
 const BLOCKED_MESSAGE = 'Um registro de Campanha de referência — origem usado aqui falhou.';
 const TRACE_BLOCKED: Schemas['UnitRunTrace'] = {
-  ...TRACE_OK,
   status: 'blocked',
   record_key: { nota_id: '5' },
   inputs: [],
   nodes: [],
   outputs: {},
+  input_hash: 'sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a',
   output_hash: null,
+  error: { path: null, node_id: 'itens', code: 'dependency_blocked', message: BLOCKED_MESSAGE, values: {} },
   warnings: [],
-  // The contract says `dependency_blocked` for the blocked record (E13-18), but `FailureCode`, the type of this code, lacks it.
-  error: { node_id: 'produto', path: null, code: 'dependency_blocked' as Schemas['FailureCode'], message: BLOCKED_MESSAGE, values: {} },
 };
 /** The nota 1 of the campaign: 94.28. */
 const TRACE_NOTE_1: Schemas['UnitRunTrace'] = { ...TRACE_OK, record_key: { nota_id: '1' }, outputs: { pontos: '94.28' } };
@@ -244,7 +243,8 @@ describe('Calcular: registro bloqueado (E13-48)', () => {
     await calculateDraft(CAN_SIMULATE);
 
     expect(await screen.findByText('Resultado do cálculo: bloqueado', {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByText(`Produto: ${BLOCKED_MESSAGE}`, { exact: false })).toBeInTheDocument();
+    // The block of the example (`itens`) is not in this draft, so it is named by its id.
+    expect(screen.getByText(`itens: ${BLOCKED_MESSAGE}`, { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Saídas' })).toHaveTextContent('Sem saídas: um registro da origem falhou.');
     expect(screen.getByRole('region', { name: 'Blocos' })).toHaveTextContent('Nenhum bloco rodou.');
     const save = screen.getByRole('button', { name: 'Salvar como teste' });
@@ -255,11 +255,13 @@ describe('Calcular: registro bloqueado (E13-48)', () => {
 
 describe('Calcular: a mensagem do registro bloqueado não se repete', () => {
   it('quando o próprio bloco Fonte traz a falha, ela aparece só nele', async () => {
-    const error = TRACE_BLOCKED.error!;
+    // The same failure on a block of this draft.
+    const error = { ...TRACE_BLOCKED.error!, node_id: 'produto' };
     api.respond(
       RUN_ROUTE,
       json({
         ...TRACE_BLOCKED,
+        error,
         nodes: [
           { type: 'source', node_id: 'produto', status: 'error', values: {}, rows_found: 0, mode: 'linear', items_count: null, items_hash: null, items_truncated: null, items: null, warnings: [], error },
         ],

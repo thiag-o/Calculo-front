@@ -33,12 +33,12 @@ export interface ParameterValueFieldProps {
  */
 export function ParameterValueField(props: ParameterValueFieldProps) {
   const { type, list } = props.target;
-  return type === 'period' || type === 'boolean' || list === true ? <ChoiceField {...props} /> : <TypedField {...props} />;
+  return type === 'period' || type === 'boolean' || list ? <ChoiceField {...props} /> : <TypedField {...props} />;
 }
 
 function ChoiceField({ target, scope, value, references, onCommit, path, problems }: ParameterValueFieldProps) {
   const options: SelectOption[] = [{ value: NONE, label: NO_VALUE }];
-  if (target.type === 'boolean' && target.list !== true) {
+  if (target.type === 'boolean' && !target.list) {
     options.push({ value: 'verdadeiro', label: 'Verdadeiro' }, { value: 'falso', label: 'Falso' });
   }
   options.push(...references.map((reference) => ({ value: reference.text, label: reference.text })));
@@ -60,7 +60,7 @@ function TypedField({ target, scope, value, references, onCommit, path, problems
   const { readOnly, reasonId } = useFieldsState();
   const { definition } = useDraftEditor();
   const type = target.type === 'period' ? 'date' : target.type;
-  const scale = target.scale ?? null;
+  const { scale } = target;
   const read = (text: string) => toLiteral(type, scale, text);
   // The text follows the definition; a text that already gives the value stays as typed (`1500` is not rewritten as `1.500`).
   const [shown, setShown] = useState({ text: fromLiteral(type, value), from: value, definition });

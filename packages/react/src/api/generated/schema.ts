@@ -4475,9 +4475,14 @@ export interface components {
          *       (`TestResult.error`), quando a rodada da linha lançou uma exceção
          *       inesperada: "Falha inesperada ao rodar esta linha. O detalhe está no
          *       log.", sem o texto da exceção.
+         *
+         *     Do épico 13 (E13-18), no fim da lista:
+         *     - `dependency_blocked`: no `error` do trace de um registro `blocked`
+         *       no Calcular e na Prévia:
+         *       "Um registro de {workflow} usado aqui falhou.".
          * @enum {string}
          */
-        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded" | "null_state_key" | "state_no_initial_value" | "unexpected_failure";
+        FailureCode: "division_by_zero" | "numeric_overflow" | "null_result" | "no_rule_matched" | "multiple_rules_matched" | "no_match" | "multiple_rows" | "value_scale_exceeded" | "value_type_mismatch" | "schema_drift" | "source_read_denied" | "parameter_table_rows" | "no_items" | "item_limit_exceeded" | "null_state_key" | "state_no_initial_value" | "unexpected_failure" | "dependency_blocked";
         /**
          * @description Status do registro. `ignored`: um bloco Fonte com `no_match: discard`
          *     não achou linha (o motivo vem nos `warnings`); `filtered`: o registro
@@ -9554,6 +9559,9 @@ export interface components {
             type: components["schemas"]["ParameterType"];
             /** @description O parâmetro é obrigatório (sem valor, o problema `dependency_parameter_missing`). */
             required: boolean;
+            list: boolean;
+            /** @description As casas do `decimal`; nula nos outros tipos. */
+            scale: number | null;
             /** @description O parâmetro tem valor padrão. */
             has_default: boolean;
         };

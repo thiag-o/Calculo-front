@@ -36,7 +36,7 @@ export const INTERFACE: Schemas['ResultInterface'] = {
   workflow_id: CAMPAIGN_ID,
   workflow_name: 'Campanha de referência',
   version: 1,
-  parameters: [{ name: 'periodo', type: 'period', required: true, has_default: true }],
+  parameters: [{ name: 'periodo', type: 'period', required: true, has_default: true, scale: null, list: false }],
   columns: [
     { variable_id: '10000000-0000-5000-8000-000000000001', name: 'nota_id', origin: 'key', type: 'integer', scale: null },
     { variable_id: '10000000-0000-5000-8000-000000000002', name: 'pontos', origin: 'output', type: 'decimal', scale: 2 },

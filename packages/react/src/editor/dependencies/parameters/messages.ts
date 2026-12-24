@@ -8,6 +8,8 @@ export const USE_PARAMETER = 'Usar parâmetro';
 export const REMOVE = 'Remover';
 export const NO_PARAMETER_FITS = 'Nenhum parâmetro do workflow serve a este campo.';
 
-export function defaultHint(workflow: string | null): string {
+/** What an optional parameter without a value gets: the default of the origin, or nothing when it has none. */
+export function defaultHint(workflow: string | null, hasDefault: boolean): string {
+  if (!hasDefault) return workflow === null ? 'Sem padrão na origem: fica vazio.' : `Sem padrão em ${workflow}: fica vazio.`;
   return workflow === null ? 'Usa o padrão da origem.' : `Usa o padrão de ${workflow}.`;
 }
