@@ -1,6 +1,6 @@
 # 0108. A faixa de versão nova monta o diálogo Simular, e o módulo entrega só a navegação ao painel, por contexto (`ComponentSimulationProvider`)
 
-- **Status:** aceita, revisar no checkpoint (complementada por [0115](0115-falta-de-resultado-em-dependencies-missing-result.md): a nota de falta de resultado também usa o contexto)
+- **Status:** aceita, revisar no checkpoint (complementada por [0115](0115-falta-de-resultado-em-dependencies-missing-result.md): a nota de falta de resultado também usa o contexto; e por [0118](0118-provedor-da-simulacao-envolve-a-tela-de-workflows.md): o provider envolve toda a tela de Workflows)
 - **Data:** 2026-12-18
 - **Quem decidiu:** orquestração (tarefa F216)
 - **Relacionadas:** ADRs 0003, 0050, 0062, 0104 (complementa 0104); plano E12-28; `editor/component-instance/version-notice/simulation.tsx`, `editor/index.ts`, `executions/simulation/`

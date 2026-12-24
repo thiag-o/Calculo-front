@@ -384,6 +384,29 @@ Nomes nascidos já em inglês no épico 12, pelo vocabulário do back. Subvertic
 | trace do componente (o nó que traz o que rodou dentro) | `TraceComponentNode` (`component`: `workflow_id`, `workflow_name`, `version`; `nodes`); `ExecutionDefinition.components` (as versões congeladas, por id do nó); `FrozenComponents` |
 | API simulada do épico 12 (e2e) | `versions-simulation-components.ts` (Componentizar, lista, interface, usages e `publishFunctionVersion`, que faz de conta que alguém publicou a v2) e `components-simulation-expand.ts` (a instância rodada como o grupo da versão fixada) |
 
+## Dependências e execução composta (épico 13, F240 a F251)
+
+Nomes do épico 13 no front; os do contrato são os da B340 no glossário do back. Pastas novas: `editor/dependencies` (painel **Dependências**, **Adicionar dependência**, parâmetros, origem das fontes, resultado em falta e versão nova), `executions/plan` (plano das origens) e `executions/dependency-tree` (seção **Dependências** do painel da execução). O `ComponentSimulationProvider` fica, no módulo, em volta de toda a tela de Workflows (`module/executionLinks.tsx`).
+
+| Conceito | Nome no código |
+|---|---|
+| dependência (o resultado de um workflow de lote usado como fonte de outro) | `dependencies` da definição (versão 8, `WorkflowDependency`); `dependency` nas fontes; `DependenciesSection`, `DependencyItem`, `AddDependencyDialog`; **Adicionar dependência** |
+| apelido | `alias`; `AliasField` |
+| resultado intermediário (colunas e parâmetros que a versão da origem entrega) | `ResultInterface`; `GET …/versions/{n}/result-interface`; `useResultInterface`, `useSourceColumns` |
+| parâmetros da origem (valor fixo ou ligado a um parâmetro do workflow) | `DependencyParameter`; `DependencyParameters`, `ParameterValueField`, `useAutoLink` |
+| origem da fonte (**Dataset** ou **Resultado de workflow**) | `dataset_id` ou `dependency`, nunca os dois; `OriginField`, `BatchSourceOrigin` |
+| usos por dependência (análise) | `workflow_dependencies` (`DependencyUsage`); `useNewerDependencyVersion`, `DependencyVersionNotice`, `NewerDependencyDot`, `ResultOriginMark` |
+| resultado em falta (no Calcular e na Prévia) | `409 dependency_result_missing`; `MissingResult`, `missingDependency`; **Simular** |
+| plano do disparo | `POST /v1/workflows/{id}/execution-plan` (`ExecutionPlan`); `useExecutionPlan`, `ExecutionPlanSection` |
+| execução composta (espera das origens) | status `awaiting_dependencies`; modo `dependency`; `dependencies` e `parent_execution` na `Execution` |
+| árvore de execuções | `GET /v1/executions/{id}/tree` (`ExecutionTree`); `useExecutionTree`, `DependencySection` |
+| registro bloqueado (a origem falhou nele) | status `blocked`, `blocked_by` (`BlockedBy`), `dependency_blocked`, `totals.blocked` |
+| link do bloqueado para o registro na origem | `onOpenExecution(id, { resultKey })` e `openRecordKey`; no endereço, `/executions/:id?record=<result_key>` (`readRecordKey`, `recordSearch`) |
+| usado em (agora também quem depende do resultado) | `WorkflowUsages`: `relation` (`contains` ou `depends_on`) e `alias` |
+| link para outro workflow na descrição | segmento `link` com `workflow_id` e `version` (`Segments`) |
+| dataset em uso | `409 dataset_in_use` (`DatasetInUseProblem`, `DatasetUsage`); `DATASET_USAGE_LABELS` |
+| API simulada do épico 13 (e2e) | `dependencies-simulation.ts`, `dependencies-fixtures.ts` (`finishOrigin`) |
+
 ## Chaves de cache (TanStack Query)
 
 | Português | Inglês |

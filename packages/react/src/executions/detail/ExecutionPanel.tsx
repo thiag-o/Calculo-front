@@ -55,7 +55,7 @@ export const MODE_PERMISSIONS: Readonly<Record<ExecutionMode, string>> = {
   // Epic 11 (ADR 0046): `executions.reprocess` in the reprocessing and in the failure retry.
   reprocessing: REPROCESS_PERMISSION,
   failure_retry: REPROCESS_PERMISSION,
-  // Epic 13: provisional until F248; the run for another workflow is decided on by whoever may trigger batches.
+  // Epic 13: the run for another workflow is decided on by whoever may trigger batches.
   dependency: TRIGGER_PERMISSION,
 };
 

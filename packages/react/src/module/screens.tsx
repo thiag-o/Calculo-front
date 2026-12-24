@@ -7,7 +7,6 @@ import { Catalog, CATALOG_PERMISSION, useDatasetVariables, type CatalogLocation,
 import { Button, EmptyState, Loading } from '../design-system';
 import {
   ComponentNavigationProvider,
-  ComponentSimulationProvider,
   Editor,
   RecordCanvas,
   UnitRunResult,
@@ -34,6 +33,7 @@ import { SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, useWorkflow, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
 import { ScreenBoundary } from './error-boundary';
 import { useKeptExecutionChoices } from './executionChoices';
+import { readRecordKey, recordSearch, SimulationRoute } from './executionLinks';
 import { useModuleEvent, watchComponentization } from './events';
 import { renderTestTraceFor } from './TestTraceView';
 import { ExecutionsTabs } from './ExecutionsTabs';
@@ -302,7 +302,7 @@ export function RoutedWorkflows({
         <div className="fc-module-fill">
           {/* An error while the editor draws: the message has the same **Voltar** as the arrow of the editor's bar (`props.onBack`). */}
           <ScreenBoundary back={props.onBack}>
-            <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation} openExecution={openExecution} canOpenExecution={canViewExecutions}>
+            <ComponentRoutes workflowId={props.workflowId} navigation={componentNavigation}>
               <Editor
                 {...props}
                 onOpenExecution={openExecution}
@@ -319,7 +319,12 @@ export function RoutedWorkflows({
     />
   );
   // The workflows executions route (`/workflows/:id/executions`) is only for a workflow of batch: a função has none (D233).
-  return executions && canViewExecutions && location.view === 'executions' ? <FunctionExecutionsGuard workflowId={location.id}>{screen}</FunctionExecutionsGuard> : screen;
+  const routed = (
+    <SimulationRoute openExecution={openExecution} canOpenExecution={canViewExecutions}>
+      {screen}
+    </SimulationRoute>
+  );
+  return executions && canViewExecutions && location.view === 'executions' ? <FunctionExecutionsGuard workflowId={location.id}>{routed}</FunctionExecutionsGuard> : routed;
 }
 
 /**
@@ -352,30 +357,15 @@ function FunctionExecutionsGuard({ workflowId, children }: { workflowId: string;
 }
 
 /**
- * What the editor of a workflow needs from the module to work with components (E12-32): the way to open one (ADR 0104) and, with
- * a panel to go to, the way to follow the simulation **Simular com a v2** starts (ADR 0108). The button is offered with
- * `simulations.run`; without `executions.view` the simulation is created and the notice says so, without opening the panel.
+ * What the editor of a workflow needs from the module to work with components (E12-32): the way to open one (ADR 0104). The way to
+ * follow a simulation is `SimulationRoute`, around the whole screen.
  */
-function ComponentRoutes({
-  workflowId,
-  navigation,
-  openExecution,
-  canOpenExecution,
-  children,
-}: {
-  workflowId: string;
-  navigation: ComponentNavigation;
-  openExecution: ((id: string) => void) | undefined;
-  /** `executions.view`: the panel of the execution can be opened. */
-  canOpenExecution: boolean;
-  children: ReactNode;
-}) {
+function ComponentRoutes({ workflowId, navigation, children }: { workflowId: string; navigation: ComponentNavigation; children: ReactNode }) {
   // **Componentizar** answers with a mutation: while this editor is open, a success tells the host app (`group_componentized`).
   const queryClient = useQueryClient();
   const emit = useModuleEvent();
   useEffect(() => watchComponentization(queryClient, workflowId, emit), [queryClient, workflowId, emit]);
-  const editor = <ComponentNavigationProvider navigation={navigation}>{children}</ComponentNavigationProvider>;
-  return openExecution ? <ComponentSimulationProvider simulation={{ openExecution, canOpenExecution }}>{editor}</ComponentSimulationProvider> : editor;
+  return <ComponentNavigationProvider navigation={navigation}>{children}</ComponentNavigationProvider>;
 }
 
 /**
@@ -540,7 +530,7 @@ export function RoutedExecutions({
   states?: boolean;
   catalog?: boolean;
 }) {
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const id = executionId(pathname);
   // The filters of the list are kept by the module, not by the list: it leaves the screen with the Agendamentos tab, with the panel
@@ -612,7 +602,9 @@ export function RoutedExecutions({
         executionId={id}
         renderRecordTrace={renderRecordTrace}
         renderRecordAction={renderRecordAction}
-        onOpenExecution={(opened) => void navigate(executionPath(opened), { state })}
+        // The link of a blocked record carries the record of the origin, which opens with the panel (E13-18, D377).
+        openRecordKey={readRecordKey(search)}
+        onOpenExecution={(opened, target) => void navigate({ pathname: executionPath(opened), search: recordSearch(target) }, { state })}
         onOpenState={states ? (stateId, target) => void navigate(stateAddress(stateId, target), { state: openedFrom(pathname, state) }) : undefined}
         onDebugRecord={canViewTraces ? (resultKey) => void navigate(debugPath(id, resultKey), { state: openedDebug(state) }) : undefined}
         onOpenCatalog={canOpenCatalog ? () => void navigate(catalogPath({ tab: 'connections', id: null })) : undefined}
