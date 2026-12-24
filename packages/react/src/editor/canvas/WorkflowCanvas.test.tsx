@@ -501,7 +501,7 @@ describe('WorkflowCanvas, bloco novo num canvas cheio', () => {
     const template = draft.definition.root.nodes[1]!;
     const nodes = Array.from({ length: 120 }, (_, index) => ({
       ...template,
-      id: `cheio_${index}`,
+      id: `full_${index}`,
       name: `Cheio ${index}`,
       position: { x: -880 + (index % 12) * 208, y: -416 + Math.floor(index / 12) * 96 },
     }));
@@ -525,6 +525,30 @@ describe('WorkflowCanvas, bloco novo num canvas cheio', () => {
     await waitFor(() => {
       const [, x, y, zoom] = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(
         document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
+      )!.map(Number) as [number, number, number, number];
+      // Its center at the center of what React Flow measures (200 × 80 in jsdom).
+      expect((block.position.x + 100) * zoom + x).toBeCloseTo(100, 0);
+      expect((block.position.y + 40) * zoom + y).toBeCloseTo(40, 0);
+    });
+  });
+
+  it('o canvas rola até o bloco que foi parar sob um controle flutuante', async () => {
+    const { user, probe } = renderWithDraft(<WorkflowCanvas />, { draft: exampleDraft() });
+    await screen.findByRole('group', { name: /^Pontos,/ });
+    const viewport = () => document.querySelector<HTMLElement>('.react-flow__viewport')!;
+    await waitFor(() => expect(viewport().style.transform).not.toContain('scale(1)'));
+    // The new block is inside this wide view; only the toolbar, stretched over all of it here, hides the block.
+    const area = new DOMRect(0, 0, 4000, 3000);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.matches('.fc-canvas, .react-flow, .fc-canvas-toolbar') ? area : new DOMRect();
+    });
+
+    await user.click(within(screen.getByRole('toolbar', { name: 'Incluir bloco' })).getByRole('button', { name: 'Cálculo' }));
+
+    const block = probe.definition.root.nodes.at(-1)!;
+    await waitFor(() => {
+      const [, x, y, zoom] = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(
+        viewport().style.transform,
       )!.map(Number) as [number, number, number, number];
       // Its center at the center of what React Flow measures (200 × 80 in jsdom).
       expect((block.position.x + 100) * zoom + x).toBeCloseTo(100, 0);
