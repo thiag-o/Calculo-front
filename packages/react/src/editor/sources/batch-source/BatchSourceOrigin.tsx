@@ -1,6 +1,6 @@
 // The origin of the batch source (E13-44): a dataset of the catalog or the result of a workflow, by the control of F243.
 // Choosing a result suggests its "Chave do registro" columns as the record key; losing something set up asks first.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { freeOutputs } from '..';
 import { DATASET_TYPE_LABELS, useDatasetList, type Dataset } from '../../../catalog';
 import { Badge, Button, Dialog, DialogClose, FieldMessage, Loading, Notice, Text, textClasses } from '../../../design-system';
@@ -59,6 +59,9 @@ export function BatchSourceOrigin({ source }: { source: BatchSource }) {
   const editor = useDraftEditor();
   const { definition } = editor;
   const [pending, setPending] = useState<SourceOrigin | null>(null);
+  // A choice dropped over a result: the field would go back to the dependency side, so it shows no origin until the user
+  // leaves "Dataset".
+  const [dropped, setDropped] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const datasets = useDatasetList();
   const alias = source.dependency ?? null;
@@ -79,8 +82,18 @@ export function BatchSourceOrigin({ source }: { source: BatchSource }) {
     );
   }
 
+  /** "Dataset" while a result still waits for its columns: the choice is off. A dialog is modal, so it is not this case. */
+  function changeSide(overResult: boolean) {
+    if (overResult) setDropped(false);
+    else if (!confirming && pending !== null && pending.dependency !== null) {
+      setPending(null);
+      setDropped(alias !== null);
+    }
+  }
+
   function choose(target: SourceOrigin) {
     setPending(null);
+    setDropped(false);
     if (target.dataset_id === source.dataset_id && target.dependency === alias) return;
     // Another alias of the same workflow has the same column ids: nothing is erased (D365).
     const workflowOf = (name: string | null) => definition.dependencies.find((dependency) => dependency.alias === name)?.workflow_id;
@@ -98,17 +111,19 @@ export function BatchSourceOrigin({ source }: { source: BatchSource }) {
     <div ref={root} className="fc-batch-source-part">
       <OriginField
         // While an unfilled source waits for the columns, the field already shows the choice.
-        source={pending && !confirming ? pending : source}
+        source={dropped ? NO_ORIGIN : pending && !confirming ? pending : source}
         path={DEPENDENCY_PATH}
         problems={problemsUnder(editor.problems, DEPENDENCY_PATH)}
         onChange={choose}
         dataset={
-          <DatasetPart
-            source={source}
-            dataset={datasets.data?.find((dataset) => dataset.id === source.dataset_id)}
-            known={datasets.isSuccess}
-            onChoose={(dataset) => choose({ dataset_id: dataset.id, dependency: null })}
-          />
+          <DatasetSide onSide={changeSide}>
+            <DatasetPart
+              source={source}
+              dataset={datasets.data?.find((dataset) => dataset.id === source.dataset_id)}
+              known={datasets.isSuccess}
+              onChoose={(dataset) => choose({ dataset_id: dataset.id, dependency: null })}
+            />
+          </DatasetSide>
         }
       />
       {pending !== null ? (
@@ -136,15 +151,21 @@ export interface NewBatchSourceOriginProps {
   onSide: (overResult: boolean) => void;
 }
 
-/** The dataset search is on screen only on the side "Dataset" of the control: it tells which side that is. */
+/**
+ * What it wraps is on screen only on the side "Dataset" of the control: it tells which side that is, as its mark enters and
+ * leaves the screen (the ref is called then). The mark is hidden and takes no room.
+ */
 function DatasetSide({ onSide, children }: { onSide: (overResult: boolean) => void; children: ReactNode }) {
   const report = useRef(onSide);
   report.current = onSide;
-  useEffect(() => {
-    report.current(false);
-    return () => report.current(true);
-  }, []);
-  return children;
+  // Stable, so that it is called only when the mark enters or leaves.
+  const mark = useCallback((node: HTMLSpanElement | null) => report.current(node === null), []);
+  return (
+    <>
+      <span hidden ref={mark} />
+      {children}
+    </>
+  );
 }
 
 /**
@@ -176,7 +197,13 @@ export function NewBatchSourceOrigin({ onDataset, onResult, onSide }: NewBatchSo
         source={pending ?? NO_ORIGIN}
         onChange={setPending}
         dataset={
-          <DatasetSide onSide={onSide}>
+          <DatasetSide
+            onSide={(overResult) => {
+              // "Dataset" while the columns are on their way: nothing is created when they come.
+              if (!overResult) setPending(null);
+              onSide(overResult);
+            }}
+          >
             <DatasetSearch value={null} path={null} autoFocus={!focused.current} onChoose={onDataset} />
           </DatasetSide>
         }
@@ -303,12 +330,11 @@ function PendingOrigin({ target, targetName, confirm, title, variables, onApply,
   const fromResult = target.dependency !== null;
   // A version that is missing has nothing to read: the origin goes as it is, and the analysis says what is wrong.
   const settled = columns.status === 'ready' || columns.status === 'unavailable';
-  const apply = useRef(onApply);
-  apply.current = onApply;
+  // Applies once, when the columns settle: what it reads then is kept in the ref, out of the effect's dependencies.
+  const apply = useRef(() => {});
+  apply.current = () => onApply(columns.columns ?? []);
   useEffect(() => {
-    if (!confirm && fromResult && settled) apply.current(columns.columns ?? []);
-    // The columns are read once, when they settle.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!confirm && fromResult && settled) apply.current();
   }, [confirm, fromResult, settled]);
 
   if (!confirm) return fromResult ? <ColumnsState columns={columns} /> : null;

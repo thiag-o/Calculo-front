@@ -39,7 +39,11 @@ describe('Origem dos valores no painel do workflow', () => {
 
     await user.click(option('Fonte do lote'));
     let dialog = await screen.findByRole('dialog', { name: 'Usar a fonte do lote' });
-    expect(dialog).toHaveAccessibleDescription(expect.stringContaining('2 entradas declaradas saem do workflow quando você escolher o dataset'));
+    expect(dialog).toHaveAccessibleDescription(
+      expect.stringContaining(
+        '2 entradas declaradas saem do workflow quando você escolher a origem dos registros: com a fonte do lote, cada registro vem de uma linha dela.',
+      ),
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(option('Entradas declaradas')).toHaveAttribute('aria-checked', 'true');

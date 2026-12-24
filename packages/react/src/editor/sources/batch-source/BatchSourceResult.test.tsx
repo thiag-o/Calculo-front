@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../../api';
 import {
@@ -12,6 +12,7 @@ import {
   type CatalogAnswers,
 } from './batch-source.test-support';
 import { BatchSourceBar } from './BatchSourceBar';
+import { NewBatchSourceOrigin } from './BatchSourceOrigin';
 import { BatchSourceProperties } from './BatchSourceProperties';
 
 vi.mock('../../../formula', () => ({ FormulaEditor: () => null }));
@@ -251,6 +252,94 @@ describe('fonte do lote sobre o resultado de um workflow', () => {
     expect(field).toHaveAccessibleDescription(expect.stringContaining(message));
     await waitFor(() => expect(field).toHaveFocus());
     expect(screen.queryByRole('list', { name: 'Problemas da fonte do lote' })).not.toBeInTheDocument();
+  });
+});
+
+const OTHER_WORKFLOW = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e50';
+
+/** Holds the columns of the result of `WORKFLOW_A` back until the returned function is called. */
+function holdResult() {
+  const fetched = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let answered: Promise<unknown> | null = null;
+  vi.stubGlobal('fetch', async (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (!pathname.endsWith('/result-interface') || !pathname.includes(WORKFLOW_A)) return fetched(request);
+    await held;
+    const response = fetched(request);
+    answered = response;
+    return response;
+  });
+  // Waits for the answer and for the renders after it: what it would change on screen has changed.
+  return async () => {
+    release();
+    await waitFor(() => expect(answered).not.toBeNull());
+    await act(async () => {
+      await answered;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  };
+}
+
+const LOADING = 'Carregando as colunas do resultado';
+const FAILED = 'Não foi possível carregar as colunas do resultado.';
+const datasetSide = () => screen.getByRole('radio', { name: 'Dataset' });
+
+describe('voltar para Dataset cancela o resultado escolhido', () => {
+  it.each<[string, Schemas['BatchSource']]>([
+    ['um dataset', EMPTY],
+    ['outro resultado', { ...EMPTY, dataset_id: null, dependency: 'anterior' }],
+  ])('com as colunas carregando, sobre %s: quando chegam, a origem não muda', async (_over, before) => {
+    const { value } = open({ source: before, aliases: ['campanha', 'anterior'] });
+    value.definition.dependencies![1]!.workflow_id = OTHER_WORKFLOW;
+    const arrive = holdResult();
+    const { user } = renderWithDraft(<BatchSourceProperties />, { draft: value });
+
+    await chooseDependency(user);
+    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    await user.click(datasetSide());
+    expect(datasetSide()).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByText(LOADING)).not.toBeInTheDocument();
+    await arrive();
+
+    expect(source()).toEqual(before);
+    expect(datasetSide()).toHaveAttribute('aria-checked', 'true');
+    // The choice can be made again.
+    await chooseDependency(user);
+    await waitFor(() => expect(source().dependency).toBe('campanha'), SLOW);
+  });
+
+  it('com o erro das colunas, o aviso sai e a origem fica no dataset', async () => {
+    const { value } = open({ source: EMPTY }, { resultFailures: 1 });
+    const { user } = renderWithDraft(<BatchSourceProperties />, { draft: value });
+
+    await chooseDependency(user);
+    await screen.findByText(FAILED, undefined, SLOW);
+    await user.click(datasetSide());
+
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+    expect(source()).toEqual(EMPTY);
+  });
+
+  it('antes de a fonte existir: quando as colunas chegam, nada é criado', async () => {
+    const { value } = open();
+    value.definition.root.batch_source = null;
+    const onResult = vi.fn();
+    const arrive = holdResult();
+    const { user } = renderWithDraft(<NewBatchSourceOrigin onDataset={vi.fn()} onResult={onResult} onSide={vi.fn()} />, {
+      draft: value,
+    });
+
+    await chooseDependency(user);
+    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    await user.click(datasetSide());
+    await arrive();
+
+    expect(currentDefinition().root.batch_source).toBeNull();
+    expect(onResult).not.toHaveBeenCalled();
+    expect(datasetSide()).toHaveAttribute('aria-checked', 'true');
   });
 });
 

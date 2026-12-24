@@ -188,9 +188,9 @@ export function WorkflowProperties({ renderFilters }: WorkflowPropertiesProps) {
         description={
           confirming === 'batch' ? (
             <>
-              {capitalized(inputsCount(inputs.length))} {inputs.length === 1 ? 'sai' : 'saem'} do workflow quando você escolher o
-              dataset: com a fonte do lote, cada registro vem de uma linha dele. Os blocos que usam essas entradas passam a mostrar um
-              problema. Você pode desfazer com Ctrl Z.
+              {capitalized(inputsCount(inputs.length))} {inputs.length === 1 ? 'sai' : 'saem'} do workflow quando você escolher a
+              origem dos registros: com a fonte do lote, cada registro vem de uma linha dela. Os blocos que usam essas entradas passam
+              a mostrar um problema. Você pode desfazer com Ctrl Z.
             </>
           ) : confirming === 'declared' && source !== null ? (
             <>

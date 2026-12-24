@@ -71,10 +71,10 @@ export default defineConfig({
     // option C); the ones that do not stabilize are only saved there (listed in the header of each spec). All of them check
     // scroll bar, text contrast and sidebar. To record a deliberate change: `pnpm e2e:visual --update-snapshots`.
     // Tolerance (measured in F134 on this machine): the same screen rendered several times in a row differs by 0 pixels, so
-    // the margin is tiny. A pixel counts as different when its color moves more than 0.2 in the YIQ space (the Playwright
-    // default) and a screen fails past 2 different pixels. For scale: one accent dropped from a heading is 3 to 4 pixels (caught
-    // by a hair), a changed label is 190 to 340 pixels, a moved button thousands. The baselines belong to the platform that
-    // recorded them (fonts); re-record with `--update-snapshots` after `pnpm build` when the platform changes.
+    // the margin is tiny. A pixel counts as different when its color moves more than 0.1 in the YIQ space (half the Playwright
+    // default, which let an icon change color and a button move; ADR 0116) and a screen fails past 2 different pixels. Very
+    // faint changes on the light theme still count no pixel and pass. The baselines belong to the platform that recorded them
+    // (fonts); re-record with `--update-snapshots` after `pnpm build` when the platform changes.
     {
       name: 'visual',
       use: { ...devices['Desktop Chrome'] },
@@ -82,7 +82,7 @@ export default defineConfig({
       testMatch: '**/visual/*.spec.ts',
       // One baseline per screen, theme and width, with no platform or project suffix: {arg} is the name given in the spec.
       snapshotPathTemplate: '{testDir}/visual/__screenshots__/{arg}{ext}',
-      expect: { toHaveScreenshot: { threshold: 0.2, maxDiffPixels: 2, animations: 'disabled', caret: 'hide' } },
+      expect: { toHaveScreenshot: { threshold: 0.1, maxDiffPixels: 2, animations: 'disabled', caret: 'hide' } },
     },
     // Real only: 60 s timeout per test and per `expect` (global session decision, D8 of F39): the long audit
     // flow (8 sign-ins with argon2, 2 users, the link and 5 filters) took 33 s alone, with this machine loaded.
