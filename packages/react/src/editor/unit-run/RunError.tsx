@@ -1,4 +1,5 @@
 import { Button, Notice } from '../../design-system';
+import { MissingResult, missingDependency } from '../dependencies/missing-result';
 import { CONFLICT_MESSAGE, CONFLICT_TITLE, invalidInputs, isConflict, isRecordNotFound, runErrorMessage } from './messages';
 
 export interface RunErrorProps {
@@ -53,6 +54,8 @@ export function RunError({ error, unmatched = [], reloading, reloadError, onRelo
     );
   }
   const { title, message } = runErrorMessage(error);
+  const dependency = missingDependency(error);
+  if (dependency) return <MissingResult title={title} message={message} dependency={dependency} />;
   return (
     <Notice type="error" title={title}>
       {message}

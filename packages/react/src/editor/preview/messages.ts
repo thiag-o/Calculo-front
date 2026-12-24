@@ -44,6 +44,7 @@ export const countText = {
     `${formatCount(count)} com mais de uma linha${count > 0 && max !== null ? ` (máx. ${formatCount(max)})` : ''}`,
   kept: (count: number) => counted(count, 'passou no filtro', 'passaram no filtro'),
   filtered: (count: number) => counted(count, 'filtrado', 'filtrados'),
+  blocked: (count: number) => counted(count, 'bloqueado', 'bloqueados'),
   withItems: (count: number) => `${formatCount(count)} com itens`,
   withoutItems: (count: number) => `${formatCount(count)} sem itens`,
   overLimit: (count: number) => `${formatCount(count)} acima do limite`,

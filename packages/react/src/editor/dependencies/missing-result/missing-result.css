@@ -1,0 +1,35 @@
+/* Sub-vertical "missing-result" (E13-47): only tokens of estilos.md. */
+.fc-missing-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fc-space-8);
+  min-width: 0;
+}
+
+.fc-missing-result-message {
+  margin: 0;
+}
+
+.fc-missing-result-facts {
+  margin: var(--fc-space-8) 0 0;
+}
+
+.fc-missing-result-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--fc-space-8);
+}
+
+.fc-missing-result-facts dt {
+  font-weight: 500;
+}
+
+.fc-missing-result-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-missing-result-name {
+  font-family: var(--fc-font-mono);
+}

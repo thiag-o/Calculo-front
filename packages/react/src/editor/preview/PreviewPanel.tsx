@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, EmptyState, Loading, Notice, Skeleton, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom } from '../../executions';
+import { MissingResult, missingDependency } from '../dependencies/missing-result';
 import { useDraftEditor } from '../draft';
 import { useProblemCounts } from '../problems';
 import { TableIcon } from './icons';
@@ -217,6 +218,8 @@ function PreviewError({ error, reloading, reloadError, onReload }: PreviewErrorP
     );
   }
   const { title, message } = previewErrorMessage(error);
+  const dependency = missingDependency(error);
+  if (dependency) return <MissingResult title={title} message={message} dependency={dependency} />;
   return (
     <Notice type="error" title={title}>
       {message}

@@ -28,6 +28,9 @@ import { ValueField } from './ValueField';
 import type { FieldErrors, TypedValues } from './values';
 import './unit-run.css';
 
+/** The reason of the trace drawer of an execution for a record that was not calculated without error. */
+const NOT_OK_TEST_REASON = 'Só um registro calculado sem erro vira teste.';
+
 /** Whether the browser holds the date field half typed (it reports it as empty: `validity.badInput`). */
 function isIncomplete(form: HTMLFormElement | null, id: string): boolean {
   const control = form?.ownerDocument.getElementById(id);
@@ -325,7 +328,14 @@ export function RecordRunPanel() {
                 workflowId={workflowId}
                 source={{ kind: 'draft_record', revision: request.revision, record_key: request.recordKey, parameters: request.parameters }}
                 // The result on screen is of another record or of other parameters: the test would be the old one, not the chosen.
-                disabledReason={stale ? 'O resultado não é mais o dos campos. Calcule de novo para salvar como teste.' : undefined}
+                // A blocked record was not calculated: it does not become a test either (E13-48).
+                disabledReason={
+                  stale
+                    ? 'O resultado não é mais o dos campos. Calcule de novo para salvar como teste.'
+                    : run.data.status === 'blocked'
+                      ? NOT_OK_TEST_REASON
+                      : undefined
+                }
               />
             ) : null}
             <UnitRunResult

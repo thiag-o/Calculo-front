@@ -122,6 +122,8 @@ function VersionRunForm({ workflowId, version, definition, symbols, reloading, o
   }, [run.error, applyError]);
 
   function calculate(event: FormEvent) {
+    // The submit of a dialog opened from the result (a portal, but inside this form in the React tree) bubbles up to here.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (run.isFetching) return;
     const parameterReading = parameterForm.read();

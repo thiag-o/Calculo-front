@@ -32,7 +32,7 @@ export const recordStatus: Record<UnitRun['status'], { tone: StatusTone; word: s
   error: { tone: 'red', word: 'erro' },
   ignored: { tone: 'gray', word: 'ignorado' },
   filtered: { tone: 'multi', word: 'filtrado' },
-  // Epic 13 (E13-48): provisional label until F249; the dot is the "decision" one (estilos.md §7.5).
+  // E13-48: the record that reads a failed record of an origin; the dot is the "decision" one (estilos.md §7.5).
   blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
@@ -51,9 +51,15 @@ const NO_OUTPUTS: Record<UnitRun['status'], string> = {
   error: 'Sem saídas: o registro deu erro.',
   ignored: 'Sem saídas: o registro foi ignorado.',
   filtered: 'Sem saídas: o registro foi filtrado.',
-  // Epic 13: provisional text until F246.
   blocked: 'Sem saídas: um registro da origem falhou.',
 };
+
+/** Whether the block of the list (in any group) shows a failure of its own. */
+function hasOwnError(nodes: UnitRun['nodes'], nodeId: string): boolean {
+  return nodes.some((node) =>
+    node.type === 'group' ? hasOwnError(node.nodes, nodeId) : node.node_id === nodeId && node.type !== 'component' && node.error !== null,
+  );
+}
 
 /** The batch source in place of a block name (a message with `node_id` null). */
 const BATCH_SOURCE_NAME = 'Fonte do lote';
@@ -131,7 +137,15 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
 
   // The record's error and warnings that no block of the list shows (the batch source, or a block not in the trace). An error
   // inside a component always shows with its path (E12-30): the block of the component that failed is not in this list.
-  const recordError = run.error && (run.error.node_id === null || !traced.has(run.error.node_id) || run.error.path !== null) ? run.error : null;
+  // A blocked record (E13-48) always says why, even when the trace gives its source block no error of its own.
+  const recordError =
+    run.error &&
+    (run.error.node_id === null ||
+      !traced.has(run.error.node_id) ||
+      run.error.path !== null ||
+      (run.status === 'blocked' && !hasOwnError(run.nodes, run.error.node_id)))
+      ? run.error
+      : null;
   const recordWarnings = run.warnings.filter((warning) => warning.node_id === null || !traced.has(warning.node_id));
   const nameOf = (nodeId: string | null) => (nodeId === null ? BATCH_SOURCE_NAME : (names.get(nodeId) ?? nodeId));
   const labelOf = (message: TraceMessage) => {
@@ -179,7 +193,7 @@ export function UnitRunResult({ run, definition, symbols, currentDefinition, onS
           <NodeList nodes={run.nodes} context={context} />
         ) : (
           <Text as="p" variant="label-13" emphasis="secondary" className="fc-unit-run-none">
-            {run.status === 'error' ? 'Nenhum bloco rodou.' : 'O workflow não tem blocos.'}
+            {run.status === 'error' || run.status === 'blocked' ? 'Nenhum bloco rodou.' : 'O workflow não tem blocos.'}
           </Text>
         )}
       </section>

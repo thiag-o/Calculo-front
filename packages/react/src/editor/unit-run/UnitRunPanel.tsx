@@ -236,6 +236,8 @@ function InputsRunPanel() {
   else if (save.status === 'conflict' || conflict) disabledReason = CONFLICT_REASON;
 
   async function calculate(event: FormEvent) {
+    // The submit of a dialog opened from the result (a portal, but inside this form in the React tree) bubbles up to here.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (disabledReason || running || busy.current) return;
     const before = readScreen();

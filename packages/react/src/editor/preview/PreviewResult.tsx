@@ -20,7 +20,7 @@ const recordStatus: Record<Schemas['UnitRunStatus'], { tone: StatusTone; word: s
   error: { tone: 'red', word: 'erro' },
   ignored: { tone: 'gray', word: 'ignorado' },
   filtered: { tone: 'multi', word: 'filtrado' },
-  // Epic 13 (E13-48): provisional label until F249; the dot is the "decision" one (estilos.md §7.5).
+  // E13-48: the record that reads a failed record of an origin; the dot is the "decision" one (estilos.md §7.5).
   blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
@@ -415,9 +415,15 @@ function GroupItem({ group, name, label, inputTypes, outputTypes }: GroupItemPro
   const inputs = columnsOf(group.records.map((record) => record.inputs));
   const outputs = columnsOf(group.records.map((record) => record.outputs));
   const caption = `Registros de exemplo de ${label}`;
+  // E13-48: the API sends no total of blocked records, so it is counted on the examples of the root group (D375). With up to
+  // 20 records counted, the examples are all of them.
+  const blocked = group.node_id === null ? group.records.filter((record) => record.status === 'blocked').length : 0;
   return (
     <li className="fc-preview-item">
-      <div className="fc-preview-item-head">{name}</div>
+      <div className="fc-preview-item-head">
+        {name}
+        {blocked > 0 ? <Status tone={recordStatus.blocked.tone}>{countText.blocked(blocked)}</Status> : null}
+      </div>
       {group.records.length === 0 ? (
         <Text as="p" variant="label-13" emphasis="secondary" className="fc-preview-none">
           Nenhum registro chegou a este grupo.
