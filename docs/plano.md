@@ -3609,9 +3609,10 @@ Decisões só do front, aceitas junto com as do back:
 **F244 · Editor: o resultado de workflow na fonte do lote**
 - dep: F243
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/sources/batch-source/`, `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele e `packages/react/src/editor/Editor.tsx` (só criar a fonte do lote sobre um resultado sem escolher dataset antes e os textos dos filtros que ainda dizem "dataset", D383), as 40 capturas do `e2e:visual` que o controle Origem muda (D383)
+- arquivos: `packages/react/src/editor/sources/batch-source/`, `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele e `packages/react/src/editor/Editor.tsx` (só criar a fonte do lote sobre um resultado sem escolher dataset antes e os textos dos filtros que ainda dizem "dataset", D383), as 40 capturas do `e2e:visual` que o controle Origem muda (D383), `packages/react/src/editor/sources/filters/FilterList.tsx` e o teste dele (só o motivo do botão sobre um resultado, D392); em `WorkflowProperties.tsx`, também `BATCH_SOURCE_NOTE` e `CHOOSE_DATASET_NOTE` (D392)
 - Fazer (E13-44; C1, C8): a mesma escolha na fonte do lote, pelo controle e pelo hook da F243. Escolher um resultado sugere como chave do lote as colunas "Chave do registro", na ordem delas. A barra da fonte do lote mostra "Resultado de {workflow} · v1". Os filtros que a fonte do lote já tem, a ordem e a chave trabalham com as colunas do resultado (D383: a fonte do lote não tem `last_days`, pelo contrato; o "data relativa" daqui era erro do plano).
   (D383) as 40 capturas são regravadas num commit só delas; o verificador abre cada diferença e confere que só mudou o controle Origem e o que desceu abaixo dele.
+  (D392) os textos que dizem "dataset" sobre um resultado passam a falar do resultado; a captura `epic12-insert-component-dark-900.png` aceita o ícone de "Rótulo" roxo (`--fc-cat-decision`), que já era o certo na main.
 - Aceite: testes: a fonte do lote pela dependência `campanha`, com a chave (`nota_id`, `item_seq`) sugerida e a definição salva; trocar de origem com confirmação; a barra com o nome e a versão; o problema `unknown_dependency` no campo; a fonte do lote com dataset igual a antes.
 
 **F245 · Editor: versão nova da dependência, canvas e Camadas**
