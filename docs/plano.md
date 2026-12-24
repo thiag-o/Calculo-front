@@ -3839,9 +3839,20 @@ Decisões só do front, aceitas junto com as do back:
   - (D413) adotar `threshold: 0.1`: nas três rodadas nenhuma falha veio dele (duas de tempo por carga e uma do Monaco que falha com qualquer valor). A ADR 0116 registra 0.1, as três rodadas e que nem 0.1 pega o botão deslocado no tema claro (diferença 113,7);
 - Aceite: um teste por item de código; as duas rodadas do `e2e:visual` no relatório, com o valor escolhido.
 
+**F268 · Manutenção do épico 13, quarta parte: bloco Fonte com origem (D418)**
+- dep: F245
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/canvas/` (só o layout automático com a altura do bloco Fonte com origem), `packages/react/src/editor/layers/` (só a largura do nome e da origem), `packages/react/src/editor/dependencies/version-notice/` e `packages/react/src/editor/component-instance/version-notice/` (só a faixa comum), `.changeset/` (novo)
+- Fazer:
+  - (D418, da F245) o layout automático usa a altura real do bloco Fonte com origem (18 px a mais): um bloco recém-criado não fica sobre o vizinho; teste do layout com a altura nova e a captura de antes e depois;
+  - (D418) nas Camadas, o nome do bloco tem prioridade sobre a origem: o apelido longo leva as reticências, e o nome "Fonte 1" aparece inteiro; medido no Chromium;
+  - (D418) a faixa e o `Updated` de `DependencyVersionNotice.tsx` e de `NewerVersionNotice.tsx` saem de um lugar só, sem mudar o desenho (capturas iguais, `imports.test.ts` verde);
+  - (D418) o changeset da F245.
+- Aceite: um teste por item de código; `pnpm e2e:visual` sozinho na máquina, com `FLUXO_BACKEND_DIR`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
