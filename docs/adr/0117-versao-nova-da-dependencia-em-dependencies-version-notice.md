@@ -1,6 +1,6 @@
 # 0117. A versão nova da dependência mora em `editor/dependencies/version-notice/`, que reaproveita o desenho do componente por arquivo
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (atualizada na F268)
 - **Data:** 2026-12-24
 - **Quem decidiu:** orquestração (tarefa F245)
 - **Relacionadas:** ADRs 0003, 0059, 0105, 0107, 0112, 0114 (complementa 0059, 0107 e 0112); plano E13-45; `packages/react/src/editor/dependencies/version-notice/`
@@ -28,3 +28,11 @@ Uma fonte que usa o resultado de um workflow mostra "{apelido} · v1" e o ponto 
 - **Bom:** o aviso de versão nova tem o mesmo desenho para componente e dependência; a origem é calculada num lugar só.
 - **Ruim:** `dependencies` depende dos nomes de dois arquivos internos de `component-instance`; renomear ou mudar `marks` e `messages` afeta as dependências.
 - **A fazer:** no checkpoint, avaliar junto com a 0107 levar as peças comuns do aviso (marcas, textos, casca da faixa e a confirmação "Atualizado", hoje repetidas) para uma pasta folha.
+
+## Atualização (F268)
+
+Quem decidiu: orquestração (tarefa F268), pela D418. Faz parte do "A fazer" acima.
+
+- A casca da faixa (`NewerVersionStrip`) e a confirmação "Atualizado para a vN." (`UpdatedNote`) ficam em `component-instance/version-notice/strip.tsx`, usadas pelas duas faixas, cada uma com os seus textos e ações. O DOM e as classes não mudam.
+- `dependencies/version-notice` passa a importar `strip` por arquivo, além de `marks` e `messages`. `strip` também não pode importar `dependencies`.
+- **Continua em aberto:** levar `marks`, `messages` e `strip` para uma pasta folha, a avaliar no checkpoint junto com a 0107.

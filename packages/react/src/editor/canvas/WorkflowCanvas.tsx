@@ -66,7 +66,7 @@ import { useProblemCounts } from '../problems';
 import { BATCH_SOURCE_PATH, isBatchSourceCode } from '../sources/batch-source';
 import { withNewSourceSetup, type NewSourceSetup, type SourceMode } from '../sources';
 import { NewStateBlockDialog, type StateNode } from '../states';
-import { addBlock, freePosition, moveBlocks, newBlock, newSourceBlock, type Position } from './blocks';
+import { addBlock, moveBlocks, newBlock, newSourceBlock, placeBlock, type Position } from './blocks';
 import { useBlockRemoval } from './BlockRemoval';
 import { useAnnouncement } from './announcement';
 import { keep, useStableList, type KeptObjects } from './keptObjects';
@@ -842,13 +842,16 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     return flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
   };
 
+  /** What each node takes on the canvas, for a new block not to cover it. */
+  const sizeOf = (id: string) => sizes.get(id) ?? measured.get(id);
+
   const addAtCenter = (kind: NewBlockKind) => {
     const center = viewCenter();
     let added: Block | null = null;
     // The id, the output name and the place come from the latest definition (two includes faster than the screen
     // still get different names and places).
     change((current) => {
-      const block = newBlock(current, kind, freePosition(current, center));
+      const block = placeBlock(current, newBlock(current, kind, center), center, sizeOf);
       added = block;
       return addBlock(current, block);
     });
@@ -865,7 +868,7 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   const addState = (block: StateNode, center: Position) => {
     let added: StateNode | null = null;
     change((current) => {
-      const placed: StateNode = { ...block, position: freePosition(current, center) };
+      const placed = placeBlock(current, block, center, sizeOf);
       added = placed;
       return addBlock(current, placed);
     });
@@ -881,10 +884,12 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     const center = viewCenter();
     let added: Block | null = null;
     change((current) => {
-      const linear = newSourceBlock(current, origin, variables, freePosition(current, center));
+      const linear = newSourceBlock(current, origin, variables, center);
       // The mode chosen in the dialog, with its first link and ordering (D49).
-      const block = linear?.type === 'source' ? withNewSourceSetup(linear, setup, variables, current) : linear;
-      if (!block) return current;
+      const chosen = linear?.type === 'source' ? withNewSourceSetup(linear, setup, variables, current) : linear;
+      if (!chosen) return current;
+      // Placed last: its height depends on the mode.
+      const block = placeBlock(current, chosen, center, sizeOf);
       added = block;
       return addBlock(current, block);
     });

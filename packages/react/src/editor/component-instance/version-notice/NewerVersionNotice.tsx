@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Text } from '../../../design-system';
 import { SimulationDialog } from '../../../executions';
 import { useSession } from '../../../session';
@@ -16,12 +16,11 @@ import {
   simulateReason,
   simulateWithText,
   updateToText,
-  updatedText,
   versionMessageText,
 } from './messages';
 import { useNewerVersion } from './newerVersion';
 import { useComponentSimulation } from './simulation';
-import './version-notice.css';
+import { NewerVersionStrip, UpdatedNote } from './strip';
 
 /** Permission to simulate (E11-16): without it **Simular com a v2** is not offered. */
 const SIMULATIONS_RUN = 'simulations.run';
@@ -42,21 +41,8 @@ export interface NewerVersionNoticeProps {
 export function NewerVersionNotice({ node }: NewerVersionNoticeProps) {
   const newer = useNewerVersion(node.id, node.ref.version);
   const [updatedTo, setUpdatedTo] = useState<number | null>(null);
-  if (newer === null) return updatedTo !== null && node.ref.version === updatedTo ? <Updated version={updatedTo} /> : null;
+  if (newer === null) return updatedTo !== null && node.ref.version === updatedTo ? <UpdatedNote version={updatedTo} /> : null;
   return <Notice node={node} newer={newer} onUpdated={setUpdatedTo} />;
-}
-
-/** The note that takes the place of the strip after the update, so the focus does not fall to the page when the buttons go away. */
-function Updated({ version }: { version: number }) {
-  const note = useRef<HTMLDivElement>(null);
-  useEffect(() => note.current?.focus(), []);
-  return (
-    <div ref={note} role="status" tabIndex={-1} className="fc-newer-updated">
-      <Text as="span" variant="copy-14">
-        {updatedText(version)}
-      </Text>
-    </div>
-  );
 }
 
 function Notice({
@@ -80,44 +66,40 @@ function Notice({
   const canSimulate = simulation !== null && session.hasPermission(SIMULATIONS_RUN);
 
   return (
-    <section className="fc-newer-notice" aria-label={NOTICE_LABEL}>
-      <div className="fc-newer-notice-text">
-        <NewerVersionBadge nodeId={node.id} version={node.ref.version} />
-        <Text as="p" variant="copy-14" className="fc-newer-notice-line">
-          {newerVersionText(name, newer, details)}
-        </Text>
-        {details?.message ? (
-          <Text as="p" variant="copy-14" emphasis="secondary" className="fc-newer-notice-line">
-            {versionMessageText(details.message)}
-          </Text>
-        ) : null}
-      </div>
-      <div className="fc-newer-notice-actions">
-        {canSimulate ? (
+    <NewerVersionStrip
+      label={NOTICE_LABEL}
+      badge={<NewerVersionBadge nodeId={node.id} version={node.ref.version} />}
+      text={newerVersionText(name, newer, details)}
+      message={details?.message ? versionMessageText(details.message) : null}
+      actions={
+        <>
+          {canSimulate ? (
+            <Button
+              ref={simulateButton}
+              size="small"
+              disabledReason={simulateReason(problems.length, save.status)}
+              onClick={() => {
+                setCreatedUnseen(false);
+                setSimulating(true);
+              }}
+            >
+              {simulateWithText(newer)}
+            </Button>
+          ) : null}
           <Button
-            ref={simulateButton}
             size="small"
-            disabledReason={simulateReason(problems.length, save.status)}
+            variant="primary"
+            disabledReason={readOnly ? READ_ONLY_REASON : undefined}
             onClick={() => {
-              setCreatedUnseen(false);
-              setSimulating(true);
+              onUpdated(newer);
+              change((current) => updateNode(current, node.id, (item) => (item.type === 'component' ? withVersion(item, newer) : item)));
             }}
           >
-            {simulateWithText(newer)}
+            {updateToText(newer)}
           </Button>
-        ) : null}
-        <Button
-          size="small"
-          variant="primary"
-          disabledReason={readOnly ? READ_ONLY_REASON : undefined}
-          onClick={() => {
-            onUpdated(newer);
-            change((current) => updateNode(current, node.id, (item) => (item.type === 'component' ? withVersion(item, newer) : item)));
-          }}
-        >
-          {updateToText(newer)}
-        </Button>
-      </div>
+        </>
+      }
+    >
       {createdUnseen ? (
         <div role="status">
           <Text as="span" variant="copy-14" emphasis="secondary">
@@ -138,6 +120,6 @@ function Notice({
           }}
         />
       ) : null}
-    </section>
+    </NewerVersionStrip>
   );
 }

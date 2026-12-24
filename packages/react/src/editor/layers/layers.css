@@ -125,8 +125,10 @@
   min-width: 0;
 }
 
+/* The name comes first: it is only cut when the origin is already down to its minimum (9ch, version-notice.css). */
 .fc-layers-title > .fc-layers-label {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  max-width: calc(100% - 9ch - var(--fc-space-6));
 }
 
 .fc-layers-problem {

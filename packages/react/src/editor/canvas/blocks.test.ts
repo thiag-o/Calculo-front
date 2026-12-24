@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowDefinition } from '../draft';
-import { addBlock, freePosition, moveBlocks, newBlock, newSourceBlock, removeBlock } from './blocks';
+import { addBlock, freePosition, moveBlocks, newBlock, newSourceBlock, placeBlock, removeBlock } from './blocks';
 import { exampleDefinition } from './canvas.test-support';
 
 const DATASET = { dataset_id: 'dataset-1', dependency: null } as const;
@@ -74,8 +74,31 @@ describe('freePosition', () => {
   });
 
   it('desce e vai para a direita enquanto cobriria outro bloco', () => {
-    // "Elegibilidade" is at (0, 0): a block centered on (100, 40) would land on it.
-    expect(freePosition(exampleDefinition(), { x: 100, y: 40 })).toEqual({ x: 24, y: 24 });
+    // "Elegibilidade" is at (0, 0), "Pontos" at (240, 0) and "Total" at (240, 160), 200×80 each: it goes down until it clears all.
+    expect(freePosition(exampleDefinition(), { x: 100, y: 40 })).toEqual({ x: 240, y: 240 });
+  });
+
+  it('não cobre a Fonte com origem, 18px mais alta que os outros blocos', () => {
+    const origin = newSourceBlock(exampleDefinition(), { dataset_id: null, dependency: 'campanha' }, [{ id: 'a', name: 'chave' }], { x: 0, y: 0 })!;
+    const alone: WorkflowDefinition = { ...exampleDefinition(), root: { batch_source: null, inputs: [], nodes: [origin], output: { fields: [] } } };
+
+    // 80px under it is free for a common block, not for one with the origin line (98px).
+    expect(freePosition(alone, { x: 100, y: 136 })).toEqual({ x: 24, y: 120 });
+  });
+
+  it('a Fonte com origem nova não cobre o bloco de baixo', () => {
+    const origin = newSourceBlock(exampleDefinition(), { dataset_id: null, dependency: 'campanha' }, [{ id: 'a', name: 'chave' }], { x: 0, y: 0 })!;
+    const under = { ...newBlock(exampleDefinition(), 'calculation', { x: 0, y: 96 }) };
+    const alone: WorkflowDefinition = { ...exampleDefinition(), root: { batch_source: null, inputs: [], nodes: [under], output: { fields: [] } } };
+
+    expect(placeBlock(alone, origin, { x: 100, y: 40 }).position).not.toEqual({ x: 0, y: 0 });
+    expect(freePosition(alone, { x: 100, y: 40 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it('usa o tamanho medido pelo canvas', () => {
+    const measured = () => ({ width: 200, height: 200 });
+
+    expect(freePosition(exampleDefinition(), { x: 100, y: 40 }, undefined, measured).y).toBeGreaterThanOrEqual(200);
   });
 });
 
