@@ -11,7 +11,7 @@ import {
   type ExecutionRecord,
   type ExecutionRecordTrace,
 } from '../api';
-import { RECORD_STATUS, frozenTypeSymbols, recordKeyText, stateNodes, stateSymbols, nodelessName, type RenderRecordAction } from '../records';
+import { RECORD_STATUS, STOPPED_BEFORE_CALCULATION, frozenTypeSymbols, recordKeyText, stateNodes, stateSymbols, nodelessName, type RenderRecordAction } from '../records';
 import { BlockPanel } from './BlockPanel';
 import { BackIcon, NextIcon, PreviousIcon } from './icons';
 import {
@@ -86,7 +86,9 @@ export function RecordDebug({ executionId, resultKey, renderRecordCanvas, render
   const execution = useExecution(executionId);
   const record = useExecutionRecord(executionId, resultKey);
   const trace = record.data?.trace ?? null;
-  const group = useKeptGroup(record.data === undefined ? undefined : trace?.error ? { nodeId: trace.error.node_id, code: trace.error.code } : null);
+  // A blocked record is not in an error group to walk through (the groups walked are the ones of the status `error`).
+  const failedAt = record.data?.status === 'blocked' ? null : trace?.error;
+  const group = useKeptGroup(record.data === undefined ? undefined : failedAt ? { nodeId: failedAt.node_id, code: failedAt.code } : null);
   const navigation = useGroupNavigation(execution.data, resultKey, group, onOpenRecord);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -160,6 +162,19 @@ export function RecordDebug({ executionId, resultKey, renderRecordCanvas, render
             </Notice>
           </div>
         )
+      ) : record.data.status === 'blocked' ? (
+        <div className="fc-debug-message">
+          <Notice
+            type="warning"
+            actions={
+              <Button size="small" onClick={onBack}>
+                {BACK_LABEL}
+              </Button>
+            }
+          >
+            {STOPPED_BEFORE_CALCULATION}
+          </Notice>
+        </div>
       ) : record.data.trace_level === 'minimal' || trace === null ? (
         <div className="fc-debug-message">
           <Notice

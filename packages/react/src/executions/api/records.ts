@@ -12,6 +12,8 @@ export type ExecutionRecordTrace = Schemas['UnitRunTrace'];
 export type RecordStatus = Schemas['ExecutionRecordStatus'];
 /** The error code of a record (generated from the contract). */
 export type RecordFailureCode = Schemas['RecordFailureCode'];
+/** Why a record is `blocked` (E13-18): the first record of the origin with error, and how many there are. */
+export type BlockedBy = Schemas['BlockedBy'];
 
 type RecordListQuery = NonNullable<operations['list_execution_records']['parameters']['query']>;
 

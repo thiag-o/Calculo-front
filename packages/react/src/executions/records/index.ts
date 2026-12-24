@@ -5,7 +5,7 @@ export { ExecutionRecords, NO_RECORDS_FILTER, apiRecordFilter } from './Executio
 export type { ErrorGroupFilter, ExecutionRecordsProps, RecordsFilter } from './ExecutionRecords';
 export { MINIMAL_TRACE_NOTE, RecordTraceDrawer } from './RecordTraceDrawer';
 export type { RecordActionRenderProps, RecordTraceDrawerProps, RecordTraceRenderProps, RenderRecordAction, RenderRecordTrace } from './RecordTraceDrawer';
-export { BATCH_KEY_NAME, BATCH_SOURCE_NAME, RECORD_STATUS, errorGroupLabel, errorPathLabel, nodelessName, recordKeyText } from './labels';
+export { BATCH_KEY_NAME, BATCH_SOURCE_NAME, RECORD_STATUS, errorGroupLabel, errorPathLabel, nodelessName, recordKeyText, STOPPED_BEFORE_CALCULATION } from './labels';
 // What the "Depurar" screen (E11-22, `debug/`) shares with the drawer: the label, the types of the values (the frozen ones and
 // the one of each state), the names of the blocks and the message of an error of the trace.
 export { DEBUG_LABEL, traceErrorMessage } from './messages';

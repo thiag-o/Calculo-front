@@ -23,10 +23,16 @@ import './records.css';
 /** Value of "Todos" in the status filter (Radix Select does not accept an empty value). */
 const ALL = 'all';
 
-const STATUS_OPTIONS: readonly SelectOption[] = [
-  { value: ALL, label: 'Todos os status' },
-  ...RECORD_STATUS_CHOICES.map((choice) => ({ value: choice.value, label: choice.label })),
-];
+/** The options of the status filter; "bloqueado" only when the execution has a blocked record (E13-48). */
+function statusOptions(withBlocked: boolean): readonly SelectOption[] {
+  return [
+    { value: ALL, label: 'Todos os status' },
+    ...RECORD_STATUS_CHOICES.filter((choice) => withBlocked || choice.value !== 'blocked').map((choice) => ({
+      value: choice.value,
+      label: choice.label,
+    })),
+  ];
+}
 
 /** An error group chosen in the panel: the records with the error in that node and code. */
 export interface ErrorGroupFilter {
@@ -54,7 +60,8 @@ function debugColumn(onDebugRecord: (resultKey: string) => void): TableColumn<Ex
     skeletonWidth: 72,
     cell: (record) => {
       const resultKey = record.result_key;
-      if (!resultKey) return null;
+      // A blocked record stopped before the calculation: there is nothing to debug (E13-18).
+      if (!resultKey || record.status === 'blocked') return null;
       return (
         <Button size="small" aria-label={`${DEBUG_LABEL} ${recordKeyText(record.record_key)}`} onClick={() => onDebugRecord(resultKey)}>
           {DEBUG_LABEL}
@@ -99,6 +106,13 @@ export interface ExecutionRecordsProps {
    * it, they are as before.
    */
   onDebugRecord?: (resultKey: string) => void;
+  /**
+   * Opens a record of another execution: the link of a blocked record to the one of the origin that failed (E13-18). Without
+   * it, that record is plain text.
+   */
+  onOpenOrigin?: (executionId: string, resultKey: string) => void;
+  /** The record whose drawer starts open (the address of a record of this execution). */
+  initialRecordKey?: string;
 }
 
 /**
@@ -107,7 +121,7 @@ export interface ExecutionRecordsProps {
  * record opens its trace in the side drawer. While the execution runs, the list is read again at each new chunk.
  */
 export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsProps>(function ExecutionRecords(
-  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected, canDismiss = false, onDebugRecord },
+  { execution, filter, onFilterChange, renderRecordTrace, renderRecordAction, onReprocessSelected, canDismiss = false, onDebugRecord, onOpenOrigin, initialRecordKey },
   headingRef,
 ) {
   const titleId = useId();
@@ -120,7 +134,7 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
     if (typeof outer === 'function') outer(element);
     else if (outer) outer.current = element;
   };
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(initialRecordKey ?? null);
   const opener = useRef<HTMLElement | null>(null);
   const apiFilter = apiRecordFilter(filter);
   const list = useExecutionRecords(execution.id, apiFilter);
@@ -131,7 +145,7 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
   );
   const selection = useRecordSelection((resultKey) => statusByKey.get(resultKey));
   // The records ignored by the modal, which opens from the bar; the button that opened it gets the focus back.
-  const [dismissing, setDismissing] = useState<{ resultKeys: readonly string[]; opener: HTMLElement } | null>(null);
+  const [dismissing, setDismissing] = useState<{ resultKeys: readonly string[]; blockedKeys: ReadonlySet<string>; opener: HTMLElement } | null>(null);
   const hasSelection = onReprocessSelected !== undefined || canDismiss;
   const choosing = hasSelection && selection.active;
   const loadedKeys = useMemo(() => selectableKeys(records), [records]);
@@ -303,7 +317,7 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
           ref={statusFilter}
           className="fc-records-filter"
           label="Status"
-          options={STATUS_OPTIONS}
+          options={statusOptions(execution.totals.blocked > 0 || filter.status === 'blocked')}
           value={filter.status ?? ALL}
           onValueChange={(value) => onFilterChange({ ...filter, status: value === ALL ? null : (value as RecordStatus) })}
         />
@@ -328,14 +342,14 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
           selection={selection}
           loadedKeys={loadedKeys}
           onReprocessSelected={onReprocessSelected}
-          onDismissSelected={canDismiss ? (resultKeys, opener) => setDismissing({ resultKeys, opener }) : undefined}
+          onDismissSelected={canDismiss ? (resultKeys, opener) => setDismissing({ resultKeys, blockedKeys: selection.blockedKeys ?? new Set(), opener }) : undefined}
           fallbackFocus={() => heading.current}
         />
       ) : null}
       {dismissing ? (
         <DismissDialog
           executionId={execution.id}
-          target={{ kind: 'keys', resultKeys: dismissing.resultKeys }}
+          target={{ kind: 'keys', resultKeys: dismissing.resultKeys, blockedKeys: dismissing.blockedKeys }}
           focusOnClose={() => (dismissing.opener.isConnected ? dismissing.opener : heading.current)}
           onClose={() => setDismissing(null)}
           onRefused={(refused) => {
@@ -437,6 +451,14 @@ export const ExecutionRecords = forwardRef<HTMLHeadingElement, ExecutionRecordsP
         renderRecordAction={renderRecordAction}
         focusOnClose={() => opener.current}
         onDebugRecord={onDebugRecord}
+        onOpenOrigin={
+          onOpenOrigin
+            ? (originId, originKey) => {
+                setOpenKey(null);
+                onOpenOrigin(originId, originKey);
+              }
+            : undefined
+        }
       />
     </section>
   );

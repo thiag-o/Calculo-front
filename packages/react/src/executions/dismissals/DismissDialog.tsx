@@ -18,6 +18,7 @@ import {
   refusedText,
   scopeText,
   selectionDismissReason,
+  targetBlocked,
   targetCount,
   type DismissTarget,
 } from './messages';
@@ -115,7 +116,7 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
         // Locked while the request is sent: closing now would lose the answer and invite a second one (ADR 0064).
         if (!open && !sending) onClose();
       }}
-      title={dismissTitle(total)}
+      title={dismissTitle(total, targetBlocked(target))}
       description={DISMISS_NOTE}
       actions={
         <>

@@ -284,3 +284,15 @@ describe('Depurar: navegação por teclado', () => {
     await waitFor(() => expect(panel()).toHaveFocus());
   });
 });
+
+describe('Depurar: o registro bloqueado', () => {
+  it('no lugar do canvas, o motivo e o link para o painel, sem navegar pelos erros', async () => {
+    const record = { ...failedRecord(), status: 'blocked', trace: null, outputs: null };
+    const { canvas } = setUpDebug({ record: json(record) });
+
+    expect(await screen.findByText('O registro parou antes do cálculo.')).toBeInTheDocument();
+    expect(canvas.calls).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Próximo' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Voltar para a execução' })).toHaveLength(2);
+  });
+});

@@ -1,6 +1,7 @@
 import { ApiError } from '../../api';
 import { isReprocessable, REPROCESS_PERMISSION } from '../reprocessing';
 import { PENDING_CODE } from '../reprocessing/messages';
+import { mixedRecordsText } from '../records/labels';
 import type { Execution } from '../api';
 
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
@@ -21,15 +22,31 @@ export const NO_PERMISSION_MESSAGE = 'Você não tem permissão para reprocessar
 /** The reason beside the disabled "Cancelar" while the retry is sent (estilos.md §14). */
 export const SENDING_REASON = 'Aguarde o envio do reprocessamento das falhas';
 
-/** Whether **Reprocessar falhas** applies: a finished execution that is not a simulation and has records with error (E11-20). */
+/** Whether **Reprocessar falhas** applies: a finished execution that is not a simulation and has records with error or blocked (E11-20, E13-20). */
 export function canRetryFailures(execution: Pick<Execution, 'mode' | 'status' | 'totals'>): boolean {
-  return isReprocessable(execution) && execution.totals.error > 0;
+  return isReprocessable(execution) && execution.totals.error + execution.totals.blocked > 0;
 }
 
 /** "Relê só os 12 registros com erro, na mesma versão e no mesmo período." */
-export function retryNote(errors: number): string {
-  const what = errors === 1 ? 'o registro com erro' : `os ${errors.toLocaleString('pt-BR')} registros com erro`;
+export function retryNote(errors: number, blocked = 0): string {
+  const all = errors + blocked;
+  const kind = blocked === 0 ? 'com erro' : all === 1 ? 'bloqueado' : 'bloqueados';
+  const what =
+    errors > 0 && blocked > 0
+      ? mixedRecordsText(errors, blocked)
+      : all === 1
+        ? `o registro ${kind}`
+        : `os ${all.toLocaleString('pt-BR')} registros ${kind}`;
   return `Relê só ${what}, na mesma versão e no mesmo período.`;
+}
+
+/** The note of the dialog when some record is blocked (E13-20). */
+export const BLOCKED_RETRY_NOTE = 'Os bloqueados só passam se o erro já foi resolvido na origem.';
+
+/** The origins that may have blocked records: the ones that finished with errors, one per execution. */
+export function originsWithErrors(dependencies: Execution['dependencies']): Execution['dependencies'] {
+  const failed = dependencies.filter((item) => item.execution.status === 'completed_with_errors');
+  return [...new Map(failed.map((item) => [item.execution.id, item])).values()];
 }
 
 /** The SHA-256 cut to its first 12 characters, with an ellipsis ("3f2a1c9d8e7b…"); the whole one goes in the `title`. */

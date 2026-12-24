@@ -7,7 +7,7 @@ import { CloseIcon } from './icons';
 import { MultipleItems, blockNames } from './MultipleItems';
 import { StateTrace, stateNodes, stateSymbols } from './StateTrace';
 import { frozenTypeSymbols } from './frozenTypes';
-import { RECORD_STATUS, recordKeyText } from './labels';
+import { RECORD_STATUS, STOPPED_BEFORE_CALCULATION, recordKeyText } from './labels';
 import { DEBUG_LABEL, traceErrorMessage } from './messages';
 
 /** What the drawer gives the trace component (the one of the editor's "Calcular", wired by the module, ADR 0062). */
@@ -69,6 +69,8 @@ export interface RecordTraceDrawerProps {
   focusOnClose?: () => HTMLElement | null | undefined;
   /** **Depurar** (E11-22): opens the "Depurar" screen of the open record. Without it, the drawer has no such action. */
   onDebugRecord?: (resultKey: string) => void;
+  /** Opens the record of the origin that blocked this one (E13-18). Without it, that record is plain text. */
+  onOpenOrigin?: (executionId: string, resultKey: string) => void;
 }
 
 /**
@@ -86,6 +88,7 @@ export function RecordTraceDrawer({
   renderRecordAction,
   focusOnClose,
   onDebugRecord,
+  onOpenOrigin,
 }: RecordTraceDrawerProps) {
   const portal = useFluxoPortal();
   const panel = useRef<HTMLDivElement>(null);
@@ -130,6 +133,7 @@ export function RecordTraceDrawer({
                 renderRecordTrace={renderRecordTrace}
                 renderRecordAction={renderRecordAction}
                 onDebugRecord={onDebugRecord}
+                onOpenOrigin={onOpenOrigin}
               />
             </div>
           </RadixDialog.Content>
@@ -146,6 +150,7 @@ function DrawerContent({
   renderRecordTrace,
   renderRecordAction,
   onDebugRecord,
+  onOpenOrigin,
 }: {
   executionId: string;
   workflowId?: string;
@@ -153,6 +158,7 @@ function DrawerContent({
   renderRecordTrace?: RenderRecordTrace;
   renderRecordAction?: RenderRecordAction;
   onDebugRecord?: (resultKey: string) => void;
+  onOpenOrigin?: (executionId: string, resultKey: string) => void;
 }) {
   const query = useExecutionRecord(executionId, resultKey);
   const record = query.data;
@@ -194,12 +200,15 @@ function DrawerContent({
           <span className="fc-visually-hidden">Registro </span>
           {recordKeyText(record.record_key)}
         </Text>
-        {onDebugRecord ? (
+        {onDebugRecord && record.status !== 'blocked' ? (
           <Button size="small" className="fc-record-drawer-debug" onClick={() => onDebugRecord(resultKey)}>
             {DEBUG_LABEL}
           </Button>
         ) : null}
       </div>
+      {record.status === 'blocked' ? (
+        <BlockedNote record={record} showMessage={!renderRecordTrace} canDebug={onDebugRecord !== undefined} onOpenOrigin={onOpenOrigin} />
+      ) : null}
       {workflowId !== undefined && renderRecordAction ? renderRecordAction({ workflowId, executionId, resultKey, record }) : null}
 
       {record.trace_level === 'minimal' || record.trace === null ? (
@@ -229,6 +238,59 @@ function DrawerContent({
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Why a record is blocked (E13-18): the message of the API (the trace component shows it when it draws the trace), the
+ * first record of the origin that failed, with the link to it in its execution, how many more there are and, where
+ * **Depurar** would be, why there is none.
+ */
+function BlockedNote({
+  record,
+  showMessage,
+  canDebug,
+  onOpenOrigin,
+}: {
+  record: ExecutionRecord;
+  showMessage: boolean;
+  canDebug: boolean;
+  onOpenOrigin?: (executionId: string, resultKey: string) => void;
+}) {
+  const origin = record.blocked_by;
+  const message = showMessage ? record.trace?.error?.message : undefined;
+  const key = origin ? recordKeyText(origin.record_key) : '';
+  return (
+    <div className="fc-record-drawer-note">
+      {message ? (
+        <Text as="p" variant="label-14">
+          {message}
+        </Text>
+      ) : null}
+      {origin ? (
+        <Text as="p" variant="label-14">
+          {`Falhou em ${origin.workflow_name}: `}
+          {onOpenOrigin ? (
+            <button
+              type="button"
+              className="fc-records-key"
+              aria-label={`Abrir o registro ${key} de ${origin.workflow_name}`}
+              onClick={() => onOpenOrigin(origin.execution_id, origin.result_key)}
+            >
+              {key}
+            </button>
+          ) : (
+            <span className="fc-record-drawer-mono">{key}</span>
+          )}
+          {origin.blocked_records > 1 ? ` e mais ${(origin.blocked_records - 1).toLocaleString('pt-BR')}` : null}
+        </Text>
+      ) : null}
+      {canDebug ? (
+        <Text as="p" variant="label-13" emphasis="secondary">
+          {STOPPED_BEFORE_CALCULATION}
+        </Text>
+      ) : null}
+    </div>
   );
 }
 

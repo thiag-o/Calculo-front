@@ -14,7 +14,7 @@ export const RECORD_STATUS: Readonly<Record<RecordStatus, { tone: StatusTone; wo
   filtered: { tone: 'multi', word: 'filtrado' },
   // Epic 11 (E11-7): an error record ignored with a justification.
   dismissed: { tone: 'gray', word: 'ignorado com justificativa' },
-  // Epic 13 (E13-48): provisional label until F249.
+  // Epic 13 (E13-48): counts in the error limit, with the "decision" dot (estilos.md §7.5).
   blocked: { tone: 'decision', word: 'bloqueado' },
 };
 
@@ -27,6 +27,8 @@ export const RECORD_STATUS_CHOICES: readonly { value: RecordStatus; label: strin
   { value: 'filtered', label: 'filtrado' },
   // Epic 11 (E11-21): the errors ignored with a justification.
   { value: 'dismissed', label: 'ignorado com justificativa' },
+  // Epic 13 (E13-48): only offered by the list of an execution that has one.
+  { value: 'blocked', label: 'bloqueado' },
 ];
 
 /** The two key errors of the batch (D75): the record was not calculated and has no trace of its own. */
@@ -44,6 +46,22 @@ export function nodelessName(code: RecordFailureCode | null): string {
 export function recordKeyText(key: ExecutionRecordKey): string {
   const parts = Object.entries(key).map(([name, value]) => `${name} ${value === null || value === '' ? '—' : value}`);
   return parts.length > 0 ? parts.join(' · ') : '—';
+}
+
+/** Why a blocked record has no **Depurar** (E13-18): the source stopped before the calculation. */
+export const STOPPED_BEFORE_CALCULATION = 'O registro parou antes do cálculo.';
+
+/** "1 com erro e 1 bloqueado", "2 bloqueados"; without blocked, "1 com erro". */
+export function failedAndBlockedText(errors: number, blocked: number): string {
+  const failed = `${errors.toLocaleString('pt-BR')} com erro`;
+  if (blocked === 0) return failed;
+  const stopped = `${blocked.toLocaleString('pt-BR')} ${blocked === 1 ? 'bloqueado' : 'bloqueados'}`;
+  return errors === 0 ? stopped : `${failed} e ${stopped}`;
+}
+
+/** "2 registros: 1 com erro e 1 bloqueado" (E13-48), for a set with both. */
+export function mixedRecordsText(errors: number, blocked: number): string {
+  return `${(errors + blocked).toLocaleString('pt-BR')} registros: ${failedAndBlockedText(errors, blocked)}`;
 }
 
 /** What a row shows when the readable key is gone (the trace of who delivered left the retention, D190). */

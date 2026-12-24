@@ -5,12 +5,14 @@ import { isSameSessionData } from '../../session';
 import type { Execution } from '../api';
 import { isStorageUnavailable, pendingExecutionOf } from '../reprocessing/messages';
 import {
+  BLOCKED_RETRY_NOTE,
   NO_PERMISSION_MESSAGE,
   SENDING_REASON,
   XLSX_ACCEPT,
   chosenAnnouncement,
   fileProblem,
   fileSize,
+  originsWithErrors,
   retryErrorMessage,
   retryNote,
   shortHash,
@@ -212,7 +214,7 @@ export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecut
         if (!open && !sending) onClose();
       }}
       title="Reprocessar falhas"
-      description={retryNote(execution.totals.error)}
+      description={retryNote(execution.totals.error, execution.totals.blocked)}
       actions={
         <>
           <DialogClose>
@@ -260,6 +262,29 @@ export function FailureRetryDialog({ execution, onClose, onRetried, onOpenExecut
             Esta execução não leu arquivos Excel: a leitura é refeita nas mesmas fontes.
           </Text>
         )}
+        {execution.totals.blocked > 0 ? (
+          <div className="fc-failure-retry-blocked">
+            <Text as="p" variant="label-13">
+              {BLOCKED_RETRY_NOTE}
+            </Text>
+            {onOpenExecution
+              ? originsWithErrors(execution.dependencies).map((item) => (
+                  <Button
+                    key={item.execution.id}
+                    size="small"
+                    variant="ghost"
+                    disabledReason={sending ? SENDING_REASON : undefined}
+                    onClick={() => {
+                      onClose();
+                      onOpenExecution(item.execution.id);
+                    }}
+                  >
+                    {`Abrir a execução de ${item.workflow.name}`}
+                  </Button>
+                ))
+              : null}
+          </div>
+        ) : null}
         <p role="status" className="fc-visually-hidden">
           {announcement}
         </p>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Checkbox, textClasses } from '../../design-system';
 import { selectionDismissReason } from '../dismissals';
 import { selectedText, selectionReason } from '../reprocessing';
+import { failedAndBlockedText } from './labels';
 import type { ExecutionRecordSummary, RecordStatus } from '../api';
 
 /** The choice of records of the list (E11-18): on or off, and the result keys chosen, kept across pages and filters. */
@@ -10,10 +11,12 @@ export interface RecordSelectionState {
   active: boolean;
   selected: ReadonlySet<string>;
   /**
-   * The chosen records that had the status `error` when they were chosen (E11-21): the ones **Ignorar com justificativa**
-   * takes. A subset of `selected`.
+   * The chosen records that had the status `error` when they were chosen (E11-21): with the blocked ones, the ones
+   * **Ignorar com justificativa** takes. A subset of `selected`.
    */
   errorKeys?: ReadonlySet<string>;
+  /** The chosen records with the status `blocked` (E13-48). A subset of `selected`, apart from `errorKeys`. */
+  blockedKeys?: ReadonlySet<string>;
   /** Turns the boxes on, or off clearing the choice. */
   setActive: (active: boolean) => void;
   /** Marks or unmarks one record. */
@@ -23,6 +26,10 @@ export interface RecordSelectionState {
 }
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** The statuses a dismissal takes. */
+type FailedStatus = 'error' | 'blocked';
+const NO_FAILURES: ReadonlyMap<string, FailedStatus> = new Map();
 
 /** A copy of the set with the keys added or taken away. */
 function withKeys(current: ReadonlySet<string>, keys: readonly string[], checked: boolean): ReadonlySet<string> {
@@ -36,33 +43,43 @@ function withKeys(current: ReadonlySet<string>, keys: readonly string[], checked
 
 /**
  * @param statusOf The status of a loaded record by its result key: the choice remembers which chosen records had an error
- *   (`errorKeys`), because the list may show other records, or other pages, when the person acts on the choice.
+ *   (`errorKeys`, `blockedKeys`), because the list may show other records, or other pages, when the person acts on the choice.
  */
 export function useRecordSelection(statusOf?: (resultKey: string) => RecordStatus | undefined): RecordSelectionState {
   const [active, setActiveState] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(NONE);
   // What each chosen key was when it was chosen: the list may not show it any more (another filter, another page).
-  const [chosenErrors, setErrorKeys] = useState<ReadonlySet<string>>(NONE);
+  const [chosenFailures, setFailures] = useState<ReadonlyMap<string, FailedStatus>>(NO_FAILURES);
   // The loaded records say what they are now (a refresh can turn an error into something else, or the reverse); the
   // others keep what they were when chosen.
-  const errorKeys = new Set([...selected].filter((key) => (statusOf?.(key) ?? (chosenErrors.has(key) ? 'error' : undefined)) === 'error'));
+  const chosenWith = (status: FailedStatus) => new Set([...selected].filter((key) => (statusOf?.(key) ?? chosenFailures.get(key)) === status));
+  const errorKeys = chosenWith('error');
+  const blockedKeys = chosenWith('blocked');
 
   function change(resultKeys: readonly string[], checked: boolean) {
     setSelected((current) => withKeys(current, resultKeys, checked));
-    // Unmarking always takes the keys away; marking adds only the ones with error.
-    const failed = checked ? resultKeys.filter((key) => statusOf?.(key) === 'error') : resultKeys;
-    setErrorKeys((current) => withKeys(current, failed, checked));
+    // Unmarking always takes the keys away; marking adds only the ones with error or blocked.
+    setFailures((current) => {
+      const next = new Map(current);
+      for (const key of resultKeys) {
+        const status = statusOf?.(key);
+        if (checked && (status === 'error' || status === 'blocked')) next.set(key, status);
+        else if (!checked) next.delete(key);
+      }
+      return next;
+    });
   }
 
   return {
     active,
     selected,
     errorKeys,
+    blockedKeys,
     setActive: (next) => {
       setActiveState(next);
       if (!next) {
         setSelected(NONE);
-        setErrorKeys(NONE);
+        setFailures(NO_FAILURES);
       }
     },
     toggle: (resultKey, checked) => change([resultKey], checked),
@@ -82,7 +99,7 @@ interface RecordSelectionBarProps {
   /** **Reprocessar selecionados**: the chosen keys and the button, which gets the focus back when the dialog closes. */
   onReprocessSelected?: (resultKeys: readonly string[], opener: HTMLElement) => void;
   /**
-   * **Ignorar com justificativa** (E11-21): the chosen keys with error (up to 1.000) and the button, which gets the focus
+   * **Ignorar com justificativa** (E11-21): the chosen keys with error or blocked (up to 1.000) and the button, which gets the focus
    * back when the modal closes. Without it, the bar has no such action.
    */
   onDismissSelected?: (resultKeys: readonly string[], opener: HTMLElement) => void;
@@ -149,8 +166,10 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected,
   const loadedChosen = loadedKeys.filter((key) => selection.selected.has(key)).length;
   const allState = loadedKeys.length > 0 && loadedChosen === loadedKeys.length ? true : loadedChosen > 0 ? 'indeterminate' : false;
   const reason = selectionReason(total);
-  const errorKeys = [...selection.selected].filter((key) => selection.errorKeys?.has(key));
-  const dismissReason = selectionDismissReason(errorKeys.length);
+  const errors = [...selection.selected].filter((key) => selection.errorKeys?.has(key)).length;
+  const blocked = [...selection.selected].filter((key) => selection.blockedKeys?.has(key)).length;
+  const failedKeys = [...selection.selected].filter((key) => selection.errorKeys?.has(key) || selection.blockedKeys?.has(key));
+  const dismissReason = selectionDismissReason(failedKeys.length);
 
   return (
     <div ref={root} className="fc-records-selection" role="group" aria-label="Seleção de registros">
@@ -168,7 +187,7 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected,
           <>
             <span className="fc-visually-hidden">, </span>
             <span className={`${textClasses({ variant: 'label-13', emphasis: 'secondary' })} fc-records-selected`}>
-              {`${errorKeys.length.toLocaleString('pt-BR')} com erro`}
+              {failedAndBlockedText(errors, blocked)}
             </span>
           </>
         ) : null}
@@ -194,7 +213,7 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected,
           disabledReason={dismissReason}
           showReason="beside"
           onClick={() => {
-            if (dismissButton.current) onDismissSelected(errorKeys, dismissButton.current);
+            if (dismissButton.current) onDismissSelected(failedKeys, dismissButton.current);
           }}
         >
           Ignorar com justificativa

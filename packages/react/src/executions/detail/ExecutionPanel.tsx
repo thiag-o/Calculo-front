@@ -75,7 +75,12 @@ export interface ExecutionPanelProps {
    * confirmed overlap, E7-21), the origin and the reprocessings of this one, the reprocessing just triggered and the one that
    * already waits (E11-18). Without it, those executions are plain text and the dialog only closes after **Reprocessar**.
    */
-  onOpenExecution?: (id: string) => void;
+  onOpenExecution?: (id: string, target?: { resultKey: string }) => void;
+  /**
+   * The record whose drawer starts open: where `onOpenExecution` with a `resultKey` leads (the link of a blocked record to
+   * the record of the origin that failed, E13-18). The module reads it from the address. Needs `traces.view`.
+   */
+  openRecordKey?: string;
   /**
    * Opens the screen of a state (`/states/:id` in the module): the "Abrir estado" of the Estado section, which shows only with
    * `states.view`. The module passes it, because executions never imports `states` (ADR 0081). Without it, the link does not show.
@@ -115,6 +120,7 @@ export function ExecutionPanel({
   onOpenState,
   onOpenCatalog,
   onDebugRecord,
+  openRecordKey,
 }: ExecutionPanelProps) {
   const titleId = useId();
   const session = useSession();
@@ -446,6 +452,8 @@ export function ExecutionPanel({
           }
           canDismiss={canIgnore}
           onDebugRecord={onDebugRecord}
+          onOpenOrigin={onOpenExecution ? (id, resultKey) => onOpenExecution(id, { resultKey }) : undefined}
+          initialRecordKey={openRecordKey}
         />
       ) : null}
     </section>
@@ -695,6 +703,8 @@ const TOTALS: readonly { key: keyof Execution['totals']; label: string; onlyWith
   { key: 'ok', label: 'Ok' },
   { key: 'ok_with_warnings', label: 'Com avisos' },
   { key: 'error', label: 'Com erro' },
+  // Epic 13 (E13-48): the records stopped by a failure of an origin; the line only shows once there is one.
+  { key: 'blocked', label: 'Bloqueados', onlyWithAny: true },
   { key: 'ignored', label: 'Ignorados' },
   { key: 'filtered', label: 'Filtrados' },
   // Epic 11 (E11-21): the errors ignored with a justification; the line only shows once there is one.
@@ -734,7 +744,7 @@ interface ErrorGroupsProps {
 }
 
 /** The errors without a trace of their own (the record was not calculated): nothing to debug. */
-const NO_TRACE_CODES: ReadonlySet<string> = new Set(['null_record_key', 'duplicate_record_key', 'empty_row']);
+const NO_TRACE_CODES: ReadonlySet<string> = new Set(['null_record_key', 'duplicate_record_key', 'empty_row', 'dependency_blocked']);
 
 /** The errors grouped by block and code, from the largest (E6-21). */
 function ErrorGroups({ execution, selected, onChoose, onDismiss, onDebugFirst, debugging = null, debugFailure = null }: ErrorGroupsProps) {

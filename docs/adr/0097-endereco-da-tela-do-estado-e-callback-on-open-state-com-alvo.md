@@ -32,3 +32,12 @@ Depois de confirmar um reprocessamento com Estado, o painel da execução (`exec
 - **Bom:** o destino é um link que se copia e recarrega; `executions` continua sem importar `states`; o callback cresce sem quebrar quem já o usa.
 - **Ruim:** o formato do endereço é contrato entre `executions`, `module/` e `states`, e o lint não o confere; a revisão confere. Uma chave grande deixa o endereço longo.
 - **A fazer:** F198 liga o `module/` como descrito acima. O e2e do reprocessamento com Estado (F200) confere o caminho completo.
+
+## Atualização (F249)
+
+Quem decidiu: orquestração (tarefa F249). O mesmo padrão vale para abrir um registro de outra execução (o link do registro bloqueado, E13-18).
+
+- **Callback:** `onOpenExecution?: (id, target?: { resultKey }) => void` no `ExecutionPanel`. Chamar ou receber só o `id` continua valendo, e `executions` segue sem conhecer rota.
+- **Prop para abrir:** `openRecordKey?: string` abre a gaveta desse registro (precisa de `traces.view`).
+- **A fazer (F251, D377):** o `module/` põe o `resultKey` no endereço do painel e o devolve como `openRecordKey`. Até lá, o `target` é ignorado e o link abre a execução sem abrir o registro. O nome e a leitura do parâmetro são da F251, e o valor vindo do endereço é dado não confiável.
+- **Limite:** `openRecordKey` é só o estado inicial da gaveta, e o painel tem `key` pelo id da execução. Trocar só o registro no endereço, na mesma execução, não reabre a gaveta.

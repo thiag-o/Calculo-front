@@ -1,4 +1,5 @@
 import { ApiError, type Schemas } from '../../api';
+import { mixedRecordsText } from '../records/labels';
 import { FINAL_STATUSES, type Execution, type RecordFailureCode } from '../api';
 
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
@@ -52,10 +53,16 @@ function count(value: number): string {
 /** The title when every record of the target was refused or left the group: nothing is left to ignore. */
 export const NOTHING_TO_DISMISS_TITLE = 'Não há registros com erro para ignorar';
 
-/** "Ignorar 12 registros com erro?" (E11-21); with no record left, the phrase that says so. */
-export function dismissTitle(total: number): string {
+/**
+ * "Ignorar 12 registros com erro?" (E11-21), "… bloqueados?" when all of them are blocked and "Ignorar 2 registros?" with
+ * both (the scope says how many of each); with no record left, the phrase that says so.
+ */
+export function dismissTitle(total: number, blocked = 0): string {
   if (total === 0) return NOTHING_TO_DISMISS_TITLE;
-  return total === 1 ? 'Ignorar 1 registro com erro?' : `Ignorar ${count(total)} registros com erro?`;
+  const noun = total === 1 ? '1 registro' : `${count(total)} registros`;
+  if (blocked === 0) return `Ignorar ${noun} com erro?`;
+  if (blocked >= total) return `Ignorar ${noun} ${total === 1 ? 'bloqueado' : 'bloqueados'}?`;
+  return `Ignorar ${noun}?`;
 }
 
 /** What the modal ignores: one error group (every record with that error in that block) or the chosen records. */
@@ -72,8 +79,10 @@ export type DismissTarget =
     }
   | {
       kind: 'keys';
-      /** The `result_key` of the chosen records with error. */
+      /** The `result_key` of the chosen records with error or blocked. */
       resultKeys: readonly string[];
+      /** Which of them are blocked (E13-48); absent: none. */
+      blockedKeys?: ReadonlySet<string>;
     };
 
 /**
@@ -91,6 +100,12 @@ export function targetCount(target: DismissTarget): number {
   return target.kind === 'group' ? target.count : target.resultKeys.length;
 }
 
+/** How many of the records of the target are blocked: the whole `dependency_blocked` group, or the blocked keys. */
+export function targetBlocked(target: DismissTarget): number {
+  if (target.kind === 'group') return target.code === 'dependency_blocked' ? target.count : 0;
+  return target.resultKeys.filter((key) => target.blockedKeys?.has(key)).length;
+}
+
 /** "Os 12 registros do grupo Fator da categoria · multiple_rows." or "Os 3 registros com erro selecionados." */
 export function scopeText(target: DismissTarget): string {
   const total = targetCount(target);
@@ -103,7 +118,10 @@ export function scopeText(target: DismissTarget): string {
     const what = total === 1 ? 'O registro' : `Os ${count(total)} registros`;
     return `${what} do grupo ${target.label} · ${target.code}.`;
   }
-  return total === 1 ? 'O registro com erro selecionado.' : `Os ${count(total)} registros com erro selecionados.`;
+  const blocked = targetBlocked(target);
+  if (blocked > 0 && blocked < total) return `${mixedRecordsText(total - blocked, blocked)}.`;
+  const kind = blocked === 0 ? 'com erro' : total === 1 ? 'bloqueado' : 'bloqueados';
+  return total === 1 ? `O registro ${kind} selecionado.` : `Os ${count(total)} registros ${kind} selecionados.`;
 }
 
 /** The body of the request for a target and a justification (the contract wants `error_group` or `result_keys`, never both). */
