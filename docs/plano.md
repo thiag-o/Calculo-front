@@ -3632,6 +3632,7 @@ Decisões só do front, aceitas junto com as do back:
   - o botão **Simular** abre o `SimulationDialog` na versão da origem, com `initialParameters` do corpo do erro. Sem `simulations.run`, o botão não aparece, e o texto completa "Peça a alguém com permissão para simular." Depois de simular, a pessoa vai ao painel da execução pelo provedor de hoje (`useComponentSimulation`); sem ele, o diálogo fecha e a tela mostra "Simulação criada. Calcule de novo quando ela terminar.";
   - o registro bloqueado: "bloqueado", a mensagem da API, sem saídas, com o texto "Sem saídas: um registro da origem falhou.". **Salvar como teste** fica desabilitado com o motivo de hoje para um registro com erro;
   - a Prévia conta os bloqueados e mostra a palavra na linha.
+  - (D375) a Prévia conta os registros por status nos exemplos que recebe (o grupo raiz), do mesmo jeito que já conta os outros status, e mostra "N bloqueados" ao lado dos outros totais; com 20 registros contados, são todos. O contrato não muda. O teste do Calcular com `code: dependency_blocked` vai para a F258, porque o código só entra no contrato com a B366; até lá, o registro bloqueado mostra a mensagem do `error` que vier;
 - Aceite: testes: o `409` nas três telas, com e sem permissão; o diálogo aberto com o período preenchido e a versão certa; o foco de volta ao botão ao cancelar; a nota 1 com 94.28 e a nota 5 bloqueada, com os exemplos do contrato; a Prévia com 18 certas e 2 bloqueadas; os outros erros do Calcular e da Prévia iguais a antes.
 
 **F247 · Executar lote e Simular: o plano das origens**
@@ -3797,11 +3798,12 @@ Decisões só do front, aceitas junto com as do back:
 
 
 **F258 · Escala e lista no mapeamento dos parâmetros da dependência (D372)**
-- dep: F242, B366
+- dep: F242, F246, B366
 - modelo: sonnet
 - arquivos: `packages/react/src/editor/dependencies/parameters/` e os testes dele, e a cópia do contrato (`packages/react/src/api/` ou onde a cópia gerada fica), só pelo `ResultParameter`
 - Fazer:
   - (D372) gerar a cópia do contrato com `list` e `scale` do `ResultParameter` (B366) e ligá-los em `targetOf` (`compatibility.ts`): só são oferecidos `＠parametro` de B com a mesma lista e, no `decimal`, com escala que cabe na da origem (escala de B menor ou igual à de A); o resto da regra da D371 continua;
+  - (D375, da F246) com o `dependency_blocked` no `FailureCode` (B366), o teste do Calcular da nota bloqueada usa o exemplo do contrato e mostra a mensagem da API; arquivos: `packages/react/src/editor/unit-run/` (só esse teste e o mock);
 - Aceite: os aceites de casas decimais e de lista que eram da F242, com teste de cada caso (decimal com escala maior fica fora; lista para não lista fica fora); `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm e2e` verdes.
 **F254 · Portão do épico 13**
 - tipo: portao
