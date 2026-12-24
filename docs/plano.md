@@ -3754,6 +3754,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D361, da F241) com `editor/dependencies` como terceira subvertical no ciclo, as peças que as ADRs 0052 e 0068 mandam juntar vão para uma pasta comum do editor, sem mudar comportamento. A lista das peças movidas vai no relatório, e uma ADR nova registra a pasta. Os testes de hoje continuam verdes, e o `pnpm e2e:visual` roda antes do merge;
   - (D363) (da F248) com o `mode` no `ExecutionTreeNode` (B357), todo nó concluído da árvore mostra "Entregue" ou "Sem entrega". Gere a cópia do contrato antes;
   - (D365) (D365, da F243) a descrição de **Incluir bloco Fonte** (`canvas/messages.ts`) deixa de falar só de dataset ("Escolha o dataset ou o resultado de um workflow…"), e os rótulos "Variável do dataset" viram "Variável do resultado" quando a fonte é um resultado;
+  - (D368, da F256) busca rápida (Ctrl K): (1) uma invalidação com a busca aberta relê só a primeira página, e não todas; (2) o teste "Enter abre o Estado achado" deixa de depender de tempo (espera pelo resultado, sem prazo fixo); (3) as setas rolam a lista até a opção marcada (`scrollIntoView` com `block: "nearest"`), com teste;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F255 · Simulação do e2e igual ao back (tabela do segundo ensaio do épico 12)**
