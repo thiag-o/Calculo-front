@@ -3872,9 +3872,18 @@ Decisões só do front, aceitas junto com as do back:
   - os ids de fixture `cheio_N` em `WorkflowCanvas.test.tsx` passam para inglês (`full_N`).
 - Aceite: um teste por item de comportamento; `pnpm lint`, `typecheck` e o vitest de `src/editor` verdes; sem `e2e:visual`, porque nenhuma tela muda.
 
+**F271 · Recusa de apagar um workflow usado como dependência (D433)**
+- dep: B345
+- modelo: sonnet
+- arquivos: o lugar onde o front traduz os códigos de recusa de apagar workflow (`packages/react/src/workflows/` ou o catálogo de mensagens que ele usa) e o teste dele; `src/mocks/` ou `e2e/support/` só se o simulado precisar do código novo
+- Fazer (D433, da D211 da B345):
+  - o código `409 workflow_used_as_dependency` mostra o texto do back ("Outros workflows usam o resultado deste workflow. Tire as dependências antes de apagá-lo."), no mesmo lugar e tom do `function_in_use`;
+  - a descrição das dependências na tela segue a ordem alfabética dos apelidos, como o contrato;
+- Aceite: um teste por item; `pnpm lint`, `typecheck` e o vitest da vertical verdes; o `contract-examples` verde com o `FLUXO_BACKEND_DIR`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
