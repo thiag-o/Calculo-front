@@ -2,10 +2,10 @@ import { memo, type ReactNode } from 'react';
 import { ApiError } from '../../../api';
 import { DATASET_TYPE_LABELS, useDatasetList } from '../../../catalog';
 import { textClasses } from '../../../design-system';
-import type { DraftSymbol } from '../../draft';
+import { useDraftEditor, type DraftSymbol } from '../../draft';
 import { batchSourceBarRows, type BatchSource, type BatchSourceBarRow } from './batchSource';
 import { KeyIcon } from './icons';
-import { BATCH_SOURCE_TITLE, DATASET_LOAD_FAILED, DATASET_NO_PERMISSION, LOADING_DATASET, UNKNOWN_DATASET, datasetsErrorMessage } from './messages';
+import { BATCH_SOURCE_TITLE, DATASET_LOAD_FAILED, DATASET_NO_PERMISSION, LOADING_DATASET, UNKNOWN_DATASET, datasetsErrorMessage, resultOriginLabel } from './messages';
 import './batch-source.css';
 
 export interface BatchSourceBarProps {
@@ -31,11 +31,19 @@ function datasetLabel(datasets: { isError: boolean; isSuccess: boolean; error: u
 
 /**
  * The Fonte do lote bar of the canvas (E5-17), in the place of the Entradas bar when the workflow has a batch source: the
- * dataset (name and type), and the variables brought, the key ones with the key icon. It uses the canvas bar classes,
+ * origin (the dataset, with its type, or "Resultado de {workflow} · v1", E13-44), and the variables brought, the key ones with the key icon. It uses the canvas bar classes,
  * so it looks like the Entradas and Saída bars beside it.
  */
 export const BatchSourceBar = memo(function BatchSourceBar({ source, symbols, selected = false, problems, renderHandle }: BatchSourceBarProps) {
+  const { definition, workflowDependencies } = useDraftEditor();
   const datasets = useDatasetList();
+  const alias = source.dependency ?? null;
+  let result: string | null = null;
+  if (alias !== null) {
+    const declared = definition.dependencies.find((candidate) => candidate.alias === alias);
+    const usage = workflowDependencies.find((candidate) => candidate.alias === alias && candidate.workflow_id === declared?.workflow_id);
+    result = declared ? resultOriginLabel(usage?.workflow_name ?? alias, declared.version) : `Resultado de ${alias}`;
+  }
   const dataset = datasets.data?.find((candidate) => candidate.id === source.dataset_id);
   const rows = batchSourceBarRows(source, symbols);
   return (
@@ -46,8 +54,8 @@ export const BatchSourceBar = memo(function BatchSourceBar({ source, symbols, se
         {problems}
       </div>
       <p className={`fc-batch-source-bar-dataset ${textClasses({ variant: 'label-12', emphasis: 'secondary' })}`}>
-        <span className="fc-batch-source-bar-dataset-name" role={datasets.isError ? 'alert' : undefined}>
-          {dataset ? dataset.name : datasetLabel(datasets)}
+        <span className="fc-batch-source-bar-dataset-name" role={result === null && datasets.isError ? 'alert' : undefined}>
+          {result ?? (dataset ? dataset.name : datasetLabel(datasets))}
         </span>
         {dataset ? <span> · {DATASET_TYPE_LABELS[dataset.type]}</span> : null}
       </p>

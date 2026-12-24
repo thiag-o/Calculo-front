@@ -5,6 +5,7 @@ export { BatchSourceFields } from './BatchSourceFields';
 export type { BatchSourceFieldsProps, BatchSourceFiltersProps, FilterVariable } from './BatchSourceFields';
 export { BatchSourceProperties } from './BatchSourceProperties';
 export type { BatchSourcePropertiesProps } from './BatchSourceProperties';
+export { NewBatchSourceOrigin } from './BatchSourceOrigin';
 export { BatchSourceBar } from './BatchSourceBar';
 export type { BatchSourceBarProps } from './BatchSourceBar';
 export { DatasetSearch } from './DatasetSearch';
@@ -22,7 +23,9 @@ export {
   BATCH_SOURCE_NOTE,
   BATCH_SOURCE_TITLE,
   CHOOSE_DATASET_NOTE,
+  CHOOSE_RESULT_NOTE,
   DECLARED_INPUTS_NOTE,
   inputsCount,
+  RESULT_BATCH_SOURCE_NOTE,
   variablesCount,
 } from './messages';

@@ -164,12 +164,19 @@ export interface CatalogAnswers {
   datasets?: Schemas['Dataset'][] | number | 'pending';
   /** `GET /v1/datasets/{id}/variables`, by dataset. */
   variables?: Record<string, Schemas['Variable'][] | number>;
+  /** `GET /v1/workflows/{id}/versions/{n}/result-interface`, answering 500 the first `resultFailures` times. */
+  result?: Schemas['ResultInterface'];
+  resultFailures?: number;
+  /** What every analysis answers besides no problems. */
+  analysis?: Partial<Schemas['Analysis']>;
 }
 
 /** The API: the catalog (`answers`), the analysis (no problems) and the save (the next revision). */
-export function simulateApi({ datasets = DATASETS, variables = { [ITEMS_DATASET.id]: ITEM_VARIABLES } }: CatalogAnswers = {}) {
+export function simulateApi({ datasets = DATASETS, variables = { [ITEMS_DATASET.id]: ITEM_VARIABLES }, result, resultFailures = 0, analysis }: CatalogAnswers = {}) {
   const requests: string[] = [];
+  const saved: WorkflowDefinition[] = [];
   let revision = 3;
+  let failures = resultFailures;
   const simulatedFetch = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
@@ -179,22 +186,30 @@ export function simulateApi({ datasets = DATASETS, variables = { [ITEMS_DATASET.
       if (typeof datasets === 'number') return json({ type: 'about:blank', title: 'Erro', status: datasets, detail: 'Falha ao ler o catálogo.', code: datasets === 403 ? 'no_permission' : 'internal_error' }, datasets);
       return json({ items: datasets });
     }
+    if (url.pathname.endsWith('/result-interface')) {
+      if (failures > 0) {
+        failures -= 1;
+        return json({ type: 'about:blank', title: 'Erro', status: 500, detail: 'Falha.', code: 'internal_error' }, 500);
+      }
+      return json(result);
+    }
     const match = /^GET \/v1\/datasets\/([^/]+)\/variables$/.exec(route);
     if (match) {
       const answer = variables[match[1]!] ?? [];
       if (typeof answer === 'number') return json({ type: 'about:blank', title: 'Erro', status: answer, detail: 'Falha ao ler as variáveis.', code: 'internal_error' }, answer);
       return json({ items: answer });
     }
-    if (route.endsWith('/draft/analysis')) return json(analysisResponse());
+    if (route.endsWith('/draft/analysis')) return json(analysisResponse(analysis));
     if (request.method === 'PUT' && route.endsWith('/draft')) {
       const body = JSON.parse(await request.clone().text()) as { definition: WorkflowDefinition };
       revision += 1;
+      saved.push(body.definition);
       return json({ ...exampleDraft(), revision, definition: body.definition, problems: [], symbols: [] });
     }
     return new Response(`rota não simulada: ${route}`, { status: 599 });
   });
   vi.stubGlobal('fetch', simulatedFetch);
-  return { requests: () => [...requests] };
+  return { requests: () => [...requests], saved: () => [...saved] };
 }
 
 /** Shows the definition being edited and selects `item` (and `field`) when it mounts. */

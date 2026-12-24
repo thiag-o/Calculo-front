@@ -7,9 +7,11 @@ import {
   BATCH_SOURCE_NOTE,
   BatchSourceFields,
   CHOOSE_DATASET_NOTE,
+  CHOOSE_RESULT_NOTE,
   DECLARED_INPUTS_NOTE,
-  DatasetSearch,
   INPUTS_PATH,
+  NewBatchSourceOrigin,
+  RESULT_BATCH_SOURCE_NOTE,
   inputsCount,
   isBatchSourceCode,
   variablesCount,
@@ -50,19 +52,25 @@ export type WorkflowPropertiesProps = Pick<BatchSourceFieldsProps, 'renderFilter
  * Dependências section between them (E13-41), from the "dependencies" sub-vertical.
  *
  * Switching asks for a confirmation that says what is lost. To the batch source, the declared inputs only leave when the
- * dataset is chosen (one change, one undo step); before that, nothing changed in the draft.
+ * dataset or the result of a workflow is chosen (one change, one undo step); before that, nothing changed in the draft.
  */
 export function WorkflowProperties({ renderFilters }: WorkflowPropertiesProps) {
   const { definition, problems, change } = useDraftEditor();
   const { settings } = definition;
   const source = definition.root.batch_source ?? null;
   const inputs = definition.root.inputs;
-  /** "Fonte do lote" chosen, the dataset not yet: the search shows, and the draft is still as it was. */
+  /** "Fonte do lote" chosen, the origin not yet: the origin control shows, and the draft is still as it was. */
   const [choosing, setChoosing] = useState(false);
+  /** While choosing: the side of the origin control on screen. */
+  const [choosingResult, setChoosingResult] = useState(false);
   const [confirming, setConfirming] = useState<RecordsOrigin | null>(null);
   const origin: RecordsOrigin = source !== null || choosing ? 'batch' : 'declared';
   const records = useRef<HTMLFieldSetElement>(null);
   const originProblems = problemsAt(problems, INPUTS_PATH).filter((problem) => problem.code === 'inputs_with_batch_source');
+
+  const overResult = source === null ? choosingResult : Boolean(source.dependency);
+  const chooseNote = overResult ? CHOOSE_RESULT_NOTE : CHOOSE_DATASET_NOTE;
+  const sourceNote = overResult ? RESULT_BATCH_SOURCE_NOTE : BATCH_SOURCE_NOTE;
 
   function chooseOrigin(next: RecordsOrigin) {
     if (next === origin) return;
@@ -143,18 +151,21 @@ export function WorkflowProperties({ renderFilters }: WorkflowPropertiesProps) {
             onChange={chooseOrigin}
           />
           <Text as="p" variant="label-12" emphasis="secondary" className="fc-properties-workflow-note">
-            {origin === 'declared' ? DECLARED_INPUTS_NOTE : source === null ? CHOOSE_DATASET_NOTE : BATCH_SOURCE_NOTE}
+            {origin === 'declared' ? DECLARED_INPUTS_NOTE : source === null ? chooseNote : sourceNote}
           </Text>
           {source !== null ? (
             <BatchSourceFields source={source} renderFilters={renderFilters} />
           ) : choosing ? (
-            <DatasetSearch
-              value={null}
-              path={null}
-              autoFocus
-              onChoose={(dataset) => {
+            <NewBatchSourceOrigin
+              onSide={setChoosingResult}
+              onDataset={(dataset) => {
                 setChoosing(false);
                 change((current) => withBatchSource(current, dataset.id));
+              }}
+              onResult={() => {
+                setChoosing(false);
+                // The control is drawn again, now inside the batch source: the focus stays on the dependency.
+                requestAnimationFrame(() => records.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus());
               }}
             />
           ) : null}

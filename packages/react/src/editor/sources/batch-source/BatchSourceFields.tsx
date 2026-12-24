@@ -1,6 +1,9 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
-import { DATASET_TYPE_LABELS, dataTypeLabel, useDatasetList, useDatasetVariables, type Dataset, type Variable } from '../../../catalog';
-import { Badge, Button, Checkbox, Dialog, DialogClose, FieldMessage, Loading, Notice, Text, textClasses } from '../../../design-system';
+import { useId, useRef, type ReactNode } from 'react';
+import { freeOutputs } from '..';
+import { dataTypeLabel, useDatasetVariables } from '../../../catalog';
+import { Button, Checkbox, FieldMessage, Loading, Notice, Text, textClasses } from '../../../design-system';
+import { variableNameCounts } from '../../definition';
+import { REMOVED_COLUMN, useSourceColumns, type SourceColumn, type SourceColumns } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
 import {
   CommitTextField,
@@ -15,19 +18,18 @@ import {
 import {
   BATCH_SOURCE_PATH,
   DATASET_PATH,
+  DEPENDENCY_PATH,
   FILTERS_PATH,
   KEY_PATH,
   ORDER_PATH,
   analyzedOrderPath,
   analyzedOutputPath,
-  hasSetup,
   isBatchSourceCode,
   isUnder,
   keyProblems as keyProblemsOf,
   orderProblems as orderProblemsOf,
   problemsUnder,
   updateBatchSource,
-  withDataset,
   withFilters,
   withKey,
   withNewOrder,
@@ -44,21 +46,22 @@ import {
   type SortDirection,
   type SourceOutput,
 } from './batchSource';
-import { DatasetSearch } from './DatasetSearch';
+import { BatchSourceOrigin } from './BatchSourceOrigin';
 import { ArrowDownIcon, ArrowUpIcon, InfoIcon, PlusIcon, TrashIcon } from './icons';
 import {
   NO_FILTERS,
   NO_ORDER,
   NO_OUTPUTS_FOR_KEY,
   NO_OUTPUTS_FOR_ORDER,
+  NO_RESULT_FILTERS,
   NO_VARIABLES,
   ORDER_KEY_NOTE,
   OUT_OF_CATALOG,
+  RESULT_COLUMNS_ERROR,
+  RESULT_COLUMNS_LOADING,
   SORT_DIRECTION_LABELS,
-  UNKNOWN_DATASET,
   VARIABLES_ERROR_TITLE,
   datasetsErrorMessage,
-  variablesCount,
 } from './messages';
 import './batch-source.css';
 
@@ -111,18 +114,19 @@ const OPERATOR_TEXT: Readonly<Record<BatchSourceFilter['operator'], string>> = {
 };
 
 /**
- * The properties of the batch source (E5-17): the dataset (a search in the catalog), the variables it brings (with the
+ * The properties of the batch source (E5-17): the origin (a dataset of the catalog or the result of a workflow, E13-44), the variables it brings (with the
  * name in the workflow), the record key, the filters and the order. Each change goes to the draft through `change`
  * (ADR 0042), and each problem shows beside the field of its `path`; the others of the batch source show on top.
  */
 export function BatchSourceFields({ source, renderFilters }: BatchSourceFieldsProps) {
   const { problems, analyzedDefinition } = useDraftEditor();
-  const datasets = useDatasetList();
-  const variables = useDatasetVariables(source.dataset_id ?? '');
-  const catalog = variables.data;
+  const columns = useSourceColumns(source);
+  // Only for the error of the dataset variables, with its own message (the same query as `useSourceColumns`).
+  const variables = useDatasetVariables(columns.fromResult ? '' : (source.dataset_id ?? ''));
+  const catalog = columns.columns;
 
   const outputPaths = source.outputs.map((output) => analyzedOutputPath(analyzedDefinition, output));
-  const handled = [DATASET_PATH, KEY_PATH, ORDER_PATH, FILTERS_PATH, ...outputPaths.filter((path): path is string => path !== null)];
+  const handled = [DATASET_PATH, DEPENDENCY_PATH, KEY_PATH, ORDER_PATH, FILTERS_PATH, ...outputPaths.filter((path): path is string => path !== null)];
   const loose = problemsUnder(problems, BATCH_SOURCE_PATH).filter(
     (problem) => !isBatchSourceCode(problem) && !handled.some((prefix) => isUnder(problem.path!, prefix)),
   );
@@ -138,10 +142,13 @@ export function BatchSourceFields({ source, renderFilters }: BatchSourceFieldsPr
           ))}
         </ul>
       ) : null}
-      <DatasetPart source={source} dataset={datasets.data?.find((dataset) => dataset.id === source.dataset_id)} known={datasets.isSuccess} />
-      <VariablesPart source={source} catalog={catalog} state={variables} outputPaths={outputPaths} />
+      <BatchSourceOrigin source={source} />
+      {/* Nothing to read (an alias not declared, or without version): the problem shows on the origin (F243). */}
+      {columns.fromResult && columns.status === 'unavailable' ? null : (
+        <VariablesPart source={source} columns={columns} datasetState={variables} outputPaths={outputPaths} />
+      )}
       <KeyPart source={source} />
-      <FiltersPart source={source} catalog={catalog} renderFilters={renderFilters} />
+      <FiltersPart source={source} catalog={catalog} fromResult={columns.fromResult} renderFilters={renderFilters} />
       <OrderPart source={source} />
     </div>
   );
@@ -151,182 +158,83 @@ function change(editor: ReturnType<typeof useDraftEditor>, update: (source: Batc
   editor.change((current) => updateBatchSource(current, update), mergeKey ? { mergeKey } : undefined);
 }
 
-interface DatasetPartProps {
-  source: BatchSource;
-  /** The dataset of the batch source in the catalog; `undefined` while loading or when it is not there. */
-  dataset: Dataset | undefined;
-  /** The catalog list came: a dataset missing from it is out of the catalog. */
-  known: boolean;
-}
-
-/** The dataset chosen, with its type, and "Trocar dataset" (with the confirmation when something would be lost). */
-function DatasetPart({ source, dataset, known }: DatasetPartProps) {
-  const editor = useDraftEditor();
-  const { readOnly } = useFieldsState();
-  const [searching, setSearching] = useState(false);
-  const [replacing, setReplacing] = useState<Dataset | null>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const datasetProblems = problemsUnder(editor.problems, DATASET_PATH).filter((problem) => !isBatchSourceCode(problem));
-  const error = problemText(datasetProblems);
-  const errorId = useId();
-  useFocusOnSelection(searching ? null : DATASET_PATH, () => toggle.current);
-
-  function choose(next: Dataset) {
-    if (hasSetup(source)) {
-      setReplacing(next);
-      return;
-    }
-    apply(next);
-  }
-
-  function apply(next: Dataset) {
-    setSearching(false);
-    change(editor, (current) => withDataset(current, next.id));
-    requestAnimationFrame(() => toggle.current?.focus());
-  }
-
-  return (
-    <div className="fc-batch-source-part">
-      {searching ? (
-        <>
-          <DatasetSearch value={source.dataset_id} onChoose={choose} path={DATASET_PATH} error={error} autoFocus />
-          <div>
-            <Button
-              size="small"
-              variant="ghost"
-              onClick={() => {
-                setSearching(false);
-                requestAnimationFrame(() => toggle.current?.focus());
-              }}
-            >
-              Manter dataset
-            </Button>
-          </div>
-        </>
-      ) : (
-        <div className="fc-batch-source-dataset-chosen">
-          <Text as="span" variant="label-13" emphasis="secondary">
-            Dataset
-          </Text>
-          <div className="fc-batch-source-dataset-line">
-            <span className={textClasses({ variant: 'label-14', medium: true })}>
-              {dataset ? dataset.name : known ? UNKNOWN_DATASET : 'Carregando dataset'}
-            </span>
-            {dataset ? (
-              <>
-                {' '}
-                <Badge>{DATASET_TYPE_LABELS[dataset.type]}</Badge>
-              </>
-            ) : null}
-          </div>
-          {error ? (
-            <FieldMessage id={errorId} type="error">
-              {error}
-            </FieldMessage>
-          ) : null}
-          <div>
-            <Button
-              ref={toggle}
-              size="small"
-              aria-describedby={error ? errorId : undefined}
-              disabledReason={readOnly ? READ_ONLY_REASON : undefined}
-              onClick={() => setSearching(true)}
-            >
-              Trocar dataset
-            </Button>
-          </div>
-        </div>
-      )}
-      <Dialog
-        open={replacing !== null}
-        onOpenChange={(open) => {
-          if (!open) setReplacing(null);
-        }}
-        title="Trocar dataset"
-        description={
-          replacing ? (
-            <>
-              {variablesCount(source.outputs.length)} trazidas, a chave, os filtros e a ordenação saem da fonte do lote, porque são do
-              dataset atual. Os blocos que usam essas variáveis passam a mostrar um problema. Você pode desfazer com Ctrl Z.
-            </>
-          ) : null
-        }
-        actions={
-          <>
-            <DialogClose>
-              <Button>Cancelar</Button>
-            </DialogClose>
-            <Button
-              variant="danger"
-              onClick={() => {
-                const next = replacing;
-                setReplacing(null);
-                if (next) apply(next);
-              }}
-            >
-              Trocar dataset
-            </Button>
-          </>
-        }
-      />
-    </div>
-  );
-}
-
 interface VariablesPartProps {
   source: BatchSource;
-  catalog: Variable[] | undefined;
-  state: ReturnType<typeof useDatasetVariables>;
+  columns: SourceColumns;
+  /** The query of the dataset variables, for its error; unused over a result. */
+  datasetState: ReturnType<typeof useDatasetVariables>;
   /** The analysed path of each output (`root.batch_source.outputs[k]`), in the order of `source.outputs`. */
   outputPaths: (string | null)[];
 }
 
 /**
- * "Variáveis trazidas": a box per variable of the dataset in the catalog. A marked one is brought, with its name in the
- * workflow (by default, the name in the catalog). An output whose variable left the catalog stays listed, so it can be
- * unmarked.
+ * "Variáveis trazidas": a box per variable of the dataset in the catalog, or per column of the result, in the groups "Chave
+ * do registro" and "Saídas". A marked one is brought, with its name in the workflow (by default, the name in the origin). An
+ * output whose variable left the origin stays listed, so it can be unmarked.
  */
-function VariablesPart({ source, catalog, state, outputPaths }: VariablesPartProps) {
+function VariablesPart({ source, columns, datasetState, outputPaths }: VariablesPartProps) {
+  const { fromResult } = columns;
   let content: ReactNode;
-  if (state.isPending) {
-    content = <Loading label="Carregando variáveis do dataset" rows={3} />;
-  } else if (state.isError) {
+  if (columns.status === 'loading') {
+    content = <Loading label={fromResult ? RESULT_COLUMNS_LOADING : 'Carregando variáveis do dataset'} rows={3} />;
+  } else if (!columns.columns) {
     content = (
       <Notice
         type="error"
-        title={VARIABLES_ERROR_TITLE}
+        title={fromResult ? undefined : VARIABLES_ERROR_TITLE}
         actions={
-          <Button size="small" loading={state.isFetching} onClick={() => void state.refetch()}>
+          <Button size="small" loading={!fromResult && datasetState.isFetching} onClick={columns.refetch}>
             Tentar de novo
           </Button>
         }
       >
-        {datasetsErrorMessage(state.error)}
+        {fromResult ? RESULT_COLUMNS_ERROR : datasetsErrorMessage(datasetState.error)}
       </Notice>
     );
   } else {
-    const known = new Set(catalog!.map((variable) => variable.id));
+    const catalog = columns.columns;
+    const known = new Set(catalog.map((variable) => variable.id));
     const orphans = source.outputs.filter((output) => !known.has(output.variable_id));
+    const row = (variable: SourceColumn) => {
+      const index = source.outputs.findIndex((output) => output.variable_id === variable.id);
+      return (
+        <VariableRow
+          key={variable.id}
+          variable={variable}
+          fromResult={fromResult}
+          output={index < 0 ? undefined : source.outputs[index]}
+          path={index < 0 ? null : (outputPaths[index] ?? null)}
+        />
+      );
+    };
     content =
-      catalog!.length === 0 && orphans.length === 0 ? (
+      catalog.length === 0 && orphans.length === 0 ? (
         <Text as="p" variant="label-13" emphasis="secondary" className="fc-batch-source-empty">
           {NO_VARIABLES}
         </Text>
       ) : (
         <ul className="fc-batch-source-list">
-          {catalog!.map((variable) => {
-            const index = source.outputs.findIndex((output) => output.variable_id === variable.id);
-            return (
-              <VariableRow
-                key={variable.id}
-                variable={variable}
-                output={index < 0 ? undefined : source.outputs[index]}
-                path={index < 0 ? null : (outputPaths[index] ?? null)}
-              />
-            );
-          })}
+          {groupsOf(catalog).map(({ group, items }) =>
+            group === undefined ? (
+              items.map(row)
+            ) : (
+              <li key={group}>
+                <div role="group" aria-label={group} className="fc-batch-source-part">
+                  <Text as="p" variant="label-12" emphasis="secondary" className="fc-batch-source-empty">
+                    {group}
+                  </Text>
+                  <ul className="fc-batch-source-list">{items.map(row)}</ul>
+                </div>
+              </li>
+            ),
+          )}
           {orphans.map((output) => (
-            <VariableRow key={output.variable_id} output={output} path={outputPaths[source.outputs.indexOf(output)] ?? null} />
+            <VariableRow
+              key={output.variable_id}
+              output={output}
+              fromResult={fromResult}
+              path={outputPaths[source.outputs.indexOf(output)] ?? null}
+            />
           ))}
         </ul>
       );
@@ -339,16 +247,23 @@ function VariablesPart({ source, catalog, state, outputPaths }: VariablesPartPro
   );
 }
 
+/** The columns by their group, in order: one group without a name for the variables of a dataset. */
+function groupsOf(columns: readonly SourceColumn[]): { group: string | undefined; items: SourceColumn[] }[] {
+  const groups = [...new Set(columns.map((column) => column.group))];
+  return groups.map((group) => ({ group, items: columns.filter((column) => column.group === group) }));
+}
+
 interface VariableRowProps {
-  /** The catalog variable; missing when the output's variable left the catalog. */
-  variable?: Variable;
+  /** The column of the origin; missing when the output's variable left it. */
+  variable?: SourceColumn;
+  fromResult: boolean;
   /** The output that brings it, when marked. */
   output?: SourceOutput;
   /** The output's path in the analysed definition, or `null`. */
   path: string | null;
 }
 
-function VariableRow({ variable, output, path }: VariableRowProps) {
+function VariableRow({ variable, fromResult, output, path }: VariableRowProps) {
   const editor = useDraftEditor();
   const { readOnly, reasonId } = useFieldsState();
   const box = useRef<HTMLButtonElement>(null);
@@ -356,7 +271,9 @@ function VariableRow({ variable, output, path }: VariableRowProps) {
   const rowProblems = problemsUnder(editor.problems, path).filter((problem) => problem.path !== namePath && !isBatchSourceCode(problem));
   useFocusOnSelection(rowProblems[0]?.path ?? null, () => box.current);
   const label = variable?.name ?? output!.name;
-  const type = variable ? dataTypeLabel(variable.type, variable.scale) : OUT_OF_CATALOG;
+  const type = variable ? dataTypeLabel(variable.type, variable.scale) : fromResult
+      ? REMOVED_COLUMN
+      : OUT_OF_CATALOG;
 
   return (
     <li className="fc-batch-source-row">
@@ -373,8 +290,15 @@ function VariableRow({ variable, output, path }: VariableRowProps) {
         aria-describedby={reasonId}
         error={problemText(rowProblems)}
         onCheckedChange={(checked) => {
-          if (checked === true && variable) change(editor, (current) => withOutput(current, variable));
-          else if (checked !== true && output) {
+          if (checked === true && variable) {
+            editor.change((current) =>
+              updateBatchSource(current, (now) => {
+                // A result repeats names between the key and the outputs: the second one gets a free name.
+                const name = fromResult ? freeOutputs([variable], variableNameCounts(current).keys())[0]!.name : variable.name;
+                return withOutput(now, { id: variable.id, name });
+              }),
+            );
+          } else if (checked !== true && output) {
             change(editor, (current) => {
               const now = current.outputs.find((candidate) => candidate.variable_id === output.variable_id);
               return now ? withoutOutput(current, now) : current;
@@ -462,12 +386,13 @@ function KeyPart({ source }: { source: BatchSource }) {
 
 interface FiltersPartProps {
   source: BatchSource;
-  catalog: Variable[] | undefined;
+  catalog: SourceColumn[] | undefined;
+  fromResult: boolean;
   renderFilters?: (props: BatchSourceFiltersProps) => ReactNode;
 }
 
 /** "Filtros": the filters component (F64) when given; otherwise the filters as text. */
-function FiltersPart({ source, catalog, renderFilters }: FiltersPartProps) {
+function FiltersPart({ source, catalog, fromResult, renderFilters }: FiltersPartProps) {
   const editor = useDraftEditor();
   const filterProblems = problemsUnder(editor.problems, FILTERS_PATH);
   const variables: FilterVariable[] = [];
@@ -496,7 +421,7 @@ function FiltersPart({ source, catalog, renderFilters }: FiltersPartProps) {
       <legend className="fc-batch-source-legend fc-batch-source-title">Filtros</legend>
       {source.filters.length === 0 ? (
         <Text as="p" variant="label-13" emphasis="secondary" className="fc-batch-source-empty">
-          {NO_FILTERS}
+          {fromResult ? NO_RESULT_FILTERS : NO_FILTERS}
         </Text>
       ) : (
         <ul className="fc-batch-source-list" aria-label="Filtros da fonte do lote">

@@ -79,6 +79,8 @@ interface CommonProps {
   missingLabel?: string;
   /** The text without any filter. Default: the one of a dataset. */
   emptyText?: string;
+  /** Why no filter can be included when there is no variable. Default: the one of a dataset. */
+  noVariablesReason?: string;
   /** The most filters (20 in the contract). */
   max?: number;
 }
@@ -180,13 +182,14 @@ function Filters({
   recordVariables,
   missingLabel = 'Variável fora do dataset',
   emptyText = 'Nenhum filtro: todas as linhas do dataset entram.',
+  noVariablesReason = 'O dataset não tem variáveis para filtrar.',
 }: FiltersProps) {
   const { readOnly } = useFieldsState();
   const created = newFilter(variables);
   const addReason = readOnly
     ? READ_ONLY_REASON
     : created === null
-      ? 'O dataset não tem variáveis para filtrar.'
+      ? noVariablesReason
       : filters.length >= max
         ? `${refuseParameters ? 'A consulta' : 'A fonte'} aceita até ${max} filtros.`
         : undefined;

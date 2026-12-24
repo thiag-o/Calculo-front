@@ -10,6 +10,7 @@ import { EditorScreen, type BottomTab } from './layout';
 import { PREVIEW_LABEL, PREVIEW_TAB, PreviewPanel, canRunPreview } from './preview';
 import { PropertiesPanel } from './properties/PropertiesPanel';
 import { FilterList, SourceBlockProperties, type FilterEntry, type FilterVariable } from './sources';
+import { REMOVED_COLUMN } from './dependencies/origin';
 import { BatchSourceProperties, type BatchSourceFilter, type BatchSourceFiltersProps } from './sources/batch-source';
 import { StateBlockProperties } from './states';
 import { UNIT_RUN_LABEL, UNIT_RUN_TAB, UnitRunPanel, canRunUnit } from './unit-run';
@@ -132,8 +133,14 @@ function useFilterKeys() {
   };
 }
 
+const NO_RESULT_FILTERS_TEXT = 'Nenhum filtro: todas as linhas do resultado entram.';
+const NO_RESULT_COLUMNS_REASON = 'O resultado não tem colunas para filtrar.';
+
 function BatchSourceFilterList({ filters, variables, path, problems, onChange }: BatchSourceFiltersProps) {
   const { keyOf, follow } = useFilterKeys();
+  const { definition } = useDraftEditor();
+  // Over the result of a workflow, the texts speak of it and not of a dataset (D383).
+  const fromResult = Boolean(definition.root.batch_source?.dependency);
   const entryVariables: FilterVariable[] = variables.map((variable) => ({ ...variable, key: variable.name }));
   const entries: FilterEntry[] = filters.map((filter) => ({ variable: filter.variable, operator: filter.operator, values: filter.values }));
   const filter = (entry: FilterEntry): BatchSourceFilter => ({ variable: entry.variable, operator: entry.operator, values: [...entry.values] });
@@ -146,6 +153,9 @@ function BatchSourceFilterList({ filters, variables, path, problems, onChange }:
       variables={entryVariables}
       problems={problems}
       mergeKeyPrefix="batch-source"
+      missingLabel={fromResult ? REMOVED_COLUMN : undefined}
+      emptyText={fromResult ? NO_RESULT_FILTERS_TEXT : undefined}
+      noVariablesReason={fromResult ? NO_RESULT_COLUMNS_REASON : undefined}
       onAdd={(entry) => onChange([...filters, filter(entry)])}
       onChange={(index, entry) => {
         const before = filters[index];

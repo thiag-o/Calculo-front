@@ -1,6 +1,8 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FluxoRoot } from '../../../design-system';
+import { FilterList } from './FilterList';
 import {
   PRODUTOS,
   choose,
@@ -204,5 +206,35 @@ describe('filtros da fonte', () => {
     expect(screen.getByRole('combobox', { name: 'Operador (filtro 1)' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Incluir valor (filtro 1)' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Remover filtro (filtro 1)' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('filtros sem variável para escolher', () => {
+  const list = (noVariablesReason?: string) => (
+    <FilterList
+      filters={[]}
+      keys={[]}
+      paths={[]}
+      variableField="variable"
+      variables={[]}
+      problems={[]}
+      mergeKeyPrefix="batch-source"
+      noVariablesReason={noVariablesReason}
+      onAdd={vi.fn()}
+      onChange={vi.fn()}
+      onRemove={vi.fn()}
+    />
+  );
+  const add = () => screen.getByRole('button', { name: 'Incluir filtro' });
+
+  it('sobre um dataset, o motivo fala do dataset', () => {
+    render(<FluxoRoot theme="light">{list()}</FluxoRoot>);
+    expect(add()).toHaveAccessibleDescription(expect.stringContaining('O dataset não tem variáveis para filtrar.'));
+  });
+
+  it('sobre um resultado, o motivo é o que quem usa passa', () => {
+    render(<FluxoRoot theme="light">{list('O resultado não tem colunas para filtrar.')}</FluxoRoot>);
+    expect(add()).toHaveAccessibleDescription(expect.stringContaining('O resultado não tem colunas para filtrar.'));
+    expect(add()).not.toHaveAccessibleDescription(expect.stringContaining('dataset'));
   });
 });

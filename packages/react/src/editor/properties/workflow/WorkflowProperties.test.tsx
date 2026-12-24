@@ -97,3 +97,62 @@ describe('Propriedades do workflow: Dependências', () => {
     expect(screen.queryByRole('group', { name: 'Dependências' })).not.toBeInTheDocument();
   });
 });
+
+const CAMPAIGN_ID = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+const NOTA = '10000000-0000-5000-8000-000000000001';
+
+describe('Propriedades do workflow: fonte do lote sobre um resultado', () => {
+  it('cria a fonte do lote pela dependência, sem escolher um dataset antes, num desfazer só', async () => {
+    const draft = exampleDraft();
+    draft.definition = {
+      ...draft.definition,
+      schema_version: 8,
+      dependencies: [{ alias: 'campanha', workflow_id: CAMPAIGN_ID, version: 1, parameters: [] }],
+      root: { ...draft.definition.root, inputs: [], nodes: [], output: { fields: [] } },
+    };
+    simulateApi();
+    const fetched = globalThis.fetch;
+    vi.stubGlobal('fetch', async (request: Request) =>
+      new URL(request.url).pathname.endsWith('/result-interface')
+        ? new Response(
+            JSON.stringify({
+              workflow_id: CAMPAIGN_ID,
+              workflow_name: 'Campanha de referência',
+              version: 1,
+              parameters: [],
+              columns: [{ variable_id: NOTA, name: 'nota_id', origin: 'key', type: 'integer', scale: null }],
+            }),
+            { headers: { 'Content-Type': 'application/json' } },
+          )
+        : fetched(request),
+    );
+    const { user } = renderPanel({ draft });
+
+    await user.click(screen.getByRole('radio', { name: 'Fonte do lote' }));
+    expect(currentDefinition().root.batch_source).toBeNull();
+    const datasetNote = 'Escolha o dataset dos registros. As entradas declaradas saem quando você escolher.';
+    const resultNote = 'Escolha o resultado dos registros. As entradas declaradas saem quando você escolher.';
+    expect(screen.getByText(datasetNote)).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: 'Resultado de workflow' }));
+    expect(screen.getByText(resultNote)).toBeVisible();
+    expect(screen.queryByText(datasetNote)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Dataset' }));
+    expect(screen.getByText(datasetNote)).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: 'Resultado de workflow' }));
+    await choose(user, 'Dependência', 'campanha · v1');
+
+    await waitFor(() =>
+      expect(currentDefinition().root.batch_source).toEqual({
+        dataset_id: null,
+        dependency: 'campanha',
+        key: ['nota_id'],
+        filters: [],
+        order_by: [],
+        outputs: [{ variable_id: NOTA, name: 'nota_id' }],
+      }),
+    );
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Dependência' })).toHaveFocus());
+    expect(screen.getByText('Cada linha do resultado é um registro do lote.')).toBeVisible();
+    expect(screen.queryByText('Cada linha do dataset é um registro do lote.')).not.toBeInTheDocument();
+  });
+});

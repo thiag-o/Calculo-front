@@ -15,6 +15,7 @@ export type DataType = Schemas['DataType'];
 /** Where the batch source is in the definition, and the start of the `path` of its problems. */
 export const BATCH_SOURCE_PATH = 'root.batch_source';
 export const DATASET_PATH = `${BATCH_SOURCE_PATH}.dataset_id`;
+export const DEPENDENCY_PATH = `${BATCH_SOURCE_PATH}.dependency`;
 export const KEY_PATH = `${BATCH_SOURCE_PATH}.key`;
 export const FILTERS_PATH = `${BATCH_SOURCE_PATH}.filters`;
 export const ORDER_PATH = `${BATCH_SOURCE_PATH}.order_by`;
@@ -59,6 +60,17 @@ export function updateBatchSource(definition: WorkflowDefinition, update: (sourc
  */
 export function withDataset(source: BatchSource, datasetId: string): BatchSource {
   return source.dataset_id === datasetId ? source : emptyBatchSource(datasetId);
+}
+
+/**
+ * The batch source over the result of `dependency`, with the key suggested (E13-44): `keyColumns` (the columns of "Chave do
+ * registro", in their order, already named as free variables of the workflow) are brought and make the key. The rest starts
+ * over. Already over it: the same source.
+ */
+export function withResult(source: BatchSource, dependency: string, keyColumns: readonly SourceOutput[]): BatchSource {
+  if (source.dependency === dependency) return source;
+  const outputs = [...keyColumns];
+  return { dataset_id: null, dependency, key: outputs.map((output) => output.name), filters: [], order_by: [], outputs };
 }
 
 /** Whether changing the dataset drops something already set up (variables, key, filters or order). */
