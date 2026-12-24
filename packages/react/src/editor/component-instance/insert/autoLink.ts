@@ -4,16 +4,14 @@
 import type { Schemas } from '../../../api';
 import { declaredVariableNames, type ComponentNode } from '../../definition';
 import type { DraftSymbol, WorkflowDefinition } from '../../draft';
-import { BLOCK_WIDTH, freeNodeId } from '../../groups';
+import { BLOCK_HEIGHT, BLOCK_WIDTH, freeNodeId } from '../../groups';
+import { freePosition, type Position } from '../../placement';
 import { freeOutputName } from '../properties/linking';
 import type { ComponentInterface, ComponentInterfaceInput } from '../properties/queries';
 
 type DataType = Schemas['DataType'];
 
-export interface Position {
-  x: number;
-  y: number;
-}
+export type { Position };
 
 /**
  * Whether a variable of `type` (and `scale`) fits an input of `inputType` (E12-4): the same type; an `integer` fits a `decimal`;
@@ -65,27 +63,11 @@ export function allOutputs(outputs: ComponentInterface['outputs'], taken: Readon
   });
 }
 
-/** Grid of the canvas dots (estilos §8): a new block snaps to it. */
-const GRID = 16;
-/** A new block over another one goes this far down and right, until it lands on a free place. */
-const CASCADE = 24;
-const NEW_BLOCK_HEIGHT = 80;
-
-/** Where a new instance goes: centered on `center`, on the grid, moved aside while it would cover a node of the root group. */
-export function freeSpot(definition: WorkflowDefinition, center: Position): Position {
-  const snap = (value: number) => Math.round(value / GRID) * GRID;
-  let position = { x: snap(center.x - BLOCK_WIDTH / 2), y: snap(center.y - NEW_BLOCK_HEIGHT / 2) };
-  const taken = (candidate: Position) =>
-    definition.root.nodes.some((node) => Math.abs(node.position.x - candidate.x) < CASCADE && Math.abs(node.position.y - candidate.y) < CASCADE);
-  while (taken(position)) position = { x: position.x + CASCADE, y: position.y + CASCADE };
-  return position;
-}
-
 /** Where to put an instance when no place was asked for (the layers have no view): to the right of the last node of the root. */
 export function defaultCenter(definition: WorkflowDefinition): Position {
   const last = definition.root.nodes[definition.root.nodes.length - 1];
   if (!last) return { x: 240, y: 120 };
-  return { x: last.position.x + BLOCK_WIDTH * 1.5 + 80, y: last.position.y + NEW_BLOCK_HEIGHT / 2 };
+  return { x: last.position.x + BLOCK_WIDTH * 1.5 + 80, y: last.position.y + BLOCK_HEIGHT / 2 };
 }
 
 export interface NewComponent {
@@ -102,18 +84,19 @@ export interface NewComponent {
  * the inputs linked by name (`autoLink`) and every output under a free name.
  */
 export function newComponentNode(definition: WorkflowDefinition, component: NewComponent, symbols: readonly DraftSymbol[], center: Position): ComponentNode {
-  const position = freeSpot(definition, center);
-  return {
+  const node: ComponentNode = {
     id: freeNodeId(definition, 'comp').name,
     type: 'component',
     name: component.name,
     description: null,
-    position,
+    position: center,
     collapsed: true,
     ref: { workflow_id: component.workflowId, version: component.version },
     inputs: autoLink(component.spec.inputs, symbols),
     outputs: allOutputs(component.spec.outputs, new Set(declaredVariableNames(definition))),
   };
+  // Placed last: its height depends on its ports.
+  return { ...node, position: freePosition(definition, center, node) };
 }
 
 /** The definition with the instance at the end of the root group. */

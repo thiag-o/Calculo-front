@@ -16,6 +16,7 @@ import {
   type DefinitionNode,
   type GroupNode,
 } from '../groups';
+import { barPositions } from '../placement';
 
 export { BLOCK_WIDTH };
 
@@ -60,11 +61,6 @@ type DataType = NonNullable<DraftSymbol['type']>;
 export const INPUTS_ID = '@inputs';
 /** React Flow id of the output bar. */
 export const OUTPUT_ID = '@output';
-
-/** Width of the inputs and output bars. */
-export const BAR_WIDTH = 200;
-/** Space between a bar and the nearest block. */
-const BAR_GAP = 80;
 
 /** One port: a name the block reads (left) or produces (right), with its type as in the ports (`decimal(2)`). */
 export interface Port {
@@ -330,19 +326,6 @@ function keepList<T>(previous: readonly T[] | undefined, next: T[], same: (a: T,
 
 function keepPoint(previous: { x: number; y: number } | undefined, next: { x: number; y: number }): { x: number; y: number } {
   return previous && previous.x === next.x && previous.y === next.y ? previous : next;
-}
-
-/** Where the workflow bars stand, from the nodes of the root group (a group by its whole width). */
-function barPositions(
-  nodes: readonly DefinitionNode[],
-  widthOf: (node: DefinitionNode) => number,
-): Pick<CanvasGraph, 'inputsPosition' | 'outputPosition'> {
-  if (nodes.length === 0) return { inputsPosition: { x: 0, y: 0 }, outputPosition: { x: BAR_WIDTH + 2 * BAR_GAP + BLOCK_WIDTH, y: 0 } };
-  const top = Math.min(...nodes.map((node) => node.position.y));
-  return {
-    inputsPosition: { x: Math.min(...nodes.map((node) => node.position.x)) - BAR_GAP - BAR_WIDTH, y: top },
-    outputPosition: { x: Math.max(...nodes.map((node) => node.position.x + widthOf(node))) + BAR_GAP, y: top },
-  };
 }
 
 /** Whether `id` is inside the group `groupId`, at any depth. */

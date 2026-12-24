@@ -1,6 +1,6 @@
 # 0114. O controle de origem mora em `editor/dependencies/origin/`, e `editor/` não tem ciclo entre arquivos
 
-- **Status:** aceita, revisar no checkpoint
+- **Status:** aceita, revisar no checkpoint (complementada por [0119](0119-editor-placement-folha-com-a-posicao-do-bloco-novo.md))
 - **Data:** 2026-12-24
 - **Quem decidiu:** orquestração (tarefa F243)
 - **Relacionadas:** ADRs 0003, 0047, 0052, 0055, 0059, 0072, 0105, 0107, 0112 (complementa 0047, 0059 e 0112); plano E13-40 e E13-44; `packages/react/src/editor/literals/`; `packages/react/src/editor/imports.test.ts`

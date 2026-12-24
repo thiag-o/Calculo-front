@@ -60,6 +60,7 @@ import {
   type Size,
 } from '../groups';
 import { usePanelWidths } from '../layout';
+import { nodeSize, rememberSize } from '../placement';
 import { isToolbarCompact, useCanvasWidth, useToolbarPlacement } from './useCanvasWidth';
 import type { SourceOrigin } from '../dependencies/origin';
 import { useProblemCounts } from '../problems';
@@ -155,6 +156,15 @@ function itemOf(id: string): EditorItem {
 
 function isBar(id: string): boolean {
   return id === INPUTS_ID || id === OUTPUT_ID;
+}
+
+/** Whether the rectangle (on screen) is under one of the controls that float over the canvas. */
+function underControls(frame: HTMLElement | null, rect: { left: number; top: number; width: number; height: number }): boolean {
+  const controls = frame?.querySelectorAll('.fc-canvas-toolbar, .fc-canvas-view, .fc-canvas-minimap, .fc-run-banner-panel') ?? [];
+  return [...controls].some((control) => {
+    const other = control.getBoundingClientRect();
+    return rect.left < other.right && other.left < rect.left + rect.width && rect.top < other.bottom && other.top < rect.top + rect.height;
+  });
 }
 
 /** The first element the keyboard reaches inside the editor's Propriedades panel. */
@@ -289,6 +299,13 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       measured.get(id),
     );
   }, [definition, graph.groups, measured]);
+
+  // What the placement rule sees of the measured canvas, here and from "Inserir componente".
+  useEffect(() => {
+    for (const node of definition.root.nodes) rememberSize(definition, node, sizes.get(node.id) ?? measured.get(node.id));
+    rememberSize(definition, 'inputs', measured.get(INPUTS_ID));
+    rememberSize(definition, 'output', measured.get(OUTPUT_ID));
+  }, [definition, sizes, measured]);
 
   // The latest state, read by the handlers and the menu, so they keep their identity while it changes.
   const latest = useRef({ definition, dependencies, picked, selection: selection.item, readOnly });
@@ -561,7 +578,11 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     [keysHelp],
   );
 
-  // Selected somewhere else (the layers, the Problems tab): bring the block into view when it is out of it.
+  // The nodes there were at the last change of the graph: one not among them was just included.
+  const knownNodes = useRef<ReadonlySet<string>>(new Set(graph.order));
+
+  // Selected somewhere else (the layers, the Problems tab) or just included: bring the block into view when it is out of
+  // it. A new one also counts as out of view under the floating controls.
   useEffect(() => {
     if (selectedHere.current) {
       selectedHere.current = false;
@@ -572,14 +593,23 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     const box = frame.current?.getBoundingClientRect();
     if (!node || !box || box.width === 0 || box.height === 0) return;
     const { x, y, zoom } = flow.getViewport();
-    const width = node.measured.width ?? 0;
-    const height = node.measured.height ?? 0;
+    // A node just included is not measured yet.
+    const added = !knownNodes.current.has(selection.item.id);
+    const included = added ? findNode(latest.current.definition, selection.item.id) : undefined;
+    const estimated = included ? nodeSize(included) : undefined;
+    const width = node.measured.width ?? estimated?.width ?? 0;
+    const height = node.measured.height ?? estimated?.height ?? 0;
     const { x: nodeX, y: nodeY } = node.internals.positionAbsolute;
     const left = nodeX * zoom + x;
     const top = nodeY * zoom + y;
     const inside = left >= 0 && top >= 0 && left + width * zoom <= box.width && top + height * zoom <= box.height;
-    if (!inside) void flow.setCenter(nodeX + width / 2, nodeY + height / 2, { zoom });
+    const rect = { left: box.left + left, top: box.top + top, width: width * zoom, height: height * zoom };
+    if (!inside || (added && underControls(frame.current, rect))) void flow.setCenter(nodeX + width / 2, nodeY + height / 2, { zoom });
   }, [selection.item, flow]);
+  // After the effect above, which compares with the nodes of before.
+  useEffect(() => {
+    knownNodes.current = new Set(graph.order);
+  }, [graph.order]);
 
   // Enter opened the properties: after the selection reached the panels. Only when Enter asks (the counter changes),
   // never on a selection change alone.
@@ -842,22 +872,19 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
     return flow.screenToFlowPosition({ x: (box?.left ?? 0) + (box?.width ?? 0) / 2, y: (box?.top ?? 0) + (box?.height ?? 0) / 2 });
   };
 
-  /** What each node takes on the canvas, for a new block not to cover it. */
-  const sizeOf = (id: string) => sizes.get(id) ?? measured.get(id);
-
   const addAtCenter = (kind: NewBlockKind) => {
     const center = viewCenter();
     let added: Block | null = null;
     // The id, the output name and the place come from the latest definition (two includes faster than the screen
     // still get different names and places).
     change((current) => {
-      const block = placeBlock(current, newBlock(current, kind, center), center, sizeOf);
+      const block = placeBlock(current, newBlock(current, kind, center), center);
       added = block;
       return addBlock(current, block);
     });
     const block = added as Block | null;
     if (!block) return;
-    choose({ type: 'node', id: block.id });
+    select({ type: 'node', id: block.id });
     setAnnouncement(blockAddedText(block.name));
   };
 
@@ -868,14 +895,14 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
   const addState = (block: StateNode, center: Position) => {
     let added: StateNode | null = null;
     change((current) => {
-      const placed = placeBlock(current, block, center, sizeOf);
+      const placed = placeBlock(current, block, center);
       added = placed;
       return addBlock(current, placed);
     });
     setAddingState(null);
     const done = added as StateNode | null;
     if (!done) return;
-    choose({ type: 'node', id: done.id });
+    select({ type: 'node', id: done.id });
     setAnnouncement(blockAddedText(done.name));
   };
 
@@ -889,14 +916,14 @@ function Canvas({ onOpenProperties }: WorkflowCanvasProps) {
       const chosen = linear?.type === 'source' ? withNewSourceSetup(linear, setup, variables, current) : linear;
       if (!chosen) return current;
       // Placed last: its height depends on the mode.
-      const block = placeBlock(current, chosen, center, sizeOf);
+      const block = placeBlock(current, chosen, center);
       added = block;
       return addBlock(current, block);
     });
     setAddingSource(null);
     const block = added as Block | null;
     if (!block) return;
-    choose({ type: 'node', id: block.id });
+    select({ type: 'node', id: block.id });
     setAnnouncement(blockAddedText(block.name));
   };
 

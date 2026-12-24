@@ -4,7 +4,6 @@
 import type { SourceOrigin } from '../dependencies/origin';
 import type { WorkflowDefinition } from '../draft';
 import {
-  BLOCK_HEIGHT,
   clampInside,
   declaredNames,
   findEntry,
@@ -14,15 +13,12 @@ import {
   treeEntries,
   updateNodes,
   type DefinitionNode,
-  type Size,
 } from '../groups';
+import { freePosition, type Position } from '../placement';
 import { freeOutputs, toLinearMode } from '../sources';
-import { BLOCK_WIDTH, type Block, type NewBlockKind } from './graph';
+import type { Block, NewBlockKind } from './graph';
 
-export interface Position {
-  x: number;
-  y: number;
-}
+export type { Position };
 
 /** The id prefix and the name of a new block of each kind (`calc_1` "Cálculo 1", `td_1` "Tabela de Decisão 1"). */
 const NEW_BLOCK: Readonly<Record<NewBlockKind, { prefix: string; name: string }>> = {
@@ -30,54 +26,9 @@ const NEW_BLOCK: Readonly<Record<NewBlockKind, { prefix: string; name: string }>
   decision_table: { prefix: 'td', name: 'Tabela de Decisão' },
 };
 
-/** Grid of the canvas dots (estilos §8): new blocks snap to it. */
-export const GRID = 16;
-/** A new block over another one goes this far down and right, until it lands on a free place. */
-const CASCADE = 24;
-/** The line with the origin under the head of a Fonte over a result (dependencies/version-notice). */
-const ORIGIN_LINE_HEIGHT = 18;
-/** Each port row after the first one, which BLOCK_HEIGHT already counts. */
-const PORT_ROW_HEIGHT = 20;
-
-/** The height of a block the canvas has not measured yet: its ports and, over a result, the origin line. */
-function estimatedHeight(node: DefinitionNode): number {
-  if (node.type !== 'source') return BLOCK_HEIGHT;
-  const list = node.mode === 'multiple' ? 1 : 0;
-  const ports = node.links.length + list + (node.mode === 'filter' ? 1 : node.outputs.length);
-  return BLOCK_HEIGHT + (node.dependency ? ORIGIN_LINE_HEIGHT : 0) + Math.max(0, ports - 1) * PORT_ROW_HEIGHT;
-}
-
-/**
- * Where a new block goes: centered on `center`, on the grid, and moved down and right while it would cover another node of
- * the root group. `sizeOf` gives what the canvas measured (a group, its whole size); `block` is the one to place.
- */
-export function freePosition(
-  definition: WorkflowDefinition,
-  center: Position,
-  block?: DefinitionNode,
-  sizeOf: (id: string) => Size | undefined = () => undefined,
-): Position {
-  const snap = (value: number) => Math.round(value / GRID) * GRID;
-  const height = block ? estimatedHeight(block) : BLOCK_HEIGHT;
-  const others = definition.root.nodes.map((node) => ({
-    ...node.position,
-    ...(sizeOf(node.id) ?? { width: BLOCK_WIDTH, height: estimatedHeight(node) }),
-  }));
-  let position = { x: snap(center.x - BLOCK_WIDTH / 2), y: snap(center.y - BLOCK_HEIGHT / 2) };
-  const taken = ({ x, y }: Position) =>
-    others.some((other) => x < other.x + other.width && other.x < x + BLOCK_WIDTH && y < other.y + other.height && other.y < y + height);
-  while (taken(position)) position = { x: position.x + CASCADE, y: position.y + CASCADE };
-  return position;
-}
-
 /** The block at the free position for it (see `freePosition`). */
-export function placeBlock<T extends DefinitionNode>(
-  definition: WorkflowDefinition,
-  block: T,
-  center: Position,
-  sizeOf?: (id: string) => Size | undefined,
-): T {
-  return { ...block, position: freePosition(definition, center, block, sizeOf) };
+export function placeBlock<T extends DefinitionNode>(definition: WorkflowDefinition, block: T, center: Position): T {
+  return { ...block, position: freePosition(definition, center, block) };
 }
 
 /**

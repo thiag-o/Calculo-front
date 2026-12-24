@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftSymbol } from '../../draft';
+import type { DraftSymbol, WorkflowDefinition } from '../../draft';
+import { nodeSize } from '../../placement';
 import { exampleDraft } from '../../canvas/canvas.test-support';
 import { FUNCTION_ID, componentDraft, instance, pontuacaoInterface, plainDraft } from '../properties/instance.test-support';
-import { allOutputs, appendNode, autoLink, defaultCenter, freeSpot, newComponentNode, typeFits } from './autoLink';
+import { allOutputs, appendNode, autoLink, defaultCenter, newComponentNode, typeFits } from './autoLink';
 
 const symbol = (
   name: string,
@@ -137,13 +138,34 @@ describe('newComponentNode', () => {
 });
 
 describe('onde a instância vai', () => {
+  const component = { workflowId: FUNCTION_ID, name: 'pontuacao', version: 1, spec: pontuacaoInterface() };
+  const spotAt = (definition: WorkflowDefinition, center: { x: number; y: number }) => newComponentNode(definition, component, [], center).position;
   it('fica no centro pedido, na grade de 16, e sai de cima de um bloco que já está lá', () => {
     const empty = plainDraft().definition;
-    expect(freeSpot(empty, { x: 480, y: 160 })).toEqual({ x: 384, y: 128 });
+    expect(spotAt(empty, { x: 480, y: 160 })).toEqual({ x: 384, y: 128 });
     const crowded = exampleDraft().definition;
     const first = crowded.root.nodes[0]!.position;
-    const spot = freeSpot(crowded, { x: first.x + 100, y: first.y + 40 });
+    const spot = spotAt(crowded, { x: first.x + 100, y: first.y + 40 });
     expect(spot).not.toEqual(first);
+  });
+
+  it('num canvas cheio, não cobre um vizinho, mesmo mais de 24px abaixo do topo dele', () => {
+    let definition = plainDraft().definition;
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 4; column += 1) {
+        const node = newComponentNode(definition, component, [], { x: 100 + column * 220, y: 40 + row * 100 });
+        definition = appendNode(definition, node);
+      }
+    }
+
+    const added = newComponentNode(definition, component, plainDraft().symbols, { x: 320, y: 120 });
+
+    const box = (node: WorkflowDefinition['root']['nodes'][number]) => ({ ...node.position, ...nodeSize(node) });
+    const mine = box(added);
+    for (const other of definition.root.nodes.map(box)) {
+      const covered = mine.x < other.x + other.width && other.x < mine.x + mine.width && mine.y < other.y + other.height && other.y < mine.y + mine.height;
+      expect(covered).toBe(false);
+    }
   });
 
   it('sem centro, vai à direita do último nó do grupo raiz', () => {

@@ -493,3 +493,42 @@ describe('WorkflowCanvas', () => {
     expect(within(node('Saída')).getByText('Saída')).toBeInTheDocument();
   });
 });
+
+describe('WorkflowCanvas, bloco novo num canvas cheio', () => {
+  /** Calculations side by side over a wide area: there is no free place near the center of the view. */
+  function fullDraft() {
+    const draft = exampleDraft();
+    const template = draft.definition.root.nodes[1]!;
+    const nodes = Array.from({ length: 120 }, (_, index) => ({
+      ...template,
+      id: `cheio_${index}`,
+      name: `Cheio ${index}`,
+      position: { x: -880 + (index % 12) * 208, y: -416 + Math.floor(index / 12) * 96 },
+    }));
+    return { ...draft, definition: { ...draft.definition, root: { ...draft.definition.root, nodes: [...draft.definition.root.nodes, ...nodes] } } };
+  }
+
+  it('o canvas rola até o bloco que foi parar fora da área visível', async () => {
+    const { user, probe } = renderWithDraft(<WorkflowCanvas />, { draft: fullDraft() });
+    await screen.findByRole('group', { name: /^Pontos,/ });
+    // The first fit is over: it does not move the view after the block is included.
+    await waitFor(() => expect(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform).not.toContain('scale(1)'));
+    // The view shows only a corner of the graph, as when the person works close in.
+    const area = new DOMRect(0, 0, 60, 30);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.matches('.fc-canvas, .react-flow') ? area : new DOMRect();
+    });
+
+    await user.click(within(screen.getByRole('toolbar', { name: 'Incluir bloco' })).getByRole('button', { name: 'Cálculo' }));
+
+    const block = probe.definition.root.nodes.at(-1)!;
+    await waitFor(() => {
+      const [, x, y, zoom] = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(
+        document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
+      )!.map(Number) as [number, number, number, number];
+      // Its center at the center of what React Flow measures (200 × 80 in jsdom).
+      expect((block.position.x + 100) * zoom + x).toBeCloseTo(100, 0);
+      expect((block.position.y + 40) * zoom + y).toBeCloseTo(40, 0);
+    });
+  });
+});
