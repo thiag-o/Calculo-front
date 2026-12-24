@@ -3743,7 +3743,7 @@ Decisões só do front, aceitas junto com as do back:
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
 - dep: F251, B361
 - modelo: sonnet
-- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
+- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item), `packages/react/src/editor/sources/SourceOutputs.tsx` e o teste dele (D380), o teste de `sourceNode` (D380), `packages/react/src/editor/imports.test.ts` (D380)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa. (D370) Os itens das telas de execução e da busca rápida foram para a F257.
   - (D324, do ensaio do épico 12) na tela Testes e no editor da linha, quando o rascunho tem `component_without_version`, um aviso só: "Publique {nome do componente} e escolha a versão para usar os testes.", com **Abrir componente**. Ele aparece no lugar dos erros de nome que vêm dessa falta ("grp_pontuacao.fator não é uma entrada deste workflow."); os outros problemas da linha continuam;
   - (D324) a lista de sugestões vazia do editor de fórmula diz "Nenhuma sugestão.", e não "No suggestions.". Confira os outros textos do Monaco que aparecem para a pessoa;
@@ -3757,6 +3757,9 @@ Decisões só do front, aceitas junto com as do back:
   - (D361, da F241) o comentário de `editor/definition/index.ts` passa a dizer o que a ADR 0113 decidiu: a vertical aceita edições puras da definição, além das leituras;
   - (D361, da F241) com `editor/dependencies` como terceira subvertical no ciclo, as peças que as ADRs 0052 e 0068 mandam juntar vão para uma pasta comum do editor, sem mudar comportamento. A lista das peças movidas vai no relatório, e uma ADR nova registra a pasta. Os testes de hoje continuam verdes, e o `pnpm e2e:visual` roda antes do merge;
   - (D365) (D365, da F243) a descrição de **Incluir bloco Fonte** (`canvas/messages.ts`) deixa de falar só de dataset ("Escolha o dataset ou o resultado de um workflow…"), e os rótulos "Variável do dataset" viram "Variável do resultado" quando a fonte é um resultado;
+  - (D380, da F243) marcar à mão uma segunda coluna homônima na saída não repete o nome: recebe o mesmo sufixo do `newSourceBlock` (`cod_prod_2`), e o aviso do campo continua; com teste;
+  - (D380) o teste de `sourceNode` faz o `user.click` fora do `waitFor`; o `waitFor` só espera o resultado;
+  - (D380) o `imports.test.ts` falha, com o caminho no texto, quando um import relativo não resolve, em vez de ignorá-lo; com um teste que prova isso;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 
