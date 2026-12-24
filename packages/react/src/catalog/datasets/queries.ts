@@ -4,6 +4,8 @@ import { isSameSessionData, sessionDataMark } from '../../session';
 
 /** A dataset, with the columns already read (generated from the contract). */
 export type Dataset = Schemas['Dataset'];
+/** One place where a workflow uses a dataset (`409 dataset_in_use`). */
+export type DatasetUsage = Schemas['DatasetUsage'];
 /** Body for creating a dataset (generated from the contract). */
 export type NewDataset = Schemas['NewDataset'];
 /** A table or view of the client database (generated from the contract). */

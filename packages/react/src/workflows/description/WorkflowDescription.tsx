@@ -72,6 +72,8 @@ export interface WorkflowDescriptionProps {
   workflowId: string;
   /** Goes back to the workflow Overview. With it, the screen shows "Voltar para a visão geral". */
   onBack?: () => void;
+  /** Opens the Overview of a workflow named in the description. With it, the name is a link; without it, plain text. */
+  onOpenWorkflow?: (id: string) => void;
 }
 
 /**
@@ -79,7 +81,7 @@ export interface WorkflowDescriptionProps {
  * there is none), the generated description and "Baixar Markdown". Needs `ApiProvider`, `QueryClientProvider` and
  * `FluxoRoot` (the selector list opens in its portal).
  */
-export function WorkflowDescription({ workflowId, onBack }: WorkflowDescriptionProps) {
+export function WorkflowDescription({ workflowId, onBack, onOpenWorkflow }: WorkflowDescriptionProps) {
   const workflow = useWorkflow(workflowId);
   const back = onBack ? (
     <Button variant="ghost" size="small" icon={<BackIcon size={14} />} onClick={onBack} className="fc-description-back">
@@ -119,6 +121,7 @@ export function WorkflowDescription({ workflowId, onBack }: WorkflowDescriptionP
         key={workflowId}
         workflowId={workflowId}
         publishedNumber={workflow.data.published_version?.number ?? null}
+        onOpenWorkflow={onOpenWorkflow}
       />
     </Frame>
   );
@@ -156,7 +159,15 @@ function DescriptionLoading() {
   );
 }
 
-function DescriptionContent({ workflowId, publishedNumber }: { workflowId: string; publishedNumber: number | null }) {
+function DescriptionContent({
+  workflowId,
+  publishedNumber,
+  onOpenWorkflow,
+}: {
+  workflowId: string;
+  publishedNumber: number | null;
+  onOpenWorkflow?: (id: string) => void;
+}) {
   // The person's choice; until there is one, the published version (the draft when there is none).
   const [chosen, setChosen] = useState<string | null>(null);
   const versions = useDescriptionVersions(workflowId);
@@ -195,7 +206,7 @@ function DescriptionContent({ workflowId, publishedNumber }: { workflowId: strin
           description="Adicione blocos no editor para ver aqui a descrição do fluxo."
         />
       ) : (
-        <DescriptionView description={description.data} />
+        <DescriptionView description={description.data} onOpenWorkflow={onOpenWorkflow} />
       )}
     </>
   );

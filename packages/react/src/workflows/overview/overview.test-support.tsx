@@ -94,6 +94,8 @@ export function simulateApi(permissions: readonly string[] = EDITOR_PERMISSIONS)
   const queues = new Map<string, RouteResponse[]>();
   const calls: Request[] = [];
   queues.set('GET /v1/session', [json(session(permissions))]);
+  // The Overview of a batch workflow reads its uses (C9): none, unless the test says otherwise.
+  for (const workflow of [SCORING, BONUS]) queues.set(`GET /v1/workflows/${workflow.id}/usages`, [json({ latest_version: null, items: [] })]);
   const simulatedFetch = vi.fn(async (request: Request) => {
     calls.push(request.clone());
     const url = new URL(request.url);

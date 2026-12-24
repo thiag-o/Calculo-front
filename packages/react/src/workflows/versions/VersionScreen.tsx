@@ -57,6 +57,8 @@ export interface VersionScreenProps {
    * `simulations.run` or `workflows.edit`) and opens the panel of the new simulation.
    */
   onOpenExecution?: (id: string) => void;
+  /** Opens the Overview of a workflow named in "O que muda"; without it, the name is plain text. */
+  onOpenWorkflow?: (id: string) => void;
 }
 
 /**
@@ -68,7 +70,7 @@ export interface VersionScreenProps {
  * client's with the expected output changed in highlight) and **Calcular**. The `409` of a decision show the API text and the
  * screen is read again. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function VersionScreen({ workflowId, number, onBack, renderUnitRun, renderTestTrace, onOpenExecution }: VersionScreenProps) {
+export function VersionScreen({ workflowId, number, onBack, renderUnitRun, renderTestTrace, onOpenExecution, onOpenWorkflow }: VersionScreenProps) {
   const query = useWorkflowVersion(workflowId, number);
   const version = query.data;
   const back = (
@@ -128,6 +130,7 @@ export function VersionScreen({ workflowId, number, onBack, renderUnitRun, rende
       renderUnitRun={renderUnitRun}
       renderTestTrace={renderTestTrace}
       onOpenExecution={onOpenExecution}
+      onOpenWorkflow={onOpenWorkflow}
     />
   );
 }
@@ -148,12 +151,14 @@ function LoadedVersion({
   renderUnitRun,
   renderTestTrace,
   onOpenExecution,
+  onOpenWorkflow,
 }: {
   version: WorkflowVersion;
   back: ReactNode;
   renderUnitRun?: RenderVersionUnitRun;
   renderTestTrace?: RenderTestTrace;
   onOpenExecution?: (id: string) => void;
+  onOpenWorkflow?: (id: string) => void;
 }) {
   const session = useSession();
   const workflowId = version.workflow_id;
@@ -269,7 +274,11 @@ function LoadedVersion({
       </Section>
 
       <Section title="O que muda">
-        <WorkflowDiff workflowId={workflowId} target={{ kind: 'version', number: version.number }}>
+        <WorkflowDiff
+          workflowId={workflowId}
+          target={{ kind: 'version', number: version.number }}
+          onOpenWorkflow={onOpenWorkflow}
+        >
           {(diff) => <TestChanges tests={diff.tests} />}
         </WorkflowDiff>
       </Section>

@@ -36,6 +36,9 @@ describe('Visão geral da função: Interface e Usado em', () => {
     const usedIn = screen.getByRole('region', { name: 'Usado em' });
     await user.click(await within(usedIn).findByRole('button', { name: 'Campanha de referência — componente' }));
     expect(onOpenWorkflow).toHaveBeenCalledWith(USAGES.items[0]!.workflow.id);
+    // The function keeps the block name alone, without the "Componente" of the batch view.
+    expect(within(usedIn).getByText('Pontuação')).toBeInTheDocument();
+    expect(within(usedIn).queryByText(/^Componente/)).not.toBeInTheDocument();
   });
 
   it('sem versão publicada, a Interface pede a primeira publicação', async () => {
@@ -49,14 +52,14 @@ describe('Visão geral da função: Interface e Usado em', () => {
     expect(await screen.findByText('Nenhum workflow usa este componente ainda.')).toBeInTheDocument();
   });
 
-  it('um workflow de lote não tem as seções nem consulta a interface e os usos', async () => {
+  it('um workflow de lote sem uso não tem as seções nem consulta a interface', async () => {
     api.respond(DETAIL, json(SCORING));
     renderScreen(<WorkflowOverview workflowId={SCORING.id} onOpenEditor={vi.fn()} />);
 
     expect(await screen.findByRole('region', { name: 'Rascunho' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Interface' })).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(api.callsTo(USAGES_ROUTE)).toHaveLength(1));
     expect(screen.queryByRole('region', { name: 'Usado em' })).not.toBeInTheDocument();
     expect(api.callsTo(INTERFACE_ROUTE)).toHaveLength(0);
-    expect(api.callsTo(USAGES_ROUTE)).toHaveLength(0);
   });
 });

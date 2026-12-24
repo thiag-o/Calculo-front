@@ -193,6 +193,9 @@ export class CampaignSimulation {
         return view ?? this.list(url);
       case 'POST /v1/workflows':
         return edit ?? this.create(request, caller);
+      // The Overview of a batch workflow reads its uses (C9): nothing uses these.
+      case 'GET /v1/workflows/{id}/usages':
+        return view ?? json(200, { latest_version: null, items: [] } satisfies Schemas['WorkflowUsages']);
       case 'GET /v1/workflows/{id}':
         return view ?? this.withWorkflow(id, (w) => json(200, this.workflowBody(w)));
       case 'GET /v1/workflows/{id}/draft':

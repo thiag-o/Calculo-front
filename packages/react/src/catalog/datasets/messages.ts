@@ -1,5 +1,6 @@
 import { ApiError } from '../../api';
 import { conflictMessage, queryErrorMessage as sharedQueryErrorMessage } from '../errors';
+import type { DatasetUsage } from './queries';
 
 /** Fields of the new dataset form. */
 export type DatasetField = 'connection' | 'object' | 'sql' | 'name';
@@ -131,6 +132,20 @@ export function deleteErrorMessage(error: unknown): string {
     default:
       return error.message;
   }
+}
+
+/** Where in the workflow the dataset is used, as the screen says it. */
+export const DATASET_USAGE_LABELS: Readonly<Record<DatasetUsage['where'], string>> = {
+  draft: 'rascunho',
+  version: 'versão',
+  state: 'valor inicial de estado',
+};
+
+/** The uses that come with a `409 dataset_in_use`; none for any other error. */
+export function datasetUsages(error: unknown): readonly DatasetUsage[] {
+  if (!(error instanceof ApiError) || error.code !== 'dataset_in_use') return [];
+  const body = error.body as { usages?: unknown } | undefined;
+  return Array.isArray(body?.usages) ? (body.usages as DatasetUsage[]) : [];
 }
 
 /** Fields of the variable form. */

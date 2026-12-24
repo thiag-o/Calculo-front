@@ -153,3 +153,30 @@
 .fc-diff-kind {
   flex: none;
 }
+
+/* The name of another workflow inside a sentence (C10): a button that reads as a link. */
+.fc-description-link {
+  box-sizing: border-box;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fc-link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fc-description-link:hover {
+  text-decoration: underline;
+}
+
+.fc-description-link:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--fc-background-100),
+    0 0 0 4px var(--fc-focus);
+}

@@ -308,6 +308,9 @@ export class Epic6Simulation {
         return denied('workflows.view') ?? this.list(url);
       case 'POST /v1/workflows':
         return denied('workflows.edit') ?? this.create(request, caller);
+      // The Overview of a batch workflow reads its uses (C9): nothing uses these.
+      case 'GET /v1/workflows/{id}/usages':
+        return denied('workflows.view') ?? json(200, { latest_version: null, items: [] } satisfies Schemas['WorkflowUsages']);
       case 'GET /v1/workflows/{id}':
         return denied('workflows.view') ?? this.withWorkflow(id, (w) => json(200, this.workflowBody(w)));
       case 'GET /v1/workflows/{id}/draft':

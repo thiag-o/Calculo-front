@@ -38,7 +38,13 @@ export const NO_CHANGES_MESSAGE = 'Nenhuma mudança no fluxo.';
  * grouped by the section of the description. Without changes: "Nenhuma mudança no fluxo.". The tests that changed are in
  * `diff.tests`; the screen that shows them (the version) draws them.
  */
-export function DiffList({ changes }: { changes: readonly DiffChange[] }) {
+export function DiffList({
+  changes,
+  onOpenWorkflow,
+}: {
+  changes: readonly DiffChange[];
+  onOpenWorkflow?: (id: string) => void;
+}) {
   if (changes.length === 0) {
     return (
       <Text as="p" variant="copy-14" emphasis="secondary" className="fc-diff-empty">
@@ -63,7 +69,7 @@ export function DiffList({ changes }: { changes: readonly DiffChange[] }) {
                     {KIND_LABEL[change.kind]}
                   </Badge>
                   <Text as="span" variant="copy-14">
-                    <Segments segments={change.segments} />
+                    <Segments segments={change.segments} onOpenWorkflow={onOpenWorkflow} />
                   </Text>
                 </li>
               ))}
@@ -83,13 +89,15 @@ export interface WorkflowDiffProps {
   against?: number;
   /** Draws what comes after the sentences once the diff is loaded (the version screen shows the changed tests here). */
   children?: (diff: DescriptionDiff) => ReactNode;
+  /** Opens the Overview of a workflow named in a sentence. With it, the name is a link; without it, plain text. */
+  onOpenWorkflow?: (id: string) => void;
 }
 
 /**
  * The text diff of a target, with its own four states: loading, error (with "Tentar de novo"), no change and the list.
  * Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function WorkflowDiff({ workflowId, target, against, children }: WorkflowDiffProps) {
+export function WorkflowDiff({ workflowId, target, against, children, onOpenWorkflow }: WorkflowDiffProps) {
   const query = useDescriptionDiff(workflowId, target, against);
 
   if (query.isError && !query.data) {
@@ -119,7 +127,7 @@ export function WorkflowDiff({ workflowId, target, against, children }: Workflow
   }
   return (
     <>
-      <DiffList changes={query.data.changes} />
+      <DiffList changes={query.data.changes} onOpenWorkflow={onOpenWorkflow} />
       {children?.(query.data)}
     </>
   );

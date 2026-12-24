@@ -12,6 +12,7 @@ import {
   PUBLISHER,
   V1_PUBLISHED,
   V1_SUPERSEDED,
+  DIFF_V2,
   V2_APPROVED,
   V2_IN_REVIEW,
   V2_PUBLISHED,
@@ -362,6 +363,35 @@ describe('Versão: Publicar versão', () => {
     const after = await screen.findByRole('region', { name: 'Todas as versões' });
     await vi.waitFor(() => expect(within(after).getAllByRole('button')[1]).toHaveTextContent('Substituída'));
     expect(within(after).getAllByRole('button')[0]).toHaveTextContent('Publicada');
+  });
+});
+
+describe('Versão: O que muda', () => {
+  it('o nome de outro workflow no diff abre a Visão geral dele pelo <Workflows>', async () => {
+    const api = simulateApi(PUBLISHER);
+    respondVersion(api, V2_APPROVED);
+    const origin = '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31';
+    api.respond(
+      `GET ${versionRoute(2, '/diff')}`,
+      json({
+        ...DIFF_V2,
+        changes: [
+          {
+            section: 'sources',
+            node_id: 'itens',
+            kind: 'changed',
+            segments: [{ kind: 'link', text: 'Campanha de referência — origem', workflow_id: origin, version: 2 }],
+          },
+        ],
+      }),
+    );
+    const onLocationChange = vi.fn();
+    const { user } = renderScreen(
+      <Workflows location={{ view: 'version', id: WORKFLOW_ID, number: 2 }} onLocationChange={onLocationChange} renderEditor={() => null} />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Campanha de referência — origem' }, { timeout: 4000 }));
+    expect(onLocationChange).toHaveBeenCalledWith({ view: 'overview', id: origin });
   });
 });
 

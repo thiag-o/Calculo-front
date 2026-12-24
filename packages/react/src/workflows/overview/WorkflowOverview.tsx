@@ -290,6 +290,14 @@ function LoadedOverview({
         </>
       ) : null}
 
+      {isFunction ? null : (
+        <FunctionUsages
+          workflowId={workflow.id}
+          onOpenWorkflow={onOpenWorkflow}
+          batchSection={(content) => <Section title="Usado em">{content}</Section>}
+        />
+      )}
+
       <Section title="Rascunho">
         <DraftRow workflow={workflow} canSubmit={canSubmit} onOpenVersion={onOpenVersion} />
       </Section>

@@ -4,7 +4,7 @@ import type { Description } from './queries';
 
 type Item = Description['sections'][number]['items'][number];
 
-function DescriptionItemView({ item, depth }: { item: Item; depth: number }) {
+function DescriptionItemView({ item, depth, onOpenWorkflow }: { item: Item; depth: number; onOpenWorkflow?: (id: string) => void }) {
   return (
     <li className="fc-description-item">
       <Text as="span" variant="label-14" medium className="fc-description-item-title">
@@ -15,7 +15,7 @@ function DescriptionItemView({ item, depth }: { item: Item; depth: number }) {
           {item.lines.map((line, index) => (
             <li key={index} className="fc-description-line">
               <Text as="span" variant="copy-14">
-                <Segments segments={line} />
+                <Segments segments={line} onOpenWorkflow={onOpenWorkflow} />
               </Text>
             </li>
           ))}
@@ -24,7 +24,12 @@ function DescriptionItemView({ item, depth }: { item: Item; depth: number }) {
       {item.children.length > 0 ? (
         <ul className="fc-description-children" data-depth={depth + 1}>
           {item.children.map((child, index) => (
-            <DescriptionItemView key={child.node_id ?? index} item={child} depth={depth + 1} />
+            <DescriptionItemView
+              key={child.node_id ?? index}
+              item={child}
+              depth={depth + 1}
+              onOpenWorkflow={onOpenWorkflow}
+            />
           ))}
         </ul>
       ) : null}
@@ -36,7 +41,13 @@ function DescriptionItemView({ item, depth }: { item: Item; depth: number }) {
  * The generated description (E10-31): the objective on top and the sections the API sent, in its order, each with its
  * items and the children of an item (the blocks of a group) indented.
  */
-export function DescriptionView({ description }: { description: Description }) {
+export function DescriptionView({
+  description,
+  onOpenWorkflow,
+}: {
+  description: Description;
+  onOpenWorkflow?: (id: string) => void;
+}) {
   return (
     <article className="fc-description">
       {description.objective ? (
@@ -51,7 +62,12 @@ export function DescriptionView({ description }: { description: Description }) {
           </Text>
           <ul className="fc-description-items">
             {section.items.map((item, index) => (
-              <DescriptionItemView key={item.node_id ?? `${section.key}-${index}`} item={item} depth={0} />
+              <DescriptionItemView
+                key={item.node_id ?? `${section.key}-${index}`}
+                item={item}
+                depth={0}
+                onOpenWorkflow={onOpenWorkflow}
+              />
             ))}
           </ul>
         </section>
