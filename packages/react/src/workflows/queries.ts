@@ -98,12 +98,16 @@ export function refreshAfterVersionChange(queryClient: QueryClient, id: string, 
 /**
  * The tenant workflows (`GET /v1/workflows`), the most recently changed first, paginated by cursor: `fetchNextPage`
  * brings the next page. While a new filter loads, the previous result stays on screen (`isPlaceholderData`).
+ *
+ * `search`: the copy of the search of Ctrl K, which reads many pages (D334). It has its own key, so those pages never show
+ * up in the list screen, and it is dropped when the search closes (the reads in flight are cancelled).
  */
-export function useWorkflowList(filter: WorkflowListFilter = {}) {
+export function useWorkflowList(filter: WorkflowListFilter = {}, { search = false }: { search?: boolean } = {}) {
   const client = useApiClient();
   const query = normalizedFilter(filter);
   return useInfiniteQuery({
-    queryKey: workflowListKey(query),
+    queryKey: search ? [...workflowListKey(query), 'search'] : workflowListKey(query),
+    ...(search ? { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } : {}),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       dataOrError(client.GET('/v1/workflows', { params: { query: { ...query, ...(pageParam ? { cursor: pageParam } : {}) } }, signal })),

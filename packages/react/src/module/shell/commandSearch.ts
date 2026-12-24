@@ -1,4 +1,4 @@
-// The search of Ctrl K (E11-25): the results by group and the filter by name, done in the browser over the first pages.
+// The search of Ctrl K (E11-25, D334): the results by group and the filter by name, done in the browser over the pages read.
 
 /** The groups of the search, in the order they show. */
 export type CommandGroup = 'screens' | 'workflows' | 'states' | 'datasets';
@@ -19,6 +19,16 @@ export interface CommandItem {
   label: string;
   path: string;
 }
+
+/** How many workflows and how many states the search reads, at most (D334). */
+export const SEARCH_LIMIT = 1000;
+
+/** The last line of a group that has more than `SEARCH_LIMIT` items, before the name of the list it takes to. */
+export const MORE_ITEMS_TEXT = 'Há mais itens. Procure na ';
+export const MORE_ITEMS_LISTS = {
+  workflows: { name: 'lista de workflows', path: '/workflows' },
+  states: { name: 'lista de Estados', path: '/states' },
+} as const;
 
 /** The text compared: without accents and in lower case, so "camp" finds "Campanha" and "pontuacao" finds "Pontuação". */
 export function searchable(text: string): string {

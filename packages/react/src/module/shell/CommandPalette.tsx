@@ -9,6 +9,9 @@ import type { ScreenDefinition } from '../screens';
 import {
   GROUP_LABELS,
   GROUP_ORDER,
+  MORE_ITEMS_LISTS,
+  MORE_ITEMS_TEXT,
+  SEARCH_LIMIT,
   filterItems,
   isMac,
   isSearchShortcut,
@@ -21,9 +24,16 @@ import './command-palette.css';
 interface SourceResult {
   status: 'pending' | 'error' | 'success';
   items: readonly CommandItem[];
+  /** There are pages still to read (under the limit). */
+  more?: boolean;
+  /** There are more items than the search reads. */
+  truncated?: boolean;
 }
 
 type ReportSource = (group: CommandGroup, result: SourceResult) => void;
+
+/** One line of the results: a result, or the one that says there are more and takes to the list (`list`: its name). */
+type PaletteOption = CommandItem & { key: string; list?: string };
 
 const PENDING: SourceResult = { status: 'pending', items: [] };
 
@@ -115,8 +125,9 @@ export interface CommandPaletteProps {
 
 /**
  * The search of Ctrl K (E11-25, estilos.md §11 and §12): a dialog with a field and the results by name, in Telas (the menu),
- * Workflows, Estados and Datasets, over the lists that already exist (their first pages, filtered in the browser; only the
- * ones the person can open). Arrows move, Enter opens, Esc closes; the focus goes back to where it was.
+ * Workflows, Estados and Datasets, over the lists that already exist, filtered in the browser (only the ones the person can
+ * open). Typing reads the rest of the pages of workflows and states, up to `SEARCH_LIMIT` of each (D334); closing cancels.
+ * Arrows move, Enter opens, Esc closes; the focus goes back to where it was.
  */
 export function CommandPalette({ open, onOpenChange, screens }: CommandPaletteProps) {
   const portal = useFluxoPortal();
@@ -157,7 +168,10 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
   const id = useId();
   const listId = `${id}-resultados`;
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
+  // The marked option, by identity: pages arriving above it do not move the mark.
+  const [marked, setMarked] = useState<string | null>(null);
+  // From the first letter on, the pages that are missing are read; only closing the search stops it.
+  const [reading, setReading] = useState(false);
   const [sources, setSources] = useState<Partial<Record<CommandGroup, SourceResult>>>({});
   const allowed = new Set(screens.map((screen) => screen.id));
 
@@ -173,10 +187,24 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
   const groups = GROUP_ORDER.flatMap((group) => {
     const source: SourceResult | undefined = group === 'screens' ? { status: 'success', items: screenItems } : sources[group];
     if (source === undefined) return [];
-    return [{ group, status: source.status, items: filterItems(source.items, query) }];
+    const loading = source.status === 'pending' || (source.status === 'success' && reading && source.more === true);
+    const items = filterItems(source.items, query);
+    const options: PaletteOption[] = items.map((item) => ({ ...item, key: `${group}-${item.id}` }));
+    if (source.truncated && (group === 'workflows' || group === 'states')) {
+      const { name, path } = MORE_ITEMS_LISTS[group];
+      options.push({ group, id: 'more', key: `${group}:more`, label: MORE_ITEMS_TEXT, path, list: name });
+    }
+    return [{ group, status: source.status, loading, matches: items.length, options }];
   });
-  const results = groups.flatMap((group) => group.items);
-  const current = Math.min(active, Math.max(results.length - 1, 0));
+  const options = groups.flatMap((group) => group.options);
+  const matches = groups.reduce((total, group) => total + group.matches, 0);
+  // Without a mark of its own, the first result is marked, never the line of the limit while there is a result. That line is
+  // only kept as the mark when the person goes to it.
+  const chosen = options.findIndex((option) => option.key === marked);
+  const firstResult = options.findIndex((option) => !option.list);
+  const current = chosen !== -1 ? chosen : Math.max(firstResult, 0);
+  const kept = chosen !== -1 || firstResult !== -1 ? (options[current]?.key ?? null) : null;
+  if (kept !== marked) setMarked(kept);
   const optionId = (index: number) => `${id}-opcao-${index}`;
 
   function choose(item: CommandItem | undefined) {
@@ -186,27 +214,27 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (results.length === 0) return;
+    if (options.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActive((current + 1) % results.length);
+      setMarked(options[(current + 1) % options.length]?.key ?? null);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActive((current - 1 + results.length) % results.length);
+      setMarked(options[(current - 1 + options.length) % options.length]?.key ?? null);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      choose(results[current]);
+      choose(options[current]);
     }
   }
 
-  const loading = groups.some((group) => group.status === 'pending');
+  const loading = groups.some((group) => group.loading);
   const failed = groups.filter((group) => group.status === 'error').map((group) => GROUP_LABELS[group.group].toLowerCase());
   let index = -1;
 
   return (
     <>
-      {allowed.has('workflows') ? <WorkflowsSource report={report} /> : null}
-      {allowed.has('states') ? <StatesSource report={report} /> : null}
+      {allowed.has('workflows') ? <WorkflowsSource report={report} reading={reading} /> : null}
+      {allowed.has('states') ? <StatesSource report={report} reading={reading} /> : null}
       {allowed.has('catalog') ? <DatasetsSource report={report} /> : null}
 
       <div className="fc-command-field">
@@ -216,17 +244,18 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
           type="text"
           role="combobox"
           aria-label="Buscar workflows, estados, datasets e telas"
-          aria-expanded={results.length > 0}
+          aria-expanded={options.length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={results.length > 0 ? optionId(current) : undefined}
+          aria-activedescendant={options.length > 0 ? optionId(current) : undefined}
           placeholder="Buscar workflows, estados, datasets e telas"
           autoComplete="off"
           spellCheck={false}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setActive(0);
+            setMarked(null);
+            if (event.target.value.trim() !== '') setReading(true);
           }}
           onKeyDown={onKeyDown}
         />
@@ -234,7 +263,7 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
       </div>
 
       <div id={listId} role="listbox" aria-label="Resultados" className="fc-command-list">
-        {groups.map(({ group, items }) =>
+        {groups.map(({ group, options: items }) =>
           items.length === 0 ? null : (
             <div key={group} role="group" aria-labelledby={`${id}-${group}`} className="fc-command-group">
               <div id={`${id}-${group}`} role="presentation" className="fc-command-group-label">
@@ -245,17 +274,24 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
                 const position = index;
                 return (
                   <div
-                    key={`${item.group}-${item.id}`}
+                    key={item.key}
                     id={optionId(position)}
                     role="option"
                     aria-selected={position === current}
-                    className="fc-command-option"
+                    className={item.list ? 'fc-command-option fc-command-option-more' : 'fc-command-option'}
                     onMouseMove={() => {
-                      if (position !== current) setActive(position);
+                      if (position !== current) setMarked(item.key);
                     }}
                     onClick={() => choose(item)}
                   >
-                    <span className="fc-command-option-label">{item.label}</span>
+                    {item.list ? (
+                      <span>
+                        {item.label}
+                        <span className="fc-command-option-link">{item.list}</span>.
+                      </span>
+                    ) : (
+                      <span className="fc-command-option-label">{item.label}</span>
+                    )}
                   </div>
                 );
               })}
@@ -265,7 +301,7 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
       </div>
 
       <div className="fc-command-status" role="status">
-        {results.length === 0 && !loading ? (
+        {matches === 0 && !loading ? (
           <Text as="p" variant="label-13" emphasis="secondary">
             {query.trim() === '' ? 'Nada para buscar.' : `Nada encontrado para "${query.trim()}".`}
           </Text>
@@ -297,43 +333,64 @@ function sourceResult(status: 'pending' | 'error' | 'success', items: readonly C
   return status === 'error' ? { status: 'error', items: [] } : PENDING;
 }
 
-/** The workflows of the first page of the list (`workflows.view`); each opens its Visão geral. */
-function WorkflowsSource({ report }: { report: ReportSource }) {
-  const list = useWorkflowList();
-  const result = useMemo(
-    () =>
-      sourceResult(
-        list.status,
-        list.data?.map((workflow) => ({
-          group: 'workflows' as const,
-          id: workflow.id,
-          label: workflow.name,
-          path: `/workflows/${encodeURIComponent(workflow.id)}`,
-        })),
-      ),
-    [list.status, list.data],
-  );
-  useReport(report, 'workflows', result);
+/** What a paginated list of the search reads: an infinite query of workflows or states. */
+interface PagedList<T> {
+  status: 'pending' | 'error' | 'success';
+  data: readonly T[] | undefined;
+  hasNextPage: boolean;
+  isFetching: boolean;
+  isError: boolean;
+  fetchNextPage: () => Promise<unknown>;
+}
+
+/**
+ * The items of a paginated list as the palette shows them, reading the next page, one at a time, while `reading` and up to
+ * `SEARCH_LIMIT` items (D334). A page that fails stops the reading and keeps what was read.
+ */
+function usePagedSource<T>(list: PagedList<T>, reading: boolean, toItem: (entry: T) => CommandItem): SourceResult {
+  const { status, data, hasNextPage, isFetching, isError, fetchNextPage } = list;
+  const more = hasNextPage && (data?.length ?? 0) < SEARCH_LIMIT;
+
+  useEffect(() => {
+    if (reading && more && !isFetching && !isError) void fetchNextPage();
+  }, [reading, more, isFetching, isError, fetchNextPage, data]);
+
+  return useMemo(() => {
+    if (data === undefined) return sourceResult(status, undefined);
+    return {
+      status: isError ? 'error' : 'success',
+      items: data.slice(0, SEARCH_LIMIT).map(toItem),
+      more,
+      truncated: data.length > SEARCH_LIMIT || (data.length === SEARCH_LIMIT && hasNextPage),
+    };
+  }, [status, data, isError, more, hasNextPage, toItem]);
+}
+
+interface PagedSourceProps {
+  report: ReportSource;
+  /** The person typed: read the pages that are missing. */
+  reading: boolean;
+}
+
+function workflowItem(workflow: { id: string; name: string }): CommandItem {
+  return { group: 'workflows', id: workflow.id, label: workflow.name, path: `/workflows/${encodeURIComponent(workflow.id)}` };
+}
+
+function stateItem(state: { id: string; name: string }): CommandItem {
+  return { group: 'states', id: state.id, label: state.name, path: statesPath({ view: 'detail', id: state.id }) };
+}
+
+/** The workflows of the list (`workflows.view`); each opens its Visão geral. */
+function WorkflowsSource({ report, reading }: PagedSourceProps) {
+  const list = useWorkflowList({}, { search: true });
+  useReport(report, 'workflows', usePagedSource(list, reading, workflowItem));
   return null;
 }
 
-/** The states of the first page of the list (`states.view`); each opens its screen. */
-function StatesSource({ report }: { report: ReportSource }) {
-  const list = useStateList();
-  const result = useMemo(
-    () =>
-      sourceResult(
-        list.status,
-        list.data?.map((state) => ({
-          group: 'states' as const,
-          id: state.id,
-          label: state.name,
-          path: statesPath({ view: 'detail', id: state.id }),
-        })),
-      ),
-    [list.status, list.data],
-  );
-  useReport(report, 'states', result);
+/** The states of the list (`states.view`); each opens its screen. */
+function StatesSource({ report, reading }: PagedSourceProps) {
+  const list = useStateList({}, { search: true });
+  useReport(report, 'states', usePagedSource(list, reading, stateItem));
   return null;
 }
 

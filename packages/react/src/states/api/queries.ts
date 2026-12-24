@@ -135,18 +135,20 @@ function anyLocked(pages: readonly { items: readonly Pick<State, 'lock'>[] }[]):
  * the loaded pages is locked ("● Aplicando"), every page is fetched again every 5 s; it stops once none is locked, or once
  * a fetch failed (the list says so and offers "Tentar de novo", ADR 0067).
  */
-export function useStateList(filter: StateListFilter = {}) {
+export function useStateList(filter: StateListFilter = {}, { search = false }: { search?: boolean } = {}) {
   const client = useApiClient();
   const query = normalizedListFilter(filter);
   return useInfiniteQuery({
-    queryKey: stateListKey(query),
+    queryKey: search ? [...stateListKey(query), 'search'] : stateListKey(query),
+    // The copy of the search of Ctrl K (D334): many pages, kept only while the search is open and never asked again on its own.
+    ...(search ? { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } : {}),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       dataOrError(client.GET('/v1/states', { params: { query: buildStateListQuery(query, pageParam) }, signal })),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.items),
     refetchInterval: (current) => {
-      if (current.state.status === 'error') return false;
+      if (search || current.state.status === 'error') return false;
       return anyLocked(current.state.data?.pages ?? []) ? LOCK_REFRESH_MS : false;
     },
   });

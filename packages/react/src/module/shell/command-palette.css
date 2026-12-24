@@ -174,6 +174,18 @@
   white-space: nowrap;
 }
 
+/* The last line of a group with more items than the search reads: it wraps, and the name of the list reads as a link. */
+.fc-command-option-more {
+  padding-block: var(--fc-space-6);
+  color: var(--fc-text-secondary);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.fc-command-option-link {
+  color: var(--fc-link);
+}
+
 .fc-command-status {
   flex: none;
   padding: 0 var(--fc-space-16);

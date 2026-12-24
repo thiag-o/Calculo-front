@@ -1,8 +1,12 @@
 // Epic 11 · roteiro 5, 7 and 15 (global plan): the bell and "Precisa de você" ask for the confirmation of a reprocessing;
 // **Confirmar entrega** of the Início opens its panel, the delivery is confirmed there and the item leaves the list. **Ctrl K**
-// finds the "— falhas" by a part of its name and opens it; the path in the bar of the content says where the person is.
-import { mainNavigation, suffix } from '../epic-2/support/screens';
+// finds the "— falhas" by a part of its name, past the first page of the list (D334), and opens it; the path in the bar of the
+// content says where the person is.
+import type { Page } from '@playwright/test';
+import type { components } from '../../packages/react/src/api/generated/schema';
+import { callApi, mainNavigation, suffix } from '../epic-2/support/screens';
 import { signInForApi } from '../epic-4/support/screens';
+import { trackCreatedWorkflow } from '../epic-5/support/created-workflows';
 import { signInAfterApi } from '../epic-10/support/screens';
 import { FAILURES_WORKFLOW } from '../support/failures-campaign';
 import { expect, test } from './support/fixtures';
@@ -19,6 +23,52 @@ import {
   searchField,
   versionsCopyWithBatch,
 } from './support/screens';
+
+type WorkflowList = components['schemas']['WorkflowList'];
+
+/** A page of the list of workflows (the default of the API): the search starts with one. */
+const PAGE_SIZE = 50;
+
+/** Real mode: a page of new workflows, all changed after the "— falhas", pushes it to the second page. Removed at the end. */
+async function createPageOfWorkflows(page: Page, apiOrigin: string) {
+  const run = suffix();
+  for (let index = 1; index <= PAGE_SIZE; index += 1) {
+    const body = { name: `Busca e2e ${run} ${index}`, kind: 'batch' } satisfies components['schemas']['NewWorkflow'];
+    const created = await callApi(page, apiOrigin, 'POST', '/v1/workflows', body);
+    expect(created.status, `criar o workflow pela API (${String(created.code)})`).toBe(201);
+    trackCreatedWorkflow(page, apiOrigin, (created.body as { id: string }).id);
+  }
+}
+
+/**
+ * Simulated mode: the simulation answers the whole list at once, so this pages it as the API does: a page of other workflows
+ * first and, by the cursor, the ones of the simulation, the "— falhas" among them.
+ */
+async function pageWorkflowList(page: Page, apiOrigin: string) {
+  const listed = await callApi(page, apiOrigin, 'GET', '/v1/workflows');
+  expect(listed.status, 'ler a lista de workflows').toBe(200);
+  const { items } = listed.body as WorkflowList;
+  const [model] = items;
+  if (!model) throw new Error('A simulação não tem workflows.');
+  const others = Array.from({ length: PAGE_SIZE }, (_, index) => ({
+    ...model,
+    id: `9a000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    name: `Outro workflow ${index + 1}`,
+  }));
+  await page.route(
+    (url) => url.origin === apiOrigin && url.pathname === '/v1/workflows',
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fallback();
+      const second = new URL(request.url()).searchParams.get('cursor') === 'second';
+      const body: WorkflowList = second ? { items, next_cursor: null } : { items: others, next_cursor: 'second' };
+      return route.fulfill({
+        json: body,
+        headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' },
+      });
+    },
+  );
+}
 
 test('o sino e o "Precisa de você" pedem a confirmação; Confirmar entrega abre o reprocessamento e o item sai da lista', async ({ page, epic11 }) => {
   test.setTimeout(epic11.mode === 'real' ? 480_000 : 150_000);
@@ -52,7 +102,13 @@ test('o sino e o "Precisa de você" pedem a confirmação; Confirmar entrega abr
 test('Ctrl K acha o "— falhas" pelo nome e abre o workflow; o caminho mostra onde se está', async ({ page, epic11 }) => {
   // The API session of the Admin first, as the other flows, to switch to the Operador on the shell.
   const apiOrigin = await signInForApi(page, epic11.account('admin'));
+  if (epic11.mode === 'real') await createPageOfWorkflows(page, apiOrigin);
   await signInAfterApi(page, epic11, apiOrigin, 'operator');
+  if (epic11.mode === 'simulated') await pageWorkflowList(page, apiOrigin);
+  const first = (await callApi(page, apiOrigin, 'GET', '/v1/workflows')).body as WorkflowList;
+  expect(first.items).toHaveLength(PAGE_SIZE);
+  expect(first.items.map((workflow) => workflow.name)).not.toContain(FAILURES_WORKFLOW);
+  expect(first.next_cursor).not.toBeNull();
 
   await page.keyboard.press('Control+K');
   await expect(searchDialog(page)).toBeVisible();
