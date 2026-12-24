@@ -3822,9 +3822,20 @@ Decisões só do front, aceitas junto com as do back:
   - (D376, da F242) (a) em `DependencyParameters.tsx`, o `role="group"` sai do `<li>` e vai para um `<div>` dentro dele, como no `DependencyItem`; (b) o parâmetro opcional sem ligação e com `has_default: false` mostra "Sem padrão em {workflow}: fica vazio.", e não "Usa o padrão de {workflow}."; (c) **Tentar de novo** depois de uma falha na leitura do resultado refaz a ligação automática, e a ligação automática não grava nada se a pessoa já saiu do editor (cancelar ao desmontar), com teste de cada caso; (d) a seção de parâmetros ganha capturas no `e2e:visual` (claro e escuro, 1440), com `pnpm e2e:visual` antes do merge;
   - (D394) `e2e/support/contract.ts` alinhado ao `openapi.yaml` atual, inclusive o que já estava atrás antes da B366, o `UnitRunBlocked` e o `ResultInterface`; o `contract-examples` passa com `FLUXO_BACKEND_DIR` e no repositório principal; como muda `e2e/support/`, roda `pnpm e2e:visual` antes do merge;
 - Aceite: os aceites de casas decimais e de lista que eram da F242, com teste de cada caso (decimal com escala maior fica fora; lista para não lista fica fora); `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm e2e` verdes.
+**F259 · Manutenção do épico 13, terceira parte: fonte do lote e tolerância das capturas (D400)**
+- dep: F244
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/properties/workflow/WorkflowProperties.tsx` e o teste dele (só a confirmação "Usar a fonte do lote"), `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` e o teste dele, `playwright.config.ts` e a configuração do `e2e:visual` (só a tolerância), `docs/adr/` (se a tolerância ficar como está)
+- Fazer:
+  - (D400, da F244) a confirmação "Usar a fonte do lote" fala do resultado quando a origem é um resultado, sem "quando você escolher o dataset";
+  - (D400) voltar o controle para "Dataset" enquanto as colunas do resultado carregam ou deram erro cancela a escolha: quando as colunas chegarem, a fonte fica no dataset; com teste que falha antes;
+  - (D400) o lado que está na tela vai ao pai sem efeito só para avisar (derivado no render ou no evento), e o `eslint-disable` comentado sai;
+  - (D400) a tolerância do `toHaveScreenshot` (`threshold: 0.2`) deixa passar a troca da cor de um ícone. Medir `0.1` na `main`: se as 113 capturas passarem duas vezes seguidas sem regravar, adotar `0.1`; se não, ficar com `0.2` e registrar na ADR por que, com o caso do ícone de "Rótulo" como exemplo.
+- Aceite: um teste por item de código; as duas rodadas do `e2e:visual` no relatório, com o valor escolhido.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
