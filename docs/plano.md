@@ -3741,6 +3741,9 @@ Decisões só do front, aceitas junto com as do back:
     - o `FLUXO_BACKEND_DIR` dá o `expected.csv` e o `expected_dependency.csv` para comparar os CSVs;
     - a espera é conferida pelo estado na API e pela seção **Dependências**, e não por ver "Aguardando dependências" na tela, que pode passar rápido. O cancelamento na espera e a expiração ficam só no simulado e nos testes do back;
     - o dataset em uso é só a recusa, que não muda dado.
+  - (D422, da F251) o link da descrição para outro workflow, no módulo e no e2e, abre a tela daquele workflow na versão certa;
+  - (D422) no editor, o Simular vai até o painel com o resultado, não só mostra o botão;
+  - (D422) `calls` e `savedDefinition()` de `e2e/support/dependencies-simulation.ts` são usados por estes testes ou saem;
 - Aceite: `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 12 verdes. O modo real é exercitado no teste de integração do CK13.
 
 **F253 · Manutenção do épico 13 (achados médios e baixos)**
