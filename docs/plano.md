@@ -3703,7 +3703,7 @@ Decisões só do front, aceitas junto com as do back:
 **F251 · Integração do épico 13: módulo, interface pública, simulado e glossário**
 - dep: F241, F242, F243, F244, F245, F246, F247, F248, F249, F250
 - modelo: sonnet
-- arquivos:
+- arquivos:, `packages/react/src/executions/detail/ExecutionPanel.tsx` e `PreValidation.tsx` (só os dois comentários provisórios, D420)
   - `packages/react/src/module/` (só a navegação e os provedores do épico 13; `screens.tsx` já tem 868 linhas: o que entrar vai num arquivo novo da pasta);
   - `packages/react/src/index.ts` (só o que mudar de público);
   - `e2e/support/`: a API simulada responde a interface do resultado, a análise e o rascunho com `workflow_dependencies` (D335), o plano, a execução com `dependencies` e `awaiting_dependencies`, a árvore, os registros `blocked`, o `dependency_result_missing`, os usos e o `dataset_in_use`, com os exemplos do contrato;
