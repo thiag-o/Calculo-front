@@ -3800,10 +3800,11 @@ Decisões só do front, aceitas junto com as do back:
 **F258 · Escala e lista no mapeamento dos parâmetros da dependência (D372)**
 - dep: F242, F246, B366
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/parameters/` e os testes dele, e a cópia do contrato (`packages/react/src/api/` ou onde a cópia gerada fica), só pelo `ResultParameter`
+- arquivos: `packages/react/src/editor/dependencies/parameters/` e os testes dele, e a cópia do contrato (`packages/react/src/api/` ou onde a cópia gerada fica), só pelo `ResultParameter`, `packages/react/src/editor/dependencies/` (só os itens da D376) e `e2e/visual/` (só as capturas novas dos parâmetros)
 - Fazer:
   - (D372) gerar a cópia do contrato com `list` e `scale` do `ResultParameter` (B366) e ligá-los em `targetOf` (`compatibility.ts`): só são oferecidos `＠parametro` de B com a mesma lista e, no `decimal`, com escala que cabe na da origem (escala de B menor ou igual à de A); o resto da regra da D371 continua;
   - (D375, da F246) com o `dependency_blocked` no `FailureCode` (B366), o teste do Calcular da nota bloqueada usa o exemplo do contrato e mostra a mensagem da API; arquivos: `packages/react/src/editor/unit-run/` (só esse teste e o mock);
+  - (D376, da F242) (a) em `DependencyParameters.tsx`, o `role="group"` sai do `<li>` e vai para um `<div>` dentro dele, como no `DependencyItem`; (b) o parâmetro opcional sem ligação e com `has_default: false` mostra "Sem padrão em {workflow}: fica vazio.", e não "Usa o padrão de {workflow}."; (c) **Tentar de novo** depois de uma falha na leitura do resultado refaz a ligação automática, e a ligação automática não grava nada se a pessoa já saiu do editor (cancelar ao desmontar), com teste de cada caso; (d) a seção de parâmetros ganha capturas no `e2e:visual` (claro e escuro, 1440), com `pnpm e2e:visual` antes do merge;
 - Aceite: os aceites de casas decimais e de lista que eram da F242, com teste de cada caso (decimal com escala maior fica fora; lista para não lista fica fora); `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm e2e` verdes.
 **F254 · Portão do épico 13**
 - tipo: portao
