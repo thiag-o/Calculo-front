@@ -31,6 +31,11 @@ export function shortDateTime(iso: string | null): string {
   return `${value('day')}/${value('month')} às ${value('hour')}:${value('minute')}`;
 }
 
+/** What the list and the panel call an execution that only calculates for another workflow (E13-49); empty otherwise. */
+export function modeText(mode: Execution['mode']): string {
+  return mode === 'dependency' ? 'Cálculo para outro workflow' : '';
+}
+
 /**
  * The version an execution ran, for the Versão column and the panel (E10-32): "v2", or "rascunho" for a simulation of the
  * draft (`workflow_version` null). Empty for a batch without a version (executions from before the versions).

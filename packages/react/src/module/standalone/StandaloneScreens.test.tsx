@@ -350,6 +350,9 @@ describe('Executions avulso e Workflows com execuções', () => {
       state_application: null,
       // The field of epic 11 that the panel reads (the Excel files the execution read).
       files_read: [],
+      // The fields of epic 13 that the panel reads (no origins and no parent).
+      dependencies: [],
+      parent_execution: null,
     };
     const DRAFT = {
       workflow_id: WORKFLOW.id,

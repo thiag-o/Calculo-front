@@ -26,7 +26,7 @@ export const PHASE_STATE_WORDS: Readonly<Record<PhaseState, string>> = {
 
 /**
  * Carga → Pré-validação → Cálculo, then Aplicação do estado (only in a workflow with an Estado block, E9-26), then Entrega in
- * the batch or Comparação in the simulation (E7-21).
+ * the batch or Comparação in the simulation (E7-21). A run for another workflow neither delivers nor compares (E13-49).
  */
 function phasesOf(execution: Execution): readonly Omit<Phase, 'state'>[] {
   return [
@@ -34,7 +34,9 @@ function phasesOf(execution: Execution): readonly Omit<Phase, 'state'>[] {
     { key: 'pre_validate', label: 'Pré-validação' },
     { key: 'calculate', label: 'Cálculo' },
     ...(execution.state_application !== null ? [{ key: 'apply_state', label: 'Aplicação do estado' } as const] : []),
-    execution.mode === 'simulation' ? { key: 'compare', label: 'Comparação' } : { key: 'deliver', label: 'Entrega' },
+    ...(execution.mode === 'dependency'
+      ? []
+      : [execution.mode === 'simulation' ? ({ key: 'compare', label: 'Comparação' } as const) : ({ key: 'deliver', label: 'Entrega' } as const)]),
   ];
 }
 

@@ -703,3 +703,45 @@ describe('Execuções: nota de sobreposição do "Executar lote"', () => {
     expect(onOpenExecution).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Execuções: dependências (épico 13)', () => {
+  it('filtra por "Aguardando dependências" e por "Cálculos para outro workflow", e mostra o modo na linha', async () => {
+    api.respond(LIST, (request) => {
+      const query = new URL(request.url).searchParams;
+      if (query.get('mode') === 'dependency') return page([completed({ mode: 'dependency', workflow_name: 'Origem' })]);
+      if (query.get('status') === 'awaiting_dependencies') {
+        return page([execution({ status: 'awaiting_dependencies', workflow_name: 'Fechamento' })]);
+      }
+      return page([completed()]);
+    });
+    const { user } = renderScreen(<ExecutionList />);
+    await screen.findByText('Entregue');
+
+    await choose(user, 'Status', 'Aguardando dependências');
+    expect(await screen.findByText('Fechamento')).toBeInTheDocument();
+    expect(within(rowOf('Fechamento')).getByText('Aguardando dependências')).toBeInTheDocument();
+    expect(listQueries().at(-1)!.getAll('status')).toEqual(['awaiting_dependencies']);
+
+    await choose(user, 'Status', 'Todos os status');
+    await choose(user, 'Modo', 'Cálculos para outro workflow');
+    expect(await screen.findByText('Origem')).toBeInTheDocument();
+    expect(listQueries().at(-1)!.get('mode')).toBe('dependency');
+    expect(within(rowOf('Origem')).getByText('Cálculo para outro workflow')).toBeInTheDocument();
+    expect(within(rowOf('Origem')).getByText('Sem entrega')).toBeInTheDocument();
+  });
+
+  it('"Entregue" nunca traz o cálculo para outro workflow', async () => {
+    api.respond(
+      LIST,
+      page([completed({ workflow_name: 'Lote primeiro' })]),
+      page([completed({ workflow_name: 'Lote entregue' }), completed({ mode: 'dependency', workflow_name: 'Só calculou' })]),
+    );
+    const { user } = renderScreen(<ExecutionList />);
+    await screen.findByText('Lote primeiro');
+
+    await choose(user, 'Status', 'Entregue');
+
+    expect(await screen.findByText('Lote entregue')).toBeInTheDocument();
+    expect(screen.queryByText('Só calculou')).not.toBeInTheDocument();
+  });
+});

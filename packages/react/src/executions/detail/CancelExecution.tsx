@@ -88,7 +88,10 @@ export function CancelDialog({ execution, open, onClose, origin, fallbackFocus }
       focusOnClose={() => (origin?.isConnected ? origin : fallbackFocus())}
       onOpenChange={(next) => (next ? undefined : close())}
       title="Cancelar execução"
-      description={cancelDescription(execution.status)}
+      description={cancelDescription(
+        execution.status,
+        execution.dependencies.some((item) => item.how === 'triggered' && isRunning(item.execution.status)),
+      )}
       actions={
         <>
           <DialogClose>

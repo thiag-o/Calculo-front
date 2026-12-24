@@ -131,7 +131,9 @@ export function StateSection({ execution, onOpenState }: StateSectionProps) {
   const keptNotes = reprocessing === null ? [] : keptRecordsNotes(reprocessing.kept_records);
   const applied = application?.states ?? [];
   const discarded = execution.status === 'aborted' || execution.status === 'cancelled';
-  const simulation = execution.mode === 'simulation';
+  // A run for another workflow with a state is simulated too: in a real batch an origin with a state is refused with
+  // `409 dependency_needs_execution`, so only a simulation creates that child (E13-13).
+  const simulation = execution.mode === 'simulation' || execution.mode === 'dependency';
   const provisional = application !== null && !application.applied && !discarded && !simulation;
   const note = discarded ? STATE_SECTION_TEXT.unchanged : simulation ? STATE_SECTION_TEXT.simulation : null;
   return (

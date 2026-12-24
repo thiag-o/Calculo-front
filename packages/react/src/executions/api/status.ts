@@ -4,7 +4,7 @@ import type { StatusTone } from '../../design-system';
 
 /** The state of an execution (generated from the contract). */
 export type ExecutionStatus = Schemas['ExecutionStatus'];
-/** `batch` (delivers the CSV) or `simulation` (the batch without delivery, epic 7), generated from the contract. */
+/** `batch` (delivers the CSV), `simulation` (the batch without delivery, epic 7), `dependency`…, generated from the contract. */
 export type ExecutionMode = Schemas['ExecutionMode'];
 
 /** A state never changes again once reached. */
@@ -40,7 +40,7 @@ export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresent
   // Epic 11 (E11-19): the reprocessing waits for the confirmation of the diff; a wait, amber without pulse.
   awaiting_confirmation: { label: 'Aguardando confirmação', tone: 'amber', pulsing: false },
   awaiting_source: { label: 'Aguardando fonte', tone: 'amber', pulsing: false },
-  // Epic 13 (E13-15): provisional label until F248; a wait, amber without pulse.
+  // Epic 13 (E13-15): the wait for the origins is a wait, amber without pulse.
   awaiting_dependencies: { label: 'Aguardando dependências', tone: 'amber', pulsing: false },
   completed: { label: 'Entregue', tone: 'green', pulsing: false },
   completed_with_errors: { label: 'Com erros', tone: 'red', pulsing: false },
@@ -48,19 +48,20 @@ export const STATUS_PRESENTATION: Readonly<Record<ExecutionStatus, StatusPresent
   cancelled: { label: 'Cancelada', tone: 'gray', pulsing: false },
 };
 
-/** A simulation that finished without errors delivers nothing: "Sem entrega", gray dot (estilos.md §7.3, E7-21). */
+/** A simulation or a run for another workflow that finished without errors delivers nothing: "Sem entrega" (estilos.md §7.3). */
 export const NO_DELIVERY_PRESENTATION: StatusPresentation = { label: 'Sem entrega', tone: 'gray', pulsing: false };
 
-/** The dot and the word of one execution: the state, except a simulation finished without errors, which is "Sem entrega". */
+/** The dot and the word of one execution: the state, except when one that never delivers finished without errors (E13-49). */
 export function statusPresentation(execution: { status: ExecutionStatus; mode: ExecutionMode }): StatusPresentation {
-  if (execution.mode === 'simulation' && execution.status === 'completed') return NO_DELIVERY_PRESENTATION;
+  if ((execution.mode === 'simulation' || execution.mode === 'dependency') && execution.status === 'completed') return NO_DELIVERY_PRESENTATION;
   return STATUS_PRESENTATION[execution.status];
 }
 
-/** The mode filter of the list (E7-21): batches or simulations, one at a time. */
+/** The mode filter of the list (E7-21, E13-49): one mode at a time. */
 export const MODE_CHOICES: readonly { value: ExecutionMode; label: string }[] = [
   { value: 'batch', label: 'Lotes' },
   { value: 'simulation', label: 'Simulações' },
+  { value: 'dependency', label: 'Cálculos para outro workflow' },
 ];
 
 /** A choice of the status filter: one label of estilos.md §7.3 and the API states it stands for. */
@@ -73,6 +74,7 @@ export interface StatusChoice {
 /** The status filter, one label at a time (as the audit type filter, D3): "Calculando" covers its six phases. */
 export const STATUS_CHOICES: readonly StatusChoice[] = [
   { value: 'pending', label: 'Na fila', statuses: ['pending'] },
+  { value: 'awaiting_dependencies', label: 'Aguardando dependências', statuses: ['awaiting_dependencies'] },
   { value: 'running', label: 'Calculando', statuses: ['loading', 'pre_validating', 'calculating', 'applying_state', 'delivering', 'comparing'] },
   { value: 'awaiting_decision', label: 'Aguardando decisão', statuses: ['awaiting_decision'] },
   { value: 'awaiting_source', label: 'Aguardando fonte', statuses: ['awaiting_source'] },

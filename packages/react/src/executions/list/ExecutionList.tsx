@@ -14,7 +14,7 @@ import {
   type ExecutionMode,
 } from '../api';
 import { TRIGGER_PERMISSION, TriggerExecution } from '../trigger';
-import { dateTime, executionDuration, executionVersionText, parametersSummary, recordsSummary, triggeredByText } from './format';
+import { dateTime, executionDuration, executionVersionText, modeText, parametersSummary, recordsSummary, triggeredByText } from './format';
 import { EmptyFilterIcon, PlayIcon } from './icons';
 import { filterError, listErrorMessage, listSummary } from './messages';
 import { useWorkflowOptions } from './queries';
@@ -71,9 +71,9 @@ export interface ExecutionListProps {
 }
 
 /**
- * Execuções (E6-20, E7-21, E10-32): the batch executions and the simulations, newest first, in a table (workflow, status, the version in mono, who
+ * Execuções (E6-20, E7-21, E10-32, E13-49): the executions of every mode, newest first, in a table (workflow, status, the version in mono, who
  * triggered or "Agendada · <schedule>", start, duration, records and parameters), with the status filter (one label at a
- * time), the mode filter (Lotes, Simulações) and, in the tenant list, the workflow filter;
+ * time), the mode filter (Lotes, Simulações, Cálculos para outro workflow) and, in the tenant list, the workflow filter;
  * "Carregar mais execuções" by cursor. While an execution on screen still runs, the list is fetched again every 5 s.
  * Below 1180px of module width, the records column goes away (estilos.md §15). Needs `ApiProvider`, `QueryClientProvider`
  * and `FluxoRoot` (portal of the filter lists and of the dialog).
@@ -104,8 +104,10 @@ export function ExecutionList({ workflowId, onOpenExecution, choices, onChoicesC
     ...(effectiveMode ? { mode: effectiveMode } : {}),
   };
   const list = useExecutionList(filter);
-  // "Entregue" is a batch that delivered: a simulation that finished is "Sem entrega", never in that filter.
-  const executions = deliveredOnly ? list.data?.filter((execution) => execution.mode !== 'simulation') : list.data;
+  // "Entregue" is a batch that delivered: a simulation or a run for another workflow is "Sem entrega", never in that filter.
+  const executions = deliveredOnly
+    ? list.data?.filter((execution) => execution.mode !== 'simulation' && execution.mode !== 'dependency')
+    : list.data;
   const filtered = status !== ALL || mode !== ALL || (!scoped && chosenWorkflow !== ALL);
   const noDataError = list.isError && executions === undefined ? list.error : null;
   const noPermission = noDataError instanceof ApiError && noDataError.code === 'no_permission';
@@ -147,6 +149,11 @@ export function ExecutionList({ workflowId, onOpenExecution, choices, onChoicesC
           <Text variant="mono-13" emphasis="secondary">
             {shortId(execution.id)}
           </Text>
+          {modeText(execution.mode) ? (
+            <Text variant="label-13" emphasis="secondary">
+              {modeText(execution.mode)}
+            </Text>
+          ) : null}
         </span>
       ),
     },

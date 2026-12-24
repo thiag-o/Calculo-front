@@ -6,7 +6,7 @@ const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em ins
  * What to do after each abort reason (estilos.md §10: the error says what happened and what to do). What happened is the
  * fixed message of the API (`abort_reason.message`); this is the next step.
  */
-export const ABORT_GUIDANCE: Readonly<Record<Schemas['AbortReason'], string>> = {
+export const ABORT_GUIDANCE: Readonly<Partial<Record<Schemas['AbortReason'], string>>> = {
   error_limit_exceeded: 'Veja os erros agrupados abaixo, corrija a causa no workflow ou nos dados e execute o lote de novo.',
   source_unavailable: 'Confira se a conexão da fonte está no ar e execute o lote de novo.',
   schema_drift: 'Ajuste o dataset e as variáveis no catálogo e execute o lote de novo.',
@@ -17,9 +17,7 @@ export const ABORT_GUIDANCE: Readonly<Record<Schemas['AbortReason'], string>> = 
   duplicate_record_key: 'Corrija a origem ou a chave do registro no workflow e execute o lote de novo.',
   state_initial_value: 'Confira o valor inicial do estado (a consulta ao dataset ou o valor fixo) e execute o lote de novo. O estado não mudou.',
   catalog_changed: 'Publique uma versão nova do workflow, com o catálogo de hoje, e execute o lote de novo.',
-  // Epic 13: provisional texts until F248.
-  dependency_failed: 'Veja a execução do workflow de origem, corrija a causa e execute o lote de novo.',
-  dependency_result_unavailable: 'Execute o lote de novo, para o resultado do workflow de origem voltar a existir.',
+  // `dependency_failed` and `dependency_result_unavailable` (epic 13) have only the message of the API.
   internal_error: 'Execute o lote de novo. Se voltar a acontecer, avise o suporte com o id desta execução.',
 };
 
@@ -74,14 +72,17 @@ export function downloadErrorMessage(error: unknown): string {
 }
 
 /** The phases before the calculation starts: nothing was calculated yet when the execution is cancelled in them. */
-const BEFORE_CALCULATION: readonly Schemas['ExecutionStatus'][] = ['pre_validating', 'awaiting_decision'];
+const BEFORE_CALCULATION: readonly Schemas['ExecutionStatus'][] = ['awaiting_dependencies', 'pre_validating', 'awaiting_decision'];
 
-/** What the cancel dialog says is lost, by the phase of the execution. */
-export function cancelDescription(status: Schemas['ExecutionStatus']): string {
-  if (BEFORE_CALCULATION.includes(status)) {
-    return 'Nada foi calculado ainda e a execução não gera CSV. Não é possível desfazer.';
-  }
-  return 'Os registros já calculados não são entregues e a execução não gera CSV. Não é possível desfazer.';
+/** Added to the cancel dialog while an origin this execution triggered still runs (E13-17). */
+const TRIGGERED_ORIGINS_NOTE = 'As execuções que esta disparou, e que ninguém mais espera, também serão canceladas.';
+
+/** What the cancel dialog says is lost, by the phase of the execution and by the origins it triggered. */
+export function cancelDescription(status: Schemas['ExecutionStatus'], cancelsOrigins: boolean): string {
+  const lost = BEFORE_CALCULATION.includes(status)
+    ? 'Nada foi calculado ainda e a execução não gera CSV. Não é possível desfazer.'
+    : 'Os registros já calculados não são entregues e a execução não gera CSV. Não é possível desfazer.';
+  return cancelsOrigins ? `${lost} ${TRIGGERED_ORIGINS_NOTE}` : lost;
 }
 
 /** Reason beside the disabled buttons while the cancel request is in flight (ADR 0064). */

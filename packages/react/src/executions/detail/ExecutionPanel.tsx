@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Loading, Notice, Skeleton, Status, Text } from '../../design-system';
 import { useSession } from '../../session';
 import { isRunning, statusPresentation, useExecution, useProceedExecution, type Execution, type ExecutionMode } from '../api';
-import { dateTime, executionDuration, executionVersionText, shortDateTime, triggeredByText } from '../list/format';
+import { dateTime, executionDuration, executionVersionText, modeText, shortDateTime, triggeredByText } from '../list/format';
+import { DependencySection } from '../dependency-tree';
 import {
   ExecutionRecords,
   NO_RECORDS_FILTER,
@@ -235,6 +236,11 @@ export function ExecutionPanel({
                 {version}
               </Text>
             ) : null}
+            {modeText(execution.mode) ? (
+              <Text variant="label-13" emphasis="secondary">
+                {modeText(execution.mode)}
+              </Text>
+            ) : null}
             {execution.workflow_version === null ? (
               <Text variant="label-13" emphasis="secondary">
                 {`Revisão ${countText(execution.draft_revision)} do rascunho`}
@@ -261,7 +267,7 @@ export function ExecutionPanel({
             </Button>
           ) : null}
           {canRetry ? <Button onClick={(event) => setRetrying({ opener: event.currentTarget })}>Reprocessar falhas</Button> : null}
-          <DownloadOutput execution={execution} />
+          {execution.mode === 'dependency' ? null : <DownloadOutput execution={execution} />}
         </div>
       </header>
 
@@ -388,6 +394,8 @@ export function ExecutionPanel({
         <Summary execution={execution} />
       </section>
 
+      <DependencySection execution={execution} onOpenExecution={onOpenExecution} />
+
       {execution.files_read.length > 0 ? <FilesRead files={execution.files_read} /> : null}
 
       {execution.derived_executions && execution.derived_executions.length > 0 ? (
@@ -482,6 +490,9 @@ function StatusNotes({
       >
         <span className="fc-execution-code">{execution.abort_reason.code}</span> {execution.abort_reason.message}{' '}
         {ABORT_GUIDANCE[execution.abort_reason.code]}
+        {execution.abort_reason.code === 'dependency_failed' ? (
+          <FailedOrigins dependencies={execution.dependencies} onOpenExecution={onOpenExecution} />
+        ) : null}
         {execution.abort_reason.code === 'duplicate_record_key' && execution.pre_validation ? (
           <span className="fc-execution-abort-keys">
             {`${duplicateKeysText(execution.pre_validation.duplicate_keys.count)}. Exemplos:`}
@@ -512,6 +523,35 @@ function StatusNotes({
     );
   }
   return null;
+}
+
+/** The origins that did not finish, which made this execution abort (E13-16), each with the link to its execution. */
+function FailedOrigins({
+  dependencies,
+  onOpenExecution,
+}: {
+  dependencies: Execution['dependencies'];
+  onOpenExecution?: (id: string) => void;
+}) {
+  return dependencies
+    .filter((item) => item.execution.status === 'aborted' || item.execution.status === 'cancelled')
+    .map((item) => (
+      <span key={item.alias} className="fc-execution-abort-keys">
+        {'Não terminou: '}
+        {onOpenExecution ? (
+          <button
+            type="button"
+            className="fc-execution-link"
+            aria-label={`Abrir a execução que não terminou, de ${item.workflow.name}`}
+            onClick={() => onOpenExecution(item.execution.id)}
+          >
+            {item.workflow.name}
+          </button>
+        ) : (
+          item.workflow.name
+        )}
+      </span>
+    ));
 }
 
 /** "Aguardando a execução 3f2a1c terminar de aplicar o estado Orçamento da campanha.", with the link to the one that holds the lock (E9-26). */

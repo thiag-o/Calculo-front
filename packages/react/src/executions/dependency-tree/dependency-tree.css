@@ -1,0 +1,37 @@
+/* Section Dependências of the execution panel (estilos.md §4, §7.3 and §9: tree levels indented 20px). Only fc- classes. */
+
+.fc-dependency-origins,
+.fc-dependency-tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-dependency-tree .fc-dependency-tree {
+  margin-top: var(--fc-space-8);
+  padding-left: var(--fc-space-20);
+}
+
+.fc-dependency-origin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-8);
+}
+
+.fc-dependency-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-4) var(--fc-space-12);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.fc-dependency-current {
+  font-weight: 500;
+}

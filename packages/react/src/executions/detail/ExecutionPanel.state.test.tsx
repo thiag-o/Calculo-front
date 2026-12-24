@@ -278,6 +278,16 @@ describe('Painel da execução (épico 9): a seção Estado', () => {
     expect(within(section).queryByText('provisório')).not.toBeInTheDocument();
   });
 
+  it('no cálculo para outro workflow o estado é simulado, sem valor "provisório" (E13-13)', async () => {
+    api.respond(GET, json(withState({ mode: 'dependency', parent_execution: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01' } }, { applied: false })));
+    api.respond(`${GET}/tree`, json({ root_id: ID, requested_id: ID, nodes: [] }));
+    renderPanel();
+
+    const section = await screen.findByRole('region', { name: 'Estado' });
+    expect(within(section).getByText('Simulação: o estado não mudou.')).toBeInTheDocument();
+    expect(within(section).queryByText('provisório')).not.toBeInTheDocument();
+  });
+
   it.each(['aborted', 'cancelled'] as const)('%s: "O estado não mudou." e nenhum valor provisório', async (status) => {
     api.respond(GET, json(withState({ status, ...(status === 'aborted' ? { abort_reason: { code: 'internal_error' as const, message: 'Falha interna.' } } : {}) }, { applied: false })));
     renderPanel();
