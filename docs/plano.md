@@ -3696,7 +3696,7 @@ Decisões só do front, aceitas junto com as do back:
   - a Visão geral do workflow de lote mostra **Usado em**, pelo mesmo componente da função, só quando há algum uso. A coluna do bloco diz "Componente {nome}" ou "Dependência {apelido}";
   - o segmento `link` vira um link para a Visão geral do workflow, na descrição e no diff. Sem `onOpenWorkflow`, é texto. O Markdown baixado vem da API e não muda;
   - o `409 dataset_in_use` no **Remover dataset**: a mensagem da API e a lista dos usos, com "rascunho", "versão" ou "valor inicial de estado" em cada um. Sem a linha "e mais {n}" (D385: o contrato manda no máximo 20 usos e não traz o total; o total já vem na mensagem da API, "é usado por N workflows"). O botão fica desabilitado com "O dataset está em uso".
-- Aceite: testes: o **Usado em** da "— origem" com o fechamento e o badge da versão antiga; o lote sem uso sem a seção; a função igual a antes; o link por clique e por teclado, e como texto sem a navegação; o diff da dependência; a recusa com 1 e com 21 usos; os outros erros do apagar iguais.
+- Aceite: testes: o **Usado em** da "— origem" com o fechamento e o badge da versão antiga; o lote sem uso sem a seção; a função igual a antes; o link por clique e por teclado, e como texto sem a navegação; o diff da dependência; a recusa com 1 e com 20 usos (o máximo do contrato, D385); os outros erros do apagar iguais.
 
 **F251 · Integração do épico 13: módulo, interface pública, simulado e glossário**
 - dep: F241, F242, F243, F244, F245, F246, F247, F248, F249, F250
