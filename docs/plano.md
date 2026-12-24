@@ -3684,6 +3684,7 @@ Decisões só do front, aceitas junto com as do back:
   - os bloqueados entram na seleção, no **Ignorar com justificativa** (por chave e por grupo) e no **Reprocessar falhas**, com a contagem dos dois: "2 registros: 1 com erro e 1 bloqueado";
   - o diálogo **Reprocessar falhas**, quando há bloqueado, diz "Os bloqueados só passam se o erro já foi resolvido na origem." com o link para a execução dela;
   - o grupo de erro `dependency_blocked` com o nome do bloco e o texto da API.
+  - (D377) o grupo de erro `dependency_blocked` mostra o nome do bloco e o código, como os outros grupos (o `ErrorGroup` não traz mensagem, e o contrato não muda). Na gaveta, a mensagem da API vem do `trace` quando ele existe (`standard` e `full`); no `minimal`, a gaveta segue o registro com erro de hoje e mostra a linha "Falhou em {workflow}: …", que é texto da própria tela, montado do `blocked_by`. O front não escreve o texto do erro (E13-50);
 - Aceite: testes: a execução com 18 e 2 do contrato; o filtro; a gaveta da nota 5, com o link que abre a execução de A no registro certo; **Reprocessar falhas** disponível só com bloqueados; ignorar 1 erro e 1 bloqueado juntos; o grupo; a mesma tela sem bloqueado igual a antes.
 
 **F250 · Usado em do lote, link na descrição e dataset em uso**
@@ -3711,6 +3712,7 @@ Decisões só do front, aceitas junto com as do back:
   - trocar os rótulos provisórios da F240 que sobrarem; o relatório confirma que não ficou nenhum;
   - os nomes novos no glossário, os mesmos da B340, e um changeset `minor`;
   - (D258) antes de regravar uma imagem de referência, olhar o diff de **cada** captura que mudou e anotar o motivo no relatório. Uma diferença sem motivo conhecido não é regravada: vira achado, com a captura.
+  - (D377, aviso da F249) o link do registro bloqueado já manda o `resultKey`: o módulo passa esse valor como `openRecordKey`, e o link abre a execução da origem já no registro certo, com teste;
 - Aceite:
   - um teste de ponta a ponta no módulo simulado: adicionar a dependência, escolher o resultado no bloco Fonte, **Executar lote** com o plano, ver a espera e os bloqueados, e destravar;
   - as rotas novas pedidas pela URL direta, com e sem permissão;
