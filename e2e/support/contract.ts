@@ -25193,6 +25193,13 @@ const EXAMPLES_BASE = {
     detail: 'Este workflow função é usado por outros workflows. Tire os componentes antes de apagá-lo.',
     code: 'function_in_use',
   },
+  WorkflowUsedAsDependency: {
+    type: 'about:blank',
+    title: 'Conflito',
+    status: 409,
+    detail: 'Outros workflows usam o resultado deste workflow. Tire as dependências antes de apagá-lo.',
+    code: 'workflow_used_as_dependency',
+  },
   ComponentizationBreaksDraft: {
     type: 'about:blank',
     title: 'Conflito',

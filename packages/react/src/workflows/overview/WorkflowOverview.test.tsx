@@ -423,6 +423,22 @@ describe('Visão geral do workflow: remover', () => {
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
+  it('workflow_used_as_dependency mostra o texto da API no diálogo, como o function_in_use', async () => {
+    const detail = 'Outros workflows usam o resultado deste workflow. Tire as dependências antes de apagá-lo.';
+    api.respond(DETAIL, json(SCORING));
+    api.respond(
+      REMOVE,
+      json({ type: 'about:blank', title: 'Conflito', status: 409, code: 'workflow_used_as_dependency', detail }, 409),
+    );
+    const { user, dialog, onDeleted } = await openRemove();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Remover workflow' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(detail);
+    expect(within(dialog).getByRole('button', { name: 'Remover workflow' })).not.toHaveAttribute('aria-disabled');
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
+
   it('workflow_busy mostra a mensagem da API e deixa tentar de novo', async () => {
     api.respond(DETAIL, json(SCORING));
     api.respond(REMOVE, problem(409, 'workflow_busy'), new Response(null, { status: 204 }));
