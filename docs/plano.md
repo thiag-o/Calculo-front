@@ -3766,6 +3766,7 @@ Decisões só do front, aceitas junto com as do back:
   - (D380, da F243) marcar à mão uma segunda coluna homônima na saída não repete o nome: recebe o mesmo sufixo do `newSourceBlock` (`cod_prod_2`), e o aviso do campo continua; com teste;
   - (D380) o teste de `sourceNode` faz o `user.click` fora do `waitFor`; o `waitFor` só espera o resultado;
   - (D380) o `imports.test.ts` falha, com o caminho no texto, quando um import relativo não resolve, em vez de ignorá-lo; com um teste que prova isso;
+  - (D479) a posse passa a ser todos os arquivos que a F253 já mudou; ela entra depois da F257, rebaseada na main, resolvendo os conflitos nos 10 arquivos em comum e mantendo as duas mudanças; depois roda de novo typecheck, vitest das pastas, `contract-examples`, `e2e` e `e2e:visual`; o verificador confere o diff inteiro, não só a posse declarada;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 
