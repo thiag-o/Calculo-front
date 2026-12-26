@@ -3894,9 +3894,25 @@ Decisões só do front, aceitas junto com as do back:
   - (não é item) dois links da árvore com o mesmo nome quando workflow, versão e estado coincidem: o item de origem aceita.
 - Aceite: os testes novos passam; o teste de componente falha se a passagem de `blocked` for retirada; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o vitest das pastas de workflows, states, executions e api verde.
 
+**F273 · Manutenção do épico 13, oitava parte: editor, testes e tela de erro (achados da F253, D485)**
+- dep: F253
+- modelo: sonnet
+- arquivos: os dez arquivos de `packages/react/src/editor/properties/` e `packages/react/src/editor/component-instance/properties/` que importam por dentro de `editor/fields/` (só os imports), `packages/react/src/editor/fields/index.ts`, `packages/react/src/editor/fields/rules.ts` (só `SCALE_MIN` e `SCALE_MAX`), `packages/react/src/module/error-boundary/boundaries.tsx` e o teste dele, `packages/react/src/test-cases/cases/TestCaseEditorDialog.tsx` e os testes dele, `packages/react/src/test-cases/cases/missingVersion.ts` e o teste dele, `packages/react/src/save-as-test/SaveAsTestDialog.tsx` e o teste dele, `packages/react/src/editor/layout/useDraftTests.ts` e o teste dele, `.changeset/`
+- Fazer (D485, cada item de código começa por um teste que falha):
+  - os dez arquivos importam de `editor/fields` só pelo `index.ts`, como define a ADR 0120; o que faltar no `index.ts` é exportado lá; sem exceção na ADR;
+  - `SCALE_MIN` e `SCALE_MAX` deixam de ser exportados, se ninguém os usar fora de `rules.ts`;
+  - o "Tentar de novo" da tela de erro (`boundaries.tsx`) para de esperar depois de um prazo máximo, numa constante com nome (10 s), com `Promise.race`, e o `retrying` volta a falso quando o `pathname` muda; teste com uma consulta que nunca termina;
+  - "Abrir componente" no editor da linha, com nome ou linha mudados, pede confirmação com o `Dialog` do design system ("Descartar as mudanças?", botões "Descartar e abrir" e "Continuar editando"); sem mudança, abre direto;
+  - `missingVersion.ts` passa ao `outputNames` só as saídas que dependem dos `nodeIds` do problema, para não esconder um `test_unknown_output` de outra saída;
+  - "Salvar como teste" mostra o mesmo aviso do editor de linha (item 1 da F253), com o mesmo texto;
+  - `useDraftTests.ts` decide a rodada automática pelos problemas da revisão pedida, não pelos mais recentes;
+  - teste próprio do filtro pela linha enviada em `TestCaseEditorDialog.tsx`: digitar com o salvamento pendente não esconde nem mostra erro de outra linha;
+  - (não é item) "Rodar testes" com problema no rascunho segue pedindo e mostrando a resposta da API, como o relatório da F253 descreve.
+- Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest das pastas `editor`, `test-cases`, `save-as-test` e `module` verde; sem mudança em `e2e/`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
