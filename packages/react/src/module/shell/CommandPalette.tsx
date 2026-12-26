@@ -215,12 +215,12 @@ function PaletteBody({ screens, onClose }: { screens: readonly ScreenDefinition[
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (options.length === 0) return;
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setMarked(options[(current + 1) % options.length]?.key ?? null);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setMarked(options[(current - 1 + options.length) % options.length]?.key ?? null);
+      const next = (current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      setMarked(options[next]?.key ?? null);
+      // The options are already on the page: the list scrolls to the one being marked (D368).
+      event.currentTarget.ownerDocument.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' });
     } else if (event.key === 'Enter') {
       event.preventDefault();
       choose(options[current]);

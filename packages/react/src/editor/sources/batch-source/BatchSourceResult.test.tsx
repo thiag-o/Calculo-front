@@ -1,3 +1,4 @@
+import { notifyManager, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../../api';
@@ -11,6 +12,7 @@ import {
   simulateApi,
   type CatalogAnswers,
 } from './batch-source.test-support';
+import { useDraftEditor } from '../../draft';
 import { BatchSourceBar } from './BatchSourceBar';
 import { NewBatchSourceOrigin } from './BatchSourceOrigin';
 import { BatchSourceProperties } from './BatchSourceProperties';
@@ -257,6 +259,16 @@ describe('fonte do lote sobre o resultado de um workflow', () => {
 
 const OTHER_WORKFLOW = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e50';
 
+let client: QueryClient;
+let editor: ReturnType<typeof useDraftEditor>;
+
+/** Keeps the query client and the editor of the render: to wait for what the client does and to redo. */
+function KeepClient() {
+  client = useQueryClient();
+  editor = useDraftEditor();
+  return null;
+}
+
 /** Holds the columns of the result of `WORKFLOW_A` back until the returned function is called. */
 function holdResult() {
   const fetched = globalThis.fetch;
@@ -275,10 +287,12 @@ function holdResult() {
   return async () => {
     release();
     await waitFor(() => expect(answered).not.toBeNull());
+    // The query of the columns read the answer, and the notifications it scheduled for the screen ran.
     await act(async () => {
       await answered;
-      await new Promise((resolve) => setTimeout(resolve, 50));
     });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await act(() => new Promise<void>((resolve) => notifyManager.schedule(resolve)));
   };
 }
 
@@ -294,7 +308,13 @@ describe('voltar para Dataset cancela o resultado escolhido', () => {
     const { value } = open({ source: before, aliases: ['campanha', 'anterior'] });
     value.definition.dependencies![1]!.workflow_id = OTHER_WORKFLOW;
     const arrive = holdResult();
-    const { user } = renderWithDraft(<BatchSourceProperties />, { draft: value });
+    const { user } = renderWithDraft(
+      <>
+        <KeepClient />
+        <BatchSourceProperties />
+      </>,
+      { draft: value },
+    );
 
     await chooseDependency(user);
     expect(screen.getByText(LOADING)).toBeInTheDocument();
@@ -308,6 +328,39 @@ describe('voltar para Dataset cancela o resultado escolhido', () => {
     // The choice can be made again.
     await chooseDependency(user);
     await waitFor(() => expect(source().dependency).toBe('campanha'), SLOW);
+  });
+
+  it('depois do cancelamento, um desfazer que muda a dependência leva o campo ao lado dela na hora', async () => {
+    const on = (dependency: string): Schemas['BatchSource'] => ({ ...EMPTY, dataset_id: null, dependency });
+    const { value } = open({ source: on('antiga'), aliases: ['campanha', 'anterior', 'antiga'] });
+    value.definition.dependencies![1]!.workflow_id = OTHER_WORKFLOW;
+    value.definition.dependencies![2]!.workflow_id = OTHER_WORKFLOW;
+    holdResult();
+    const { user } = renderWithDraft(
+      <>
+        <KeepClient />
+        <BatchSourceProperties />
+      </>,
+      { draft: value },
+    );
+
+    // Another alias of the same workflow changes at once, which is what the undo takes back.
+    await chooseDependency(user, 'anterior');
+    await chooseDependency(user, 'campanha');
+    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    await user.click(datasetSide());
+    expect(datasetSide()).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+
+    expect(source()).toEqual(on('antiga'));
+    expect(screen.getByRole('radio', { name: 'Resultado de workflow' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('combobox', { name: 'Dependência' })).toHaveTextContent('antiga');
+
+    // Redoing it goes to the side of the dependency too, not back to the dropped choice.
+    act(() => editor.redo());
+    expect(source()).toEqual(on('anterior'));
+    expect(screen.getByRole('radio', { name: 'Resultado de workflow' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('com o erro das colunas, o aviso sai e a origem fica no dataset', async () => {
@@ -328,9 +381,13 @@ describe('voltar para Dataset cancela o resultado escolhido', () => {
     value.definition.root.batch_source = null;
     const onResult = vi.fn();
     const arrive = holdResult();
-    const { user } = renderWithDraft(<NewBatchSourceOrigin onDataset={vi.fn()} onResult={onResult} onSide={vi.fn()} />, {
-      draft: value,
-    });
+    const { user } = renderWithDraft(
+      <>
+        <KeepClient />
+        <NewBatchSourceOrigin onDataset={vi.fn()} onResult={onResult} onSide={vi.fn()} />
+      </>,
+      { draft: value },
+    );
 
     await chooseDependency(user);
     expect(screen.getByText(LOADING)).toBeInTheDocument();

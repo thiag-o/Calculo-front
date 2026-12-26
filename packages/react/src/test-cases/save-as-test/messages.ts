@@ -8,6 +8,9 @@ const NO_PERMISSION_MESSAGE = 'Você não tem permissão para salvar testes dest
 /** The action, as the plan names it (estilos §13). */
 export const ACTION_LABEL = 'Salvar como teste';
 
+/** Why a record that was not calculated without error cannot become a test: the drawer of an execution and "Calcular". */
+export const NOT_OK_TEST_REASON = 'Só um registro calculado sem erro vira teste.';
+
 /** The note of the dialog: the expected outputs are today's result, not a truth the person knew. */
 export const CHECK_NOTE = 'Confira as saídas esperadas: elas vieram do resultado de hoje.';
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { ApiError, type Schemas } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { isSameSessionData } from '../../session';
@@ -7,13 +7,12 @@ import type { Execution } from '../api';
 import {
   ParameterForm,
   parameterErrorsFrom,
-  readParameters,
   scheduleFormValues,
   useParameterForm,
   type ParameterValue,
   type WorkflowParameter,
 } from '../parameter-form';
-import { ExecutionPlanSection, blockedReason, useExecutionPlan } from '../plan';
+import { ExecutionPlanSection, useFormExecutionPlan } from '../plan';
 import {
   DRAFT_CHANGED_CODES,
   SENDING_REASON,
@@ -186,18 +185,13 @@ function SimulationView({
     }
   }
   // The plan of the origins (E13-46): the draft has no `version`. While the saved draft has problems the server would refuse it.
-  const typedValues = form.formProps.values;
-  const plannedParameters = useMemo(() => {
-    const reading = readParameters(source.parameters, typedValues);
-    return reading.ok ? reading.parameters : null;
-  }, [source.parameters, typedValues]);
-  const plan = useExecutionPlan(workflowId, {
+  const { plan, blocked: planBlock } = useFormExecutionPlan(workflowId, {
     mode: 'simulation',
-    parameters: plannedParameters,
+    declared: source.parameters,
+    values: form.formProps.values,
     ...(target !== null && 'version' in target ? { version: target.version } : {}),
     enabled: target !== null && problems === 0,
   });
-  const planBlock = blockedReason(plan.items);
   // A parameter error is shown at its field; any other error, in the note.
   const failure = simulate.error && parameterErrorsFrom(simulate.error) === null ? simulationErrorMessage(simulate.error) : null;
   // The problems of the draft are told once: by the `409` note when it is the one on screen, otherwise by the warning.

@@ -301,6 +301,9 @@ describe('Detalhe do dataset: remover', () => {
     const note = await within(dialog).findByRole('alert');
     expect(note).toHaveTextContent(detail);
     expect(within(note).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Fechamento por nota · rascunho']);
+    const list = within(note).getByRole('list');
+    expect(list).toHaveClass('fc-datasets-usages');
+    expect(list).not.toHaveAttribute('style');
     expect(within(dialog).getByRole('button', { name: 'Remover dataset' })).toHaveAccessibleDescription(DELETE_IN_USE_REASON);
   });
 
@@ -334,6 +337,28 @@ describe('Detalhe do dataset: remover', () => {
     expect(note).toHaveTextContent(detail);
     expect(within(note).getAllByRole('listitem')).toHaveLength(20);
     expect(note).not.toHaveTextContent(/e mais \d/);
+  });
+
+  it('dataset_in_use: um item de uso fora do contrato fica fora da lista', async () => {
+    const good = { workflow_id: 'w1', workflow_name: 'Origem', where: 'draft' };
+    const usages = [
+      good,
+      null,
+      'texto',
+      { ...good, workflow_id: 7 },
+      { workflow_id: 'w2', where: 'draft' },
+      { ...good, where: 'outro' },
+      { ...good, where: 'toString' },
+    ];
+    api.respond(`DELETE /v1/datasets/${TABLE_DATASET.id}`, problem(409, 'dataset_in_use', { usages }));
+    const { user } = renderScreen(<DatasetDetail datasetId={TABLE_DATASET.id} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Remover dataset' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remover dataset' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remover dataset' }));
+
+    const items = await within(dialog).findAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Origem · rascunho']);
   });
 
   it('depois de remover, a lista de datasets é buscada de novo', async () => {

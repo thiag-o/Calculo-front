@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { dataOrError, useApiClient, type ApiClient, type Schemas, type operations } from '../../api';
 
 /** `GET /v1/states/{id}`, the one read every screen of a state starts from. */
@@ -131,22 +131,54 @@ function anyLocked(pages: readonly { items: readonly Pick<State, 'lock'>[] }[]):
 }
 
 /**
+ * A page of the search of Ctrl K when its list is read again after an invalidation: only the first page goes to the API, and
+ * the ones already read are kept (D368, D477). The first page keeps the cursor that led to the second, so the chain stays.
+ */
+async function searchPage<Page extends { next_cursor: string | null }>(
+  kept: InfiniteData<Page, string | null> | undefined,
+  cursor: string | null,
+  read: () => Promise<Page>,
+): Promise<Page> {
+  if (kept === undefined) return read();
+  const index = kept.pageParams.indexOf(cursor);
+  if (index > 0) return kept.pages[index]!;
+  const page = await read();
+  const second = kept.pageParams[1];
+  return index === 0 && second !== undefined ? { ...page, next_cursor: second } : page;
+}
+
+/** Each item once: the first page read again may bring one that a kept page has too (the first one is the newer). */
+function uniqueById<Item extends { id: string }>(items: readonly Item[]): Item[] {
+  const seen = new Set<string>();
+  return items.filter((item) => !seen.has(item.id) && seen.add(item.id));
+}
+
+/**
  * The tenant states (`GET /v1/states`), by name, paginated by cursor: `fetchNextPage` brings the next page. While a state of
  * the loaded pages is locked ("● Aplicando"), every page is fetched again every 5 s; it stops once none is locked, or once
- * a fetch failed (the list says so and offers "Tentar de novo", ADR 0067).
+ * a fetch failed (the list says so and offers "Tentar de novo", ADR 0067). The copy of the search of Ctrl K (`search`),
+ * invalidated while it is open, reads only its first page again.
  */
 export function useStateList(filter: StateListFilter = {}, { search = false }: { search?: boolean } = {}) {
   const client = useApiClient();
   const query = normalizedListFilter(filter);
+  const queryClient = useQueryClient();
+  const queryKey = search ? [...stateListKey(query), 'search'] : stateListKey(query);
   return useInfiniteQuery({
-    queryKey: search ? [...stateListKey(query), 'search'] : stateListKey(query),
+    queryKey,
     // The copy of the search of Ctrl K (D334): many pages, kept only while the search is open and never asked again on its own.
     ...(search ? { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } : {}),
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      dataOrError(client.GET('/v1/states', { params: { query: buildStateListQuery(query, pageParam) }, signal })),
+    queryFn: ({ pageParam, signal }) => {
+      const read = () => dataOrError(client.GET('/v1/states', { params: { query: buildStateListQuery(query, pageParam) }, signal }));
+      if (!search) return read();
+      return searchPage(queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof read>>, string | null>>(queryKey), pageParam, read);
+    },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    select: (data) => data.pages.flatMap((page) => page.items),
+    select: (data) => {
+      const items = data.pages.flatMap((page) => page.items);
+      return search ? uniqueById(items) : items;
+    },
     refetchInterval: (current) => {
       if (search || current.state.status === 'error') return false;
       return anyLocked(current.state.data?.pages ?? []) ? LOCK_REFRESH_MS : false;

@@ -4,6 +4,7 @@ import { Button, Dialog, DialogClose, FieldMessage, Label, Notice, Text, type Di
 import { isSameSessionData } from '../../session';
 import {
   DISMISS_NOTE,
+  EMPTY_BLOCKED_GROUP_REASON,
   EMPTY_GROUP_REASON,
   JUSTIFICATION_MAX_LENGTH,
   JUSTIFICATION_MIN_LENGTH,
@@ -74,8 +75,16 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
   }, [allowed, sending, onClose]);
 
   const total = targetCount(target);
-  const keysReason = target.kind === 'keys' ? selectionDismissReason(target.resultKeys.length) : undefined;
-  const emptyReason = target.kind === 'group' && total === 0 ? EMPTY_GROUP_REASON : undefined;
+  // What was chosen at the opening: once every key is refused, the target no longer says whether they were blocked (E13-48).
+  const [onlyBlocked] = useState(() => targetCount(target) > 0 && targetBlocked(target) === targetCount(target));
+  const blocked = total === 0 ? Number(onlyBlocked) : targetBlocked(target);
+  const keysReason = target.kind === 'keys' ? selectionDismissReason(target.resultKeys.length, blocked) : undefined;
+  const emptyReason =
+    target.kind === 'group' && total === 0
+      ? target.code === 'dependency_blocked'
+        ? EMPTY_BLOCKED_GROUP_REASON
+        : EMPTY_GROUP_REASON
+      : undefined;
   const lengthReason =
     length < JUSTIFICATION_MIN_LENGTH ? SHORT_JUSTIFICATION_REASON : length > JUSTIFICATION_MAX_LENGTH ? LONG_JUSTIFICATION_REASON : undefined;
   const reason = keysReason ?? emptyReason ?? lengthReason;
@@ -116,7 +125,7 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
         // Locked while the request is sent: closing now would lose the answer and invite a second one (ADR 0064).
         if (!open && !sending) onClose();
       }}
-      title={dismissTitle(total, targetBlocked(target))}
+      title={dismissTitle(total, total === 0 && target.kind === 'group' ? Number(target.code === 'dependency_blocked') : blocked)}
       description={DISMISS_NOTE}
       actions={
         <>
@@ -131,7 +140,7 @@ export function DismissDialog({ executionId, target, onClose, onDismissed, onRef
     >
       <form id={formId} className="fc-dismiss-form" onSubmit={submit} noValidate>
         <Text as="p" variant="label-14">
-          {scopeText(target)}
+          {scopeText(target, onlyBlocked)}
         </Text>
         <div className="fc-field">
           <Label htmlFor={reasonId}>Justificativa</Label>

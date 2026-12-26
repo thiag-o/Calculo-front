@@ -1,7 +1,8 @@
 import type { Ref } from 'react';
 import { Button, Notice, Status } from '../../design-system';
 import { STATUS_PRESENTATION } from '../api';
-import { OVERLAP_MESSAGE, OVERLAP_REPROCESS_MESSAGE, OVERLAP_TITLE, overlapOrigin, overlapWhen, type OverlappingExecution } from './messages';
+import { OVERLAP_MESSAGE, OVERLAP_REPROCESS_MESSAGE, OVERLAP_TITLE, overlapOrigin, type OverlappingExecution } from './messages';
+import { whenText } from '../plan';
 
 export interface OverlapNoteProps {
   /** The executions of the same scope, newest first (up to 5). */
@@ -51,7 +52,7 @@ export function OverlapNote({ executions, onOpenExecution, onReprocess, reproces
         <ul className="fc-trigger-overlap-list" aria-label="Execuções do mesmo escopo">
           {executions.map((execution) => {
             const presentation = STATUS_PRESENTATION[execution.status];
-            const when = overlapWhen(execution.created_at);
+            const when = whenText(execution.created_at);
             return (
               <li key={execution.id} className="fc-trigger-overlap-item">
                 <Status tone={presentation.tone} pulsing={presentation.pulsing}>

@@ -1121,6 +1121,9 @@ export interface paths {
          *     `409 workflow_has_versions` (épico 10): as versões são histórico.
          *     Um workflow função usado como componente por outro workflow responde
          *     `409 function_in_use` (épico 12): tire os componentes antes de apagá-lo.
+         *     Um workflow cujo resultado outro workflow usa numa dependência responde
+         *     `409 workflow_used_as_dependency` (épico 13): tire as dependências antes
+         *     de apagá-lo. Com os dois usos, vale o `function_in_use`.
          */
         delete: operations["delete_workflow"];
         options?: never;
@@ -3568,6 +3571,8 @@ export interface paths {
          *       `invalid_parameter`, `no_published_version`,
          *       `published_version_changed` e `draft_has_problems`.
          *     - Workflow função: `409 function_not_runnable`.
+         *     - Na simulação com `version`: `404 version_not_found` e
+         *       `409 version_returned`, como na simulação.
          */
         post: operations["get_execution_plan"];
         delete?: never;
@@ -9022,6 +9027,9 @@ export interface components {
          * @description Um arquivo Excel que a execução leu (E11-6): o dataset, o arquivo e o
          *     SHA-256 dele. `corrected` é verdadeiro no arquivo corrigido enviado
          *     no reprocessar falhas, guardado como arquivo novo só daquela execução.
+         *     `initial_value_only` é verdadeiro quando o dataset só serve para o
+         *     valor inicial de um Estado; falso quando alguma Fonte lê o mesmo
+         *     dataset, e numa execução antiga, que não guardou isso.
          */
         FileRead: {
             /** Format: uuid */
@@ -9033,6 +9041,7 @@ export interface components {
             file_name: string;
             sha256: string;
             corrected: boolean;
+            initial_value_only: boolean;
         };
         /**
          * @description O que o reprocessamento confirmado mudou em cada estado que a origem
@@ -9681,8 +9690,8 @@ export interface components {
          *     são. Fica na coluna `blocked_by` do trace do chunk, em todos os níveis.
          */
         BlockedBy: {
-            /** @description A fonte que alcançaria o registro da origem (ou a fonte do lote). */
-            node_id: string;
+            /** @description A fonte que alcançaria o registro da origem; nulo quando o bloqueio vem da origem que é a fonte do lote. */
+            node_id: string | null;
             alias: string;
             workflow_name: string;
             /**
@@ -9702,6 +9711,7 @@ export interface components {
             workflow: components["schemas"]["WorkflowRef"];
             version: number | null;
             status: components["schemas"]["ExecutionStatus"];
+            mode: components["schemas"]["ExecutionMode"];
             /** @description Como esta execução serviu a quem a usa; nulo na raiz. */
             how: components["schemas"]["DependencyHow"] | null;
             /** @description As execuções de origem desta, na ordem de `dependencies`. */
@@ -10347,7 +10357,10 @@ export interface components {
          *     - `workflow_has_versions` (épico 10): o workflow tem versões e não pode
          *       ser apagado;
          *     - `function_in_use` (épico 12): o workflow função é usado como componente
-         *       por outros workflows; tire os componentes antes de apagá-lo.
+         *       por outros workflows; tire os componentes antes de apagá-lo;
+         *     - `workflow_used_as_dependency` (épico 13): outros workflows usam o
+         *       resultado deste numa dependência; tire as dependências antes de
+         *       apagá-lo.
          */
         WorkflowHasExecutions: {
             headers: {
@@ -12922,7 +12935,10 @@ export interface operations {
             /**
              * @description - `execution_finished`: a execução já terminou;
              *     - `state_already_applied` (épico 9): o estado já foi aplicado e a
-             *       entrega, registrada.
+             *       entrega, registrada;
+             *     - `workflow_busy` (épico 13): uma trava não saiu a tempo, ou outra
+             *       execução passou a esperar uma filha que o cancelamento levaria
+             *       junto. Nada foi cancelado; tente de novo.
              */
             409: {
                 headers: {
@@ -15255,14 +15271,15 @@ export interface operations {
              *       não traz os componentes que ela usa;
              *     - `trace_lacks_items`: com um Múltiplo, o trace guardou só a contagem
              *       dos itens (`standard`);
-             *     - `record_not_ok`: o registro não chegou ao fim.
+             *     - `record_not_ok`: o registro não chegou ao fim;
+             *     - `dependency_result_missing` (épico 13): ainda não há resultado do workflow de origem para estes parâmetros.
              */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"];
+                    "application/problem+json": components["schemas"]["DraftRunConflictProblem"] | components["schemas"]["DependencyProblem"];
                 };
             };
             413: components["responses"]["DefinitionTooLarge"];
@@ -16126,14 +16143,15 @@ export interface operations {
             };
             401: components["responses"]["NoSession"];
             403: components["responses"]["ForbiddenMutation"];
-            404: components["responses"]["NotFound"];
+            404: components["responses"]["VersionNotFound"];
             /**
              * @description - `no_published_version`: o workflow não tem versão publicada;
              *     - `published_version_changed`: a `version` não é a publicada
              *       (`current_version`);
              *     - `draft_has_problems`: o rascunho tem problemas (simulação do rascunho);
              *     - `no_batch_source`: o workflow não tem fonte do lote;
-             *     - `function_not_runnable`: o workflow é uma função, que não roda sozinha.
+             *     - `function_not_runnable`: o workflow é uma função, que não roda sozinha;
+             *     - `version_returned`: a `version` simulada foi devolvida.
              */
             409: {
                 headers: {

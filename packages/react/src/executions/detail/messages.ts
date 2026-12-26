@@ -77,11 +77,22 @@ const BEFORE_CALCULATION: readonly Schemas['ExecutionStatus'][] = ['awaiting_dep
 /** Added to the cancel dialog while an origin this execution triggered still runs (E13-17). */
 const TRIGGERED_ORIGINS_NOTE = 'As execuções que esta disparou, e que ninguém mais espera, também serão canceladas.';
 
-/** What the cancel dialog says is lost, by the phase of the execution and by the origins it triggered. */
-export function cancelDescription(status: Schemas['ExecutionStatus'], cancelsOrigins: boolean): string {
-  const lost = BEFORE_CALCULATION.includes(status)
+/** A calculation for another workflow has neither CSV nor delivery (E13-49): what is lost says so without them. */
+function lostText(status: Schemas['ExecutionStatus'], mode: Schemas['ExecutionMode']): string {
+  const before = BEFORE_CALCULATION.includes(status);
+  if (mode === 'dependency') {
+    return before
+      ? 'Nada foi calculado ainda. Não é possível desfazer.'
+      : 'Os registros já calculados são descartados. Não é possível desfazer.';
+  }
+  return before
     ? 'Nada foi calculado ainda e a execução não gera CSV. Não é possível desfazer.'
     : 'Os registros já calculados não são entregues e a execução não gera CSV. Não é possível desfazer.';
+}
+
+/** What the cancel dialog says is lost, by the phase, the mode and the origins the execution triggered. */
+export function cancelDescription(status: Schemas['ExecutionStatus'], mode: Schemas['ExecutionMode'], cancelsOrigins: boolean): string {
+  const lost = lostText(status, mode);
   return cancelsOrigins ? `${lost} ${TRIGGERED_ORIGINS_NOTE}` : lost;
 }
 

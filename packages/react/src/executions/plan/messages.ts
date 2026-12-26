@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api';
+import { shortDateTime } from '../list/format';
 
 /** One origin of the plan (generated from the contract). */
 export type ExecutionPlanItem = Schemas['ExecutionPlanItem'];
@@ -12,17 +13,9 @@ export const PLAN_FAILURE = 'Não foi possível ver as origens. O disparo contin
 /** Used only if a `blocked` item came without `message` (the contract says it always has one). */
 const BLOCKED_FALLBACK = 'Uma das origens está bloqueada.';
 
-const TWO_DIGITS = 2;
-
-function two(value: number): string {
-  return String(value).padStart(TWO_DIGITS, '0');
-}
-
 /** "01/12 às 02:00" (estilos.md §10), in the browser's time zone; the raw text when the date is not valid. */
 export function whenText(iso: string): string {
-  const moment = new Date(iso);
-  if (Number.isNaN(moment.getTime())) return iso;
-  return `${two(moment.getDate())}/${two(moment.getMonth() + 1)} às ${two(moment.getHours())}:${two(moment.getMinutes())}`;
+  return shortDateTime(iso) || iso;
 }
 
 /** "1 registro com erro na origem." / "3 registros com erro na origem.". */

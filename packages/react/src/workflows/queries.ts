@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { ApiError, dataOrError, useApiClient, type Schemas } from '../api';
 import { isSameSessionData, sessionDataMark } from '../session';
 
@@ -96,23 +96,56 @@ export function refreshAfterVersionChange(queryClient: QueryClient, id: string, 
 }
 
 /**
+ * A page of the search of Ctrl K when its list is read again after an invalidation: only the first page goes to the API, and
+ * the ones already read are kept (D368, D477). The first page keeps the cursor that led to the second, so the chain stays.
+ */
+async function searchPage<Page extends { next_cursor: string | null }>(
+  kept: InfiniteData<Page, string | null> | undefined,
+  cursor: string | null,
+  read: () => Promise<Page>,
+): Promise<Page> {
+  if (kept === undefined) return read();
+  const index = kept.pageParams.indexOf(cursor);
+  if (index > 0) return kept.pages[index]!;
+  const page = await read();
+  const second = kept.pageParams[1];
+  return index === 0 && second !== undefined ? { ...page, next_cursor: second } : page;
+}
+
+/** Each item once: the first page read again may bring one that a kept page has too (the first one is the newer). */
+function uniqueById<Item extends { id: string }>(items: readonly Item[]): Item[] {
+  const seen = new Set<string>();
+  return items.filter((item) => !seen.has(item.id) && seen.add(item.id));
+}
+
+/**
  * The tenant workflows (`GET /v1/workflows`), the most recently changed first, paginated by cursor: `fetchNextPage`
  * brings the next page. While a new filter loads, the previous result stays on screen (`isPlaceholderData`).
  *
  * `search`: the copy of the search of Ctrl K, which reads many pages (D334). It has its own key, so those pages never show
- * up in the list screen, and it is dropped when the search closes (the reads in flight are cancelled).
+ * up in the list screen, and it is dropped when the search closes (the reads in flight are cancelled). Invalidated while the
+ * search is open, only its first page is read again.
  */
 export function useWorkflowList(filter: WorkflowListFilter = {}, { search = false }: { search?: boolean } = {}) {
   const client = useApiClient();
   const query = normalizedFilter(filter);
+  const queryClient = useQueryClient();
+  const queryKey = search ? [...workflowListKey(query), 'search'] : workflowListKey(query);
   return useInfiniteQuery({
-    queryKey: search ? [...workflowListKey(query), 'search'] : workflowListKey(query),
+    queryKey,
     ...(search ? { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } : {}),
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      dataOrError(client.GET('/v1/workflows', { params: { query: { ...query, ...(pageParam ? { cursor: pageParam } : {}) } }, signal })),
+    queryFn: ({ pageParam, signal }) => {
+      const read = () =>
+        dataOrError(client.GET('/v1/workflows', { params: { query: { ...query, ...(pageParam ? { cursor: pageParam } : {}) } }, signal }));
+      if (!search) return read();
+      return searchPage(queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof read>>, string | null>>(queryKey), pageParam, read);
+    },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    select: (data) => data.pages.flatMap((page) => page.items),
+    select: (data) => {
+      const items = data.pages.flatMap((page) => page.items);
+      return search ? uniqueById(items) : items;
+    },
     placeholderData: keepPreviousData,
   });
 }

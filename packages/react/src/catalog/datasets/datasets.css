@@ -318,3 +318,9 @@
     transition: none;
   }
 }
+
+/* Where the dataset is used, in the refusal to delete it. */
+.fc-datasets-usages {
+  margin: var(--fc-space-8) 0 0;
+  padding-left: var(--fc-space-16);
+}

@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { dataOrError, useApiClient, type Schemas } from '../../api';
 import { EXECUTIONS_KEY } from '../api';
-import type { ExecutionPlanItem } from './messages';
+import { readParameters } from '../parameter-form';
+import { blockedReason, type ExecutionPlanItem } from './messages';
 
 /** The body of the plan (generated from the contract). */
 export type ExecutionPlanRequest = Schemas['ExecutionPlanRequest'];
@@ -84,4 +85,23 @@ export function useExecutionPlan(workflowId: string, options: ExecutionPlanOptio
   }
   if (query.data === undefined) return { status: 'loading', items: undefined };
   return { status: 'ready', items: query.data.items };
+}
+
+export interface FormExecutionPlanOptions extends Omit<ExecutionPlanOptions, 'parameters'> {
+  /** The parameters declared by what is run, and the values typed in the form. */
+  declared: Parameters<typeof readParameters>[0];
+  values: Parameters<typeof readParameters>[1];
+}
+
+/**
+ * The plan of the origins of a dialog with a parameter form ("Executar lote" and "Simular"): asked while the typed values read
+ * well. `blocked` is why the trigger is disabled when an origin is blocked; the plan never stops it otherwise.
+ */
+export function useFormExecutionPlan(workflowId: string, { declared, values, ...options }: FormExecutionPlanOptions) {
+  const parameters = useMemo(() => {
+    const reading = readParameters(declared, values);
+    return reading.ok ? reading.parameters : null;
+  }, [declared, values]);
+  const plan = useExecutionPlan(workflowId, { ...options, parameters });
+  return { plan, blocked: blockedReason(plan.items) };
 }

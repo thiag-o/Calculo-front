@@ -144,8 +144,24 @@ export const DATASET_USAGE_LABELS: Readonly<Record<DatasetUsage['where'], string
 /** The uses that come with a `409 dataset_in_use`; none for any other error. */
 export function datasetUsages(error: unknown): readonly DatasetUsage[] {
   if (!(error instanceof ApiError) || error.code !== 'dataset_in_use') return [];
-  const body = error.body as { usages?: unknown } | undefined;
-  return Array.isArray(body?.usages) ? (body.usages as DatasetUsage[]) : [];
+  const body: unknown = error.body;
+  if (typeof body !== 'object' || body === null || !('usages' in body) || !Array.isArray(body.usages)) return [];
+  return body.usages.filter(isDatasetUsage);
+}
+
+/** Whether an item of `usages` has the fields and types the screen reads; the others are left out. */
+function isDatasetUsage(item: unknown): item is DatasetUsage {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    'workflow_id' in item &&
+    typeof item.workflow_id === 'string' &&
+    'workflow_name' in item &&
+    typeof item.workflow_name === 'string' &&
+    'where' in item &&
+    typeof item.where === 'string' &&
+    Object.hasOwn(DATASET_USAGE_LABELS, item.where)
+  );
 }
 
 /** Fields of the variable form. */

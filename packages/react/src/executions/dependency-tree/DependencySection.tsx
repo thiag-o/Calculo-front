@@ -26,9 +26,6 @@ export function DependencySection({ execution, onOpenExecution }: DependencySect
   const nodes = new Map(tree.data?.nodes.map((node) => [node.execution, node]));
   const parentName = parent ? nodes.get(parent.id)?.workflow.name : undefined;
   const deep = tree.data !== undefined && treeDepth(tree.data.root_id, nodes) > 1;
-  // The node of the tree has no mode, which tells "Entregue" from "Sem entrega": known only for this execution and its origins.
-  const modes = new Map<string, ExecutionMode>(dependencies.map((item) => [item.execution.id, item.execution.mode]));
-  modes.set(execution.id, execution.mode);
 
   return (
     <section className="fc-execution-box" aria-label="Dependências">
@@ -108,7 +105,6 @@ export function DependencySection({ execution, onOpenExecution }: DependencySect
             <Branch
               id={tree.data.root_id}
               nodes={nodes}
-              modes={modes}
               currentId={execution.id}
               above={new Set()}
               onOpenExecution={onOpenExecution}
@@ -132,31 +128,36 @@ function State({ status, mode }: { status: ExecutionStatus; mode: ExecutionMode 
 interface BranchProps {
   id: string;
   nodes: ReadonlyMap<string, TreeNode>;
-  modes: ReadonlyMap<string, ExecutionMode>;
   currentId: string;
   /** The executions on the way from the root, so a repeated one never recurses forever. */
   above: ReadonlySet<string>;
   onOpenExecution?: (id: string) => void;
 }
 
-function Branch({ id, nodes, modes, currentId, above, onOpenExecution }: BranchProps) {
+function Branch({ id, nodes, currentId, above, onOpenExecution }: BranchProps) {
   const node = nodes.get(id);
   if (!node || above.has(id)) return null;
   const path = new Set(above).add(id);
   const current = id === currentId;
-  const mode = modes.get(id);
+  const version = node.version === null ? 'rascunho' : `v${node.version.toLocaleString('pt-BR')}`;
+  const state = statusPresentation({ status: node.status, mode: node.mode }).label;
   return (
     <li>
       <div className="fc-dependency-line" aria-current={current ? 'true' : undefined}>
         {onOpenExecution && !current ? (
-          <button type="button" className="fc-execution-link" onClick={() => onOpenExecution(id)}>
+          <button
+            type="button"
+            className="fc-execution-link"
+            aria-label={`Abrir a execução de ${node.workflow.name}, ${version}, ${state}`}
+            onClick={() => onOpenExecution(id)}
+          >
             {node.workflow.name}
           </button>
         ) : (
           <span className={current ? 'fc-dependency-current' : undefined}>{node.workflow.name}</span>
         )}
-        <span className="fc-execution-code">{node.version === null ? 'rascunho' : `v${node.version.toLocaleString('pt-BR')}`}</span>
-        {mode !== undefined || node.status !== 'completed' ? <State status={node.status} mode={mode ?? 'batch'} /> : null}
+        <span className="fc-execution-code">{version}</span>
+        <State status={node.status} mode={node.mode} />
         {current ? (
           <Text variant="label-13" emphasis="secondary">
             Esta execução
@@ -170,7 +171,6 @@ function Branch({ id, nodes, modes, currentId, above, onOpenExecution }: BranchP
               key={origin}
               id={origin}
               nodes={nodes}
-              modes={modes}
               currentId={currentId}
               above={path}
               onOpenExecution={onOpenExecution}

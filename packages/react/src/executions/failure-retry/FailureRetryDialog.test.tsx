@@ -22,8 +22,8 @@ const TARGETS_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02';
 const HASH = '3f2a1c9d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7';
 
 const FILES = [
-  { dataset_id: SALES_ID, dataset_name: 'Vendas', excel_file_id: 'f1', file_name: 'vendas-out.xlsx', sha256: HASH, corrected: false },
-  { dataset_id: TARGETS_ID, dataset_name: 'Metas', excel_file_id: 'f2', file_name: 'metas.xlsx', sha256: 'ab'.repeat(32), corrected: false },
+  { dataset_id: SALES_ID, dataset_name: 'Vendas', excel_file_id: 'f1', file_name: 'vendas-out.xlsx', sha256: HASH, corrected: false, initial_value_only: false },
+  { dataset_id: TARGETS_ID, dataset_name: 'Metas', excel_file_id: 'f2', file_name: 'metas.xlsx', sha256: 'ab'.repeat(32), corrected: false, initial_value_only: false },
 ];
 
 let api: SimulatedApi;

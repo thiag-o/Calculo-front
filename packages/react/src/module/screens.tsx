@@ -29,7 +29,7 @@ import { useOpenNotificationBell } from '../notifications';
 import { Reviews, REVIEWS_PATH } from '../reviews';
 import { useSession } from '../session';
 import { STATES_VIEW_PERMISSION, States, stateSearch, statesLocation, statesPath, type StatesLocation } from '../states';
-import { SaveAsTest, TestCases } from '../test-cases';
+import { NOT_OK_TEST_REASON, SaveAsTest, TestCases } from '../test-cases';
 import { EXECUTIONS_VIEW_PERMISSION, Workflows, useWorkflow, type RenderVersionUnitRun, type WorkflowsLocation } from '../workflows';
 import { ScreenBoundary } from './error-boundary';
 import { useKeptExecutionChoices } from './executionChoices';
@@ -456,7 +456,7 @@ function originOf(state: unknown): string | null {
 
 /** Why **Salvar como teste** cannot use a record: only a record calculated without error, with its trace kept, becomes a test. */
 function saveAsTestReason(record: { status: string; trace_level: string; trace: unknown }): string | undefined {
-  if (record.status !== 'ok') return 'Só um registro calculado sem erro vira teste.';
+  if (record.status !== 'ok') return NOT_OK_TEST_REASON;
   if (record.trace_level === 'minimal' || record.trace === null) return 'O trace deste registro guardou só os hashes: sem os valores, não dá para montar o teste.';
   return undefined;
 }

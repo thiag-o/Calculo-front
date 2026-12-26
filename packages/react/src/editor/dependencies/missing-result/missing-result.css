@@ -33,3 +33,8 @@
 .fc-missing-result-name {
   font-family: var(--fc-font-mono);
 }
+
+/* The live region is always there; without text it takes no space in the gap. */
+.fc-missing-result-status:empty {
+  margin-top: calc(-1 * var(--fc-space-8));
+}

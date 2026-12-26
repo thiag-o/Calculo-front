@@ -9,6 +9,7 @@ import type { ScreenDefinition } from '../screens';
 
 // The first render of the module pays for the root, the router and Radix: a longer wait on the first sight (F43, D12).
 const SLOW = { timeout: 4000 };
+const TEST_TIMEOUT = 30_000;
 
 beforeEach(() => simulateWidth(1440));
 afterEach(() => {
@@ -191,13 +192,24 @@ describe('busca além da primeira página (D334)', () => {
   }, 30_000);
 
   it('Enter abre o Estado achado, e não a linha do limite de um grupo sem resultado acima dele', async () => {
+    // The wait is for the last page the search reads to be answered, however long the 20 pages take, not for a fixed time.
+    let lastPageAnswered = () => {};
+    const lastPage = new Promise<void>((resolve) => {
+      lastPageAnswered = resolve;
+    });
     const { dialog, field, user, write } = await openSearch({
-      workflows: paged((index) => page(numbered(index * 50 + 1, 50), index + 1)),
+      workflows: paged((index) => {
+        if (index === 19) lastPageAnswered();
+        return page(numbered(index * 50 + 1, 50), index + 1);
+      }),
       states: page(named('Meta saldo')),
     });
-    await option(dialog, 'Item 50.');
+    // No deadline of their own: each one waits for what it names, bounded only by the time of the test.
+    const arrives = (name: string) => within(dialog).findByRole('option', { name }, { timeout: TEST_TIMEOUT });
+    await arrives('Item 50.');
     await write('Item');
-    await option(dialog, 'Há mais itens. Procure na lista de workflows.');
+    await lastPage;
+    await arrives('Há mais itens. Procure na lista de workflows.');
 
     await user.clear(field);
     await write('meta');
@@ -205,7 +217,7 @@ describe('busca além da primeira página (D334)', () => {
     await user.keyboard('{Enter}');
 
     expect(screen.getByTestId('address')).toHaveTextContent('/states/id-Meta%20saldo');
-  }, 30_000);
+  }, TEST_TIMEOUT);
 
   it('pelas setas, chega à linha do limite, e Enter abre a lista de workflows', async () => {
     const { dialog, user, write } = await openSearch({
@@ -222,6 +234,26 @@ describe('busca além da primeira página (D334)', () => {
 
     expect(screen.getByTestId('address')).toHaveTextContent('/workflows');
   }, 30_000);
+
+  it('as setas rolam a lista até a opção marcada, sem passar do necessário', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, options) {
+      scroll(this.textContent, options);
+    };
+    try {
+      const { dialog, user, write } = await openSearch({ workflows: page(named('Meta A', 'Meta B', 'Meta C')) });
+      await option(dialog, 'Meta C');
+      await write('meta');
+
+      await user.keyboard('{ArrowDown}');
+      expect(scroll).toHaveBeenLastCalledWith('Meta B', { block: 'nearest' });
+      await user.keyboard('{ArrowUp}{ArrowUp}');
+      expect(scroll).toHaveBeenLastCalledWith('Meta C', { block: 'nearest' });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
 
   it('com exatamente 1.000 itens, não avisa', async () => {
     const { dialog, write, reads } = await openSearch({

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import { OPERATOR_PERMISSIONS, completed, renderScreen, simulateApi } from '../api/executions.test-support';
 import { FailureRetryDialog } from '.';
+import { retryNote } from './messages';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -41,5 +42,16 @@ describe('Reprocessar falhas: as origens dos bloqueados', () => {
     expect(links.map((link) => link.textContent)).toEqual(['Abrir a execução de Notas', 'Abrir a execução de Lojas']);
     await user.click(links[1]!);
     expect(onOpenExecution).toHaveBeenCalledWith('exec-3');
+  });
+});
+
+describe('Reprocessar falhas: o texto do que é relido (D384)', () => {
+  it.each([
+    [2, 0, 'Relê só os 2 registros com erro, na mesma versão e no mesmo período.'],
+    [0, 2, 'Relê só os 2 registros bloqueados, na mesma versão e no mesmo período.'],
+    [0, 1, 'Relê só o registro bloqueado, na mesma versão e no mesmo período.'],
+    [1, 1, 'Relê só 2 registros: 1 com erro e 1 bloqueado, na mesma versão e no mesmo período.'],
+  ])('%i com erro e %i bloqueados', (errors, blocked, text) => {
+    expect(retryNote(errors, blocked)).toBe(text);
   });
 });

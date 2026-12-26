@@ -71,13 +71,14 @@ export function MissingResult({ title, message, dependency }: MissingResultProps
           ))}
         </dl>
       </Notice>
-      {created ? (
-        <div role="status">
+      {/* Always on the page, empty until the simulation is created: a region that arrives with its text is not announced. */}
+      <div role="status" className="fc-missing-result-status">
+        {created ? (
           <Text as="span" variant="label-13" emphasis="secondary">
             {SIMULATION_CREATED_TEXT}
           </Text>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {simulating ? (
         <SimulationDialog
           workflowId={dependency.workflow_id}

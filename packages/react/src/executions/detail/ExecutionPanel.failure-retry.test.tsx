@@ -33,6 +33,7 @@ const FILE_READ = {
   file_name: 'vendas-out.xlsx',
   sha256: HASH,
   corrected: false,
+  initial_value_only: false,
 };
 
 let api: SimulatedApi;

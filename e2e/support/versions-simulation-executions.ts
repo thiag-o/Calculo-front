@@ -314,6 +314,7 @@ function factorsFileRead(): Schemas['FileRead'] {
     file_name: 'campanha-fatores.xlsx',
     sha256: '25cbcee746c8acb3b0d8406825e799ade4acd699a49e23d457e12577556e00b5',
     corrected: false,
+    initial_value_only: false,
   };
 }
 
@@ -327,5 +328,6 @@ function repeatedFileRead(corrected: boolean): Schemas['FileRead'] {
     file_name: fileName,
     sha256: createHash('sha256').update(fileName).digest('hex'),
     corrected,
+    initial_value_only: false,
   };
 }

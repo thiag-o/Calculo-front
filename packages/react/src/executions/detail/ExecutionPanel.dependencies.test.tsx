@@ -20,6 +20,7 @@ type TreeNode = Schemas['ExecutionTreeNode'];
 const ROOT = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01';
 const MIDDLE = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02';
 const LEAF = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d03';
+const OTHER = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d04';
 
 let api: SimulatedApi;
 
@@ -50,6 +51,7 @@ function node(id: string, name: string, depends_on: string[], partial: Partial<T
     workflow: { id: `wf-${id}`, name },
     version: 1,
     status: 'completed',
+    mode: 'batch',
     how: null,
     depends_on,
     ...partial,
@@ -61,7 +63,7 @@ function threeLevels(requested: string): Schemas['ExecutionTree'] {
   return {
     root_id: ROOT,
     requested_id: requested,
-    nodes: [node(ROOT, 'Fechamento', [MIDDLE]), node(MIDDLE, 'Origem', [LEAF], { how: 'triggered' }), node(LEAF, 'Base', [], { how: 'reused' })],
+    nodes: [node(ROOT, 'Fechamento', [MIDDLE]), node(MIDDLE, 'Origem', [LEAF], { how: 'triggered' }), node(LEAF, 'Base', [], { how: 'reused', mode: 'dependency' })],
   };
 }
 
@@ -127,13 +129,35 @@ describe('Painel da execução: seção Dependências', () => {
     expect(current).toHaveTextContent('Esta execução');
     expect(current).toHaveTextContent('Sem entrega');
     expect(within(list).queryByRole('button', { name: 'Base' })).not.toBeInTheDocument();
-    // A finished execution of unknown mode (neither this one nor an origin) shows no state rather than a wrong one.
-    expect(within(list).queryByText('Entregue')).not.toBeInTheDocument();
+    // Every finished node says whether it delivered, by the `mode` of the node (D363).
+    expect(within(list).getAllByText('Entregue')).toHaveLength(2);
 
     const dependencies = await section();
     expect(dependencies).toHaveTextContent('Disparada por Origem');
-    await user.click(within(dependencies).getAllByRole('button', { name: 'Origem' })[0]!);
+    await user.click(within(dependencies).getByRole('button', { name: 'Origem' }));
     expect(onOpenExecution).toHaveBeenCalledWith(MIDDLE);
+  });
+
+  it('o modo do nó decide entre "Entregue" e "Sem entrega", em qualquer nível, e cada link tem um nome próprio', async () => {
+    serve(ROOT, completed({ id: ROOT, dependencies: [origin()] }));
+    tree(ROOT, {
+      root_id: ROOT,
+      requested_id: ROOT,
+      nodes: [
+        node(ROOT, 'Fechamento', [MIDDLE]),
+        node(MIDDLE, 'Origem', [LEAF, OTHER], { how: 'triggered' }),
+        node(LEAF, 'Base', [], { how: 'reused', mode: 'batch' }),
+        node(OTHER, 'Base', [], { how: 'reused', mode: 'dependency', version: null }),
+      ],
+    });
+    const onOpenExecution = vi.fn();
+    const { user } = renderScreen(<ExecutionPanel executionId={ROOT} onOpenExecution={onOpenExecution} />);
+
+    const list = await screen.findByRole('list', { name: 'Árvore de execuções' });
+    expect(within(list).getByRole('button', { name: 'Abrir a execução de Base, v1, Entregue' })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Abrir a execução de Origem, v1, Entregue' })).toBeInTheDocument();
+    await user.click(within(list).getByRole('button', { name: 'Abrir a execução de Base, rascunho, Sem entrega' }));
+    expect(onOpenExecution).toHaveBeenCalledWith(OTHER);
   });
 
   it('sem dependência: sem a seção e sem pedido da árvore', async () => {
@@ -230,6 +254,60 @@ describe('Painel da execução: falha e cancelamento com dependências', () => {
     expect(dialog).toHaveTextContent('Nada foi calculado ainda');
     if (mentioned) expect(dialog).toHaveTextContent(NOTE);
     else expect(dialog).not.toHaveTextContent(NOTE);
+  });
+});
+
+describe('Painel da execução: cancelar um "Cálculo para outro workflow"', () => {
+  const dependency = (status: Execution['status']) =>
+    execution({ id: MIDDLE, mode: 'dependency', status, parent_execution: { id: ROOT } });
+
+  it.each([
+    ['awaiting_dependencies', 'Nada foi calculado ainda. Não é possível desfazer.'],
+    ['calculating', 'Os registros já calculados são descartados. Não é possível desfazer.'],
+  ] as const)('em %s, o diálogo não fala em CSV nem em entrega', async (status, text) => {
+    serve(MIDDLE, dependency(status));
+    tree(MIDDLE, oneLevel());
+    const { user } = renderScreen(<ExecutionPanel executionId={MIDDLE} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar execução' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancelar execução' });
+    expect(dialog).toHaveTextContent(text);
+    expect(dialog).not.toHaveTextContent(/CSV|entreg/i);
+  });
+
+  const DECIDERS = ['executions.view', 'executions.trigger'];
+  const VIEWERS = ['executions.view'];
+
+  it.each([
+    ['com', DECIDERS, true],
+    ['sem', VIEWERS, false],
+  ] as const)('%s executions.trigger, Cancelar execução e Prosseguir', async (_case, permissions, allowed) => {
+    api = simulateApi([...permissions]);
+    serve(MIDDLE, dependency('calculating'));
+    tree(MIDDLE, oneLevel());
+    renderScreen(<ExecutionPanel executionId={MIDDLE} />);
+    await screen.findByText('Cálculo para outro workflow');
+    if (allowed) expect(screen.getByRole('button', { name: 'Cancelar execução' })).toBeInTheDocument();
+    else expect(screen.queryByRole('button', { name: 'Cancelar execução' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['com', DECIDERS, true],
+    ['sem', VIEWERS, false],
+  ] as const)('%s executions.trigger, aguardando decisão', async (_case, permissions, allowed) => {
+    api = simulateApi([...permissions]);
+    serve(MIDDLE, dependency('awaiting_decision'));
+    tree(MIDDLE, oneLevel());
+    renderScreen(<ExecutionPanel executionId={MIDDLE} />);
+    await screen.findByText('Cálculo para outro workflow');
+    if (allowed) {
+      expect(screen.getByRole('button', { name: 'Prosseguir' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Cancelar/ })).toBeInTheDocument();
+    } else {
+      expect(screen.queryByRole('button', { name: 'Prosseguir' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Cancelar/ })).not.toBeInTheDocument();
+      expect(screen.getByText('Só quem executa lotes pode decidir.')).toBeInTheDocument();
+    }
   });
 });
 

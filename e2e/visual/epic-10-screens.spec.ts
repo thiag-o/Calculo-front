@@ -102,6 +102,8 @@ for (const theme of THEMES) {
         await writeFormula(page, editor.getByRole('textbox', { name: 'Linha do teste' }), 'valor_item = 100.00; ');
         await page.keyboard.press('Control+Space');
         await expect(page.getByRole('listbox').first()).toBeVisible();
+        // The scrollbar of the suggestions fades out on its own time: hidden, so that the capture does not depend on it (D413).
+        await page.addStyleTag({ content: '.suggest-widget .scrollbar { visibility: hidden !important; }' });
         await inspect(page, 'epic10-test-line-editor', theme, width, mask());
         await editor.getByRole('button', { name: 'Cancelar', exact: true }).click();
         await expect(editor).toHaveCount(0);

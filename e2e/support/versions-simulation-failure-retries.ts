@@ -56,6 +56,7 @@ export class SimulationFailureRetries extends SimulationConfirmations {
             file_name: file.fileName,
             sha256: createHash('sha256').update(`${file.fileName}:${file.bytes}`).digest('hex'),
             corrected: true,
+            initial_value_only: false,
           },
         ];
       }),

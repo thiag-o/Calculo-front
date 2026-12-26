@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, EmptyState, Loading, Notice, Skeleton, Status, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom, type ParameterValue } from '../../executions';
-import { SaveAsTest } from '../../test-cases';
+import { NOT_OK_TEST_REASON, SaveAsTest } from '../../test-cases';
 import { useDraftEditor } from '../draft';
 import { parametersChanged, useLastPreview, useRunParameters, type PreviewRecord } from '../preview';
 import { useProblemCounts } from '../problems';
@@ -27,9 +27,6 @@ import { UnitRunResult, recordStatus } from './UnitRunResult';
 import { ValueField } from './ValueField';
 import type { FieldErrors, TypedValues } from './values';
 import './unit-run.css';
-
-/** The reason of the trace drawer of an execution for a record that was not calculated without error. */
-const NOT_OK_TEST_REASON = 'Só um registro calculado sem erro vira teste.';
 
 /** Whether the browser holds the date field half typed (it reports it as empty: `validity.badInput`). */
 function isIncomplete(form: HTMLFormElement | null, id: string): boolean {

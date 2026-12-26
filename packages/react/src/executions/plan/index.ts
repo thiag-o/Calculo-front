@@ -3,7 +3,7 @@
 // reference file of the "test-cases" vertical.
 export { ExecutionPlanSection } from './ExecutionPlanSection';
 export type { ExecutionPlanSectionProps } from './ExecutionPlanSection';
-export { PLAN_DELAY_MS, executionPlanKey, useExecutionPlan } from './queries';
+export { PLAN_DELAY_MS, executionPlanKey, useExecutionPlan, useFormExecutionPlan } from './queries';
 export type { ExecutionPlanOptions, ExecutionPlanRequest, ExecutionPlanState } from './queries';
-export { PLAN_FAILURE, blockedReason } from './messages';
+export { PLAN_FAILURE, blockedReason, whenText } from './messages';
 export type { ExecutionPlanItem } from './messages';

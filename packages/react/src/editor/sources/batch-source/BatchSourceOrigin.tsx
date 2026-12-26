@@ -59,12 +59,14 @@ export function BatchSourceOrigin({ source }: { source: BatchSource }) {
   const editor = useDraftEditor();
   const { definition } = editor;
   const [pending, setPending] = useState<SourceOrigin | null>(null);
-  // A choice dropped over a result: the field would go back to the dependency side, so it shows no origin until the user
-  // leaves "Dataset".
-  const [dropped, setDropped] = useState(false);
+  // A choice dropped over a result, by its alias: the field would go back to the dependency side, so it shows no origin until
+  // the user leaves "Dataset" or the dependency changes (an undo).
+  const [dropped, setDropped] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const datasets = useDatasetList();
   const alias = source.dependency ?? null;
+  // Forgotten once the dependency is another one, so that going back to it (a redo) does not bring the empty field again.
+  if (dropped !== null && dropped !== alias) setDropped(null);
   const filled = hasSetup(source);
   // Something would be lost: the dialog asks. Otherwise a result only waits for its columns.
   const confirming = pending !== null && filled;
@@ -84,16 +86,16 @@ export function BatchSourceOrigin({ source }: { source: BatchSource }) {
 
   /** "Dataset" while a result still waits for its columns: the choice is off. A dialog is modal, so it is not this case. */
   function changeSide(overResult: boolean) {
-    if (overResult) setDropped(false);
+    if (overResult) setDropped(null);
     else if (!confirming && pending !== null && pending.dependency !== null) {
       setPending(null);
-      setDropped(alias !== null);
+      setDropped(alias);
     }
   }
 
   function choose(target: SourceOrigin) {
     setPending(null);
-    setDropped(false);
+    setDropped(null);
     if (target.dataset_id === source.dataset_id && target.dependency === alias) return;
     // Another alias of the same workflow has the same column ids: nothing is erased (D365).
     const workflowOf = (name: string | null) => definition.dependencies.find((dependency) => dependency.alias === name)?.workflow_id;
@@ -111,7 +113,7 @@ export function BatchSourceOrigin({ source }: { source: BatchSource }) {
     <div ref={root} className="fc-batch-source-part">
       <OriginField
         // While an unfilled source waits for the columns, the field already shows the choice.
-        source={dropped ? NO_ORIGIN : pending && !confirming ? pending : source}
+        source={dropped !== null && dropped === alias ? NO_ORIGIN : pending && !confirming ? pending : source}
         path={DEPENDENCY_PATH}
         problems={problemsUnder(editor.problems, DEPENDENCY_PATH)}
         onChange={choose}

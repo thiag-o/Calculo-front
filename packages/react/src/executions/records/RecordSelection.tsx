@@ -169,7 +169,7 @@ export function RecordSelectionBar({ selection, loadedKeys, onReprocessSelected,
   const errors = [...selection.selected].filter((key) => selection.errorKeys?.has(key)).length;
   const blocked = [...selection.selected].filter((key) => selection.blockedKeys?.has(key)).length;
   const failedKeys = [...selection.selected].filter((key) => selection.errorKeys?.has(key) || selection.blockedKeys?.has(key));
-  const dismissReason = selectionDismissReason(failedKeys.length);
+  const dismissReason = selectionDismissReason(failedKeys.length, blocked);
 
   return (
     <div ref={root} className="fc-records-selection" role="group" aria-label="Seleção de registros">

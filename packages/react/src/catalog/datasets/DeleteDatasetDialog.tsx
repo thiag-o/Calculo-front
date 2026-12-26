@@ -1,6 +1,7 @@
 import { Notice, Button, Dialog, DialogClose, type DialogProps } from '../../design-system';
 import { errorWithCode, useDeleteDataset, type Dataset } from './queries';
 import { DATASET_USAGE_LABELS, datasetUsages, deleteErrorMessage } from './messages';
+import './datasets.css';
 
 export const DELETE_NOT_FOUND_REASON = 'O dataset não existe mais';
 export const DELETE_IN_USE_REASON = 'O dataset está em uso';
@@ -56,7 +57,7 @@ export function DeleteDatasetDialog({ dataset, onClose, onDeleted, focusOnClose 
         <Notice type="error">
           {deleteErrorMessage(error)}
           {usages.length > 0 ? (
-            <ul aria-label="Onde o dataset é usado" style={{ margin: 'var(--fc-space-8) 0 0', paddingLeft: 'var(--fc-space-16)' }}>
+            <ul aria-label="Onde o dataset é usado" className="fc-datasets-usages">
               {usages.map((usage) => (
                 <li key={`${usage.workflow_id}:${usage.where}`}>
                   {usage.workflow_name} · {DATASET_USAGE_LABELS[usage.where]}

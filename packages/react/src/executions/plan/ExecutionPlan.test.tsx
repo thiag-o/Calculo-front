@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WORKFLOW_ID, json, problem, renderScreen, simulateApi, type SimulatedApi } from '../api/executions.test-support';
-import { ExecutionPlanSection, PLAN_DELAY_MS, useExecutionPlan, type ExecutionPlanOptions } from '.';
+import { ExecutionPlanSection, PLAN_DELAY_MS, useExecutionPlan, useFormExecutionPlan, type ExecutionPlanOptions } from '.';
 import { BLOCKED, BLOCKED_MESSAGE, JOIN, REUSE, RUN_AND_DELIVER, RUN_ONLY, planOf, reuseWhen } from './plan.test-support';
 
 const PLAN = `POST /v1/workflows/${WORKFLOW_ID}/execution-plan`;
@@ -59,6 +59,12 @@ describe('Plano das origens: cada ação, com o exemplo do contrato', () => {
 
     expect(await screen.findByText(`Reaproveita o resultado de ${reuseWhen()}.`, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByText(/com erro na origem/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Março' }));
+
+    expect(
+      await screen.findByText(`Reaproveita o resultado de ${reuseWhen()}. 1 registro com erro na origem.`, {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 
   it('blocked: mostra a mensagem da API, como erro', async () => {
@@ -260,5 +266,28 @@ describe('Plano das origens: o atraso de 400 ms', () => {
 
     await advance(PLAN_DELAY_MS);
     expect(JSON.parse(await api.callsTo(PLAN)[0]!.text())).toEqual({ mode: 'simulation', parameters: FEBRUARY });
+  });
+});
+
+describe('Plano das origens: o bloco dos diálogos', () => {
+  const PERIOD = [
+    { name: 'periodo', type: 'period' as const, required: true, list: false, scale: null, default: null, allowed_values: null, description: null },
+  ];
+
+  function Dialog({ values }: { values: Parameters<typeof useFormExecutionPlan>[1]['values'] }) {
+    const { plan, blocked } = useFormExecutionPlan(WORKFLOW_ID, { mode: 'simulation', declared: PERIOD, values });
+    return (
+      <>
+        <ExecutionPlanSection plan={plan} />
+        <p>{blocked ?? 'sem bloqueio'}</p>
+      </>
+    );
+  }
+
+  it('lê os valores do formulário e devolve o motivo do bloqueio', async () => {
+    api.respond(PLAN, json(planOf(BLOCKED)));
+    renderScreen(<Dialog values={{ periodo: { usingDefault: false, text: '', start: '2026-02-01', end: '2026-02-28', items: [], incomplete: [], relative: null } }} />);
+
+    expect(await screen.findByText(BLOCKED_MESSAGE, { selector: 'p' }, { timeout: 3000 })).toBeInTheDocument();
   });
 });

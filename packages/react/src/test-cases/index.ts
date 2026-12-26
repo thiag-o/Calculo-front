@@ -18,5 +18,5 @@ export { TestRunPanel, RunSummary, testRunKey, useTestRun } from './runs';
 export type { RenderTestTrace, TestResult, TestRun, TestRunPanelProps, TestRunTarget, TestTraceArgs } from './runs';
 // **Salvar como teste** (E10-29): the action that proposes the line of a test from a real record (the "Calcular" by the key
 // or a record of an execution) and the dialog that saves it.
-export { SaveAsTest } from './save-as-test';
+export { NOT_OK_TEST_REASON, SaveAsTest } from './save-as-test';
 export type { SaveAsTestProps, TestCaseProposalSource } from './save-as-test';

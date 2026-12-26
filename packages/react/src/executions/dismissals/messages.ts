@@ -29,6 +29,9 @@ export const LONG_JUSTIFICATION_REASON = `A justificativa passa de ${JUSTIFICATI
 /** Why the main button is disabled when the group has no record with error left (estilos.md §14). */
 export const EMPTY_GROUP_REASON = 'Não há registros com erro neste grupo para ignorar.';
 
+/** The same, in the group of the blocked records (E13-48). */
+export const EMPTY_BLOCKED_GROUP_REASON = 'Não há registros bloqueados neste grupo para ignorar.';
+
 /**
  * The length the API counts: code points of the text without the blanks of the ends (Python `len(text.strip())`,
  * backend/src/fluxo/executions/domain/dismissal.py:57-62). `String.length` counts UTF-16 units, which doubles an emoji.
@@ -52,13 +55,15 @@ function count(value: number): string {
 
 /** The title when every record of the target was refused or left the group: nothing is left to ignore. */
 export const NOTHING_TO_DISMISS_TITLE = 'Não há registros com erro para ignorar';
+export const NOTHING_BLOCKED_TO_DISMISS_TITLE = 'Não há registros bloqueados para ignorar';
 
 /**
  * "Ignorar 12 registros com erro?" (E11-21), "… bloqueados?" when all of them are blocked and "Ignorar 2 registros?" with
- * both (the scope says how many of each); with no record left, the phrase that says so.
+ * both (the scope says how many of each); with no record left, the phrase that says so (with `blocked` above zero, the one
+ * of the blocked records: what was chosen was only blocked).
  */
 export function dismissTitle(total: number, blocked = 0): string {
-  if (total === 0) return NOTHING_TO_DISMISS_TITLE;
+  if (total === 0) return blocked > 0 ? NOTHING_BLOCKED_TO_DISMISS_TITLE : NOTHING_TO_DISMISS_TITLE;
   const noun = total === 1 ? '1 registro' : `${count(total)} registros`;
   if (blocked === 0) return `Ignorar ${noun} com erro?`;
   if (blocked >= total) return `Ignorar ${noun} ${total === 1 ? 'bloqueado' : 'bloqueados'}?`;
@@ -107,12 +112,14 @@ export function targetBlocked(target: DismissTarget): number {
 }
 
 /** "Os 12 registros do grupo Fator da categoria · multiple_rows." or "Os 3 registros com erro selecionados." */
-export function scopeText(target: DismissTarget): string {
+export function scopeText(target: DismissTarget, onlyBlocked = false): string {
   const total = targetCount(target);
   if (total === 0) {
-    return target.kind === 'group'
-      ? `O grupo ${target.label} · ${target.code} não tem mais registros com erro.`
-      : 'Os registros escolhidos foram recusados ou já não estão com erro. Escolha outros registros.';
+    if (target.kind === 'group') {
+      const kind = target.code === 'dependency_blocked' ? 'bloqueados' : 'com erro';
+      return `O grupo ${target.label} · ${target.code} não tem mais registros ${kind}.`;
+    }
+    return `Os registros escolhidos foram recusados ou já não estão ${onlyBlocked ? 'bloqueados' : 'com erro'}. Escolha outros registros.`;
   }
   if (target.kind === 'group') {
     const what = total === 1 ? 'O registro' : `Os ${count(total)} registros`;
@@ -131,11 +138,18 @@ export function dismissalBody(target: DismissTarget, justification: string): Sch
     : { result_keys: [...target.resultKeys], justification };
 }
 
-/** Why **Ignorar com justificativa** of the selection is disabled: no record with error chosen or above the limit (estilos.md §14). */
-export function selectionDismissReason(total: number): string | undefined {
-  if (total === 0) return 'Selecione ao menos um registro com erro para ignorar.';
-  if (total > DISMISS_KEYS_LIMIT) return `Selecione no máximo ${count(DISMISS_KEYS_LIMIT)} registros com erro para ignorar.`;
-  return undefined;
+/**
+ * Why **Ignorar com justificativa** of the selection is disabled: nothing chosen or above the limit (estilos.md §14).
+ * `blocked` is how many of the chosen ones are blocked: only blocked say "registro bloqueado", both say how many of each
+ * (E13-48). With `total` zero, `blocked` above zero says that what was chosen was only blocked.
+ */
+export function selectionDismissReason(total: number, blocked = 0): string | undefined {
+  const limit = count(DISMISS_KEYS_LIMIT);
+  if (total === 0) return `Selecione ao menos um registro ${blocked > 0 ? 'bloqueado' : 'com erro'} para ignorar.`;
+  if (total <= DISMISS_KEYS_LIMIT) return undefined;
+  if (blocked === 0) return `Selecione no máximo ${limit} registros com erro para ignorar.`;
+  if (blocked >= total) return `Selecione no máximo ${limit} registros bloqueados para ignorar.`;
+  return `Selecione no máximo ${limit} registros para ignorar (${mixedRecordsText(total - blocked, blocked)}).`;
 }
 
 /** "1 registro ignorado com justificativa" / "12 registros ignorados com justificativa" (the subtitle of **Ignorados**). */

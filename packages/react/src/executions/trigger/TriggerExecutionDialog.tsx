@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, type DialogProps } from '../../design-system';
 import { ApiError } from '../../api';
 import { isSameSessionData, useSession } from '../../session';
 import { useTriggerExecution, type Execution } from '../api';
-import { ParameterForm, parameterErrorsFrom, readParameters, useParameterForm, type WorkflowParameter } from '../parameter-form';
-import { ExecutionPlanSection, blockedReason, useExecutionPlan } from '../plan';
+import { ParameterForm, parameterErrorsFrom, useParameterForm, type WorkflowParameter } from '../parameter-form';
+import { ExecutionPlanSection, useFormExecutionPlan } from '../plan';
 import { REPROCESS_PERMISSION, ReprocessDialog, isReprocessable } from '../reprocessing';
 import {
   NO_PUBLISHED_REASON,
@@ -81,14 +81,14 @@ export function TriggerExecutionDialog({
   const ready = workflow !== undefined && definition !== undefined && version !== undefined;
   const declared = definition?.definition.parameters ?? NO_PARAMETERS;
   const form = useParameterForm(declared, { workflowId });
-  // The plan of the origins (E13-46) is asked while the parameters read well; it never stops the trigger, only a `blocked` origin does.
-  const typedValues = form.formProps.values;
-  const plannedParameters = useMemo(() => {
-    const reading = readParameters(declared, typedValues);
-    return reading.ok ? reading.parameters : null;
-  }, [declared, typedValues]);
-  const plan = useExecutionPlan(workflowId, { mode: 'batch', parameters: plannedParameters, version, enabled: ready });
-  const planBlock = blockedReason(plan.items);
+  // The plan of the origins (E13-46) never stops the trigger, only a `blocked` origin does.
+  const { plan, blocked: planBlock } = useFormExecutionPlan(workflowId, {
+    mode: 'batch',
+    declared,
+    values: form.formProps.values,
+    version,
+    enabled: ready,
+  });
 
   // A parameter error is shown at its field; any other error, in the note.
   const triggerError =
