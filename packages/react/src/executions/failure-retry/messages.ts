@@ -16,6 +16,9 @@ export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 /** The file input offers only `.xlsx`. */
 export const XLSX_ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+/** Help of the file that only gives the initial value of a Estado (`initial_value_only`, D326). */
+export const INITIAL_VALUE_ONLY_HELP = 'Vale só para as chaves que ainda não têm valor no Estado.';
+
 /** What the dialogs say when the person cannot reprocess (the `403 no_permission` of the API, and the permission lost while the dialog is open). */
 export const NO_PERMISSION_MESSAGE = 'Você não tem permissão para reprocessar execuções neste tenant. Peça acesso a um Admin.';
 

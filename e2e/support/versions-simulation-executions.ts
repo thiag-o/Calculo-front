@@ -177,6 +177,13 @@ export class SimulationExecutions extends SimulationNotifications {
   /** Delivers `delivered` (a new revision of each key) and writes the CSV of the contract (`GET …/output`) for them. */
   protected csv(execution: StoredExecution, delivered: readonly BatchRecord[]): string {
     const { body } = execution;
+    const previous = new Map<string, ReturnType<typeof this.deliveries.get>>();
+    execution.undeliver = () => {
+      for (const [id, delivery] of previous) {
+        if (delivery) this.deliveries.set(id, delivery);
+        else this.deliveries.delete(id);
+      }
+    };
     const rows = delivered.map((record) => {
       const id = deliveryId(body.workflow_id, record.resultKey ?? '');
       const warnings = [...new Set(record.trace?.warnings.map((warning) => warning.code) ?? [])].join('|');
@@ -189,6 +196,7 @@ export class SimulationExecutions extends SimulationNotifications {
         workflowVersion: body.workflow_version,
         warnings,
       };
+      previous.set(id, this.deliveries.get(id));
       this.deliveries.set(id, delivery);
       return { resultKey: record.resultKey ?? '', delivery };
     });
@@ -208,8 +216,13 @@ export class SimulationExecutions extends SimulationNotifications {
     const items = this.executions
       .filter((each) => workflowId === null || each.body.workflow_id === workflowId)
       .filter((each) => mode === null || each.body.mode === mode)
-      .map((each) => this.read(each))
-      .filter((each) => statuses.length === 0 || statuses.includes(each.status))
+      // As the back: the filter is by the phase the execution is in, and the list does not move on the ones it leaves out.
+      .map((stored) => ({ stored, seen: this.current(stored) }))
+      .filter(({ seen }) => statuses.length === 0 || statuses.includes(seen.status))
+      .map(({ stored, seen }) => {
+        this.advance(stored);
+        return seen;
+      })
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
     return json(200, { items, next_cursor: null } satisfies Schemas['ExecutionList']);
   }
@@ -217,6 +230,12 @@ export class SimulationExecutions extends SimulationNotifications {
   protected output(execution: StoredExecution): RouteResponse {
     if (!this.current(execution).output.available) return problem(EXAMPLES.OutputNotAvailable);
     return { status: 200, contentType: 'text/csv', body: execution.csv ?? '', headers: { 'content-disposition': `attachment; filename="execution-${execution.body.id}.csv"` } };
+  }
+
+  /** Whether the records of the run are kept already: at the end, or in `comparing` (the calculation confirmed them). */
+  protected hasRecords(stored: StoredExecution): boolean {
+    const { status } = this.current(stored);
+    return !stored.phases || status === 'comparing';
   }
 
   protected records(execution: StoredExecution, url: URL): RouteResponse {
@@ -229,7 +248,7 @@ export class SimulationExecutions extends SimulationNotifications {
     // A record ignored with a justification (E11-12) is listed as `dismissed`, no longer as an error.
     const statusOf = (record: BatchRecord): Schemas['ExecutionRecordStatus'] =>
       record.resultKey !== null && execution.dismissals.has(record.resultKey) ? 'dismissed' : record.status;
-    const matching = execution.records
+    const matching = (this.hasRecords(execution) ? execution.records : [])
       .filter((record) => statuses.length === 0 || statuses.includes(statusOf(record)))
       .filter((record) => nodeId === null || record.errorNodeId === nodeId)
       .filter((record) => !withoutNode || (record.errorCode !== null && record.errorNodeId === null))
@@ -248,7 +267,7 @@ export class SimulationExecutions extends SimulationNotifications {
   }
 
   protected record(execution: StoredExecution, resultKey: string): RouteResponse {
-    const record = execution.records.find((each) => each.resultKey === resultKey);
+    const record = this.hasRecords(execution) ? execution.records.find((each) => each.resultKey === resultKey) : undefined;
     if (!record?.trace) return problem(EXAMPLES.ExecutionRecordNotFound);
     const { trace } = record;
     const minimal = execution.body.trace_level === 'minimal';
@@ -266,7 +285,9 @@ export class SimulationExecutions extends SimulationNotifications {
   }
 
   protected comparisonRecords(execution: StoredExecution, url: URL): RouteResponse {
-    if (!execution.comparison || execution.body.comparison === null) return problem(EXAMPLES.ComparisonNotAvailable);
+    this.current(execution);
+    // The comparison is written at the end of the `comparing`.
+    if (execution.phases || !execution.comparison || execution.body.comparison === null) return problem(EXAMPLES.ComparisonNotAvailable);
     const outcomes = url.searchParams.getAll('outcome');
     const offset = readCursor(url.searchParams.get('cursor'));
     if (offset === null) return problem(EXAMPLES.InvalidCursor);

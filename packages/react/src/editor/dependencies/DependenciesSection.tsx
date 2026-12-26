@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, Dialog, DialogClose, FieldMessage, Text } from '../../design-system';
 import { DEPENDENCIES_MAX, dependencyUsers, type DependencyDeclaration, type DependencyUser } from '../definition';
 import { READ_ONLY_REASON, useDraftEditor } from '../draft';
-import { PlusIcon } from '../properties';
+import { PlusIcon } from '../fields';
 import { AddDependencyDialog } from './AddDependencyDialog';
 import { DependencyItem } from './DependencyItem';
 import { dependencyKey, indexOfDependency, updateDependencies, withoutDependency } from './dependencyIdentity';

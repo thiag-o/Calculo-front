@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Text } from '../design-system';
-import { WorkflowTestCases } from './cases';
+import { MissingVersionNotice, WorkflowTestCases, useDraftMissingVersion } from './cases';
 import { ReferenceFiles } from './reference-files';
 import { TestRunControls, useTestRun, type RenderTestTrace } from './runs';
 import './test-cases.css';
@@ -18,6 +18,8 @@ export interface TestCasesProps {
    * editor; without it the results have no **Ver trace**.
    */
   renderTrace?: RenderTestTrace;
+  /** Opens the editor of a function (**Abrir componente**, D324); without it the notice has no action. */
+  onOpenComponent?: (workflowId: string) => void;
 }
 
 /**
@@ -26,12 +28,18 @@ export interface TestCasesProps {
  * **Arquivo de referência**. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot` (portal of the dialogs, of the menus and
  * of the drawer).
  */
-export function TestCases({ workflowId, onOpenExecution, renderTrace }: TestCasesProps) {
+export function TestCases({ workflowId, onOpenExecution, renderTrace, onOpenComponent }: TestCasesProps) {
   const titleId = useId();
   return (
     <div className="fc-test-cases" role="region" aria-labelledby={titleId}>
       {/* Another workflow starts from scratch: no run, no open dialog, open row or message of the previous one. */}
-      <TestRunSection key={`run-${workflowId}`} workflowId={workflowId} titleId={titleId} renderTrace={renderTrace} />
+      <TestRunSection
+        key={`run-${workflowId}`}
+        workflowId={workflowId}
+        titleId={titleId}
+        renderTrace={renderTrace}
+        onOpenComponent={onOpenComponent}
+      />
       <ReferenceFiles key={workflowId} workflowId={workflowId} onOpenExecution={onOpenExecution} />
     </div>
   );
@@ -39,10 +47,12 @@ export function TestCases({ workflowId, onOpenExecution, renderTrace }: TestCase
 
 /**
  * The top of the screen (title, **Rodar testes** and the summary of the last run) and the tests with their results. The run
- * is on the saved draft, at the revision it has when **Rodar testes** is pressed (the screen does not read the draft before).
+ * is on the saved draft, at the revision it has when **Rodar testes** is pressed. The draft is also read when the screen
+ * opens, for the notice of a component without a version (D324).
  */
-function TestRunSection({ workflowId, titleId, renderTrace }: { workflowId: string; titleId: string; renderTrace?: RenderTestTrace }) {
+function TestRunSection({ workflowId, titleId, renderTrace, onOpenComponent }: Omit<TestCasesProps, 'onOpenExecution'> & { titleId: string }) {
   const runner = useTestRun(workflowId, { kind: 'saved-draft' });
+  const missing = useDraftMissingVersion(workflowId).data ?? null;
   return (
     <>
       <header className="fc-test-cases-top">
@@ -56,7 +66,8 @@ function TestRunSection({ workflowId, titleId, renderTrace }: { workflowId: stri
           <TestRunControls runner={runner} />
         </div>
       </header>
-      <WorkflowTestCases workflowId={workflowId} run={runner.run} renderTrace={renderTrace} />
+      {missing ? <MissingVersionNotice missing={missing} onOpenComponent={onOpenComponent} /> : null}
+      <WorkflowTestCases workflowId={workflowId} run={runner.run} renderTrace={renderTrace} onOpenComponent={onOpenComponent} />
     </>
   );
 }

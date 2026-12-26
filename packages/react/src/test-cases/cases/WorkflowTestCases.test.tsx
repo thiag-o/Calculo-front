@@ -269,7 +269,8 @@ describe('Testes do workflow › criar', () => {
     api.respond(LIST_ROUTE, testList());
     respondEditor(api);
     // The analysis of the old revision saw no problem; the saved draft moved on, and the line has one against it.
-    api.respond(DRAFT_ROUTE, json(savedDraft(31)), json(savedDraft(32)));
+    // The screen reads the draft first (D324), then the line editor.
+    api.respond(DRAFT_ROUTE, json(savedDraft(31)), json(savedDraft(31)), json(savedDraft(32)));
     api.respond(ANALYSIS_ROUTE, async (request: Request) => {
       const body = (await request.clone().json()) as Schemas['NewTestLineAnalysis'];
       return json({ problems: body.revision === 32 ? [tooManyDecimals(body.line)] : [], names: { inputs: [], parameters: [], states: [], outputs: [] } });
@@ -294,7 +295,7 @@ describe('Testes do workflow › criar', () => {
     expect(note).toHaveTextContent('A linha do teste tem problemas. Confira os trechos marcados.');
     expect(within(note).getByRole('list', { name: 'Problemas da linha' })).toHaveTextContent('pontos tem 2 casas; o valor tem 3.');
     // The revision is read again and the editor underlines the problem against it.
-    await waitFor(() => expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(2));
+    await waitFor(() => expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(3));
     const underlined = await lineField(dialog);
     await waitFor(() => expect(underlined).toHaveAttribute('aria-invalid', 'true'), { timeout: 4000 });
     expect(underlined).toHaveAccessibleDescription('pontos tem 2 casas; o valor tem 3.');
@@ -323,7 +324,8 @@ describe('Testes do workflow › criar', () => {
     const api = simulateApi(CONFIGURATOR);
     api.respond(LIST_ROUTE, testList());
     respondEditor(api);
-    api.respond(DRAFT_ROUTE, json(savedDraft(31)), json(savedDraft(32)));
+    // The screen reads the draft first (D324), then the line editor.
+    api.respond(DRAFT_ROUTE, json(savedDraft(31)), json(savedDraft(31)), json(savedDraft(32)));
     api.respond(ANALYSIS_ROUTE, async (request: Request) => {
       const body = (await request.clone().json()) as Schemas['NewTestLineAnalysis'];
       if (body.revision === 31) return problem(409, 'draft_conflict', { detail: 'O rascunho mudou.', current_revision: 32 });
@@ -335,7 +337,7 @@ describe('Testes do workflow › criar', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Novo teste' });
     await lineField(dialog);
 
-    await waitFor(() => expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(2));
+    await waitFor(() => expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(3));
     await waitFor(async () => {
       const revisions = await Promise.all(api.callsTo(ANALYSIS_ROUTE).map(async (request) => ((await bodyOf(request)) as { revision: number }).revision));
       expect(revisions).toContain(32);

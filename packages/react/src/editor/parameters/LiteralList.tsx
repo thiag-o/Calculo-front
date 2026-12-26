@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '../../design-system';
 import { READ_ONLY_REASON, type WorkflowProblem } from '../draft';
-import { useFieldsState } from '../properties';
+import { useFieldsState } from '../fields';
 import { PlusIcon, TrashIcon } from './icons';
 import { useNextFrame } from './useNextFrame';
 import { LiteralField } from './LiteralField';

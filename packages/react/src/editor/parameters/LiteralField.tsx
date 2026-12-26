@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { TextField } from '../../design-system';
 import { useDraftEditor, type WorkflowProblem } from '../draft';
-import { PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../properties';
+import { PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../fields';
 import { BOOLEAN_LITERALS, fromLiteral, toLiteral, type ValueType } from './parameterRules';
 
 /** The note of a field whose text does not go to the draft (ADR 0046), the same as the properties'. */

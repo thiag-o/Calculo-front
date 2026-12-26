@@ -80,7 +80,7 @@ function setUp(variableTypes: Schemas['VariableTypes'] | null) {
     json({ items: [{ result_key: RESULT_KEY, record_key: STORED.record_key, status: 'ok', error_node_id: null, error_code: null }], next_cursor: null }),
   );
   api.respond(`GET /v1/executions/${RUN.id}/records/${RESULT_KEY}`, json(STORED));
-  api.respond(`GET /v1/executions/${RUN.id}/definition`, json({ draft_revision: 1, workflow_version: null, variable_types: variableTypes, definition: DEFINITION }));
+  api.respond(`GET /v1/executions/${RUN.id}/definition`, json({ draft_revision: 1, workflow_version: null, variable_types: variableTypes, definition: DEFINITION, components: {} }));
   const renderRecordTrace = vi.fn<RenderRecordTrace>(({ symbols }) => (
     <ul aria-label="Tipos recebidos">
       {symbols.map((symbol) => (

@@ -1,7 +1,7 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { DATASET_TYPE_LABELS, useDatasetList, useDatasetVariables, type Variable } from '../../catalog';
 import { Badge, Button, FieldMessage, Loading, Notice, Select, Text, textClasses } from '../../design-system';
-import { itemKey, removeItem, replaceItem } from '../properties';
+import { itemKey, removeItem, replaceItem } from '../fields';
 import { FilterList, type FilterEntry, type FilterVariable } from '../sources';
 import { DatasetSearch } from '../sources/batch-source';
 import { INITIAL_PARAMETER_REFUSAL, VALUE_TYPE_LABELS } from './labels';

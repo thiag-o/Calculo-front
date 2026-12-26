@@ -67,6 +67,8 @@ export interface StoredExecution {
    * the finished execution from the start; what the routes answer meanwhile is the projection of the phase (lifecycle module).
    */
   phases: { since: number; reads: number } | null;
+  /** Takes back the deliveries of the run, for a cancel while it is still in its phases. */
+  undeliver?: () => void;
   dismissals: Dismissals;
 }
 

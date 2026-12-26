@@ -139,6 +139,8 @@ O backend tem as dele em `../backend/docs/adr/`. O desenho do produto está em `
 | [0117](0117-versao-nova-da-dependencia-em-dependencies-version-notice.md) | A versão nova da dependência mora em `editor/dependencies/version-notice/`, usada por `canvas`, `layers` e `sources/batch-source`, e importa o desenho do componente por arquivo (complementa 0059, 0107 e 0112; atualizada na F268: casca da faixa e confirmação "Atualizado" em `component-instance/version-notice/strip`, também importada por arquivo) | aceita, revisar no checkpoint (atualizada na F268) | 2026-12-24 |
 | [0118](0118-provedor-da-simulacao-envolve-a-tela-de-workflows.md) | O `module/` põe o `ComponentSimulationProvider` em volta de toda a tela de Workflows, não só do editor (complementa 0108) | aceita, revisar no checkpoint | 2026-12-24 |
 | [0119](0119-editor-placement-folha-com-a-posicao-do-bloco-novo.md) | A posição do bloco novo mora na folha `editor/placement/`, que guarda num `WeakMap` os tamanhos medidos pelo canvas (complementa 0045, 0105 e 0114) | aceita, revisar no checkpoint | 2026-12-24 |
+| [0120](0120-pecas-do-painel-de-propriedades-em-editor-fields.md) | As peças que os formulários do painel dividem moram em `editor/fields/`; acabam os ciclos com `properties` (complementa 0047, 0052, 0068 e 0112) | aceita, revisar no checkpoint | 2026-12-26 |
+| [0121](0121-textos-do-monaco-em-pt-br-no-build.md) | Os textos do Monaco do campo de fórmula ficam em pt-BR por um plugin do build que reescreve a nossa cópia, sem tabela global (ADR 0002) | aceita, revisar no checkpoint | 2026-12-26 |
 
 ## Pendentes (sem ADR ainda)
 

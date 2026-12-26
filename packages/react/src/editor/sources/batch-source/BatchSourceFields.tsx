@@ -5,16 +5,7 @@ import { Button, Checkbox, FieldMessage, Loading, Notice, Text, textClasses } fr
 import { variableNameCounts } from '../../definition';
 import { REMOVED_COLUMN, useSourceColumns, type SourceColumn, type SourceColumns } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import {
-  CommitTextField,
-  NAME_PATTERN,
-  NAME_RULE_MESSAGE,
-  NAME_TOOLTIP,
-  PathSelect,
-  problemText,
-  useFieldsState,
-  useFocusOnSelection,
-} from '../../properties';
+import { CommitTextField, NAME_PATTERN, NAME_RULE_MESSAGE, NAME_TOOLTIP, PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../../fields';
 import {
   BATCH_SOURCE_PATH,
   DATASET_PATH,

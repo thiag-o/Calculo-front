@@ -216,6 +216,7 @@ describe('diálogo Incluir bloco Fonte', () => {
     simulateApi();
     const { user } = renderDialog();
     const dialog = await screen.findByRole('dialog', { name: 'Incluir bloco Fonte' });
+    expect(dialog).toHaveAccessibleDescription(/^Escolha o dataset ou o resultado de um workflow\./);
 
     expect(within(within(dialog).getByRole('radiogroup', { name: 'Modo' })).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Linear', 'Múltiplo', 'Filtro']);
     expect(within(dialog).getByRole('radio', { name: 'Linear' })).toHaveAttribute('aria-checked', 'true');

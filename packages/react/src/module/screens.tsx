@@ -288,7 +288,15 @@ export function RoutedWorkflows({
       if (canViewExecutions) openExecution(id);
     };
     const workflowId = safeDecode(testsId);
-    return <TestCases key={testsId} workflowId={workflowId} onOpenExecution={open} renderTrace={renderTestTraceFor(workflowId, { kind: 'draft' })} />;
+    return (
+      <TestCases
+        key={testsId}
+        workflowId={workflowId}
+        onOpenExecution={open}
+        renderTrace={renderTestTraceFor(workflowId, { kind: 'draft' })}
+        onOpenComponent={componentNavigation.openEditor}
+      />
+    );
   }
   const screen = (
     <Workflows

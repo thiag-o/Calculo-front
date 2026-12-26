@@ -45,7 +45,7 @@ export const ROW_LIMIT_MIN = 1;
 export const ROW_LIMIT_MAX = 10_000;
 export const ROW_LIMIT_DEFAULT = 10_000;
 // The variable name rule (Contratos, "Nomes de variável"; E3-10), one copy: the one of the properties.
-export { NAME_PATTERN } from '../../properties';
+export { NAME_PATTERN } from '../../fields';
 
 // Where a node is and how many times a name is used are reads of the definition, one copy: the one of `../../definition`.
 export { locateNode, variableNameCounts } from '../../definition';

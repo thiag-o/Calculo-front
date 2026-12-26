@@ -130,6 +130,7 @@ describe('Painel da execução (épico 8): erros agrupados', () => {
 describe('Painel da execução (épico 8): gaveta do trace com o bloco Múltiplo', () => {
   const FROZEN = {
     draft_revision: 5,
+    components: {},
     definition: {
       schema_version: 5,
       kind: 'batch',

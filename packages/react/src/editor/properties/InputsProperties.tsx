@@ -1,29 +1,11 @@
 import { useRef, useState } from 'react';
 import { Button, Dialog, DialogClose, EmptyState } from '../../design-system';
 import { useDraftEditor, type Dependency, type WorkflowDefinition } from '../draft';
-import {
-  INPUTS_MAX,
-  INPUT_FIELDS_MAX,
-  NAME_PATTERN,
-  moveItem,
-  newInput,
-  newInputField,
-  removeItem,
-  replaceItem,
-  updateInput,
-  updateInputFields,
-  updateInputs,
-  variableNameCounts,
-  withCardinality,
-  withType,
-  type DataType,
-  type DeclaredInput,
-  type InputField,
-  type MultipleInput,
-} from './definition';
-import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, parseScale, useFieldsState } from './fields';
-import { ArrowDownIcon, ArrowUpIcon, ListIcon, PlusIcon, TrashIcon } from './icons';
-import { indexOfItem, itemKey } from './itemIdentity';
+import { NAME_PATTERN, moveItem, removeItem, replaceItem, withType, type DataType, type DeclaredInput, type InputField, type MultipleInput } from '../fields';
+import { INPUTS_MAX, INPUT_FIELDS_MAX, newInput, newInputField, updateInput, updateInputFields, updateInputs, variableNameCounts, withCardinality } from './definition';
+import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, parseScale, useFieldsState } from '../fields/controls';
+import { ArrowDownIcon, ArrowUpIcon, ListIcon, PlusIcon, TrashIcon } from '../fields/icons';
+import { indexOfItem, itemKey } from '../fields/itemIdentity';
 import {
   CARDINALITY_LABELS,
   DATA_TYPE_OPTIONS,
@@ -34,8 +16,8 @@ import {
   SCALE_RULE_MESSAGE,
   duplicateWarning,
   scopedName,
-} from './labels';
-import { INPUTS_PATH, inputPath, ofPresentItems, otherProblems, problemsAt } from './problemPaths';
+} from '../fields/labels';
+import { INPUTS_PATH, inputPath, ofPresentItems, otherProblems, problemsAt } from '../fields/problemPaths';
 
 const CARDINALITY_OPTIONS = (['linear', 'multiple'] as const).map((value) => ({ value, label: CARDINALITY_LABELS[value] }));
 

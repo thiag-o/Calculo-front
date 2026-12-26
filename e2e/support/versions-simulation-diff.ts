@@ -32,7 +32,9 @@ export class SimulationDiffs extends SimulationReferenceFiles {
   }
 
   protected diff(stored: StoredExecution): RouteResponse {
+    this.current(stored);
     const { diff, body } = stored;
+    if (diff && stored.phases) return problem(EXAMPLES.DiffNotReady);
     if (!diff) return problem(EXAMPLES.DiffNotFound);
     return json(200, {
       execution_id: body.id,
@@ -46,6 +48,8 @@ export class SimulationDiffs extends SimulationReferenceFiles {
   }
 
   protected diffRecords(stored: StoredExecution, url: URL): RouteResponse {
+    this.current(stored);
+    if (stored.diff && stored.phases) return problem(EXAMPLES.DiffNotReady);
     if (!stored.diff) return problem(EXAMPLES.DiffNotFound);
     const classes = url.searchParams.getAll('class');
     if (!classes.every(isDiffClass)) return problem(EXAMPLES.InvalidDataDiffClass);

@@ -1,7 +1,7 @@
 import { DATA_TYPE_LABELS } from '../../catalog';
 import type { SelectOption } from '../../design-system';
 import { READ_ONLY_REASON } from '../draft';
-import type { DataType, DeclaredInput, ErrorPolicy, RoundingMode } from './definition';
+import type { DataType, DeclaredInput, ErrorPolicy, RoundingMode } from './rules';
 
 /** Fixed labels (Contratos do épico 4; estilos §13): one sentence per action. */
 export const INHERIT_LABEL = 'Herdar do workflow';

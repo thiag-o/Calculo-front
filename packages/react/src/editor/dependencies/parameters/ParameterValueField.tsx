@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { Button, Menu, TextField, type SelectOption } from '../../../design-system';
 import { SuggestionList, suggestionId, useSuggestionKeys, type ParameterReference } from '../../../formula';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import { PathSelect, scopedName, useFieldsState, useFocusOnSelection } from '../../properties';
+import { PathSelect, scopedName, useFieldsState, useFocusOnSelection } from '../../fields';
 import { fromLiteral, toLiteral } from '../../literals';
 import { NOT_SAVED_NOTE } from '../messages';
 import type { TargetParameter } from './compatibility';

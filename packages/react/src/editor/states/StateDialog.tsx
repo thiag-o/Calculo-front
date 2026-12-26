@@ -3,7 +3,7 @@ import { ApiError } from '../../api';
 import type { Variable } from '../../catalog';
 import { Button, Dialog, DialogClose, Notice, Select, Text, TextField, textClasses } from '../../design-system';
 import { useDraftEditor } from '../draft';
-import { SegmentedControl, scopedName, PlusIcon, TrashIcon } from '../properties';
+import { SegmentedControl, scopedName, PlusIcon, TrashIcon } from '../fields';
 import { InitialDatasetFields } from './InitialDatasetFields';
 import {
   EDIT_STATE_TITLE,

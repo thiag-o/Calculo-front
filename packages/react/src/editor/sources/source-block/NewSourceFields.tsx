@@ -3,7 +3,7 @@ import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Notice, Select, textClasses } from '../../../design-system';
 import type { SourceColumn } from '../../dependencies/origin';
 import { useDraftEditor } from '../../draft';
-import { SegmentedControl } from '../../properties';
+import { SegmentedControl } from '../../fields';
 import { variableOptionLabel } from '../filters/FilterList';
 import { DIRECTION_OPTIONS, MODE_LABELS, ORDER_HELP_MULTIPLE, sourceModes } from './labels';
 import { NO_PAIR_MESSAGE, NO_PAIR_RESULT_MESSAGE, type LinkPair, type NewSourceChoices } from './newSource';
@@ -70,7 +70,7 @@ export function NewSourceLinkFields({ choices, pairs, variables, fromResult = fa
           }}
         />
         <Select
-          label="Variável do dataset"
+          label={fromResult ? 'Variável do resultado' : 'Variável do dataset'}
           value={choices.column}
           options={columnOptions}
           placeholder={pair ? 'Selecione' : 'Escolha antes a variável do workflow'}

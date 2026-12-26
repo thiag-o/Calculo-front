@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorScreen } from '.';
 import type { Schemas } from '../../api';
 import { useTestRun } from '../../test-cases';
-import { DRAFT, DraftProbe, SAVE_ROUTE, WORKFLOW_ID, draftWith, json, renderScreen, simulateApi } from '../draft/editor.test-support';
+import { DRAFT, DraftProbe, SAVE_ROUTE, WORKFLOW_ID, DRAFT_ROUTE, draftWith, json, renderScreen, simulateApi } from '../draft/editor.test-support';
 import { TEST_RUN_DELAY_MS } from './useDraftTests';
 
 const RUN_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/draft/test-runs`;
@@ -89,6 +89,26 @@ beforeEach(() => {
 });
 
 describe('Editor › as rodadas de testes do rascunho', () => {
+  it('com problema que bloqueia os testes a rodada não é pedida; quando ele sai, o pedido sai (D329)', async () => {
+    const problems: Schemas['WorkflowProblem'][] = [
+      { code: 'unknown_variable', message: 'x não existe.', path: 'root.nodes[0].expression', node_id: 'calc_pontos', start: null, end: null, suggestion: null },
+    ];
+    const api = simulateApi(SUBMITTER);
+    api.respond(DRAFT_ROUTE, json(draftWith({ problems })));
+    const runs = trackedRuns([]);
+    api.respond(RUN_ROUTE, runs.respond);
+    api.respond(SAVE_ROUTE, json(draftWith({ revision: 4, expression: '4', problems: [] })));
+    open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await pastThePause();
+    expect(runs.requests).toEqual([]);
+
+    await save(api, 1, 'valor_item * 2');
+    await pastThePause();
+
+    await waitFor(() => expect(runs.requests.map((request) => request.revision)).toEqual([4]));
+  });
+
   it('uma rodada que nunca responde não prende a seguinte: o salvamento cancela a rodada e o resultado novo aparece', async () => {
     const api = simulateApi(SUBMITTER);
     const runs = trackedRuns([DRAFT.revision]);

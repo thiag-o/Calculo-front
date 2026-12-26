@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { defineConfig, type Plugin } from 'vitest/config';
+import { translateMonacoMessages } from './src/formula/monacoMessages.ts';
 
 // ADR 0037: Monaco's sash.css declares its variables on `:root`, a global selector (ADR 0002). Scope them to the module root.
 function scopeMonacoRoot(): Plugin {
@@ -13,6 +14,21 @@ function scopeMonacoRoot(): Plugin {
       const file = id.split('?')[0].replaceAll('\\', '/');
       if (!file.endsWith('.css') || !file.includes('/monaco-editor/')) return null;
       return { code: code.replace(/:root(?![\w-])/g, '.fc-root'), map: null };
+    },
+  };
+}
+
+// D324: Monaco 0.57 ships its pt-br table empty for these texts, and the global `_VSCODE_NLS_MESSAGES` would also change a
+// Monaco of the host app (ADR 0002). The English text of each `localize` call of the bundled copy is rewritten instead.
+function monacoInPortuguese(): Plugin {
+  return {
+    name: 'fc-monaco-pt-br',
+    enforce: 'pre',
+    transform(code, id) {
+      const file = id.split('?')[0].replaceAll('\\', '/');
+      if (!file.includes('/monaco-editor/esm/') || !file.endsWith('.js')) return null;
+      const translated = translateMonacoMessages(code);
+      return translated === null ? null : { code: translated, map: null };
     },
   };
 }
@@ -66,7 +82,7 @@ export const c = typeof React.__COMPILER_RUNTIME?.c === 'function'
 }
 
 export default defineConfig({
-  plugins: [scopeMonacoRoot(), codiconFontOnDemand(), reactCompilerRuntime(), react(), dts({ tsconfigPath: './tsconfig.json', include: ['src'], exclude: ['src/**/*.test.*', 'src/**/*.spec.*'] })],
+  plugins: [scopeMonacoRoot(), monacoInPortuguese(), codiconFontOnDemand(), reactCompilerRuntime(), react(), dts({ tsconfigPath: './tsconfig.json', include: ['src'], exclude: ['src/**/*.test.*', 'src/**/*.spec.*'] })],
   build: {
     lib: {
       entry: 'src/index.ts',

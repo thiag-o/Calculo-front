@@ -3,7 +3,7 @@ import { Button, FieldMessage, textClasses } from '../../../design-system';
 import { parameterTypeLabel } from '../../../formula';
 import type { DependencyDeclaration } from '../../definition';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import { isUnder, useFieldsState } from '../../properties';
+import { isUnder, useFieldsState } from '../../fields';
 import { dependencyKey, indexOfDependency, updateDependency } from '../dependencyIdentity';
 import { compatibleReferences, targetOf, type TargetParameter } from './compatibility';
 import { OPTIONAL, PARAMETERS_TITLE, REMOVE, REQUIRED, defaultHint } from './messages';

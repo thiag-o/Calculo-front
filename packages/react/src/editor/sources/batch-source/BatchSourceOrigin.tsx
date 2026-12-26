@@ -15,7 +15,7 @@ import {
   type SourceOrigin,
 } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowDefinition } from '../../draft';
-import { problemText, useFieldsState, useFocusOnSelection } from '../../properties';
+import { problemText, useFieldsState, useFocusOnSelection } from '../../fields';
 import {
   DATASET_PATH,
   DEPENDENCY_PATH,

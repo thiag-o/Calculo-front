@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { FieldMessage, Select, Text, TextField, textClasses, type SelectOption } from '../../design-system';
 import { useDraftEditor, type WorkflowProblem } from '../draft';
-import type { ErrorPolicy, RoundingMode } from './definition';
+import type { ErrorPolicy, RoundingMode } from './rules';
 import { InfoIcon } from './icons';
 import {
   ERROR_POLICY_LABELS,
@@ -15,7 +15,7 @@ import {
   scopedName,
 } from './labels';
 import { problemText } from './problemPaths';
-import './properties.css';
+import './fields.css';
 
 interface PropertiesContextValue {
   readOnly: boolean;

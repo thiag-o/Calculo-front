@@ -1,6 +1,6 @@
 import { Checkbox, FieldMessage, Text, textClasses } from '../../design-system';
 import { useDraftEditor, type WorkflowProblem } from '../draft';
-import { CommitTextField, PropertiesFrame, problemsAt, problemText, useFieldsState } from '../properties';
+import { CommitTextField, PropertiesFrame, problemsAt, problemText, useFieldsState } from '../fields';
 import { ComponentizeButton } from '../component-instance/componentize';
 import { outputCandidates, setGroupOutputs } from './actions';
 import { DERIVED_INPUT_TEXT } from './messages';

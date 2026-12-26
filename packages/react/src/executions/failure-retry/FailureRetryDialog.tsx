@@ -6,6 +6,7 @@ import type { Execution } from '../api';
 import { isStorageUnavailable, pendingExecutionOf } from '../reprocessing/messages';
 import {
   BLOCKED_RETRY_NOTE,
+  INITIAL_VALUE_ONLY_HELP,
   NO_PERMISSION_MESSAGE,
   SENDING_REASON,
   XLSX_ACCEPT,
@@ -68,8 +69,9 @@ function FileRow({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const problemId = useId();
-  // The refusal is read with the button of the dataset, which is where the focus is when it shows.
-  const describedBy = problem ? problemId : undefined;
+  const helpId = useId();
+  // The help and the refusal are read with the button of the dataset, which is where the focus is when the refusal shows.
+  const describedBy = [file.initial_value_only ? helpId : null, problem ? problemId : null].filter(Boolean).join(' ') || undefined;
   return (
     <li className="fc-failure-retry-file">
       <div className="fc-failure-retry-file-what">
@@ -126,6 +128,11 @@ function FileRow({
           </Button>
         )}
       </div>
+      {file.initial_value_only ? (
+        <FieldMessage id={helpId} className="fc-failure-retry-help">
+          {INITIAL_VALUE_ONLY_HELP}
+        </FieldMessage>
+      ) : null}
       {problem ? (
         <FieldMessage id={problemId} type="error" role="alert" className="fc-failure-retry-problem">
           {problem}

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, TextField, type DialogProps } from '../../design-system';
 import { TestLineEditor } from '../../formula';
@@ -7,6 +7,8 @@ import { isSameSessionData } from '../../session';
 import { expectedOutputChanged } from './expected';
 import { dateTime } from './format';
 import { JustificationDialog } from './JustificationDialog';
+import { MissingVersionNotice, type MissingVersionNoticeProps } from './MissingVersionNotice';
+import { comesFromMissingVersion } from './missingVersion';
 import {
   LINE_REQUIRED,
   NAME_AND_LINE_REQUIRED,
@@ -16,7 +18,15 @@ import {
   conflictCurrent,
   saveError,
 } from './messages';
-import { useCreateTestCase, useDraftComponentNames, useDraftRevision, useUpdateTestCase, type TestCase } from './queries';
+import {
+  useCreateTestCase,
+  useDraftComponentNames,
+  useDraftRevision,
+  useEditorMissingVersion,
+  useUpdateTestCase,
+  type TestCase,
+  type TestLineProblem,
+} from './queries';
 
 /** The help of the line (E10-7): the form and an example, numbers with a decimal point as in the formula. */
 export const LINE_HELP = 'As entradas, => e as saídas esperadas, com ponto decimal. Exemplo: valor_item = 300.00; quantidade = 2 => pontos = 16.50';
@@ -30,6 +40,7 @@ export interface TestCaseEditorDialogProps {
   /** Called with the test as it was saved; the caller closes the dialog. */
   onSaved: (test: TestCase, created: boolean) => void;
   focusOnClose?: DialogProps['focusOnClose'];
+  onOpenComponent?: MissingVersionNoticeProps['onOpenComponent'];
 }
 
 /**
@@ -40,13 +51,18 @@ export interface TestCaseEditorDialogProps {
  * `422 justification_required` asks for it too. A `409 test_case_conflict` shows the test as it is now and the next save
  * goes over it. Locked while the test is saved (ADR 0064). Mount it only while open.
  */
-export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focusOnClose }: TestCaseEditorDialogProps) {
+export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focusOnClose, onOpenComponent }: TestCaseEditorDialogProps) {
   const formId = useId();
   const lineLabelId = useId();
   const lineHelpId = useId();
   const queryClient = useQueryClient();
   const draft = useDraftRevision(workflowId);
   const componentNames = useDraftComponentNames(workflowId);
+  const missing = useEditorMissingVersion(workflowId).data ?? null;
+  const hideProblem = useMemo(
+    () => (missing ? (problem: TestLineProblem, analyzedLine: string) => comesFromMissingVersion(missing, problem, analyzedLine) : undefined),
+    [missing],
+  );
   const create = useCreateTestCase(workflowId);
   const update = useUpdateTestCase(workflowId);
   const [name, setName] = useState(test?.name ?? '');
@@ -64,7 +80,14 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
   // A conflict with the test as it is now shows it (below); one without a readable `current` is said like any other error
   // (the list is read again by `useUpdateTestCase` either way).
   const handled = failure instanceof ApiError && (failure.code === 'justification_required' || conflictCurrent(failure) !== null);
-  const error = failure && !handled ? saveError(failure) : null;
+  // The `start` and `end` of the 422 count in the line that was sent, not in the one being typed.
+  const sentLine = (test ? update.variables?.body.line : create.variables?.line) ?? '';
+  const hidden = (problem: unknown) => missing !== null && comesFromMissingVersion(missing, problem as TestLineProblem, sentLine);
+  const error = failure && !handled ? saveError(failure, hidden) : null;
+  // What the API said of the line leaves as it is typed; any other error stays until the next save.
+  const lineFailed =
+    failure instanceof ApiError &&
+    (failure.code === 'invalid_test_line' || (failure.code === 'invalid_data' && !failure.fields.name && !!failure.fields.line));
 
   const blankName = name.trim() === '';
   const blankLine = line.trim() === '';
@@ -153,10 +176,11 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
         workflowId={workflowId}
         revision={draft.data}
         componentNames={componentNames.data}
+        hideProblem={hideProblem}
         value={line}
         onChange={(next) => {
           setLine(next);
-          if (error?.problems.length) mutation.reset();
+          if (lineFailed) mutation.reset();
         }}
         aria-label="Linha do teste"
       />
@@ -217,6 +241,7 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
           <Text as="p" variant="label-13" emphasis="secondary" id={lineLabelId}>
             Linha do teste
           </Text>
+          {missing ? <MissingVersionNotice missing={missing} onOpenComponent={onOpenComponent} /> : null}
           {editor}
           <Text as="p" variant="label-12" emphasis="secondary" id={lineHelpId}>
             {LINE_HELP}

@@ -25,3 +25,12 @@ export function discardClosedScreens(queryClient: QueryClient): void {
     cache.remove(query);
   }
 }
+
+/**
+ * Reads again what is still in use around the screen that failed (the screen outside it, the session, the bell), without
+ * dropping what is already there: nothing blinks, and the screen that comes back gets the new answer, not the bad one it had
+ * in common with them. It resolves when the reads end, failed or not. A read already on the way is joined, not restarted.
+ */
+export function refreshOpenScreens(queryClient: QueryClient): Promise<void> {
+  return queryClient.refetchQueries({ type: 'active', predicate: (query) => query.options.gcTime !== Infinity }, { cancelRefetch: false });
+}

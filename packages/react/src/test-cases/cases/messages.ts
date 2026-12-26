@@ -17,6 +17,12 @@ export const CONFIGURATOR_TEST_REASON = 'Você não pode alterar testes.';
 export const NAME_AND_LINE_REQUIRED = 'Escreva o nome e a linha do teste para salvar';
 export const NAME_REQUIRED = 'Escreva o nome do teste para salvar';
 export const LINE_REQUIRED = 'Escreva a linha do teste para salvar';
+/** The one notice of the tests when a component of the draft has no version (D324). */
+export function publishToTestText(name: string): string {
+  return `Publique ${name} e escolha a versão para usar os testes.`;
+}
+export const OPEN_COMPONENT_ACTION = 'Abrir componente';
+
 /** Why the actions of a dialog wait (ADR 0064). */
 export const SAVING_REASON = 'Aguarde o salvamento do teste';
 export const DELETING_REASON = 'Aguarde a exclusão do teste';
@@ -57,8 +63,11 @@ export interface SaveError {
   problems: string[];
 }
 
-/** The error of saving a test (create or change), by `code`; the API text where the contract gives it (E10-27). */
-export function saveError(error: unknown): SaveError {
+/**
+ * The error of saving a test (create or change), by `code`; the API text where the contract gives it (E10-27). `hidden` leaves
+ * out of the list the problems of the line that the screen already explains.
+ */
+export function saveError(error: unknown, hidden?: (problem: unknown) => boolean): SaveError {
   if (!(error instanceof ApiError)) return { note: UNKNOWN_MESSAGE, problems: [] };
   switch (error.code) {
     case 'test_case_name_taken':
@@ -68,7 +77,7 @@ export function saveError(error: unknown): SaveError {
       return {
         note: error.message,
         problems: problems.flatMap((problem: unknown) =>
-          typeof problem === 'object' && problem !== null && 'message' in problem && typeof problem.message === 'string'
+          !hidden?.(problem) && typeof problem === 'object' && problem !== null && 'message' in problem && typeof problem.message === 'string'
             ? [problem.message]
             : [],
         ),

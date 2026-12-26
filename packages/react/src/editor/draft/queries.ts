@@ -130,7 +130,7 @@ export function prefetchDraft(queryClient: QueryClient, client: ApiClient, workf
 }
 
 /**
- * Saves the draft over `revision` (`PUT /v1/workflows/{id}/draft`), always in the version 6 of the definition. It is not a `useMutation`: the editor saves by itself,
+ * Saves the draft over `revision` (`PUT /v1/workflows/{id}/draft`), always in the current version of the definition. It is not a `useMutation`: the editor saves by itself,
  * one save at a time, and also when it closes, after the screen is gone. On success the draft goes to the cache, the
  * workflow (its draft summary) and the lists are fetched again when someone shows them. Errors are `ApiError`, such as
  * `409 draft_conflict` (with `current_revision`), `422 invalid_data` and `413 definition_too_large`. A save that answers

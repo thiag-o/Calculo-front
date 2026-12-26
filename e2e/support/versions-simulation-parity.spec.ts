@@ -21,8 +21,14 @@ const requestWith = (body: unknown): Request =>
 
 /** The simulation with its protected routes open, to call them without a browser. */
 class Probe extends VersionsSimulation {
-  constructor() {
-    super('http://localhost:5173');
+  constructor(now?: () => number) {
+    super('http://localhost:5173', now);
+  }
+
+  /** A route of the simulation, without a browser. */
+  call(route: string, id: string, body?: unknown, query = ''): RouteResponse {
+    const routes = this as unknown as { handle(route: string, ids: string[], url: URL, request: Request, caller: Caller): RouteResponse };
+    return routes.handle(route, [id], new URL(`http://localhost:8000/v1${query}`), requestWith(body), CALLER);
   }
 
   workflow(id: string): StoredWorkflow {
@@ -152,5 +158,46 @@ test.describe('o plano das origens (POST …/execution-plan, D351)', () => {
     expect(probe.plan({ mode: 'batch', version: 1, parameters: {} })).toMatchObject({ status: 200, body: { items: [] } });
     probe.publishedDefinition(VERSIONS_WORKFLOW_ID).dependencies = [dependency];
     expect(probe.plan({ mode: 'batch', version: 1, parameters: {} })).toMatchObject({ status: 200, body: EXAMPLES.ExecutionPlanRunAndDeliver });
+  });
+});
+
+test.describe('a execução que ainda não terminou (D354)', () => {
+  const stopped = Date.now();
+  const batch = (probe: Probe) => {
+    const answer = probe.call('POST /v1/workflows/{id}/executions', VERSIONS_WORKFLOW_ID, { version: 1, parameters: { periodo: DATA_MONTH }, confirm_overlap: true });
+    expect(answer.status).toBe(202);
+    return answer.body as Schemas['Execution'];
+  };
+
+  test('não tem registros, diff nem comparação para mostrar', () => {
+    const probe = new Probe(() => stopped);
+    const { id } = probe.simulateCampaign();
+    expect(probe.call('GET /v1/executions/{id}/records', id)).toMatchObject({ status: 200, body: { items: [] } });
+    expect(probe.call('GET /v1/executions/{id}/diff', id)).toMatchObject({ status: 409, body: { code: 'diff_not_ready' } });
+    expect(probe.call('GET /v1/executions/{id}/diff/records', id)).toMatchObject({ status: 409, body: { code: 'diff_not_ready' } });
+    expect(probe.call('GET /v1/executions/{id}/comparison/records', id)).toMatchObject({ status: 404, body: { code: 'comparison_not_available' } });
+  });
+
+  test('um lote pending é cancelado na hora; um calculating aceita o pedido e a leitura seguinte o mostra cancelado', () => {
+    const probe = new Probe(() => stopped);
+    const pending = batch(probe);
+    expect(probe.call('POST /v1/executions/{id}/cancel', pending.id)).toMatchObject({ status: 202, body: { status: 'cancelled', output: { available: false } } });
+
+    const running = batch(probe);
+    // Each read is a phase: pending, loading, pre_validating; the next one is calculating.
+    for (let read = 0; read < 3; read++) probe.call('GET /v1/executions/{id}', running.id);
+    const asked = probe.call('POST /v1/executions/{id}/cancel', running.id);
+    expect(asked).toMatchObject({ status: 202, body: { status: 'calculating', cancel_requested_at: expect.any(String) } });
+    expect(probe.call('GET /v1/executions/{id}', running.id)).toMatchObject({ body: { status: 'cancelled' } });
+    expect(probe.call('POST /v1/executions/{id}/cancel', running.id)).toMatchObject({ status: 409, body: { code: 'execution_finished' } });
+  });
+
+  test('a listagem filtra pela fase em que a execução está, sem avançar as que ficam de fora', () => {
+    const probe = new Probe(() => stopped);
+    const { id } = batch(probe);
+    const list = (status: string) => (probe.call('GET /v1/executions', '', undefined, `/executions?status=${status}`).body as Schemas['ExecutionList']).items.map((each) => each.id);
+    expect(list('completed')).toEqual([]);
+    expect(list('completed_with_errors')).toEqual([]);
+    expect(list('pending')).toEqual([id]);
   });
 });

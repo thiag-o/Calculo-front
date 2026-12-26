@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Text, type SelectOption } from '../../../design-system';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import { PathSelect, PlusIcon, SegmentedControl, useFieldsState } from '../../properties';
+import { PathSelect, PlusIcon, SegmentedControl, useFieldsState } from '../../fields';
 import { AddDependencyDialog } from '../AddDependencyDialog';
 import { chosenName } from '../dependencyIdentity';
 import { ADD_LABEL, DEPENDENCY_LABEL, NO_DEPENDENCY_TEXT, ORIGIN_LABEL, ORIGIN_LABELS } from './messages';

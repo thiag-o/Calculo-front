@@ -42,6 +42,13 @@ describe('detalhe de um evento de configuração', () => {
     expect(pair?.change).toBe('changed');
   });
 
+  it('aceitar a primeira linha sobre um resultado mostra "Dependência" e nenhuma linha do dataset ausente (D340)', () => {
+    const pairs = detailPairs(event(null, { node_id: 'fonte', dataset_id: null, dependency: 'campanha' }));
+    expect(pairs.map((pair) => pair.label)).toEqual(['Id do bloco', 'Dependência']);
+    // With a dataset, the field stays.
+    expect(detailPairs(event(null, { dataset_id: 'd1' })).map((pair) => pair.key)).toEqual(['dataset_id']);
+  });
+
   it('os campos dos eventos da Execução têm rótulo', () => {
     expect(['count', 'error_group', 'origin_execution_id', 'workflow_version', 'counts'].map(keyLabel)).toEqual([
       'Registros',

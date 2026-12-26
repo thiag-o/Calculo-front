@@ -1,7 +1,7 @@
 import { Button, Menu } from '../../../design-system';
 import type { ParameterReference } from '../../../formula';
 import { READ_ONLY_REASON } from '../../draft';
-import { useFieldsState } from '../../properties';
+import { useFieldsState } from '../../fields';
 import { AtSignIcon } from './icons';
 import { scopedName } from './paths';
 

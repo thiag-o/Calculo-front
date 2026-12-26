@@ -3,7 +3,7 @@ import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Button, FieldMessage, type SelectOption } from '../../../design-system';
 import type { ParameterReference } from '../../../formula';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import { PathSelect, SegmentedControl, problemsAt, useFieldsState, type SegmentedOption } from '../../properties';
+import { PathSelect, SegmentedControl, problemsAt, useFieldsState, type SegmentedOption } from '../../fields';
 import {
   BOOLEAN_LITERALS,
   FILTERS_MAX,

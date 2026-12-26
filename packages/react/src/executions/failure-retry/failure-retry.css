@@ -71,6 +71,7 @@
   min-width: 0;
 }
 
+.fc-failure-retry-help,
 .fc-failure-retry-problem {
   flex-basis: 100%;
 }

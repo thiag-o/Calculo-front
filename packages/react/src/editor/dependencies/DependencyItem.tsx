@@ -4,7 +4,7 @@ import { ApiError } from '../../api';
 import { Badge, Button, FieldMessage, Loading, Notice, textClasses, type SelectOption } from '../../design-system';
 import { ALIAS_PATTERN, renameDependencyInSources, type DependencyDeclaration } from '../definition';
 import { READ_ONLY_REASON, useDraftEditor, type DependencyUsage, type WorkflowProblem } from '../draft';
-import { PathSelect, TrashIcon, isUnder, useFieldsState, useFocusOnSelection } from '../properties';
+import { PathSelect, TrashIcon, isUnder, useFieldsState, useFocusOnSelection } from '../fields';
 import { chosenName, indexOfDependency, updateDependency } from './dependencyIdentity';
 import type { DependencyProblems } from './dependencyProblems';
 import { DependencyParameters, linkMergeKey, useAutoLink, useRetryLink } from './parameters';

@@ -187,6 +187,20 @@ describe('FormulaEditor com o Monaco de verdade', () => {
     expect(within(list).queryByLabelText(/^categoria /)).not.toBeInTheDocument();
   }, LOAD_TIMEOUT);
 
+  // The list is drawn by Monaco itself: its texts come translated by the build (vite.config.ts).
+  it('a lista de sugestões vazia diz "Nenhuma sugestão." (D324)', async () => {
+    renderWithProviders(<Field initial="zzzz" />);
+    await screen.findByRole('textbox', { name: 'Fórmula do Cálculo' }, { timeout: 30_000 });
+    const editor = monaco.editor.getEditors()[0]!;
+    act(() => {
+      editor.focus();
+      editor.setPosition({ lineNumber: 1, column: 5 });
+      editor.trigger('teste', 'editor.action.triggerSuggest', {});
+    });
+    await waitFor(() => expect(document.body).toHaveTextContent('Nenhuma sugestão.'), { timeout: 10_000 });
+    expect(document.body).not.toHaveTextContent('No suggestions.');
+  }, LOAD_TIMEOUT);
+
   it('tem a correção rápida, o hover do problema e o snippet das funções', async () => {
     renderWithProviders(<Field initial="valor_iten" problems={[unknownVariable('valor_iten', 0)]} />);
     await screen.findByRole('textbox', { name: 'Fórmula do Cálculo' }, { timeout: 30_000 });

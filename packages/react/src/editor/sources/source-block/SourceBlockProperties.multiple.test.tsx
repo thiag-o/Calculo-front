@@ -117,7 +117,8 @@ describe('bloco Fonte no modo Múltiplo', () => {
       current_record: 'include',
       outputs: [
         { variable_id: variableId(ITENS, 'valor_item'), name: 'valor_historico' },
-        { variable_id: variableId(ITENS, 'cod_prod'), name: 'cod_prod' },
+        // The batch already has a `cod_prod`: the column checked by hand does not repeat the name (D380).
+        { variable_id: variableId(ITENS, 'cod_prod'), name: 'cod_prod_2' },
       ],
     });
   });

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { TextField } from '../../design-system';
 import { useDraftEditor, type WorkflowProblem } from '../draft';
-import { problemText, scopedName, useFieldsState, useFocusOnSelection } from '../properties';
+import { problemText, scopedName, useFieldsState, useFocusOnSelection } from '../fields';
 import { ALIAS_LABEL, ALIAS_TOOLTIP, NOT_SAVED_NOTE } from './messages';
 
 export interface AliasFieldProps {

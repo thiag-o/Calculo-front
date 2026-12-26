@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Text, TextField, type SelectOption } from '../../../design-system';
 import { useDraftEditor, type WorkflowProblem } from '../../draft';
-import { PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../../properties';
+import { PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../../fields';
 import { NOW_ANCHOR, formatDays, readLastDays, relativeWindowText } from './filterRules';
 import { NOT_SAVED_NOTE } from './LiteralField';
 import { servingReferences } from './parameterHints';

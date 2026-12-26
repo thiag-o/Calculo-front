@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Text, TextField } from '../../../design-system';
 import { SuggestionList, suggestionId, useSuggestionKeys, type ParameterReference } from '../../../formula';
 import { useDraftEditor, type WorkflowProblem } from '../../draft';
-import { problemText, useFieldsState, useFocusOnSelection } from '../../properties';
+import { problemText, useFieldsState, useFocusOnSelection } from '../../fields';
 import { fitsDatePicker, fromLiteral, isParameter, toLiteral } from '../../literals';
 import type { DataType, FilterOperator } from './filterRules';
 import { ParameterButton } from './ParameterButton';

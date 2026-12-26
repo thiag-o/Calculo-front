@@ -33,6 +33,8 @@ export interface WorkflowTestCasesProps {
   run?: TestRun;
   /** Draws the trace of a test in the drawer of **Ver trace**; without it there is no **Ver trace**. */
   renderTrace?: RenderTestTrace;
+  /** Opens the editor of a function, for **Abrir componente** in the line editor (D324). */
+  onOpenComponent?: (workflowId: string) => void;
 }
 
 /**
@@ -43,7 +45,7 @@ export interface WorkflowTestCasesProps {
  * configurator; without it, disabled with the reason. With `test_cases.edit`, **Novo teste** and **Importar testes**.
  * Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function WorkflowTestCases({ workflowId, run, renderTrace }: WorkflowTestCasesProps) {
+export function WorkflowTestCases({ workflowId, run, renderTrace, onOpenComponent }: WorkflowTestCasesProps) {
   const titleId = useId();
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -248,6 +250,7 @@ export function WorkflowTestCases({ workflowId, run, renderTrace }: WorkflowTest
       {dialog?.type === 'new' || dialog?.type === 'edit' ? (
         <TestCaseEditorDialog
           workflowId={workflowId}
+          onOpenComponent={onOpenComponent}
           test={dialog.type === 'edit' ? dialog.test : null}
           focusOnClose={() => (dialog.type === 'edit' ? actionsOf(dialog.test.id) : (newButton.current ?? heading.current))}
           onClose={() => setDialog(null)}

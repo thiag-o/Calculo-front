@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { ApiError } from '../../../api';
 import { DATASET_TYPE_LABELS, useDatasetList, type Dataset } from '../../../catalog';
 import { Badge, Button, FieldMessage, Loading, Notice, Text, TextField, textClasses } from '../../../design-system';
-import { useFieldsState, useFocusOnSelection } from '../../properties';
+import { useFieldsState, useFocusOnSelection } from '../../fields';
 import { DatabaseIcon } from './icons';
 import { DATASETS_ERROR_TITLE, NO_DATASETS, NO_DATASET_WITH, datasetsErrorMessage } from './messages';
 

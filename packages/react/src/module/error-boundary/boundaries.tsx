@@ -1,21 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { Button, FluxoRoot, ScreenError, type FluxoTheme } from '../../design-system';
-import { discardClosedScreens } from './discardClosedScreens';
+import { discardClosedScreens, refreshOpenScreens } from './discardClosedScreens';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useInFullScreen } from './fullScreen';
 
 const TITLE = 'Não foi possível mostrar esta tela.';
 const DESCRIPTION = 'Tente de novo. Se o erro continuar, fale com o suporte.';
 
-function Failure({ retry, back }: { retry: (origin: Element) => void; back?: () => void }) {
+function Failure({ retry, retrying = false, back }: { retry: (origin: Element) => void; retrying?: boolean; back?: () => void }) {
   return (
     <ScreenError
       title={TITLE}
       actions={
         <>
-          <Button size="small" onClick={(event) => retry(event.currentTarget)}>
+          <Button size="small" loading={retrying} onClick={(event) => retry(event.currentTarget)}>
             Tentar de novo
           </Button>
           {back ? (
@@ -44,23 +44,31 @@ export interface ScreenBoundaryProps {
  * Around a screen's content, inside the router and the providers: an error on the screen takes its place with the message, and what is
  * around it (the menu, the tabs, the host app page) stays. The path is the reset key: going to another screen leaves the error.
  * **Tentar de novo** forgets the answers kept for the screens that are closed, so the screen reads everything again (the session,
- * the tenant and what an open screen reads stay), and then draws it again. The editor's save still on the way is waited for by
+ * the tenant and what an open screen reads stay and are read again, without being dropped), and then draws it again. The editor's save still on the way is waited for by
  * the editor's own read of the draft, which is how it opens: the screen that comes back never reads the revision before it.
  */
 export function ScreenBoundary({ children, back }: ScreenBoundaryProps) {
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const fullScreen = useInFullScreen();
+  const [retrying, setRetrying] = useState(false);
+  async function refresh(origin: Element, retry: (origin?: Element | null) => void) {
+    if (retrying) return;
+    setRetrying(true);
+    discardClosedScreens(queryClient);
+    await refreshOpenScreens(queryClient);
+    setRetrying(false);
+    // The person left the screen while the reads were on the way: the new screen keeps its focus.
+    if (origin.isConnected) retry(origin);
+  }
   return (
     <ErrorBoundary
       resetKey={pathname}
       fallback={(retry) => {
         const failure = (
           <Failure
-            retry={(origin) => {
-              discardClosedScreens(queryClient);
-              retry(origin);
-            }}
+            retry={(origin) => void refresh(origin, retry)}
+            retrying={retrying}
             back={fullScreen ? back : undefined}
           />
         );

@@ -3,7 +3,7 @@
 // (`dependency_cycle`, `dependency_depth_exceeded`, `dependency_total_exceeded`, the others of the dependency) show at the top of
 // its item. The ones of a source (`…dependency`, the column, `…links`) have a `node_id` and show in the block.
 import type { WorkflowProblem } from '../draft';
-import { isUnder } from '../properties';
+import { isUnder } from '../fields';
 
 export const DEPENDENCIES_PATH = 'dependencies';
 

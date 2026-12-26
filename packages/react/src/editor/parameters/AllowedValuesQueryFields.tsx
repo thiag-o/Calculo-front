@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { DATA_TYPE_LABELS, DATASET_TYPE_LABELS, useDatasetList, useDatasetVariables, type Dataset } from '../../catalog';
 import { Badge, Button, FieldMessage, Loading, Notice, Text, textClasses, type SelectOption } from '../../design-system';
 import { READ_ONLY_REASON, type WorkflowProblem } from '../draft';
-import { PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../properties';
+import { PathSelect, problemText, useFieldsState, useFocusOnSelection } from '../fields';
 import { FilterList, type FilterEntry, type FilterVariable } from '../sources';
 import { DatasetSearch } from '../sources/batch-source';
 import { filterKey, indexOfFilter, removeFilter, replaceFilter, type QueryFilter } from './filterIdentity';

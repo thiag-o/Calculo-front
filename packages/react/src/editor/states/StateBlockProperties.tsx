@@ -3,19 +3,7 @@ import { Button, FieldMessage, Loading, Notice, Text, textClasses } from '../../
 import { FormulaEditor } from '../../formula';
 import { useSession } from '../../session';
 import { useDraftEditor, type WorkflowDefinition, type WorkflowProblem } from '../draft';
-import {
-  CommitTextField,
-  NODE_NAME_MAX,
-  PathSelect,
-  PropertiesFrame,
-  RoundingModeField,
-  analyzedNodePath,
-  isUnder,
-  ofPresentItems,
-  problemsAt,
-  useFieldsState,
-  useFocusOnSelection,
-} from '../properties';
+import { CommitTextField, NODE_NAME_MAX, PathSelect, PropertiesFrame, RoundingModeField, analyzedNodePath, isUnder, ofPresentItems, problemsAt, useFieldsState, useFocusOnSelection } from '../fields';
 import {
   EDIT_STATE,
   NEW_STATE_OPTION,

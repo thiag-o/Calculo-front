@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Loading, Notice, Skeleton, useFluxoPortal } from '../../design-system';
 import { AlertIcon } from '../icons';
 import { loadMonaco, type Monaco } from '../loadMonaco';
@@ -31,6 +31,8 @@ export interface TestLineEditorProps {
   onAnalysis?: (result: { line: string; problems: readonly TestLineProblem[] }) => void;
   /** The name of each component instance of the draft by id, for the detail of the qualified names (the id when it lacks one). */
   componentNames?: ComponentNames;
+  /** The problems the caller explains in its own way: they are not listed, underlined or counted as invalid. */
+  hideProblem?: (problem: TestLineProblem, line: string) => boolean;
   className?: string;
 }
 
@@ -53,6 +55,7 @@ export function TestLineEditor({
   'aria-label': ariaLabel,
   onAnalysis,
   componentNames,
+  hideProblem,
   className,
 }: TestLineEditorProps) {
   const language = useFormulaLanguage();
@@ -64,7 +67,13 @@ export function TestLineEditor({
   const noteId = `fc-test-line-note-${useId()}`;
 
   // A blank line is a test being started, not a test with problems: the note waits for the first character.
-  const problems = analyzed && value.trim() !== '' ? analyzed.analysis.problems : NO_PROBLEMS;
+  const reported = analyzed && value.trim() !== '' ? analyzed.analysis.problems : NO_PROBLEMS;
+  // The same array while nothing is hidden: the fields redo their marks when it changes.
+  const problems = useMemo(() => {
+    if (!hideProblem || !analyzed) return reported;
+    const kept = reported.filter((problem) => !hideProblem(problem, analyzed.line));
+    return kept.length === reported.length ? reported : kept;
+  }, [reported, hideProblem, analyzed]);
   // Positions are only valid on the text that was analysed.
   const current = analyzed?.line === value;
   const marked = current ? problems : NO_PROBLEMS;

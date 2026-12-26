@@ -3,7 +3,7 @@ import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Text, TextField } from '../../../design-system';
 import { SuggestionList, suggestionId, useSuggestionKeys } from '../../../formula';
 import type { WorkflowProblem } from '../../draft';
-import { problemText, useFieldsState, useFocusOnSelection } from '../../properties';
+import { problemText, useFieldsState, useFocusOnSelection } from '../../fields';
 import { isRecordVariable, sameTypeFamily, type DataType } from './filterRules';
 import { NOT_SAVED_NOTE } from './LiteralField';
 import { scopedName } from './paths';

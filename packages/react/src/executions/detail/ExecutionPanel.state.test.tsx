@@ -359,6 +359,7 @@ describe('Painel da execução (épico 9): Cancelar depois da transação final'
 describe('Painel da execução (épico 9): o Estado na gaveta do trace', () => {
   const FROZEN = {
     draft_revision: 5,
+    components: {},
     definition: {
       schema_version: 6,
       kind: 'batch',

@@ -3,10 +3,10 @@ import { ApiError } from '../../../api';
 import { declaredVariableNames, locateNode, variableNameCounts, type ComponentNode } from '../../definition';
 import { useDraftEditor } from '../../draft';
 import { updateNode } from '../../groups';
-import { CommitTextField, useFieldsState } from '../../properties/fields';
-import { NAME_PATTERN } from '../../properties/definition';
-import { DUPLICATE_VARIABLE_MESSAGE, NAME_RULE_MESSAGE, duplicateWarning } from '../../properties/labels';
-import { isUnder, problemsAt } from '../../properties/problemPaths';
+import { CommitTextField, useFieldsState } from '../../fields/controls';
+import { NAME_PATTERN } from '../../fields';
+import { DUPLICATE_VARIABLE_MESSAGE, NAME_RULE_MESSAGE, duplicateWarning } from '../../fields/labels';
+import { isUnder, problemsAt } from '../../fields/problemPaths';
 import { freeOutputName, interfaceOrder, typeLabel, withOutput, withOutputName } from './linking';
 import {
   CHOOSE_VERSION_FIRST,

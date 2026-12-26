@@ -1,6 +1,6 @@
 import { Text } from '../../../design-system';
 import { useDraftEditor } from '../../draft';
-import { PropertiesFrame } from '../../properties';
+import { PropertiesFrame } from '../../fields';
 import { BatchSourceFields, type BatchSourceFieldsProps } from './BatchSourceFields';
 import { BATCH_SOURCE_TITLE } from './messages';
 

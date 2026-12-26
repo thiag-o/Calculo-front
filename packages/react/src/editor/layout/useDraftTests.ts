@@ -27,11 +27,15 @@ interface ActiveRun {
  * not change) and frees **Rodar testes**; the deadline belongs to the run (`test-cases/runs`), so a cancelled run leaves no
  * message.
  *
- * `lastRun` is the last run that came back, of any revision: after a save whose run fails (a draft with problems is not run,
- * `409 draft_has_problems`), the failing tests of the previous run still count in the reason of **Enviar para revisão**.
+ * A draft with problems is not run (the API answers `409 draft_has_problems`), so it is not even asked (D329): the
+ * revision saved with a problem is left without a run, and the save that takes the problem away sends it. **Rodar testes**
+ * still asks, and the screen shows what the API answers.
+ *
+ * `lastRun` is the last run that came back, of any revision: after a save that is not run (a draft with problems) or whose
+ * run fails, the failing tests of the previous run still count in the reason of **Enviar para revisão**.
  */
 export function useDraftTests() {
-  const { workflowId, revision } = useDraftEditor();
+  const { workflowId, revision, problems } = useDraftEditor();
   const queryClient = useQueryClient();
   const runner = useTestRun(workflowId, { kind: 'draft', revision });
   const { runTests } = runner;
@@ -71,27 +75,46 @@ export function useDraftTests() {
     [cancel],
   );
 
+  const blocked = useRef(false);
+  useEffect(() => {
+    blocked.current = problems.length > 0;
+  }, [problems]);
+
+  // The run nobody asked for: with a problem that blocks the tests, nothing is sent and the run of the older revision ends.
+  const runByItself = useCallback(
+    (target: number) => {
+      if (!blocked.current) {
+        void schedule(target);
+        return;
+      }
+      if (active.current) cancel(active.current);
+      active.current = null;
+      setBusy(false);
+    },
+    [cancel, schedule],
+  );
+
   const ranRevision = useRef<number | null>(null);
   const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (ranRevision.current === revision) return undefined;
     if (ranRevision.current === null) {
       ranRevision.current = revision;
-      void schedule(revision);
+      runByItself(revision);
       return undefined;
     }
     // The revision counts as run only when the timer fires: a cleanup before it (another save) leaves it to the next one.
     const timer = setTimeout(() => {
       pause.current = null;
       ranRevision.current = revision;
-      void schedule(revision);
+      runByItself(revision);
     }, TEST_RUN_DELAY_MS);
     pause.current = timer;
     return () => {
       clearTimeout(timer);
       pause.current = null;
     };
-  }, [revision, schedule]);
+  }, [revision, runByItself]);
 
   // **Rodar testes**: runs now, and the pause that was waiting for this revision has nothing left to do.
   const runNow = useCallback(() => {

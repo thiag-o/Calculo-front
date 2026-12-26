@@ -19,6 +19,7 @@ function brokenScreen(): ReactElement {
   return <h1>Tela avulsa de teste</h1>;
 }
 
+vi.mock('../../session', async (original) => ({ ...(await original<typeof import('../../session')>()), SignIn: brokenScreen, ResetPassword: brokenScreen }));
 vi.mock('../../home', async (original) => ({ ...(await original<typeof import('../../home')>()), Home: brokenScreen }));
 vi.mock('../../admin', async (original) => ({ ...(await original<typeof import('../../admin')>()), Admin: brokenScreen }));
 vi.mock('../../audit', async (original) => ({ ...(await original<typeof import('../../audit')>()), Audit: brokenScreen }));
@@ -41,8 +42,11 @@ vi.mock('../router/ModuleRouter', async (original) => {
   };
 });
 
+/** The screens without a session: protected too, but without the module's provider, so without a region. */
+const SIGNED_OUT = ['ResetPassword', 'SignIn'];
+
 const standaloneScreens = Object.entries(moduleExports as Record<string, unknown>)
-  .filter(([name, value]) => name !== 'FluxoCalculo' && typeof value === 'function')
+  .filter(([name, value]) => name !== 'FluxoCalculo' && !SIGNED_OUT.includes(name) && typeof value === 'function')
   .map(([name, value]) => [name, value as ComponentType<StandaloneScreenProps>] as const);
 
 const TITLE = 'Não foi possível mostrar esta tela.';
@@ -106,6 +110,35 @@ describe('telas avulsas exportadas', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent(TITLE);
       expect(screen.getByText('Componente do sistema do cliente')).toBeInTheDocument();
+    });
+  });
+});
+
+describe('telas sem sessão exportadas (D325)', () => {
+  const signedOut = [
+    ['SignIn', <moduleExports.SignIn key="in" apiUrl={API} onSignIn={() => undefined} />],
+    ['ResetPassword', <moduleExports.ResetPassword key="reset" apiUrl={API} token="t" onSave={() => undefined} />],
+  ] as const;
+
+  describe.each(signedOut)('<%s>', (_name, screenElement) => {
+    it('um erro mostra a mensagem sem o texto do erro, o sistema do cliente continua, e Tentar de novo desenha outra vez', async () => {
+      const user = userEvent.setup({ delay: null });
+      render(
+        <>
+          <p>Componente do sistema do cliente</p>
+          {screenElement}
+        </>,
+      );
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(TITLE);
+      expect(alert).toHaveTextContent('Tente de novo. Se o erro continuar, fale com o suporte.');
+      expect(screen.getByText('Componente do sistema do cliente')).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent('segredo-do-registro');
+
+      failure.mode = 'none';
+      await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+      expect(await screen.findByRole('heading', { name: 'Tela avulsa de teste' })).toBeInTheDocument();
     });
   });
 });

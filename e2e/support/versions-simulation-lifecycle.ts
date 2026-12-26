@@ -63,8 +63,13 @@ export class SimulationLifecycle extends SimulationVersions {
    */
   protected read(stored: StoredExecution): Execution {
     const seen = this.current(stored);
-    if (stored.phases) stored.phases.reads += 1;
+    this.advance(stored);
     return seen;
+  }
+
+  /** Counts a read of the execution: one phase further. */
+  protected advance(stored: StoredExecution): void {
+    if (stored.phases) stored.phases.reads += 1;
   }
 
   /** The execution a settled `delivering` reprocessing became: delivered, with its CSV, at the first read after the confirmation. */

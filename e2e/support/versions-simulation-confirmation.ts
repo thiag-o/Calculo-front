@@ -7,11 +7,13 @@ import { SimulationReprocessings } from './versions-simulation-reprocessing';
 
 export class SimulationConfirmations extends SimulationReprocessings {
   /**
-   * The cancel of an execution of this simulation: only a reprocessing still waiting for the confirmation can be cancelled
-   * (the batches end at once here), right away and with nothing delivered.
+   * The cancel of an execution of this simulation, as in the back: a run still in its phases (`pending` to `comparing`) and a
+   * reprocessing waiting for the confirmation are accepted, and nothing is delivered; a finished one is `409`.
    */
   protected cancel(stored: StoredExecution): RouteResponse {
     this.expire(stored);
+    const seen = this.current(stored);
+    if (stored.phases) return this.cancelRunning(stored, seen);
     const { body } = stored;
     if (body.status !== 'awaiting_confirmation') return problem(EXAMPLES.ExecutionFinished);
     const at = iso(this.now());
@@ -20,6 +22,19 @@ export class SimulationConfirmations extends SimulationReprocessings {
     body.finished_at = at;
     this.syncDerived(stored);
     return json(202, body);
+  }
+
+  /**
+   * A `pending` run is `cancelled` at once. In the other phases the request is kept and the answer still shows the phase; the
+   * worker stops, so the next read finds it `cancelled`. Without a final result either way.
+   */
+  private cancelRunning(stored: StoredExecution, seen: StoredExecution['body']): RouteResponse {
+    const at = iso(this.now());
+    stored.undeliver?.();
+    Object.assign(stored, { phases: null, records: [], comparison: null, diff: null, csv: null });
+    Object.assign(stored.body, seen, { status: 'cancelled', cancel_requested_at: at, finished_at: at, output: { available: false, expires_at: null, rows: null } });
+    this.syncDerived(stored);
+    return json(202, seen.status === 'pending' ? stored.body : { ...seen, cancel_requested_at: at });
   }
 
   /** **Confirmar entrega** (E11-5): delivers the keys that changed and the new ones, with the next revision; the rest stays. */

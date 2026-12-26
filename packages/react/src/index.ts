@@ -5,6 +5,6 @@ export type { FluxoEvent, FluxoCalculoProps, FluxoNavigation, FluxoScreen } from
 // Per-screen components, each working on its own (own root, API and cache; in-memory navigation).
 export { Admin, Audit, Catalog, Executions, Home, Reviews, States, Workflows } from './module';
 export type { AdminProps, AuditProps, CatalogProps, ExecutionsProps, HomeProps, ReviewsProps, StandaloneScreenProps, StatesProps, WorkflowsProps } from './module';
-export { SignIn, ResetPassword } from './session';
+export { SignIn, ResetPassword } from './module';
 export type { SignInProps, ResetPasswordProps, Session } from './session';
 export type { FluxoTheme } from './design-system';

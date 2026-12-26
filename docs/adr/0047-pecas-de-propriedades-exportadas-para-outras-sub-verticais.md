@@ -1,6 +1,6 @@
 # 0047. Outras sub-verticais do editor podem importar peças de `properties/index.ts`
 
-- **Status:** aceita, revisar no checkpoint (complementada por [0052](0052-properties-workflow-importa-sources-batch-source.md) , [0068](0068-properties-workflow-importa-editor-parameters.md) e [0112](0112-sub-vertical-editor-dependencies.md) e [0114](0114-controle-de-origem-em-dependencies-origin-sem-ciclo-de-arquivos.md))
+- **Status:** aceita, revisar no checkpoint (complementada por [0052](0052-properties-workflow-importa-sources-batch-source.md) , [0068](0068-properties-workflow-importa-editor-parameters.md) e [0112](0112-sub-vertical-editor-dependencies.md) e [0114](0114-controle-de-origem-em-dependencies-origin-sem-ciclo-de-arquivos.md)); complementada por [0120](0120-pecas-do-painel-de-propriedades-em-editor-fields.md): as peças comuns foram para `editor/fields/` e o ciclo com `properties` acabou
 - **Data:** 2026-11-20
 - **Quem decidiu:** orquestração (tarefa F53)
 - **Relacionadas:** ADRs 0003, 0009, 0042; `packages/react/src/editor/properties/index.ts`

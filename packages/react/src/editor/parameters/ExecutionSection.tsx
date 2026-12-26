@@ -1,5 +1,5 @@
 import { useDraftEditor } from '../draft';
-import { CommitTextField, PathSelect, problemsAt } from '../properties';
+import { CommitTextField, PathSelect, problemsAt } from '../fields';
 import { ERROR_LIMIT_PATH, PRE_VALIDATION_ALERT_PATH, TRACE_LEVEL_PATH } from './parameterProblems';
 import {
   ERROR_LIMIT_NOTE,

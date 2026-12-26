@@ -140,15 +140,16 @@ describe('Editor › barra: a versão do rascunho', () => {
 });
 
 describe('Editor › Enviar para revisão desabilitado com o motivo', () => {
-  it('"Resolva 1 problema e 1 teste para enviar" com 1 problema no rascunho e 1 teste falhando', async () => {
+  it('com 1 problema no rascunho aberto, só o problema entra no motivo: os testes nem são pedidos (D329)', async () => {
     api = simulateApi(SUBMITTER);
     api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(draftWith({ problems: [TYPE_MISMATCH] })));
     api.respond(RUN_ROUTE, json(runOf(DRAFT.revision)));
     renderScreen(<EditorScreen workflowId={WORKFLOW_ID} onBack={() => {}} canvas={<DraftProbe />} />);
 
-    expect(await screen.findByText('Resolva 1 problema e 1 teste para enviar')).toBeInTheDocument();
+    expect(await screen.findByText('Resolva 1 problema para enviar')).toBeInTheDocument();
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
-    expect(submitButton()).toHaveAccessibleDescription('Resolva 1 problema e 1 teste para enviar');
+    expect(submitButton()).toHaveAccessibleDescription('Resolva 1 problema para enviar');
+    expect(api.callCount(RUN_ROUTE)).toBe(0);
   });
 
   it('"A versão 2 ainda está em revisão." com uma versão aberta', async () => {
@@ -259,7 +260,7 @@ describe('Editor › Rodar testes e a aba Testes', () => {
     await waitFor(() => expect(screen.queryByText('Resolva 1 teste para enviar')).not.toBeInTheDocument());
   });
 
-  it('um rascunho com problemas não roda (409): o teste que falhava antes continua contando no motivo', async () => {
+  it('um rascunho com problemas não roda: o teste que falhava antes continua contando, e Rodar testes mostra o 409', async () => {
     api = simulateApi(SUBMITTER);
     api.respond(RUN_ROUTE, json(runOf(DRAFT.revision)), problem(409, 'draft_has_problems', { problems: [TYPE_MISMATCH] }));
     api.respond(SAVE_ROUTE, json(draftWith({ revision: 4, expression: 'categoria', problems: [TYPE_MISMATCH] })));
@@ -271,6 +272,10 @@ describe('Editor › Rodar testes e a aba Testes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar agora' }));
 
     expect(await screen.findByText('Resolva 1 problema e 1 teste para enviar')).toBeInTheDocument();
+    // Past the pause after the save: the run is not asked for by itself (D329).
+    await new Promise((resolve) => setTimeout(resolve, TEST_RUN_DELAY_MS + 100));
+    expect(api.callCount(RUN_ROUTE)).toBe(1);
+    await user.click(screen.getByRole('button', { name: 'Rodar testes' }));
     await waitFor(() => expect(api.callCount(RUN_ROUTE)).toBe(2));
     const panel = await openTestsTab(user);
     expect(await within(panel).findByText('Texto do servidor para draft_has_problems.')).toBeInTheDocument();

@@ -1,6 +1,6 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
 import { Text } from '../../design-system';
-import { useFieldsState } from '../properties';
+import { useFieldsState } from '../fields';
 
 export interface ChoiceOption<T extends string> {
   value: T;

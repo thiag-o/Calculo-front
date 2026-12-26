@@ -2,20 +2,11 @@ import { useRef } from 'react';
 import { Text } from '../../design-system';
 import { FormulaEditor } from '../../formula';
 import { useDraftEditor, type WorkflowDefinition } from '../draft';
-import {
-  NODE_NAME_MAX,
-  DESCRIPTION_MAX,
-  NAME_PATTERN,
-  locateNode,
-  updateCalculation,
-  variableNameCounts,
-  withType,
-  type CalculationNode,
-  type DataType,
-} from './definition';
-import { CommitTextField, ErrorPolicyField, PathSelect, PropertiesFrame, RoundingModeField, parseScale, useFocusOnSelection } from './fields';
-import { DUPLICATE_VARIABLE_MESSAGE, NAME_RULE_MESSAGE, NAME_TOOLTIP, SCALE_RULE_MESSAGE, calculationTypeOptions, duplicateWarning } from './labels';
-import { analyzedNodePath, otherProblems, problemsAt } from './problemPaths';
+import { NODE_NAME_MAX, DESCRIPTION_MAX, NAME_PATTERN, withType, type CalculationNode, type DataType } from '../fields';
+import { locateNode, updateCalculation, variableNameCounts } from './definition';
+import { CommitTextField, ErrorPolicyField, PathSelect, PropertiesFrame, RoundingModeField, parseScale, useFocusOnSelection } from '../fields/controls';
+import { DUPLICATE_VARIABLE_MESSAGE, NAME_RULE_MESSAGE, NAME_TOOLTIP, SCALE_RULE_MESSAGE, calculationTypeOptions, duplicateWarning } from '../fields/labels';
+import { analyzedNodePath, otherProblems, problemsAt } from '../fields/problemPaths';
 
 export interface CalculationPropertiesProps {
   /** The Calculation, as it is in the definition being edited. */

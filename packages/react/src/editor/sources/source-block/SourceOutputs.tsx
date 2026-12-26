@@ -3,13 +3,14 @@ import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Button, Checkbox, FieldMessage, textClasses } from '../../../design-system';
 import type { SourceColumn } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor } from '../../draft';
-import { CommitTextField, problemsAt, useFieldsState } from '../../properties';
+import { CommitTextField, problemsAt, useFieldsState } from '../../fields';
 import { InfoIcon, TrashIcon } from '../filters/icons';
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';
 import { indexOfItem, itemKey, removeItem, replaceItem } from './identity';
 import { DUPLICATE_VARIABLE_MESSAGE, NAME_RULE_MESSAGE, NAME_TOOLTIP, ONE_OUTPUT, ONE_OUTPUT_MULTIPLE, OUTSIDE_DATASET } from './labels';
 import {
   NAME_PATTERN,
+  freeOutputs,
   OUTPUTS_MAX,
   sourceNameCounts,
   withRows,
@@ -81,7 +82,8 @@ export function SourceOutputs({ node, analyzedNode, at, variables, missingLabel 
         multiple={multiple}
         onCheck={(checked) =>
           setOutputs((all) =>
-            checked ? [...all, { variable_id: variable.id, name: variable.name }] : all.filter((item) => item.variable_id !== variable.id),
+            // A name another variable already has gets a suffix, as in a new block (D380).
+            checked ? [...all, ...freeOutputs([variable], names.keys())] : all.filter((item) => item.variable_id !== variable.id),
           )
         }
         onRename={(name) => {

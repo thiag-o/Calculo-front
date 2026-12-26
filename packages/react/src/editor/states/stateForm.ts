@@ -3,7 +3,7 @@
 // refused here, like the API (E4-14).
 import type { Variable } from '../../catalog';
 import { formatApiNumber, formatDateTime, readBrazilianNumber } from '../../design-system';
-import { NAME_PATTERN, NAME_RULE_MESSAGE, SCALE_RULE_MESSAGE, parseScale } from '../properties';
+import { NAME_PATTERN, NAME_RULE_MESSAGE, SCALE_RULE_MESSAGE, parseScale } from '../fields';
 import {
   DATASET_REQUIRED,
   DATETIME_FORMAT,

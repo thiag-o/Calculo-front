@@ -4,7 +4,7 @@ import type { Schemas } from '../../api';
 import type { DraftSymbol, WorkflowDefinition } from '../draft';
 import { declaredNames, freeNodeId, updateNode } from '../groups';
 import { allNodes } from '../definition';
-import type { StateBlockNode } from '../properties';
+import type { StateBlockNode } from '../fields';
 import type { StateKeyPart, WorkflowState } from './queries';
 
 export type StateNode = StateBlockNode;

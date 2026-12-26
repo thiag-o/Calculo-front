@@ -142,7 +142,7 @@ describe('bloco Fonte sobre o resultado de um workflow', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Incluir ligação' }, SLOW));
     await choose(user, 'Variável do workflow (ligação 1)', 'nota_id · Inteiro');
-    await choose(user, 'Variável do dataset (ligação 1)', 'nota_id · Inteiro');
+    await choose(user, 'Variável do resultado (ligação 1)', 'nota_id · Inteiro');
     await user.click(radio('Múltiplo'));
     await choose(user, 'Variável (critério 1)', 'item_seq · Inteiro');
     for (const box of within(await screen.findByRole('list', { name: 'Campos da lista' }, SLOW)).getAllByRole('checkbox')) {
@@ -185,7 +185,7 @@ describe('bloco Fonte sobre o resultado de um workflow', () => {
     const groups = within(output).getAllByRole('group').map((group) => group.getAttribute('aria-label'));
     expect(groups).toEqual(['Chave do registro', 'Variável nota_id', 'Variável item_seq', 'Saídas', 'Variável pontos', 'Variável nota_id']);
 
-    await user.click(screen.getByRole('combobox', { name: 'Variável do dataset (ligação 1)' }));
+    await user.click(screen.getByRole('combobox', { name: 'Variável do resultado (ligação 1)' }));
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
       'nota_id · Inteiro',
       'item_seq · Inteiro',
@@ -512,10 +512,10 @@ describe('bloco Fonte sobre o resultado de um workflow', () => {
       const { user } = renderSource({ draft: source });
       await section('Ligações');
 
-      await waitFor(async () => {
-        await user.click(radio(mode));
-        expect(currentSource().mode).not.toBe('filter');
-      }, SLOW);
+      // The radio waits, with the reason, for the columns of the result.
+      await waitFor(() => expect(radio(mode)).not.toBeDisabled(), SLOW);
+      await user.click(radio(mode));
+      await waitFor(() => expect(currentSource().mode).not.toBe('filter'), SLOW);
 
       expect(currentSource()).toMatchObject({
         outputs: [
@@ -527,6 +527,26 @@ describe('bloco Fonte sobre o resultado de um workflow', () => {
       });
     },
   );
+
+  it('marcar à mão a segunda coluna de mesmo nome não repete o nome na saída: ganha o sufixo (D380)', async () => {
+    const source = draft({ ...onResult(), outputs: [{ variable_id: NOTA, name: 'nota_id' }] });
+    api(source);
+    const { user } = renderSource({ draft: source });
+    const output = await section('Saída');
+
+    // The columns of the result arrive after the section: the key `nota_id` and the output of the same name.
+    const groups = () => within(output).queryAllByRole('group', { name: 'Variável nota_id' });
+    await waitFor(() => expect(groups()).toHaveLength(2), SLOW);
+    const [, second] = groups();
+    await user.click(within(second!).getByRole('checkbox'));
+
+    expect(currentSource()).toMatchObject({
+      outputs: [
+        { variable_id: NOTA, name: 'nota_id' },
+        { variable_id: ELEGIVEL, name: 'nota_id_2' },
+      ],
+    });
+  });
 
   it('com o apelido sem versão, o diálogo de troca diz o que fazer, sem Tentar de novo, e não confirma', async () => {
     const before = produto();

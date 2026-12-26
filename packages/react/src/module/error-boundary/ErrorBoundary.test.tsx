@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FluxoModule } from '../FluxoCalculo';
 import { API, headquartersSession, json, simulateApi, simulateWidth } from '../module.test-support';
 import type { ScreenDefinition } from '../screens';
+import { ScreenBoundary } from './boundaries';
 import { discardClosedScreens } from './discardClosedScreens';
 
 const TITLE = 'Não foi possível mostrar esta tela.';
@@ -182,7 +183,7 @@ describe('Tentar de novo e as respostas guardadas', () => {
     expect(api.calls().filter((call) => call === 'GET /v1/thing')).toHaveLength(2);
   });
 
-  it('a sessão e o que outra tela aberta usa (o sino) não são pedidos de novo', async () => {
+  it('o que ainda está em uso fora da tela (a sessão e o sino) é buscado de novo sem sumir', async () => {
     const api = simulate();
     const user = userEvent.setup({ delay: null });
     render(<FluxoModule apiUrl={API} navigation="memory" screens={cacheScreens} screen="thing" />);
@@ -195,8 +196,43 @@ describe('Tentar de novo e as respostas guardadas', () => {
     await screen.findByRole('heading', { name: 'COISA CERTA' });
 
     const after = api.calls().slice(before.length);
-    expect(after).toEqual(['GET /v1/thing']);
+    expect([...after].sort()).toEqual(['GET /v1/notifications', 'GET /v1/session', 'GET /v1/thing']);
     expect(screen.getByRole('button', { name: 'Trocar cliente. Atual: Matriz' })).toBeInTheDocument();
+  });
+
+  it('a resposta que a tela de fora também usa é buscada de novo, e a tela de fora não pisca', async () => {
+    // The outer screen reads the same answer the fallen one does: the query has an observer, so it is not discarded.
+    const drawn: string[] = [];
+    function Outer() {
+      const thing = useQuery({
+        queryKey: ['thing'],
+        queryFn: () => fetch(new Request(`${API}/v1/thing`)).then((response) => response.json() as Promise<{ name?: string }>),
+      });
+      drawn.push(thing.data === undefined ? 'vazia' : 'com dado');
+      return (
+        <>
+          <p>Tela de fora</p>
+          {thing.data ? (
+            <ScreenBoundary>
+              <Thing />
+            </ScreenBoundary>
+          ) : null}
+        </>
+      );
+    }
+    const api = simulate();
+    const user = userEvent.setup({ delay: null });
+    render(<FluxoModule apiUrl={API} navigation="memory" screens={[{ id: 'thing', label: 'Coisa', path: 'thing', icon: null, content: <Outer /> }]} screen="thing" />);
+    await screen.findByRole('alert');
+    const before = drawn.length;
+
+    answers.bad = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('heading', { name: 'COISA CERTA' })).toBeInTheDocument();
+    expect(drawn.slice(before)).not.toContain('vazia');
+    // The bad one, the one read again before the screen comes back and, maybe, the one of the screen mounting again.
+    expect(api.calls().filter((call) => call === 'GET /v1/thing').length).toBeGreaterThanOrEqual(2);
   });
 
   it('as respostas de uma tela que ainda está aberta ficam: só as das telas fechadas saem', async () => {

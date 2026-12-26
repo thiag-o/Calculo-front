@@ -83,6 +83,17 @@ describe('Reprocessar falhas: o diálogo', () => {
     expect(within(files).getByRole('button', { name: 'Enviar arquivo corrigido de Metas' })).toBeInTheDocument();
   });
 
+  it('o arquivo que só dá o valor inicial de um Estado diz para quem vale; os outros não mudam (D326)', async () => {
+    renderDialog({ execution: origin({ files_read: [FILES[0]!, { ...FILES[1]!, initial_value_only: true }] }) });
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessar falhas' });
+
+    const help = 'Vale só para as chaves que ainda não têm valor no Estado.';
+    const [sales, targets] = within(dialog).getAllByRole('listitem');
+    expect(within(sales!).queryByText(help)).not.toBeInTheDocument();
+    expect(within(targets!).getByText(help)).toBeInTheDocument();
+    expect(within(targets!).getByRole('button', { name: 'Enviar arquivo corrigido de Metas' })).toHaveAccessibleDescription(help);
+  });
+
   it('sem arquivo corrigido, envia o corpo vazio {} e entrega a execução nova', async () => {
     const created = execution({ mode: 'failure_retry' });
     api.respond(RETRY, json(created, 202));

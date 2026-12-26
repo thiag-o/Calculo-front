@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { ApiError, dataOrError, useApiClient, type Schemas } from '../../api';
+import { ApiError, completeDefinition, dataOrError, useApiClient, type ApiClient, type Schemas } from '../../api';
 import { isSameSessionData, sessionDataMark } from '../../session';
 import { componentNamesOf } from './componentNames';
+import { missingVersionOf } from './missingVersion';
 
 /** A test of the workflow: a line with the inputs and the expected outputs (generated from the contract). */
 export type TestCase = Schemas['TestCase'];
@@ -38,6 +39,12 @@ export function testCaseChangesKey(workflowId: string, testId: string) {
 
 export function draftRevisionKey(workflowId: string) {
   return ['test-cases', workflowId, 'draft-revision'] as const;
+}
+
+/** The saved draft with its definition complete, as every other read of it (`completeDefinition`). */
+async function readSavedDraft(client: ApiClient, workflowId: string, signal: AbortSignal) {
+  const draft = await dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal }));
+  return { ...draft, definition: completeDefinition(draft.definition) };
 }
 
 function refreshList(queryClient: QueryClient, workflowId: string) {
@@ -83,7 +90,7 @@ export function useDraftRevision(workflowId: string) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: draftRevisionKey(workflowId),
-    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })),
+    queryFn: ({ signal }) => readSavedDraft(client, workflowId, signal),
     select: (draft) => draft.revision,
     gcTime: 0,
     staleTime: 0,
@@ -190,8 +197,37 @@ export function useDraftComponentNames(workflowId: string) {
   const client = useApiClient();
   return useQuery({
     queryKey: draftRevisionKey(workflowId),
-    queryFn: ({ signal }) => dataOrError(client.GET('/v1/workflows/{id}/draft', { params: { path: { id: workflowId } }, signal })),
+    queryFn: ({ signal }) => readSavedDraft(client, workflowId, signal),
     select: (draft) => componentNamesOf(draft.definition),
+    gcTime: 0,
+    staleTime: 0,
+  });
+}
+
+/**
+ * The component without a version of the saved draft, or `null` (D324), for the notice on the Testes screen. Its own cache
+ * entry: it stays while the screen is open, and the line editor still reads the draft again at every opening. Read again when
+ * the window gets the focus back, as after publishing the function elsewhere.
+ */
+export function useDraftMissingVersion(workflowId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['test-cases', workflowId, 'missing-version'] as const,
+    queryFn: ({ signal }) => readSavedDraft(client, workflowId, signal),
+    select: missingVersionOf,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** The same of the draft the line editor is checked against (the request of `useDraftRevision`). */
+export function useEditorMissingVersion(workflowId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: draftRevisionKey(workflowId),
+    queryFn: ({ signal }) => readSavedDraft(client, workflowId, signal),
+    select: missingVersionOf,
     gcTime: 0,
     staleTime: 0,
   });

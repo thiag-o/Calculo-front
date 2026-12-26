@@ -49,6 +49,7 @@ const KEY_LABELS: Record<string, string> = {
   componentized_from: 'Componentizado de',
   group_id: 'Id do grupo',
   node_id: 'Id do bloco',
+  dependency: 'Dependência',
   function_workflow_id: 'Id da função',
   function_name: 'Função',
   test_cases_renamed: 'Testes atualizados',
@@ -56,6 +57,9 @@ const KEY_LABELS: Record<string, string> = {
 
 /** The type of a workflow (`kind`) in words; a value the front does not know shows as it came. */
 const KIND_LABELS: Record<string, string> = { batch: 'Lote', function: 'Função' };
+
+/** Fields that only say something when filled: a Fonte over a result has a `dependency` in the place of the dataset (D340). */
+const HIDDEN_WHEN_EMPTY: ReadonlySet<string> = new Set(['dataset_id']);
 
 const HIGHLIGHTS: readonly { key: Highlight['key']; label: string }[] = [
   { key: 'justification', label: 'Justificativa' },
@@ -146,7 +150,9 @@ export function detailPairs(event: ConfigurationEvent): DetailPair[] {
   const before: Snapshot = event.detail.before;
   const after: Snapshot = event.detail.after;
   const hidden = new Set<string>(HIGHLIGHTS.map((item) => item.key));
-  const keys = [...new Set([...Object.keys(after ?? {}), ...Object.keys(before ?? {})])].filter((key) => !hidden.has(key));
+  const keys = [...new Set([...Object.keys(after ?? {}), ...Object.keys(before ?? {})])].filter(
+    (key) => !hidden.has(key) && !(HIDDEN_WHEN_EMPTY.has(key) && (before?.[key] ?? null) === null && (after?.[key] ?? null) === null),
+  );
   const compare = before !== null && after !== null;
   return keys.map((key) => {
     const hasBefore = before !== null && Object.hasOwn(before, key);

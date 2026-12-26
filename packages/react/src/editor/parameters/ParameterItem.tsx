@@ -1,18 +1,7 @@
 import { useRef } from 'react';
 import { Button, Checkbox, FieldMessage, Text } from '../../design-system';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowDefinition, type WorkflowProblem } from '../draft';
-import {
-  CommitTextField,
-  NAME_PATTERN,
-  NAME_RULE_MESSAGE,
-  NAME_TOOLTIP,
-  PathSelect,
-  SegmentedControl,
-  parseScale,
-  problemText,
-  useFieldsState,
-  useFocusOnSelection,
-} from '../properties';
+import { CommitTextField, NAME_PATTERN, NAME_RULE_MESSAGE, NAME_TOOLTIP, PathSelect, SegmentedControl, parseScale, problemText, useFieldsState, useFocusOnSelection } from '../fields';
 import { RELATIVE_LABELS } from '../../executions';
 import { AllowedValuesField } from './AllowedValuesField';
 import { TrashIcon } from './icons';

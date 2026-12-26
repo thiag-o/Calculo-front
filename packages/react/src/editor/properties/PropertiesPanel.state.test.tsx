@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider, createQueryClient } from '../../api';
 import { FluxoRoot } from '../../design-system';
 import { DraftEditorProvider, useDraftEditor } from '../draft';
-import type { StateBlockNode } from './definition';
+import type { StateBlockNode } from '../fields';
 import { PropertiesPanel } from './PropertiesPanel';
 import { API, exampleDraft, simulateApi } from './properties.test-support';
 

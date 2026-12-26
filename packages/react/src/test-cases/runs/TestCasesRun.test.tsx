@@ -41,13 +41,14 @@ async function runTests(user: ReturnType<typeof renderScreen>['user']) {
 }
 
 describe('Testes › Rodar testes na tela', () => {
-  it('antes de rodar: o botão e a frase, e nada é lido do rascunho', async () => {
+  // The screen reads the saved draft once when it opens, only for the notice of a component without a version (D324).
+  it('antes de rodar: o botão e a frase, o rascunho lido só uma vez e nada rodado', async () => {
     const api = respondRun();
     renderScreen();
     await screen.findByRole('list', { name: 'Testes do workflow' });
 
     expect(screen.getByText('Os testes ainda não rodaram.')).toBeInTheDocument();
-    expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(0);
+    await waitFor(() => expect(api.callsTo(DRAFT_ROUTE)).toHaveLength(1));
     expect(api.callsTo(DRAFT_RUN_ROUTE)).toHaveLength(0);
   });
 

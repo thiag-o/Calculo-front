@@ -1,5 +1,5 @@
 import type { WorkflowDefinition, WorkflowProblem } from '../draft';
-import { locateNode } from './definition';
+import { locateNode } from '../definition';
 
 /**
  * The problems are found in the analysed definition, and their `path` (`root.nodes[2].expression`) points into it. The

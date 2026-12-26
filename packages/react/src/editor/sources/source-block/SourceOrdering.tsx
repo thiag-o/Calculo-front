@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Button, FieldMessage, textClasses, type SelectOption } from '../../../design-system';
 import type { SourceColumn } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor } from '../../draft';
-import { PathSelect, problemsAt, useFieldsState } from '../../properties';
+import { PathSelect, problemsAt, useFieldsState } from '../../fields';
 import { variableOptionLabel } from '../filters/FilterList';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '../filters/icons';
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';

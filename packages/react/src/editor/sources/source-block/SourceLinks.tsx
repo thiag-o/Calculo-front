@@ -3,7 +3,7 @@ import { DATA_TYPE_LABELS } from '../../../catalog';
 import { Button, FieldMessage, Notice, type SelectOption } from '../../../design-system';
 import { REMOVED_COLUMN, type SourceColumn } from '../../dependencies/origin';
 import { READ_ONLY_REASON, useDraftEditor, type DraftSymbol } from '../../draft';
-import { PathSelect, problemsAt, useFieldsState, useFocusOnSelection } from '../../properties';
+import { PathSelect, problemsAt, useFieldsState, useFocusOnSelection } from '../../fields';
 import { fieldPath, rowProblems, scopedName } from '../filters/paths';
 import { PlusIcon, TrashIcon } from '../filters/icons';
 import { indexOfItem, itemKey, removeItem, replaceItem } from './identity';
@@ -171,7 +171,7 @@ function LinkRow({ link, number, at, variables, fromResult, candidates, removeRe
           onChange={(variable) => onChange((current) => ({ ...current, variable }))}
         />
         <PathSelect
-          label="Variável do dataset"
+          label={fromResult ? 'Variável do resultado' : 'Variável do dataset'}
           scope={scope}
           value={link.column_variable_id}
           options={columnOptions}

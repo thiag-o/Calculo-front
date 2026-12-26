@@ -162,7 +162,8 @@ describe('Testes › Arquivo de referência: Simular', () => {
   it('sem ler o rascunho salvo: explica e Tentar de novo lê de novo', async () => {
     const api = simulateApi();
     api.respond(LIST_ROUTE, fileList([COMPARED_FILE]));
-    api.respond(DRAFT_ROUTE, problem(500, 'internal_error'), json(savedDraft(5)));
+    // The first read is the one of the screen itself (the notice of a component without a version, D324).
+    api.respond(DRAFT_ROUTE, json(savedDraft(5)), problem(500, 'internal_error'), json(savedDraft(5)));
     const { user } = renderTestCases();
 
     const dialog = await openSimulate(user);

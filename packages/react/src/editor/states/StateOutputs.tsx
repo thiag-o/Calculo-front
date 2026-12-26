@@ -3,24 +3,7 @@ import { Button, FieldMessage, Text } from '../../design-system';
 import { FormulaEditor } from '../../formula';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowDefinition } from '../draft';
 import { variableNameCounts } from '../definition';
-import {
-  CommitTextField,
-  DUPLICATE_VARIABLE_MESSAGE,
-  NAME_PATTERN,
-  NAME_RULE_MESSAGE,
-  NAME_TOOLTIP,
-  PathSelect,
-  PlusIcon,
-  SCALE_RULE_MESSAGE,
-  TrashIcon,
-  indexOfItem,
-  itemKey,
-  parseScale,
-  problemsAt,
-  removeItem,
-  replaceItem,
-  scopedName,
-} from '../properties';
+import { CommitTextField, DUPLICATE_VARIABLE_MESSAGE, NAME_PATTERN, NAME_RULE_MESSAGE, NAME_TOOLTIP, PathSelect, PlusIcon, SCALE_RULE_MESSAGE, TrashIcon, indexOfItem, itemKey, parseScale, problemsAt, removeItem, replaceItem, scopedName } from '../fields';
 import { LAST_OUTPUT, OUTPUTS_FULL, OUTPUTS_HELP, OUTPUTS_MAX, VALUE_TYPES, VALUE_TYPE_LABELS } from './labels';
 import type { WorkflowState } from './queries';
 import { outputOfType, stateOutputNames, type DataType, type StateNode, type StateOutput } from './stateNode';

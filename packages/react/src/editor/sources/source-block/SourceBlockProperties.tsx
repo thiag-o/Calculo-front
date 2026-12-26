@@ -3,7 +3,7 @@ import { useDatasetList } from '../../../catalog';
 import { Button, Dialog, DialogClose, FieldMessage, Loading, Notice, type SelectOption } from '../../../design-system';
 import { OriginField, useSourceColumns, REMOVED_COLUMN, type SourceColumns, type SourceOrigin } from '../../dependencies/origin';
 import { useDraftEditor, type WorkflowDefinition } from '../../draft';
-import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, problemsAt, useFieldsState } from '../../properties';
+import { CommitTextField, PathSelect, PropertiesFrame, SegmentedControl, problemsAt, useFieldsState } from '../../fields';
 import { SourceFilterList, type FilterVariable, type SourceFilterEntry } from '../filters/FilterList';
 import { fieldPath, isUnder } from '../filters/paths';
 import { DatasetChangeDialog } from './DatasetChangeDialog';
