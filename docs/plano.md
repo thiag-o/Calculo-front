@@ -3883,9 +3883,20 @@ Decisões só do front, aceitas junto com as do back:
   - a descrição das dependências na tela segue a ordem alfabética dos apelidos, como o contrato;
 - Aceite: um teste por item; `pnpm lint`, `typecheck` e o vitest da vertical verdes; o `contract-examples` verde com o `FLUXO_BACKEND_DIR`.
 
+**F272 · Manutenção do épico 13, sétima parte: consultas da busca rápida e seleção de registros (achados da F257, D483)**
+- dep: F253
+- modelo: sonnet
+- arquivos: `packages/react/src/api/infinite-search.ts` (novo) e o teste dele, `packages/react/src/workflows/queries.ts` (só `searchPage` e `uniqueById`), `packages/react/src/states/api/queries.ts` (só `searchPage` e `uniqueById`), `packages/react/src/executions/records/RecordSelection.test.tsx`
+- Fazer (D483):
+  - `searchPage` e `uniqueById`, hoje duplicados e idênticos em `workflows/queries.ts` e `states/api/queries.ts`, passam a `api/infinite-search.ts`, com teste próprio; as duas consultas importam de lá, sem mudar o comportamento;
+  - teste de componente da passagem de `blocked` em `RecordSelection.tsx`, cobrindo os três casos da D384;
+  - (não é item) na busca rápida, um item apagado nas páginas 2 em diante, ou empurrado da página 1 para a 2, só se ajusta ao reabrir a busca: é a consequência aceita da D477;
+  - (não é item) dois links da árvore com o mesmo nome quando workflow, versão e estado coincidem: o item de origem aceita.
+- Aceite: os testes novos passam; o teste de componente falha se a passagem de `blocked` for retirada; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; o vitest das pastas de workflows, states, executions e api verde.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
