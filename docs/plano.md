@@ -3886,7 +3886,7 @@ Decisões só do front, aceitas junto com as do back:
 **F272 · Manutenção do épico 13, sétima parte: consultas da busca rápida e seleção de registros (achados da F257, D483)**
 - dep: F253
 - modelo: sonnet
-- arquivos: `packages/react/src/api/infinite-search.ts` (novo) e o teste dele, `packages/react/src/workflows/queries.ts` (só `searchPage` e `uniqueById`), `packages/react/src/states/api/queries.ts` (só `searchPage` e `uniqueById`), `packages/react/src/executions/records/RecordSelection.test.tsx`
+- arquivos: `packages/react/src/api/infinite-search.ts` (novo) e o teste dele, `packages/react/src/workflows/queries.ts` (só `searchPage` e `uniqueById`), `packages/react/src/states/api/queries.ts` (só `searchPage` e `uniqueById`), `packages/react/src/executions/records/RecordSelection.test.tsx`, `packages/react/src/api/index.ts` (só o export, D487), `packages/react/src/api/infinite-search.test.ts` (D487)
 - Fazer (D483):
   - `searchPage` e `uniqueById`, hoje duplicados e idênticos em `workflows/queries.ts` e `states/api/queries.ts`, passam a `api/infinite-search.ts`, com teste próprio; as duas consultas importam de lá, sem mudar o comportamento;
   - teste de componente da passagem de `blocked` em `RecordSelection.tsx`, cobrindo os três casos da D384;
