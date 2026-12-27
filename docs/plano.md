@@ -3934,7 +3934,7 @@ Decisões só do front, aceitas junto com as do back:
 **F276 · Manutenção do épico 13, 11ª parte: link da descrição na versão do trecho (achado da F252, D493)**
 - dep: F275
 - modelo: sonnet
-- arquivos: `packages/react/src/workflows/description/Segments.tsx`, `packages/react/src/workflows/description/DescriptionView.tsx` e `packages/react/src/workflows/description/WorkflowDescription.tsx` (só a assinatura de `onOpenWorkflow`), `packages/react/src/workflows/description/WorkflowDescription.links.test.tsx`, `packages/react/src/module/screens.tsx` (só a abertura do workflow pelo link), `.changeset/`
+- arquivos: `packages/react/src/workflows/description/Segments.tsx`, `packages/react/src/workflows/description/DescriptionView.tsx` e `packages/react/src/workflows/description/WorkflowDescription.tsx` (só a assinatura de `onOpenWorkflow`), `packages/react/src/workflows/description/WorkflowDescription.links.test.tsx`, `packages/react/src/module/screens.tsx` (só a abertura do workflow pelo link), (D495) `packages/react/src/workflows/Workflows.tsx` (a navegação pelo link até a tela da versão), `packages/react/src/workflows/description/WorkflowDiff.tsx` e `packages/react/src/workflows/versions/VersionScreen.tsx` (só o tipo de `onOpenWorkflow`), e os testes de `Workflows.tsx`, `.changeset/`
 - Fazer (D493, começa por um teste que falha):
   - o link da descrição para outro workflow passa a versão do trecho junto com o `workflow_id`, e o módulo abre aquele workflow nessa versão, inclusive quando a versão fixada não é a publicada (rascunho ou `superseded`); sem versão no trecho, abre a publicada, como hoje;
   - teste com um trecho que aponta para uma versão `superseded`.
