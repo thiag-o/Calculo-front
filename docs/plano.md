@@ -3919,9 +3919,21 @@ Decisões só do front, aceitas junto com as do back:
   - as capturas afetadas são regravadas e conferidas a olho, uma a uma, no relatório.
 - Aceite: a captura a 900 px mostra o texto inteiro ou com reticências e o nome completo acessível; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
 
+**F275 · Manutenção do épico 13, décima parte: aviso do Salvar como teste e Abrir componente (achados da F273, D492)**
+- dep: F273
+- modelo: sonnet
+- arquivos: `packages/react/src/test-cases/save-as-test/` (o aviso, o `SaveAsTestDialog.tsx` e os testes deles), `packages/react/src/test-cases/cases/MissingVersionNotice.tsx`, `packages/react/src/test-cases/cases/TestCaseEditorDialog.tsx` (só o foco de volta), `packages/react/src/test-cases/cases/MissingVersion.test.tsx`, `packages/react/src/editor/unit-run/RecordRunPanel.tsx` (só a ligação do Abrir componente) e `RecordRunPanel.saveAsTest.test.tsx`, `packages/react/src/module/screens.tsx` (só a rota que o Abrir componente usa), `.changeset/`
+- Fazer (D492, cada item começa por um teste que falha):
+  - o aviso do "Salvar como teste" ganha o botão "Abrir componente", com o mesmo comportamento do editor de linha (item 1 da F253), inclusive a confirmação "Descartar as mudanças?" da F273;
+  - "Abrir componente" fica desabilitado enquanto o teste é salvo, como manda a ADR 0064 para o diálogo travado; "Descartar e abrir" também não sai no meio do salvamento;
+  - teste no `SaveAsTestDialog.tsx` que falha se `sentLine` for trocado por `line`;
+  - o foco volta a "Abrir componente" por uma referência guardada ao abrir a confirmação, e não por `document.activeElement`, para funcionar no Safari;
+  - (não é item) a intermitência de `editor/states/StateDialog.test.tsx` só vira item se falhar no portão.
+- Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest de `test-cases`, `editor/unit-run` e `module` verde; sem mudança em `e2e/`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
