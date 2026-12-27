@@ -3913,7 +3913,7 @@ Decisões só do front, aceitas junto com as do back:
 **F274 · Manutenção do épico 13, nona parte: caixa Dependência cortada (achado da F252, D491 e D493)**
 - dep: F252
 - modelo: sonnet
-- arquivos: `packages/react/src/editor/dependencies/origin/OriginField.tsx`, `packages/react/src/editor/dependencies/origin/origin.css`, `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` (só o layout da caixa), `packages/react/src/editor/sources/batch-source/batch-source.css`, as capturas do bloco Fonte com "Resultado de workflow" em `e2e/visual/` (só as que mudarem)
+- arquivos: `packages/react/src/editor/dependencies/origin/OriginField.tsx`, `packages/react/src/editor/dependencies/origin/origin.css`, `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` (só o layout da caixa), `packages/react/src/editor/sources/batch-source/batch-source.css`, as capturas do bloco Fonte com "Resultado de workflow" em `e2e/visual/` (só as que mudarem), (D497) `packages/react/src/editor/dependencies/origin/OriginField.test.tsx` e `.changeset/f274-caixa-dependencia.md`
 - Fazer (D491):
   - (D493) em todas as larguras das capturas (900 px e 1440 px, pelo menos), a caixa **Dependência** não passa da borda do painel; no bloco Fonte com "Resultado de workflow", o texto da caixa **Dependência** (apelido, nome e versão) não sai cortado: quebra em linha ou encurta com reticências e mostra o texto inteiro no `title` e no nome acessível, só com tokens de `docs/estilos.md`; teste de componente do nome acessível completo;
   - as capturas afetadas são regravadas e conferidas a olho, uma a uma, no relatório.
@@ -3940,9 +3940,19 @@ Decisões só do front, aceitas junto com as do back:
   - teste com um trecho que aponta para uma versão `superseded`.
 - Aceite: o teste novo falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest de `workflows/description` e `module` verde.
 
+**F277 · Manutenção do épico 13, 12ª parte: classe do valor do Select no design system (achado da F274, D497)**
+- dep: F274, F276
+- modelo: sonnet
+- arquivos: `packages/react/src/design-system/form/Select.tsx`, `packages/react/src/design-system/form/select.css`, o teste do `Select` em `packages/react/src/design-system/form/`, `packages/react/src/editor/fields/fields.css` e `packages/react/src/editor/sources/batch-source/batch-source.css` (só as regras de `.fc-select-value`), as capturas de `e2e/visual/` que mudarem, `.changeset/`
+- Fazer (D497, começa por um teste que falha):
+  - o Radix descarta o `className` passado ao `Select.Value`, então `.fc-select-value` não tem efeito em nenhum Select; a classe passa a ir num elemento que o Radix preserva (um `span` em volta do `Select.Value`, ou o `asChild`), só com tokens de `docs/estilos.md`;
+  - teste de componente de que o elemento do valor tem a classe `.fc-select-value`;
+  - as capturas que mudarem são regravadas e conferidas a olho, uma a uma, no relatório.
+- Aceite: o teste novo falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
