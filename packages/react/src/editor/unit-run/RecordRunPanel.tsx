@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Button, EmptyState, Loading, Notice, Skeleton, Status, Text } from '../../design-system';
 import { ParameterForm, parameterErrorsFrom, type ParameterValue } from '../../executions';
 import { NOT_OK_TEST_REASON, SaveAsTest } from '../../test-cases';
+import { useComponentNavigation } from '../component-instance';
 import { useDraftEditor } from '../draft';
 import { parametersChanged, useLastPreview, useRunParameters, type PreviewRecord } from '../preview';
 import { useProblemCounts } from '../problems';
@@ -49,6 +50,7 @@ export function RecordRunPanel() {
   const editor = useDraftEditor();
   const { workflowId, definition, symbols, readOnly, flush, save, revision, select, reload, reloadState } = editor;
   const counts = useProblemCounts();
+  const componentNavigation = useComponentNavigation();
   const [values, setValues] = useRememberedValues(workflowId, 'record_key');
   const fields = useMemo(() => keyFields(definition, symbols), [definition, symbols]);
   const parameters = definition.parameters;
@@ -323,6 +325,7 @@ export function RecordRunPanel() {
               <SaveAsTest
                 key={request.id}
                 workflowId={workflowId}
+                onOpenComponent={componentNavigation?.openEditor}
                 source={{ kind: 'draft_record', revision: request.revision, record_key: request.recordKey, parameters: request.parameters }}
                 // The result on screen is of another record or of other parameters: the test would be the old one, not the chosen.
                 // A blocked record was not calculated: it does not become a test either (E13-48).

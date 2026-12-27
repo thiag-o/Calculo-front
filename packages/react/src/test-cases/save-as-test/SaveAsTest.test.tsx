@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api';
 import { currentSession } from '../../session';
@@ -257,13 +257,13 @@ describe('Salvar como teste › componente sem versão', () => {
     };
   }
 
-  async function open() {
+  async function open(onOpenComponent?: (workflowId: string) => void) {
     const api = simulateApi(CONFIGURATOR);
     api.respond(PROPOSALS, json({ ...PROPOSAL, line: LINE }));
     respondEditor(api);
     api.respond(DRAFT_ROUTE, json(draftWithoutVersion()));
-    api.respond(ANALYSIS_ROUTE, json({ problems: PROBLEMS, names: { inputs: [], fields: [], outputs: [], parameters: [] } }));
-    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+    api.respond(ANALYSIS_ROUTE, json({ problems: PROBLEMS, names: { inputs: [], parameters: [], states: [], outputs: [] } }));
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE, onOpenComponent);
     await user.click(await action());
     return { api, user, dialog: await screen.findByRole('dialog', { name: 'Salvar como teste' }) };
   }
@@ -289,5 +289,84 @@ describe('Salvar como teste › componente sem versão', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Linha do teste' }), ' ');
 
     await waitFor(() => expect(within(dialog).queryByText('A linha do teste tem problemas.')).not.toBeInTheDocument());
+  });
+
+  const FUNCTION_ID = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e01';
+  const confirmation = () => screen.queryByRole('dialog', { name: 'Descartar as mudanças?' });
+
+  async function openWithComponent() {
+    const onOpenComponent = vi.fn<(workflowId: string) => void>();
+    const opened = await open(onOpenComponent);
+    await within(opened.dialog).findByText(NOTICE);
+    return { ...opened, onOpenComponent };
+  }
+
+  const openButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Abrir componente' });
+
+  it('o aviso tem Abrir componente, que sem mudança abre o editor da função direto', async () => {
+    const { user, dialog, onOpenComponent } = await openWithComponent();
+
+    await user.click(openButton(dialog));
+
+    expect(onOpenComponent).toHaveBeenCalledWith(FUNCTION_ID);
+    expect(confirmation()).not.toBeInTheDocument();
+  });
+
+  it.each(['Nome', 'Linha do teste'])('com %s mudado, pede confirmação antes de descartar', async (label) => {
+    const { user, dialog, onOpenComponent } = await openWithComponent();
+    await user.type(await within(dialog).findByRole('textbox', { name: label }, { timeout: 4000 }), 'x');
+
+    await user.click(openButton(dialog));
+
+    expect(confirmation()).toBeInTheDocument();
+    expect(onOpenComponent).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Descartar e abrir' }));
+    expect(onOpenComponent).toHaveBeenCalledWith(FUNCTION_ID);
+  });
+
+  it('Continuar editando devolve o foco a Abrir componente, mesmo se o clique não focou o botão (Safari)', async () => {
+    const { user, dialog, onOpenComponent } = await openWithComponent();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'x');
+    const button = openButton(dialog);
+    // `fireEvent` does not move the focus, as a click on a button in Safari.
+    fireEvent.click(button);
+
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+    expect(confirmation()).not.toBeInTheDocument();
+    expect(onOpenComponent).not.toHaveBeenCalled();
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('com o teste sendo salvo, Abrir componente fica desabilitado: não abre nem pede para descartar', async () => {
+    const { api, user, dialog, onOpenComponent } = await openWithComponent();
+    api.respond(CREATE_ROUTE, () => new Promise<Response>(() => undefined));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'x');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+    await waitFor(() => expect(api.callsTo(CREATE_ROUTE)).toHaveLength(1));
+
+    const button = openButton(dialog);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription('Aguarde o salvamento do teste');
+    await user.click(button);
+
+    expect(confirmation()).not.toBeInTheDocument();
+    expect(onOpenComponent).not.toHaveBeenCalled();
+  });
+
+  it('os problemas do 422 são os da linha enviada: digitar com o salvamento pendente não muda o que a lista esconde', async () => {
+    const { api, user, dialog } = await openWithComponent();
+    let answer: (response: Response) => void = () => undefined;
+    api.respond(CREATE_ROUTE, () => new Promise<Response>((resolve) => (answer = resolve)));
+    const field = await within(dialog).findByRole('textbox', { name: 'Linha do teste' }, { timeout: 4000 });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+    await waitFor(() => expect(api.callsTo(CREATE_ROUTE)).toHaveLength(1));
+
+    // Every position of the line being typed now differs from the one sent.
+    await user.type(field, 'taxa = 1; ', { initialSelectionStart: 0, initialSelectionEnd: 0 });
+    answer(problem(422, 'invalid_test_line', { detail: 'A linha do teste tem problemas.', problems: PROBLEMS.slice(0, 2) }));
+
+    const list = await within(dialog).findByRole('list', { name: 'Problemas da linha' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['quantidde não é conhecido.']);
   });
 });

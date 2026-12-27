@@ -1,5 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Schemas } from '../../api';
+import type { ComponentNavigation } from '../component-instance';
 import {
   DRAFT_WITH_SOURCES,
   RUN_ROUTE,
@@ -19,6 +21,32 @@ vi.mock('monaco-editor/editor/editor.api', () => {
   throw new Error('Monaco não carrega no jsdom');
 });
 
+// The module gives the way to open a component through a provider; here the hook answers with what the test sets.
+let navigation: ComponentNavigation | null = null;
+vi.mock('../component-instance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../component-instance')>()),
+  useComponentNavigation: () => navigation,
+}));
+
+const FUNCTION_ID = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e01';
+const DRAFT_WITHOUT_VERSION: Schemas['Draft'] = {
+  ...DRAFT_WITH_SOURCES,
+  problems: [
+    {
+      code: 'component_without_version',
+      message: 'Publique o componente Pontuação manual e escolha a versão.',
+      path: 'root.nodes[0].ref.version',
+      node_id: 'grp_pontuacao',
+      start: null,
+      end: null,
+      suggestion: null,
+    },
+  ],
+  components: [
+    { node_id: 'grp_pontuacao', workflow_id: FUNCTION_ID, workflow_name: 'Pontuação manual', version: null, latest_version: null, newer_available: false },
+  ],
+};
+
 const PROPOSALS = `POST /v1/workflows/${WORKFLOW_ID}/test-cases/proposals`;
 const LINE = 'nf_id = 10; item_seq = 1; valor_item = 1500.00 => pontos = 18.75';
 
@@ -28,6 +56,7 @@ const WITHOUT_TEST_EDIT = ['workflows.view', 'workflows.edit'];
 let api: SimulatedApi;
 
 beforeEach(() => {
+  navigation = null;
   api = simulateApi();
   api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(DRAFT_WITH_SOURCES));
   api.respond(RUN_ROUTE, json(TRACE_OK));
@@ -97,6 +126,21 @@ describe('aba Calcular pela chave: Salvar como teste', () => {
 
     expect(await screen.findByText('Texto do servidor para draft_has_problems.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('com componente sem versão, Abrir componente do aviso abre o editor da função', async () => {
+    api.respond(PROPOSALS, json({ name: 'Registro nf_id 10, item_seq 1', line: LINE, warnings: [] }));
+    const openEditor = vi.fn<(workflowId: string) => void>();
+    navigation = { openEditor, openVersion: vi.fn() };
+    const { user } = await calculateAs(WITH_TEST_EDIT);
+    // The draft the dialog reads (the one of the editor is already in memory).
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/draft`, json(DRAFT_WITHOUT_VERSION));
+
+    await user.click(await screen.findByRole('button', { name: 'Salvar como teste' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como teste' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Abrir componente' }, { timeout: 4000 }));
+
+    expect(openEditor).toHaveBeenCalledWith(FUNCTION_ID);
   });
 
   it('o foco volta à ação ao fechar o diálogo', async () => {

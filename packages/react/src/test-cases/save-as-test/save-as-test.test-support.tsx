@@ -58,7 +58,7 @@ export function proposalRoute(workflowId: string) {
   return `POST /v1/workflows/${workflowId}/test-cases/proposals`;
 }
 
-export function renderAction(workflowId: string, source: TestCaseProposalSource) {
+export function renderAction(workflowId: string, source: TestCaseProposalSource, onOpenComponent?: (workflowId: string) => void) {
   const user = userEvent.setup({ delay: null });
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
@@ -66,7 +66,7 @@ export function renderAction(workflowId: string, source: TestCaseProposalSource)
     <FluxoRoot theme="light">
       <ApiProvider apiUrl="https://api.teste">
         <QueryClientProvider client={queryClient}>
-          <SaveAsTest workflowId={workflowId} source={source} />
+          <SaveAsTest workflowId={workflowId} source={source} onOpenComponent={onOpenComponent} />
         </QueryClientProvider>
       </ApiProvider>
     </FluxoRoot>,

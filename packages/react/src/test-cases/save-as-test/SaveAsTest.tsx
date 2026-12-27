@@ -14,6 +14,8 @@ export interface SaveAsTestProps {
   source: TestCaseProposalSource;
   /** Why the action cannot be used for this record (a record that failed, a trace of hashes only): the button says it, disabled. */
   disabledReason?: string;
+  /** **Abrir componente** of the dialog, when a component of the draft has no version; only where there is a route to it. */
+  onOpenComponent?: (workflowId: string) => void;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface SaveAsTestProps {
  * text of the API, without the dialog. On close the focus goes back to the button. Mount it with a `key` of the record, so
  * another record starts without the notes of the previous one. Needs `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
-export function SaveAsTest({ workflowId, source, disabledReason }: SaveAsTestProps) {
+export function SaveAsTest({ workflowId, source, disabledReason, onOpenComponent }: SaveAsTestProps) {
   const queryClient = useQueryClient();
   const session = useSession();
   const propose = useProposeTestCase(workflowId);
@@ -56,6 +58,7 @@ export function SaveAsTest({ workflowId, source, disabledReason }: SaveAsTestPro
           workflowId={workflowId}
           proposal={proposal}
           focusOnClose={button}
+          onOpenComponent={onOpenComponent}
           onClose={() => setProposal(null)}
           onSaved={(saved) => {
             setProposal(null);

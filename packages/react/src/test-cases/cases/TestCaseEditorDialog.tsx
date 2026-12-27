@@ -7,7 +7,7 @@ import { isSameSessionData } from '../../session';
 import { expectedOutputChanged } from './expected';
 import { dateTime } from './format';
 import { JustificationDialog } from './JustificationDialog';
-import { MissingVersionNotice, type MissingVersionNoticeProps } from './MissingVersionNotice';
+import { MissingVersionNotice, useLeaveToComponent } from './MissingVersionNotice';
 import { comesFromMissingVersion } from './missingVersion';
 import {
   LINE_REQUIRED,
@@ -40,7 +40,7 @@ export interface TestCaseEditorDialogProps {
   /** Called with the test as it was saved; the caller closes the dialog. */
   onSaved: (test: TestCase, created: boolean) => void;
   focusOnClose?: DialogProps['focusOnClose'];
-  onOpenComponent?: MissingVersionNoticeProps['onOpenComponent'];
+  onOpenComponent?: (workflowId: string) => void;
 }
 
 /**
@@ -74,20 +74,8 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
   const [asking, setAsking] = useState(false);
   const [justification, setJustification] = useState('');
   const saveButton = useRef<HTMLButtonElement>(null);
-  // The function **Abrir componente** asked for while there are changes to lose, and the button that asked.
-  const [leavingTo, setLeavingTo] = useState<string | null>(null);
-  const openButton = useRef<HTMLElement | null>(null);
   const changed = name !== (test?.name ?? '') || line !== (test?.line ?? '');
-  const openComponent = onOpenComponent
-    ? (componentId: string) => {
-        if (!changed) {
-          onOpenComponent(componentId);
-          return;
-        }
-        openButton.current = document.activeElement as HTMLElement | null;
-        setLeavingTo(componentId);
-      }
-    : undefined;
+  const leave = useLeaveToComponent({ onOpenComponent, changed });
 
   const mutation = test ? update : create;
   const pending = mutation.isPending;
@@ -256,7 +244,7 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
           <Text as="p" variant="label-13" emphasis="secondary" id={lineLabelId}>
             Linha do teste
           </Text>
-          {missing ? <MissingVersionNotice missing={missing} onOpenComponent={openComponent} /> : null}
+          {missing ? <MissingVersionNotice missing={missing} {...leave.notice} saving={pending} /> : null}
           {editor}
           <Text as="p" variant="label-12" emphasis="secondary" id={lineHelpId}>
             {LINE_HELP}
@@ -284,27 +272,7 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
           </Notice>
         ) : null}
       </form>
-      {leavingTo !== null ? (
-        <Dialog
-          open
-          title="Descartar as mudanças?"
-          description="Abrir o componente fecha este teste, e o que você preencheu se perde."
-          focusOnClose={openButton}
-          onOpenChange={(open) => {
-            if (!open) setLeavingTo(null);
-          }}
-          actions={
-            <>
-              <DialogClose>
-                <Button>Continuar editando</Button>
-              </DialogClose>
-              <Button variant="danger" onClick={() => onOpenComponent?.(leavingTo)}>
-                Descartar e abrir
-              </Button>
-            </>
-          }
-        />
-      ) : null}
+      {leave.confirmation}
       {/* Inside the editor dialog, so Radix treats it as nested: the editor stays open and keeps its focus trap below. */}
       {asking ? (
         <JustificationDialog

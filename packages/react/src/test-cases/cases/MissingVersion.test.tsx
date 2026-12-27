@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -237,6 +237,40 @@ describe('Testes › Abrir componente no editor da linha', () => {
     expect(onOpenComponent).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('textbox', { name: 'Nome' })).toHaveValue('Meu teste');
     await waitFor(() => expect(open).toHaveFocus());
+  });
+});
+
+describe('Testes › Abrir componente no editor da linha, foco e salvamento', () => {
+  async function openChangedTest(user: ReturnType<typeof userEvent.setup>) {
+    const opened = await openNewTest(user);
+    await within(opened.dialog).findByText(NOTICE);
+    return { ...opened, button: within(opened.dialog).getByRole('button', { name: 'Abrir componente' }) };
+  }
+
+  it('o foco volta a Abrir componente mesmo se o clique não focou o botão (Safari)', async () => {
+    const { user } = setup();
+    const { button } = await openChangedTest(user);
+    // `fireEvent` does not move the focus, as a click on a button in Safari.
+    fireEvent.click(button);
+
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('com o teste sendo salvo, fica desabilitado: não abre nem pede para descartar', async () => {
+    const { user, api, onOpenComponent } = setup();
+    api.respond(CREATE_ROUTE, () => new Promise<Response>(() => undefined));
+    const { dialog } = await openChangedTest(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+    await waitFor(() => expect(api.callsTo(CREATE_ROUTE)).toHaveLength(1));
+
+    const button = within(dialog).getByRole('button', { name: 'Abrir componente' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+
+    expect(screen.queryByRole('dialog', { name: 'Descartar as mudanças?' })).not.toBeInTheDocument();
+    expect(onOpenComponent).not.toHaveBeenCalled();
   });
 });
 

@@ -5,7 +5,7 @@ import { TestLineEditor, type TestLineEditorProps } from '../../formula';
 import { isSameSessionData } from '../../session';
 import { ApiError } from '../../api';
 import { LINE_REQUIRED, NAME_MAX_LENGTH, NAME_AND_LINE_REQUIRED, NAME_REQUIRED, SAVING_REASON, saveError } from '../cases/messages';
-import { MissingVersionNotice } from '../cases/MissingVersionNotice';
+import { MissingVersionNotice, useLeaveToComponent } from '../cases/MissingVersionNotice';
 import { comesFromMissingVersion } from '../cases/missingVersion';
 import { useDraftComponentNames, useDraftRevision, useEditorMissingVersion, type TestCase } from '../cases/queries';
 import {
@@ -35,6 +35,8 @@ export interface SaveAsTestDialogProps {
   /** Called with the test as it was created; the caller closes the dialog. */
   onSaved: (test: TestCase) => void;
   focusOnClose?: DialogProps['focusOnClose'];
+  /** Opens the editor of the function without a version; without it the notice has no **Abrir componente**. */
+  onOpenComponent?: (workflowId: string) => void;
 }
 
 /**
@@ -42,10 +44,11 @@ export interface SaveAsTestDialogProps {
  * line editor of the formula, checked against the revision of the saved draft), the note "Confira as saídas esperadas: elas
  * vieram do resultado de hoje." and the warnings of the record. **Salvar teste** creates it (`POST …/test-cases`); the error
  * of the API (name taken, line with problems) stays in the dialog. With a component without a version in the draft, the notice
- * of the line editor takes the place of the name errors the lack causes (D324). Locked while the test is saved (ADR 0064).
+ * of the line editor takes the place of the name errors the lack causes (D324), and its **Abrir componente** asks before dropping
+ * a changed name or line. Locked while the test is saved (ADR 0064).
  * Mount it only while open.
  */
-export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focusOnClose }: SaveAsTestDialogProps) {
+export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focusOnClose, onOpenComponent }: SaveAsTestDialogProps) {
   const formId = useId();
   const lineLabelId = useId();
   const queryClient = useQueryClient();
@@ -60,6 +63,7 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
   const [name, setName] = useState(proposal.name);
   const [line, setLine] = useState(proposal.line);
   const pending = create.isPending;
+  const leave = useLeaveToComponent({ onOpenComponent, changed: name !== proposal.name || line !== proposal.line });
   // The `start` and `end` of the 422 count in the line that was sent, not in the one being typed.
   const sentLine = create.variables?.line ?? '';
   const hidden = (problem: unknown) => missing !== null && comesFromMissingVersion(missing, problem as TestLineProblem, sentLine);
@@ -172,7 +176,7 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
           <Text as="p" variant="label-13" emphasis="secondary" id={lineLabelId}>
             {LINE_LABEL}
           </Text>
-          {missing ? <MissingVersionNotice missing={missing} /> : null}
+          {missing ? <MissingVersionNotice missing={missing} {...leave.notice} saving={pending} /> : null}
           {editor}
         </div>
         <Notice type="warning">{CHECK_NOTE}</Notice>
@@ -198,6 +202,7 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
           </Notice>
         ) : null}
       </form>
+      {leave.confirmation}
     </Dialog>
   );
 }

@@ -527,16 +527,19 @@ function executionId(pathname: string): string | null {
  * tenant list nor schedules: the panel goes back to where it was opened from (the Overview, the workflow executions or the
  * editor) or, without that, to the workflow list. With `states` (only in the module, which has the route), the panel opens the
  * screen of the state an execution applied ("Abrir estado", `/states/:id`). With `catalog` (only in the module, which has the route)
- * and `connections.view`, an execution aborted by a change in the catalog offers "Abrir catálogo" (`/catalog`).
+ * and `connections.view`, an execution aborted by a change in the catalog offers "Abrir catálogo" (`/catalog`). With the workflow
+ * routes (`workflows` in the module, or `standalone`) and `workflows.view`, **Salvar como teste** offers **Abrir componente**.
  */
 export function RoutedExecutions({
   standalone = false,
   states = false,
   catalog = false,
+  workflows = false,
 }: {
   standalone?: boolean;
   states?: boolean;
   catalog?: boolean;
+  workflows?: boolean;
 }) {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
@@ -547,6 +550,11 @@ export function RoutedExecutions({
   const session = useSession();
   const canViewTraces = session.hasPermission(TRACES_VIEW_PERMISSION);
   const canOpenCatalog = catalog && session.hasPermission(CATALOG_PERMISSION);
+  // **Abrir componente** of the dialog goes to the editor of the function, where the module has that route.
+  const openComponentEditor =
+    (workflows || standalone) && session.hasPermission(WORKFLOWS_VIEW_PERMISSION)
+      ? (workflowId: string) => void navigate(workflowsPath({ view: 'editor', id: workflowId }))
+      : undefined;
   // **Salvar como teste** in the trace drawer: reading the stored trace takes `traces.view`; `<SaveAsTest>` itself asks for `test_cases.edit`.
   const renderRecordAction: RenderRecordAction | undefined = canViewTraces
     ? ({ workflowId, executionId: recordExecutionId, resultKey, record }) => (
@@ -555,6 +563,7 @@ export function RoutedExecutions({
           workflowId={workflowId}
           source={{ kind: 'execution_record', execution_id: recordExecutionId, result_key: resultKey }}
           disabledReason={saveAsTestReason(record)}
+          onOpenComponent={openComponentEditor}
         />
       )
     : undefined;
@@ -782,7 +791,7 @@ export const SCREENS: readonly (ScreenDefinition & { id: FluxoScreen })[] = [
     nested: true,
     // "Depurar" fills the module like the editor, with neither the sidebar nor the tabs.
     fullScreenPath: DEBUG_ROUTE_PATH,
-    content: <RoutedExecutions states catalog />,
+    content: <RoutedExecutions states catalog workflows />,
   },
   {
     id: 'states',
