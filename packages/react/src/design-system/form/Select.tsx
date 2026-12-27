@@ -1,5 +1,5 @@
 import * as RadixSelect from '@radix-ui/react-select';
-import { forwardRef, type FocusEventHandler } from 'react';
+import { forwardRef, useState, type FocusEventHandler } from 'react';
 import { useFluxoPortal } from '../root';
 import { FieldMessages, joinClasses, useFieldIds, type FieldProps } from './fieldStructure';
 import { BrandIcon, ChevronDownIcon } from './icons';
@@ -11,6 +11,8 @@ export interface SelectOption {
   /** Submitted value (cannot be empty). */
   value: string;
   label: string;
+  /** Tooltip of the value while this option is the chosen one (e.g. a label the trigger cuts). */
+  title?: string;
   disabled?: boolean;
   /** Heading the option goes under. Options of the same group come one after the other. */
   group?: string;
@@ -87,6 +89,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
 ) {
   const ids = useFieldIds(id, tooltip, error, externalDescribedBy);
   const portal = useFluxoPortal();
+  const [ownValue, setOwnValue] = useState(defaultValue);
+  const chosen = options.find((option) => option.value === (value ?? ownValue));
 
   return (
     <div className={joinClasses('fc-field', className)}>
@@ -94,7 +98,10 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       <RadixSelect.Root
         value={value}
         defaultValue={defaultValue}
-        onValueChange={onValueChange}
+        onValueChange={(next) => {
+          setOwnValue(next);
+          onValueChange?.(next);
+        }}
         name={name}
         required={required}
         disabled={disabled}
@@ -107,7 +114,10 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           aria-describedby={ids.describedBy}
           onBlur={onBlur}
         >
-          <RadixSelect.Value className="fc-select-value" placeholder={placeholder} />
+          {/* Radix drops the className of Select.Value: the class goes on an element around it. */}
+          <span className="fc-select-value" title={chosen?.title}>
+            <RadixSelect.Value placeholder={placeholder} />
+          </span>
           <RadixSelect.Icon className="fc-select-arrow">
             <ChevronDownIcon />
           </RadixSelect.Icon>

@@ -65,10 +65,11 @@ export function OriginField({ source, dataset, onChange, scope, path = null, pro
       workflowDependencies.find((usage) => usage.alias === dependency.alias && usage.workflow_id === dependency.workflow_id)?.workflow_name ??
       chosenName(dependency);
     const version = dependency.version === null ? 'sem versão' : `v${dependency.version}`;
-    return { value: dependency.alias, label: [dependency.alias, name, version].filter((part) => part !== null).join(' · ') };
+    const label = [dependency.alias, name, version].filter((part) => part !== null).join(' · ');
+    return { value: dependency.alias, label, title: label };
   });
-  if (alias !== null && !options.some((option) => option.value === alias)) options.push({ value: alias, label: alias });
-  // The box cuts a long choice with an ellipsis: the whole text is its tooltip and is in the name of the group around it.
+  if (alias !== null && !options.some((option) => option.value === alias)) options.push({ value: alias, label: alias, title: alias });
+  // The box cuts a long choice with an ellipsis: the whole text is the tooltip of the value and is in the name of the group around it.
   const chosenText = options.find((option) => option.value === alias)?.label;
   const chosenGroupName = chosenText === undefined ? undefined : `${scopedName(DEPENDENCY_LABEL, scope)}: ${chosenText}`;
 
@@ -109,7 +110,6 @@ export function OriginField({ source, dataset, onChange, scope, path = null, pro
           className="fc-origin-dependency"
           role={chosenGroupName === undefined ? undefined : 'group'}
           aria-label={chosenGroupName}
-          title={chosenText}
         >
           <PathSelect label={DEPENDENCY_LABEL} scope={scope} value={alias ?? ''} options={options} path={path} problems={problems} onChange={choose} />
         </div>

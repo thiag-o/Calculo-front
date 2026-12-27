@@ -10,11 +10,8 @@
   min-width: 0;
 }
 
-/*
- * The chosen dependency (alias, name and version) stays inside the box, cut with an ellipsis. The rule goes by position: Radix
- * drops the className of Select.Value, so the value is only reachable as the first child of the trigger.
- */
-.fc-origin-dependency .fc-select-trigger > span:first-child {
+/* The chosen dependency (alias, name and version) stays inside the box, cut with an ellipsis. */
+.fc-origin-dependency .fc-select-value {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

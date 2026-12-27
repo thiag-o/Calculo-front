@@ -36,6 +36,29 @@ describe('Selecao', () => {
     expect(trigger()).toHaveClass('fc-select-trigger');
   });
 
+  it('o texto do valor, escolhido ou de espera, fica num elemento com a classe do valor', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderScreen();
+    expect(within(trigger()).getByText('Selecione').closest('.fc-select-value')).not.toBeNull();
+    await user.click(trigger());
+    await user.click(await screen.findByRole('option', { name: 'Excel' }));
+    expect(within(trigger()).getByText('Excel').closest('.fc-select-value')).not.toBeNull();
+  });
+
+  it('só o valor escolhido leva o title da opção, e ele acompanha a escolha', async () => {
+    const user = userEvent.setup({ delay: null });
+    const options = [
+      { value: 'a', label: 'Curta', title: 'Texto inteiro A' },
+      { value: 'b', label: 'Outra' },
+    ];
+    renderScreen({ options, defaultValue: 'a' });
+    expect(within(trigger()).getByTitle('Texto inteiro A')).toHaveClass('fc-select-value');
+    expect(trigger()).not.toHaveAttribute('title');
+    await user.click(trigger());
+    await user.click(await screen.findByRole('option', { name: 'Outra' }));
+    expect(trigger().querySelector('[title]')).toBeNull();
+  });
+
   it('abre pelo teclado com a lista dentro da raiz do módulo, não no body', async () => {
     const user = userEvent.setup({ delay: null });
     renderScreen();

@@ -10,7 +10,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--fc-space-8);
+  /* The arrow icon has 4px of its own around the stroke: a short value in a narrow column stays whole. */
+  gap: var(--fc-space-2);
   width: 100%;
   min-width: 0;
   height: 32px;
