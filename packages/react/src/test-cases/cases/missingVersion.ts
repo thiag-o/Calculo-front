@@ -8,7 +8,7 @@ export interface MissingVersion {
   name: string;
   /** Every instance without a version: the names read inside them (`grp_pontuacao.fator`) are unknown to the line. */
   nodeIds: readonly string[];
-  /** The declared outputs of the workflow: the line does not know the ones that come from a component without a version. */
+  /** The declared outputs of the workflow that depend on those instances, directly or not: the line does not know them. */
   outputNames: ReadonlySet<string>;
 }
 
@@ -22,8 +22,37 @@ export function missingVersionOf(draft: Schemas['Draft']): MissingVersion | null
     workflowId: first.workflow_id,
     name: first.workflow_name ?? componentNamesOf(draft.definition)[first.node_id] ?? first.node_id,
     nodeIds,
-    outputNames: new Set(draft.definition.root.output.fields.map((field) => field.name)),
+    outputNames: dependentOutputs(draft, nodeIds),
   };
+}
+
+type Node = Schemas['WorkflowDefinition']['root']['nodes'][number];
+
+/** The names the instances among `ids` give to the workflow (their `outputs`), at any depth of groups. */
+function instanceVariables(nodes: readonly Node[], ids: ReadonlySet<string>): string[] {
+  return nodes.flatMap((node) => {
+    if (node.type === 'group') return instanceVariables(node.nodes, ids);
+    return node.type === 'component' && ids.has(node.id) ? node.outputs.map((output) => output.name) : [];
+  });
+}
+
+/**
+ * The declared outputs that come from one of the instances, straight or through the nodes that read what it gives: the
+ * analysis says what each node reads (`dependencies`) and which node produces each variable (`symbols`).
+ */
+function dependentOutputs(draft: Schemas['Draft'], nodeIds: readonly string[]): ReadonlySet<string> {
+  const ids = new Set(nodeIds);
+  const unknown = new Set(instanceVariables(draft.definition.root.nodes, ids));
+  let size = -1;
+  // Again while a name is added: a node may come before the one whose result it reads.
+  while (size !== unknown.size) {
+    size = unknown.size;
+    for (const dependency of draft.dependencies) {
+      if (!dependency.reads.some((name) => unknown.has(name))) continue;
+      for (const symbol of draft.symbols) if (symbol.node_id === dependency.node_id) unknown.add(symbol.name);
+    }
+  }
+  return new Set(draft.definition.root.output.fields.filter((field) => unknown.has(field.variable)).map((field) => field.name));
 }
 
 /** Whether a problem of the line is a name that is unknown only because a component has no version (the notice says it). */

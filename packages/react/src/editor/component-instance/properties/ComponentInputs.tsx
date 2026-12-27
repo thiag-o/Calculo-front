@@ -4,8 +4,7 @@ import { ApiError } from '../../../api';
 import { locateNode, type ComponentNode } from '../../definition';
 import { useDraftEditor, type WorkflowProblem } from '../../draft';
 import { ancestorsOf, updateNode } from '../../groups';
-import { useFieldsState } from '../../fields/controls';
-import { isUnder, problemText } from '../../fields/problemPaths';
+import { useFieldsState, isUnder, problemText } from '../../fields';
 import {
   feedsFromCalculated,
   interfaceOrder,

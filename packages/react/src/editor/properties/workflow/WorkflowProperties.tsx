@@ -19,9 +19,18 @@ import {
   withoutBatchSource,
   type BatchSourceFieldsProps,
 } from '../../sources/batch-source';
-import { CommitTextField, ErrorPolicyField, PropertiesFrame, RoundingModeField, SegmentedControl, parseScale } from '../../fields/controls';
-import { SCALE_RULE_MESSAGE } from '../../fields/labels';
-import { SETTINGS_PATH, otherProblems, problemsAt } from '../../fields/problemPaths';
+import {
+  CommitTextField,
+  ErrorPolicyField,
+  PropertiesFrame,
+  RoundingModeField,
+  SegmentedControl,
+  parseScale,
+  SCALE_RULE_MESSAGE,
+  SETTINGS_PATH,
+  otherProblems,
+  problemsAt,
+} from '../../fields';
 import './workflow.css';
 
 const ERROR_POLICY_PATH = `${SETTINGS_PATH}.error_policy`;

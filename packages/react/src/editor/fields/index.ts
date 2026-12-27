@@ -14,7 +14,7 @@ export {
   parseScale,
 } from './controls';
 export type { PropertiesFrameProps, PropertiesCategory, CommitTextFieldProps, PathSelectProps, SegmentedControlProps, SegmentedOption } from './controls';
-export { analyzedNodePath, problemsAt, otherProblems, problemText, isUnder, ofPresentItems } from './problemPaths';
+export { analyzedNodePath, problemsAt, otherProblems, problemText, isUnder, ofPresentItems, inputPath, outputFieldPath, INPUTS_PATH, OUTPUT_PATH, SETTINGS_PATH } from './problemPaths';
 export {
   INHERIT_LABEL,
   ERROR_POLICY_LABELS,
@@ -25,6 +25,11 @@ export {
   DUPLICATE_VARIABLE_MESSAGE,
   duplicateWarning,
   scopedName,
+  calculationTypeOptions,
+  CARDINALITY_LABELS,
+  DATA_TYPE_OPTIONS,
+  DUPLICATE_OUTPUT_FIELD_MESSAGE,
+  READ_ONLY_REASON,
 } from './labels';
 export { NAME_PATTERN, NODE_NAME_MAX, DESCRIPTION_MAX, withType, replaceItem, removeItem, moveItem } from './rules';
 export type {
@@ -46,4 +51,4 @@ export type {
   WorkflowNode,
 } from './rules';
 export { itemKey, indexOfItem } from './itemIdentity';
-export { InfoIcon, PlusIcon, TrashIcon } from './icons';
+export { ArrowDownIcon, ArrowUpIcon, InfoIcon, ListIcon, PlusIcon, TrashIcon } from './icons';

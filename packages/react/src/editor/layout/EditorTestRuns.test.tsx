@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorScreen } from '.';
 import type { Schemas } from '../../api';
 import { useTestRun } from '../../test-cases';
-import { DRAFT, DraftProbe, SAVE_ROUTE, WORKFLOW_ID, DRAFT_ROUTE, draftWith, json, renderScreen, simulateApi } from '../draft/editor.test-support';
+import { DRAFT, DraftProbe, SAVE_ROUTE, WORKFLOW_ID, DRAFT_ROUTE, ANALYSIS_ROUTE, draftWith, json, renderScreen, simulateApi } from '../draft/editor.test-support';
+import { ANALYSIS_DELAY_MS } from '../draft';
 import { TEST_RUN_DELAY_MS } from './useDraftTests';
 
 const RUN_ROUTE = `POST /v1/workflows/${WORKFLOW_ID}/draft/test-runs`;
@@ -37,6 +38,22 @@ function passingRun(revision: number): Schemas['TestRun'] {
       },
     ],
   };
+}
+
+const PROBLEM: Schemas['WorkflowProblem'] = {
+  code: 'unknown_variable',
+  message: 'x não existe.',
+  path: 'root.nodes[0].expression',
+  node_id: 'calc_pontos',
+  start: null,
+  end: null,
+  suggestion: null,
+};
+
+/** The analysis of the change after the save, with these problems. */
+function analysisOf(problems: Schemas['WorkflowProblem'][]) {
+  const { symbols, dependencies, order, groups, components, workflow_dependencies } = draftWith();
+  return { problems, symbols, dependencies, order, groups, components, workflow_dependencies };
 }
 
 /**
@@ -107,6 +124,32 @@ describe('Editor › as rodadas de testes do rascunho', () => {
     await pastThePause();
 
     await waitFor(() => expect(runs.requests.map((request) => request.revision)).toEqual([4]));
+  });
+
+  it.each([
+    ['sem problema, ela roda mesmo que a edição seguinte já tenha um', [], [PROBLEM], [3, 4]],
+    ['com problema, ela não roda mesmo que a edição seguinte já esteja certa', [PROBLEM], [], [3]],
+  ])('a rodada automática olha os problemas da revisão pedida: %s', async (_case, saved, newer, revisions) => {
+    const api = simulateApi(SUBMITTER);
+    api.respond(DRAFT_ROUTE, json(draftWith()));
+    const runs = trackedRuns([]);
+    api.respond(RUN_ROUTE, runs.respond);
+    let answerSave: (response: Response) => void = () => undefined;
+    api.respond(SAVE_ROUTE, () => new Promise<Response>((resolve) => (answerSave = resolve)));
+    api.respond(ANALYSIS_ROUTE, json(analysisOf(newer)));
+    open(api);
+    await screen.findByRole('textbox', { name: 'Fórmula de Pontos' });
+    await waitFor(() => expect(runs.requests).toHaveLength(1));
+    await save(api, 1, 'valor_item * 2');
+
+    // The next change is analyzed while the save is still on the way: its problems are newer than the saved revision.
+    fireEvent.change(formula(), { target: { value: 'valor_item * 3' } });
+    await vi.advanceTimersByTimeAsync(ANALYSIS_DELAY_MS + 50);
+    await waitFor(() => expect(api.callCount(ANALYSIS_ROUTE)).toBeGreaterThan(0));
+    answerSave(json(draftWith({ revision: 4, expression: 'valor_item * 2', problems: saved })));
+    await pastThePause();
+
+    expect(runs.requests.map((request) => request.revision)).toEqual(revisions);
   });
 
   it('uma rodada que nunca responde não prende a seguinte: o salvamento cancela a rodada e o resultado novo aparece', async () => {

@@ -1,7 +1,7 @@
 import { declaredVariableNames, type DefinitionNode } from '../definition';
 import type { WorkflowDefinition } from '../draft';
-import { replaceItem, withType } from '../fields/rules';
-import type { CalculationNode, DeclaredInput, InputField, LinearInput, OutputField } from '../fields/rules';
+import { replaceItem, withType } from '../fields';
+import type { CalculationNode, DeclaredInput, InputField, LinearInput, OutputField } from '../fields';
 
 export const INPUTS_MAX = 100;
 export const INPUT_FIELDS_MAX = 50;

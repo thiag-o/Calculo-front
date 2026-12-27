@@ -24,9 +24,6 @@ export type NodeOutput = Schemas['NodeOutput'];
 
 /** The variable name rule (Contratos, "Nomes de variável"; E3-10), checked as typed, like the API. */
 export const NAME_PATTERN = /^[a-z][a-z0-9_]{0,62}$/;
-/** Decimal places of a `decimal` in the engine (E4-4). */
-export const SCALE_MIN = 0;
-export const SCALE_MAX = 18;
 /** Limits of the definition (E4-12). */
 export const NODE_NAME_MAX = 200;
 export const DESCRIPTION_MAX = 500;

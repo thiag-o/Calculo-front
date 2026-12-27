@@ -44,9 +44,27 @@ function draftWithoutVersion(): Schemas['Draft'] {
       suggestion: null,
     },
   ]);
+  const instance: Schemas['ComponentNode'] = {
+    id: 'grp_pontuacao',
+    type: 'component',
+    name: 'Pontuação manual',
+    description: null,
+    position: { x: 0, y: 0 },
+    collapsed: true,
+    ref: { workflow_id: FUNCTION_ID, version: null },
+    inputs: [],
+    outputs: [{ field: 'total', name: 'pontos' }],
+  };
   return {
     ...draft,
-    definition: { ...draft.definition, root: { ...draft.definition.root, output: { fields: [{ name: 'pontos', variable: 'pontos' }] } } },
+    definition: {
+      ...draft.definition,
+      root: {
+        ...draft.definition.root,
+        nodes: [...draft.definition.root.nodes, instance],
+        output: { fields: [{ name: 'pontos', variable: 'pontos' }] },
+      },
+    },
     components: [
       { node_id: 'grp_pontuacao', workflow_id: FUNCTION_ID, workflow_name: 'Pontuação manual', version: null, latest_version: null, newer_available: false },
     ],
@@ -169,5 +187,73 @@ describe('Testes › componente sem versão', () => {
     const status = within(dialog).getByRole('status', { name: 'Problemas da linha do teste' });
     await waitFor(() => expect(status).toHaveTextContent('grp_pontuacao.fator'), { timeout: 4000 });
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+});
+
+describe('Testes › Abrir componente no editor da linha', () => {
+  const confirmation = () => screen.queryByRole('dialog', { name: 'Descartar as mudanças?' });
+
+  async function openBlankTest(user: ReturnType<typeof userEvent.setup>) {
+    const buttons = await within(section()).findAllByRole('button', { name: 'Novo teste' }, { timeout: 4000 });
+    await user.click(buttons[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Novo teste' });
+    await within(dialog).findByText(NOTICE);
+    return dialog;
+  }
+
+  it('sem mudança, abre direto', async () => {
+    const { user, onOpenComponent } = setup();
+    const dialog = await openBlankTest(user);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir componente' }));
+
+    expect(onOpenComponent).toHaveBeenCalledWith(FUNCTION_ID);
+    expect(confirmation()).not.toBeInTheDocument();
+  });
+
+  it.each(['Nome', 'Linha do teste'])('com %s mudado, pede confirmação antes de descartar', async (label) => {
+    const { user, onOpenComponent } = setup();
+    const dialog = await openBlankTest(user);
+    await user.type(await within(dialog).findByRole('textbox', { name: label }, { timeout: 4000 }), 'x');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir componente' }));
+
+    expect(confirmation()).toBeInTheDocument();
+    expect(onOpenComponent).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Descartar e abrir' }));
+    expect(onOpenComponent).toHaveBeenCalledWith(FUNCTION_ID);
+  });
+
+  it('Continuar editando volta ao que estava escrito, com o foco em Abrir componente', async () => {
+    const { user, onOpenComponent } = setup();
+    const dialog = await openBlankTest(user);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Meu teste');
+    const open = within(dialog).getByRole('button', { name: 'Abrir componente' });
+    await user.click(open);
+
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+    expect(confirmation()).not.toBeInTheDocument();
+    expect(onOpenComponent).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('textbox', { name: 'Nome' })).toHaveValue('Meu teste');
+    await waitFor(() => expect(open).toHaveFocus());
+  });
+});
+
+describe('Testes › os problemas do 422 são da linha enviada', () => {
+  it('digitar com o salvamento pendente não esconde nem mostra erro de outra linha', async () => {
+    const { user, api } = setup();
+    let answer: (response: Response) => void = () => undefined;
+    api.respond(CREATE_ROUTE, () => new Promise<Response>((resolve) => (answer = resolve)));
+    const { dialog, field } = await openNewTest(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+    await waitFor(() => expect(api.callsTo(CREATE_ROUTE)).toHaveLength(1));
+
+    // Every position of the line being typed now differs from the one sent.
+    await user.type(field, 'taxa = 1; ', { initialSelectionStart: 0, initialSelectionEnd: 0 });
+    answer(problem(422, 'invalid_test_line', { detail: 'A linha do teste tem problemas.', problems: problemsOf(LINE) }));
+
+    const list = await within(dialog).findByRole('list', { name: 'Problemas da linha' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['quantidde não é uma entrada deste workflow.']);
   });
 });

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { groupedDraft, nestedDraft, withSourceAndEmptyGroup } from '../groups/groups.test-support';
 import { exampleBatchSource } from '../sources/batch-source/batch-source.test-support';
-import { analyzedNodePath } from '../fields/problemPaths';
-import { moveItem, removeItem, replaceItem, type DeclaredInput } from '../fields';
+import { analyzedNodePath, indexOfItem, itemKey, moveItem, removeItem, replaceItem } from '../fields';
+import type { DeclaredInput } from '../fields';
 import { locateNode, updateCalculation, updateInput, updateInputFields, updateInputs, updateOutputFields, variableNameCounts, variableNames, withCardinality } from './definition';
-import { indexOfItem, itemKey } from '../fields/itemIdentity';
 import { exampleDraft } from './properties.test-support';
 
 function example() {

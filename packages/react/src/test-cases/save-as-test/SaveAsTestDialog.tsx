@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Button, Dialog, DialogClose, Loading, Notice, Skeleton, Text, TextField, type DialogProps } from '../../design-system';
-import { TestLineEditor } from '../../formula';
+import { TestLineEditor, type TestLineEditorProps } from '../../formula';
 import { isSameSessionData } from '../../session';
 import { ApiError } from '../../api';
 import { LINE_REQUIRED, NAME_MAX_LENGTH, NAME_AND_LINE_REQUIRED, NAME_REQUIRED, SAVING_REASON, saveError } from '../cases/messages';
-import { useDraftComponentNames, useDraftRevision, type TestCase } from '../cases/queries';
+import { MissingVersionNotice } from '../cases/MissingVersionNotice';
+import { comesFromMissingVersion } from '../cases/missingVersion';
+import { useDraftComponentNames, useDraftRevision, useEditorMissingVersion, type TestCase } from '../cases/queries';
 import {
   CHECK_NOTE,
   DIALOG_DESCRIPTION,
@@ -22,6 +24,8 @@ import {
 import { useSaveProposedTest, type TestCaseProposal } from './queries';
 import './save-as-test.css';
 
+type TestLineProblem = Parameters<NonNullable<TestLineEditorProps['hideProblem']>>[0];
+
 export interface SaveAsTestDialogProps {
   workflowId: string;
   /** The line proposed by the API: the name suggested, the line and the warnings of the record. */
@@ -37,8 +41,9 @@ export interface SaveAsTestDialogProps {
  * The dialog of **Salvar como teste** (E10-29): the name suggested and the line proposed, both editable (the line in the
  * line editor of the formula, checked against the revision of the saved draft), the note "Confira as saídas esperadas: elas
  * vieram do resultado de hoje." and the warnings of the record. **Salvar teste** creates it (`POST …/test-cases`); the error
- * of the API (name taken, line with problems) stays in the dialog. Locked while the test is saved (ADR 0064). Mount it only
- * while open.
+ * of the API (name taken, line with problems) stays in the dialog. With a component without a version in the draft, the notice
+ * of the line editor takes the place of the name errors the lack causes (D324). Locked while the test is saved (ADR 0064).
+ * Mount it only while open.
  */
 export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focusOnClose }: SaveAsTestDialogProps) {
   const formId = useId();
@@ -46,11 +51,19 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
   const queryClient = useQueryClient();
   const draft = useDraftRevision(workflowId);
   const componentNames = useDraftComponentNames(workflowId);
+  const missing = useEditorMissingVersion(workflowId).data ?? null;
+  const hideProblem = useMemo(
+    () => (missing ? (problem: TestLineProblem, analyzedLine: string) => comesFromMissingVersion(missing, problem, analyzedLine) : undefined),
+    [missing],
+  );
   const create = useSaveProposedTest(workflowId);
   const [name, setName] = useState(proposal.name);
   const [line, setLine] = useState(proposal.line);
   const pending = create.isPending;
-  const error = create.error ? saveError(create.error) : null;
+  // The `start` and `end` of the 422 count in the line that was sent, not in the one being typed.
+  const sentLine = create.variables?.line ?? '';
+  const hidden = (problem: unknown) => missing !== null && comesFromMissingVersion(missing, problem as TestLineProblem, sentLine);
+  const error = create.error ? saveError(create.error, hidden) : null;
 
   const blankName = name.trim() === '';
   const blankLine = line.trim() === '';
@@ -102,10 +115,11 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
         workflowId={workflowId}
         revision={draft.data}
         componentNames={componentNames.data}
+        hideProblem={hideProblem}
         value={line}
         onChange={(next) => {
           setLine(next);
-          if (error?.problems.length) create.reset();
+          if (create.error instanceof ApiError && create.error.code === 'invalid_test_line') create.reset();
         }}
         aria-label={LINE_LABEL}
       />
@@ -158,6 +172,7 @@ export function SaveAsTestDialog({ workflowId, proposal, onClose, onSaved, focus
           <Text as="p" variant="label-13" emphasis="secondary" id={lineLabelId}>
             {LINE_LABEL}
           </Text>
+          {missing ? <MissingVersionNotice missing={missing} /> : null}
           {editor}
         </div>
         <Notice type="warning">{CHECK_NOTE}</Notice>

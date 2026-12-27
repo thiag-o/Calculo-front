@@ -22,6 +22,7 @@ export {
   problem,
   problemBody,
   respondEditor,
+  savedDraft,
   simulateApi,
 } from '../cases/cases.test-support';
 

@@ -1,13 +1,35 @@
 import { useRef } from 'react';
 import { Button, EmptyState, type SelectOption } from '../../design-system';
 import { useDraftEditor, type DraftSymbol } from '../draft';
-import { NAME_PATTERN, moveItem, removeItem, replaceItem, type OutputField } from '../fields';
+import {
+  NAME_PATTERN,
+  moveItem,
+  removeItem,
+  replaceItem,
+  CommitTextField,
+  PathSelect,
+  PropertiesFrame,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ListIcon,
+  PlusIcon,
+  TrashIcon,
+  indexOfItem,
+  itemKey,
+  DUPLICATE_OUTPUT_FIELD_MESSAGE,
+  NAME_RULE_MESSAGE,
+  NAME_TOOLTIP,
+  READ_ONLY_REASON,
+  duplicateWarning,
+  scopedName,
+  OUTPUT_PATH,
+  ofPresentItems,
+  otherProblems,
+  outputFieldPath,
+  problemsAt,
+} from '../fields';
+import type { OutputField } from '../fields';
 import { newOutputField, updateOutputFields } from './definition';
-import { CommitTextField, PathSelect, PropertiesFrame } from '../fields/controls';
-import { ArrowDownIcon, ArrowUpIcon, ListIcon, PlusIcon, TrashIcon } from '../fields/icons';
-import { indexOfItem, itemKey } from '../fields/itemIdentity';
-import { DUPLICATE_OUTPUT_FIELD_MESSAGE, NAME_RULE_MESSAGE, NAME_TOOLTIP, READ_ONLY_REASON, duplicateWarning, scopedName } from '../fields/labels';
-import { OUTPUT_PATH, ofPresentItems, otherProblems, outputFieldPath, problemsAt } from '../fields/problemPaths';
 
 /** The note under the title of the Output of a workflow função (E12-24): a component hands out linear values only. */
 const FUNCTION_OUTPUT_NOTE = 'Só saída linear.';

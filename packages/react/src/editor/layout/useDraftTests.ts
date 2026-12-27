@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { testRunKey, useTestRun, type TestRun } from '../../test-cases';
-import { ANALYSIS_DELAY_MS, useDraftEditor } from '../draft';
+import { workflowDraftKey } from '../../workflows';
+import { ANALYSIS_DELAY_MS, useDraftEditor, type CompleteDraft } from '../draft';
 
 /** After a save, the tests run again after this pause, like the analysis after a keystroke (E10-26, E4-23). */
 export const TEST_RUN_DELAY_MS = ANALYSIS_DELAY_MS;
@@ -28,8 +29,9 @@ interface ActiveRun {
  * message.
  *
  * A draft with problems is not run (the API answers `409 draft_has_problems`), so it is not even asked (D329): the
- * revision saved with a problem is left without a run, and the save that takes the problem away sends it. **Rodar testes**
- * still asks, and the screen shows what the API answers.
+ * revision saved with a problem is left without a run, and the save that takes the problem away sends it. The problems looked
+ * at are the ones of the revision asked for (the saved draft in the cache), not the newest ones, which may be of a change not
+ * saved yet. **Rodar testes** still asks, and the screen shows what the API answers.
  *
  * `lastRun` is the last run that came back, of any revision: after a save that is not run (a draft with problems) or whose
  * run fails, the failing tests of the previous run still count in the reason of **Enviar para revisão**.
@@ -75,15 +77,23 @@ export function useDraftTests() {
     [cancel],
   );
 
-  const blocked = useRef(false);
+  const newestProblems = useRef(problems);
   useEffect(() => {
-    blocked.current = problems.length > 0;
+    newestProblems.current = problems;
   }, [problems]);
+  // The draft read or saved at the revision `target` is in the cache; without it there, the newest problems are what is known.
+  const isBlocked = useCallback(
+    (target: number) => {
+      const saved = queryClient.getQueryData<CompleteDraft>(workflowDraftKey(workflowId));
+      return (saved?.revision === target ? saved.problems : newestProblems.current).length > 0;
+    },
+    [queryClient, workflowId],
+  );
 
   // The run nobody asked for: with a problem that blocks the tests, nothing is sent and the run of the older revision ends.
   const runByItself = useCallback(
     (target: number) => {
-      if (!blocked.current) {
+      if (!isBlocked(target)) {
         void schedule(target);
         return;
       }
@@ -91,7 +101,7 @@ export function useDraftTests() {
       active.current = null;
       setBusy(false);
     },
-    [cancel, schedule],
+    [cancel, isBlocked, schedule],
   );
 
   const ranRevision = useRef<number | null>(null);

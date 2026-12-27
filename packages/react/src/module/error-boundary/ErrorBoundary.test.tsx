@@ -3,11 +3,12 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FluxoModule } from '../FluxoCalculo';
 import { API, headquartersSession, json, simulateApi, simulateWidth } from '../module.test-support';
 import type { ScreenDefinition } from '../screens';
-import { ScreenBoundary } from './boundaries';
+import { RETRY_DEADLINE_MS, ScreenBoundary } from './boundaries';
 import { discardClosedScreens } from './discardClosedScreens';
 
 const TITLE = 'Não foi possível mostrar esta tela.';
@@ -422,5 +423,70 @@ describe('discardClosedScreens com busca em andamento', () => {
     deliver({ good: true });
     await expect(fetching).resolves.toEqual({ good: true });
     expect(client.getQueryData(['draft'])).toEqual({ good: true });
+  });
+});
+
+describe('o Tentar de novo não espera para sempre', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** A query outside the boundary that answers once and never again: reading it again never ends. */
+  function Hanging() {
+    useQuery({
+      queryKey: ['hanging'],
+      queryFn: () => (hanging.answered ? new Promise<string>(() => undefined) : ((hanging.answered = true), Promise.resolve('ok'))),
+    });
+    return null;
+  }
+  const hanging = { answered: false };
+
+  function Other() {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => void navigate('/outra')}>
+        Ir para outra
+      </button>
+    );
+  }
+
+  async function renderWithHangingRead() {
+    hanging.answered = false;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/uma']}>
+          <Hanging />
+          <Other />
+          <ScreenBoundary>
+            <Faulty />
+          </ScreenBoundary>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('alert');
+    await waitFor(() => expect(client.getQueryData(['hanging'])).toBe('ok'));
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveAttribute('aria-busy', 'true');
+  }
+
+  it('com uma consulta que nunca termina, desenha a tela outra vez depois de 10 s', async () => {
+    await renderWithHangingRead();
+    broken.now = false;
+
+    await act(() => vi.advanceTimersByTimeAsync(RETRY_DEADLINE_MS - 1_000));
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveAttribute('aria-busy', 'true');
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    expect(await screen.findByRole('heading', { name: 'Tela com defeito, agora inteira' })).toBeInTheDocument();
+    expect(RETRY_DEADLINE_MS).toBe(10_000);
+  });
+
+  it('mudar de rota solta o botão: a tela seguinte com erro não nasce carregando', async () => {
+    await renderWithHangingRead();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir para outra' }));
+
+    const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
+    await waitFor(() => expect(retry).not.toHaveAttribute('aria-busy'));
   });
 });

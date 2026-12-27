@@ -49,7 +49,8 @@ export interface TestCaseEditorDialogProps {
  * editor gets the new one). **Salvar teste** creates (`{name, line}`) or changes (with the `expected_revision`); when the
  * expected output changed (the pairs after the `=>`), it asks for the **Justificativa da mudança** first, and a
  * `422 justification_required` asks for it too. A `409 test_case_conflict` shows the test as it is now and the next save
- * goes over it. Locked while the test is saved (ADR 0064). Mount it only while open.
+ * goes over it. Locked while the test is saved (ADR 0064). **Abrir componente** of the notice asks before dropping a changed
+ * name or line. Mount it only while open.
  */
 export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focusOnClose, onOpenComponent }: TestCaseEditorDialogProps) {
   const formId = useId();
@@ -73,6 +74,20 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
   const [asking, setAsking] = useState(false);
   const [justification, setJustification] = useState('');
   const saveButton = useRef<HTMLButtonElement>(null);
+  // The function **Abrir componente** asked for while there are changes to lose, and the button that asked.
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const openButton = useRef<HTMLElement | null>(null);
+  const changed = name !== (test?.name ?? '') || line !== (test?.line ?? '');
+  const openComponent = onOpenComponent
+    ? (componentId: string) => {
+        if (!changed) {
+          onOpenComponent(componentId);
+          return;
+        }
+        openButton.current = document.activeElement as HTMLElement | null;
+        setLeavingTo(componentId);
+      }
+    : undefined;
 
   const mutation = test ? update : create;
   const pending = mutation.isPending;
@@ -241,7 +256,7 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
           <Text as="p" variant="label-13" emphasis="secondary" id={lineLabelId}>
             Linha do teste
           </Text>
-          {missing ? <MissingVersionNotice missing={missing} onOpenComponent={onOpenComponent} /> : null}
+          {missing ? <MissingVersionNotice missing={missing} onOpenComponent={openComponent} /> : null}
           {editor}
           <Text as="p" variant="label-12" emphasis="secondary" id={lineHelpId}>
             {LINE_HELP}
@@ -269,6 +284,27 @@ export function TestCaseEditorDialog({ workflowId, test, onClose, onSaved, focus
           </Notice>
         ) : null}
       </form>
+      {leavingTo !== null ? (
+        <Dialog
+          open
+          title="Descartar as mudanças?"
+          description="Abrir o componente fecha este teste, e o que você preencheu se perde."
+          focusOnClose={openButton}
+          onOpenChange={(open) => {
+            if (!open) setLeavingTo(null);
+          }}
+          actions={
+            <>
+              <DialogClose>
+                <Button>Continuar editando</Button>
+              </DialogClose>
+              <Button variant="danger" onClick={() => onOpenComponent?.(leavingTo)}>
+                Descartar e abrir
+              </Button>
+            </>
+          }
+        />
+      ) : null}
       {/* Inside the editor dialog, so Radix treats it as nested: the editor stays open and keeps its focus trap below. */}
       {asking ? (
         <JustificationDialog

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { Schemas } from '../../api';
 import { currentSession } from '../../session';
 import {
   ANALYSIS_ROUTE,
@@ -17,6 +18,7 @@ import {
   problemBody,
   proposalRoute,
   renderAction,
+  savedDraft,
   respondEditor,
   simulateApi,
 } from './save-as-test.test-support';
@@ -203,5 +205,89 @@ describe('Salvar como teste', () => {
 
     await waitFor(() => expect(currentSession(queryClient)?.permissions).toEqual(CONFIGURATOR));
     expect(screen.getByRole('button', { name: 'Salvar como teste' })).toBeInTheDocument();
+  });
+});
+
+describe('Salvar como teste › componente sem versão', () => {
+  const NOTICE = 'Publique Pontuação manual e escolha a versão para usar os testes.';
+  const LINE = 'grp_pontuacao.fator = 0.05; quantidde = 2 => pontos = 16.50';
+  const nameProblem = (name: string, code: 'test_unknown_input' | 'test_unknown_output'): Schemas['TestLineProblem'] => {
+    const start = LINE.indexOf(name);
+    return { code, message: `${name} não é conhecido.`, start, end: start + name.length, suggestion: null };
+  };
+  const PROBLEMS = [
+    nameProblem('grp_pontuacao.fator', 'test_unknown_input'),
+    nameProblem('quantidde', 'test_unknown_input'),
+    nameProblem('pontos', 'test_unknown_output'),
+  ];
+
+  /** The saved draft with one instance of a function without a published version, which gives `pontos`. */
+  function draftWithoutVersion(): Schemas['Draft'] {
+    const draft = savedDraft(31, [], [
+      {
+        code: 'component_without_version',
+        message: 'Publique o componente Pontuação manual e escolha a versão.',
+        path: 'root.nodes[0].ref.version',
+        node_id: 'grp_pontuacao',
+        start: null,
+        end: null,
+        suggestion: null,
+      },
+    ]);
+    const instance: Schemas['ComponentNode'] = {
+      id: 'grp_pontuacao',
+      type: 'component',
+      name: 'Pontuação manual',
+      description: null,
+      position: { x: 0, y: 0 },
+      collapsed: true,
+      ref: { workflow_id: '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e01', version: null },
+      inputs: [],
+      outputs: [{ field: 'total', name: 'pontos' }],
+    };
+    return {
+      ...draft,
+      definition: {
+        ...draft.definition,
+        root: { ...draft.definition.root, nodes: [instance], output: { fields: [{ name: 'pontos', variable: 'pontos' }] } },
+      },
+      components: [
+        { node_id: 'grp_pontuacao', workflow_id: instance.ref.workflow_id, workflow_name: 'Pontuação manual', version: null, latest_version: null, newer_available: false },
+      ],
+    };
+  }
+
+  async function open() {
+    const api = simulateApi(CONFIGURATOR);
+    api.respond(PROPOSALS, json({ ...PROPOSAL, line: LINE }));
+    respondEditor(api);
+    api.respond(DRAFT_ROUTE, json(draftWithoutVersion()));
+    api.respond(ANALYSIS_ROUTE, json({ problems: PROBLEMS, names: { inputs: [], fields: [], outputs: [], parameters: [] } }));
+    const { user } = renderAction(WORKFLOW_ID, DRAFT_SOURCE);
+    await user.click(await action());
+    return { api, user, dialog: await screen.findByRole('dialog', { name: 'Salvar como teste' }) };
+  }
+
+  it('mostra o aviso do editor de linha no lugar dos erros de nome que vêm da falta', async () => {
+    const { dialog } = await open();
+
+    expect(await within(dialog).findByText(NOTICE)).toBeInTheDocument();
+    const status = await within(dialog).findByRole('status', { name: 'Problemas da linha do teste' }, { timeout: 4000 });
+    await waitFor(() => expect(status).toHaveTextContent('quantidde não é conhecido.'), { timeout: 4000 });
+    expect(status).not.toHaveTextContent('grp_pontuacao.fator');
+    expect(status).not.toHaveTextContent('pontos não é');
+  });
+
+  it('a lista do 422 também não repete os erros que o aviso explica, e a nota sai ao digitar', async () => {
+    const { api, user, dialog } = await open();
+    api.respond(CREATE_ROUTE, problem(422, 'invalid_test_line', { detail: 'A linha do teste tem problemas.', problems: [PROBLEMS[0]] }));
+    await within(dialog).findByText(NOTICE);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar teste' }));
+    expect(await within(dialog).findByText('A linha do teste tem problemas.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('list', { name: 'Problemas da linha' })).not.toBeInTheDocument();
+
+    await user.type(within(dialog).getByRole('textbox', { name: 'Linha do teste' }), ' ');
+
+    await waitFor(() => expect(within(dialog).queryByText('A linha do teste tem problemas.')).not.toBeInTheDocument());
   });
 });
