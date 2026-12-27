@@ -3971,9 +3971,19 @@ Decisões só do front, aceitas junto com as do back:
   - as capturas que mudarem são regravadas e conferidas a olho, uma a uma, no relatório.
 - Aceite: o teste novo falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
 
+**F280 · Manutenção do épico 13, 15ª parte: achados do ensaio no modo real (D508)**
+- dep: F279
+- modelo: sonnet
+- arquivos: `e2e/epic-13/calculate.spec.ts`, `e2e/epic-13/navigation.spec.ts`, `e2e/epic-13/build.spec.ts` (só as asserções do passo 2), `e2e/epic-13/support/fixtures.ts`, `e2e/support/dependencies-simulation.ts` e `e2e/support/dependencies-simulation-runs.ts` (só a resposta do Calcular sem parâmetro obrigatório)
+- Fazer (D508):
+  - os dois "Calcular" de `e2e/epic-13/calculate.spec.ts` preenchem o `periodo` (fevereiro de 2026); a simulação passa a responder `422 missing_parameter` quando falta parâmetro obrigatório, como o back, e só responde 409 `dependency_result_missing` com o período preenchido; o fluxo esperado continua 409, Simular e 200 com 94,28 e 3 itens;
+  - `e2e/epic-13/navigation.spec.ts` deixa de depender da ordem dos testes: a cópia da origem é achada no 409 `dataset_in_use` mesmo com mais de 20 usos no banco (busca pelo id da cópia ou um dataset próprio do teste), sem afrouxar asserção;
+  - `e2e/epic-13/build.spec.ts` confere o passo 2 pela tela: a ligação `nota_id` com `nota_id`, a ordenação por `item_seq` e a marca `elegivel[]` desmarcada.
+- Aceite: `pnpm e2e` completo e `pnpm e2e:visual` verdes, porque a tarefa mexe em `e2e/support/`; `pnpm e2e:real --no-deps e2e/epic-13` roda na integração do CK13.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279, F280
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
