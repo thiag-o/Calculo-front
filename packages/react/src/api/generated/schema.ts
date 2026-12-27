@@ -4395,8 +4395,8 @@ export interface components {
          *       "depende" juntos, pelo id do workflow; um ciclo que passa por uma
          *       dependência sai com este código, e o `component_cycle` fica para o
          *       ciclo só de componentes.)
-         *     - `dependency_depth_exceeded`: As dependências passam de 5 níveis: A →
-         *       B → C → D → E → F. (Conta os workflows do caminho mais longo, com o
+         *     - `dependency_depth_exceeded`: As dependências passam de 5 níveis: este
+         *       workflow → B → C → D → E → F. (Conta os workflows do caminho mais longo, com o
          *       próprio: com 5 passa, com 6 é problema.)
          *     - `dependency_total_exceeded`: Contando as dependências das
          *       dependências, este workflow usa {n} resultados. O máximo é 30. (A
