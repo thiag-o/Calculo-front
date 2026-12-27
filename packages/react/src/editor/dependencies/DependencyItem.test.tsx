@@ -283,6 +283,18 @@ describe('Dependências: a versão', () => {
     expect(within(item('campanha')).getByText('v2')).toBeVisible();
   });
 
+  it('dá o texto inteiro no title do valor escolhido e no nome acessível do grupo', async () => {
+    simulateApi();
+    renderSection({ draft: draftWith([declared('campanha')]) });
+    const chosen = 'v1 · publicada em 09/12 · substituída';
+
+    const group = await within(item('campanha')).findByRole('group', { name: `Versão (campanha): ${chosen}` });
+    const value = within(group).getByText(chosen, { selector: '[title] *, [title]' });
+
+    expect(value.closest('[title]')).toHaveAttribute('title', chosen);
+    expect(within(group).getByRole('combobox', { name: 'Versão (campanha)' }).closest('[title]')).toBeNull();
+  });
+
   it('a falha das versões mostra o texto da API e Tentar de novo', async () => {
     const api = simulateApi({ failVersions: true });
     const { user } = renderSection({ draft: draftWith([declared('campanha')]) });

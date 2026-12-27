@@ -9,11 +9,3 @@
 .fc-origin-dependency {
   min-width: 0;
 }
-
-/* The chosen dependency (alias, name and version) stays inside the box, cut with an ellipsis. */
-.fc-origin-dependency .fc-select-value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}

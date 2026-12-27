@@ -4,7 +4,7 @@ import { ApiError } from '../../api';
 import { Badge, Button, FieldMessage, Loading, Notice, textClasses, type SelectOption } from '../../design-system';
 import { ALIAS_PATTERN, renameDependencyInSources, type DependencyDeclaration } from '../definition';
 import { READ_ONLY_REASON, useDraftEditor, type DependencyUsage, type WorkflowProblem } from '../draft';
-import { PathSelect, TrashIcon, isUnder, useFieldsState, useFocusOnSelection } from '../fields';
+import { PathSelect, TrashIcon, isUnder, scopedName, useFieldsState, useFocusOnSelection } from '../fields';
 import { chosenName, indexOfDependency, updateDependency } from './dependencyIdentity';
 import type { DependencyProblems } from './dependencyProblems';
 import { DependencyParameters, linkMergeKey, useAutoLink, useRetryLink } from './parameters';
@@ -191,29 +191,38 @@ function VersionField({ dependency, versions, path, problems, onChoose }: Versio
       </>
     );
   }
+  const value = dependency.version === null ? '' : String(dependency.version);
+  const options = versionOptions(versions.data, dependency.version);
+  // The box cuts a long choice with an ellipsis: the whole text is the tooltip of the value and is in the name of the group around it.
+  const chosenText = options.find((option) => option.value === value)?.label;
+  const chosenGroupName = chosenText === undefined ? undefined : `${scopedName(VERSION_LABEL, dependency.alias)}: ${chosenText}`;
   return (
     <>
       {versions.data.length === 0 ? <Notice type="warning">{NO_PUBLISHED_VERSION}</Notice> : null}
-      <PathSelect
-        label={VERSION_LABEL}
-        scope={dependency.alias}
-        value={dependency.version === null ? '' : String(dependency.version)}
-        options={versionOptions(versions.data, dependency.version)}
-        placeholder={VERSION_PLACEHOLDER}
-        path={path}
-        problems={problems}
-        onChange={(value) => onChoose(Number(value))}
-      />
+      <div role={chosenGroupName === undefined ? undefined : 'group'} aria-label={chosenGroupName}>
+        <PathSelect
+          label={VERSION_LABEL}
+          scope={dependency.alias}
+          value={value}
+          options={options}
+          placeholder={VERSION_PLACEHOLDER}
+          path={path}
+          problems={problems}
+          onChange={(next) => onChoose(Number(next))}
+        />
+      </div>
     </>
   );
 }
 
 /** One option per published or replaced version, newest first; the pinned number that is not among them stays, as "indisponível". */
 function versionOptions(versions: readonly OriginVersion[], pinned: number | null): SelectOption[] {
-  const options = versions.map((version) => ({ value: String(version.number), label: versionOptionLabel(version.number, version) }));
-  if (pinned !== null && !versions.some((version) => version.number === pinned)) {
-    options.unshift({ value: String(pinned), label: versionOptionLabel(pinned, null) });
-  }
+  const option = (number: number, version: OriginVersion | null): SelectOption => {
+    const label = versionOptionLabel(number, version);
+    return { value: String(number), label, title: label };
+  };
+  const options = versions.map((version) => option(version.number, version));
+  if (pinned !== null && !versions.some((version) => version.number === pinned)) options.unshift(option(pinned, null));
   return options;
 }
 
