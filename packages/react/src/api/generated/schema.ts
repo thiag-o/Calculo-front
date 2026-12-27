@@ -8938,6 +8938,9 @@ export interface components {
          *     `after`: `node_id`, `function_workflow_id`, `function_name` e
          *     `test_cases_renamed`). A troca da versão de uma instância é um
          *     `workflow_draft_saved`.
+         *
+         *     Um `workflow_created` sem `kind` no `after` é de antes da migration
+         *     0035 e quer dizer `batch`.
          * @enum {string}
          */
         ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported" | "execution_records_dismissed" | "execution_reprocessing_confirmed" | "workflow_group_componentized";
