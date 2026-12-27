@@ -3910,14 +3910,14 @@ Decisões só do front, aceitas junto com as do back:
   - (não é item) "Rodar testes" com problema no rascunho segue pedindo e mostrando a resposta da API, como o relatório da F253 descreve.
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest das pastas `editor`, `test-cases`, `save-as-test` e `module` verde; sem mudança em `e2e/`.
 
-**F274 · Manutenção do épico 13, nona parte: caixa Dependência cortada a 900 px (achado da F252, D491)**
+**F274 · Manutenção do épico 13, nona parte: caixa Dependência cortada (achado da F252, D491 e D493)**
 - dep: F252
 - modelo: sonnet
 - arquivos: `packages/react/src/editor/dependencies/origin/OriginField.tsx`, `packages/react/src/editor/dependencies/origin/origin.css`, `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` (só o layout da caixa), `packages/react/src/editor/sources/batch-source/batch-source.css`, as capturas do bloco Fonte com "Resultado de workflow" em `e2e/visual/` (só as que mudarem)
 - Fazer (D491):
-  - no bloco Fonte com "Resultado de workflow", a 900 px, o texto da caixa **Dependência** (apelido, nome e versão) não sai cortado: quebra em linha ou encurta com reticências e mostra o texto inteiro no `title` e no nome acessível, só com tokens de `docs/estilos.md`; teste de componente do nome acessível completo;
+  - (D493) em todas as larguras das capturas (900 px e 1440 px, pelo menos), a caixa **Dependência** não passa da borda do painel; no bloco Fonte com "Resultado de workflow", o texto da caixa **Dependência** (apelido, nome e versão) não sai cortado: quebra em linha ou encurta com reticências e mostra o texto inteiro no `title` e no nome acessível, só com tokens de `docs/estilos.md`; teste de componente do nome acessível completo;
   - as capturas afetadas são regravadas e conferidas a olho, uma a uma, no relatório.
-- Aceite: a captura a 900 px mostra o texto inteiro ou com reticências e o nome completo acessível; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
+- Aceite: as capturas a 900 px e a 1440 px mostram a caixa dentro do painel e o texto inteiro ou com reticências e o nome completo acessível; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
 
 **F275 · Manutenção do épico 13, décima parte: aviso do Salvar como teste e Abrir componente (achados da F273, D492)**
 - dep: F273
@@ -3931,9 +3931,18 @@ Decisões só do front, aceitas junto com as do back:
   - (não é item) a intermitência de `editor/states/StateDialog.test.tsx` só vira item se falhar no portão.
 - Aceite: um teste por item, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest de `test-cases`, `editor/unit-run` e `module` verde; sem mudança em `e2e/`.
 
+**F276 · Manutenção do épico 13, 11ª parte: link da descrição na versão do trecho (achado da F252, D493)**
+- dep: F275
+- modelo: sonnet
+- arquivos: `packages/react/src/workflows/description/Segments.tsx`, `packages/react/src/workflows/description/DescriptionView.tsx` e `packages/react/src/workflows/description/WorkflowDescription.tsx` (só a assinatura de `onOpenWorkflow`), `packages/react/src/workflows/description/WorkflowDescription.links.test.tsx`, `packages/react/src/module/screens.tsx` (só a abertura do workflow pelo link), `.changeset/`
+- Fazer (D493, começa por um teste que falha):
+  - o link da descrição para outro workflow passa a versão do trecho junto com o `workflow_id`, e o módulo abre aquele workflow nessa versão, inclusive quando a versão fixada não é a publicada (rascunho ou `superseded`); sem versão no trecho, abre a publicada, como hoje;
+  - teste com um trecho que aponta para uma versão `superseded`.
+- Aceite: o teste novo falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest de `workflows/description` e `module` verde.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
