@@ -3910,9 +3910,18 @@ Decisões só do front, aceitas junto com as do back:
   - (não é item) "Rodar testes" com problema no rascunho segue pedindo e mostrando a resposta da API, como o relatório da F253 descreve.
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes; vitest das pastas `editor`, `test-cases`, `save-as-test` e `module` verde; sem mudança em `e2e/`.
 
+**F274 · Manutenção do épico 13, nona parte: caixa Dependência cortada a 900 px (achado da F252, D491)**
+- dep: F252
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/origin/OriginField.tsx`, `packages/react/src/editor/dependencies/origin/origin.css`, `packages/react/src/editor/sources/batch-source/BatchSourceOrigin.tsx` (só o layout da caixa), `packages/react/src/editor/sources/batch-source/batch-source.css`, as capturas do bloco Fonte com "Resultado de workflow" em `e2e/visual/` (só as que mudarem)
+- Fazer (D491):
+  - no bloco Fonte com "Resultado de workflow", a 900 px, o texto da caixa **Dependência** (apelido, nome e versão) não sai cortado: quebra em linha ou encurta com reticências e mostra o texto inteiro no `title` e no nome acessível, só com tokens de `docs/estilos.md`; teste de componente do nome acessível completo;
+  - as capturas afetadas são regravadas e conferidas a olho, uma a uma, no relatório.
+- Aceite: a captura a 900 px mostra o texto inteiro ou com reticências e o nome completo acessível; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
