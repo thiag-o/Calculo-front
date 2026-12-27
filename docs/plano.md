@@ -3943,16 +3943,27 @@ Decisões só do front, aceitas junto com as do back:
 **F277 · Manutenção do épico 13, 12ª parte: classe do valor do Select no design system (achado da F274, D497)**
 - dep: F274, F276
 - modelo: sonnet
-- arquivos: `packages/react/src/design-system/form/Select.tsx`, `packages/react/src/design-system/form/select.css`, o teste do `Select` em `packages/react/src/design-system/form/`, `packages/react/src/editor/fields/fields.css` e `packages/react/src/editor/sources/batch-source/batch-source.css` (só as regras de `.fc-select-value`), as capturas de `e2e/visual/` que mudarem, `.changeset/`
+- arquivos: `packages/react/src/design-system/form/Select.tsx`, `packages/react/src/design-system/form/select.css`, o teste do `Select` em `packages/react/src/design-system/form/`, `packages/react/src/editor/fields/fields.css` e `packages/react/src/editor/sources/batch-source/batch-source.css` (só as regras de `.fc-select-value`), as capturas de `e2e/visual/` que mudarem, `.changeset/`, (D499) `packages/react/src/editor/dependencies/origin/origin.css` e `packages/react/src/editor/dependencies/origin/OriginField.tsx` (só o seletor do valor e o `title`) e `OriginField.test.tsx`
 - Fazer (D497, começa por um teste que falha):
   - o Radix descarta o `className` passado ao `Select.Value`, então `.fc-select-value` não tem efeito em nenhum Select; a classe passa a ir num elemento que o Radix preserva (um `span` em volta do `Select.Value`, ou o `asChild`), só com tokens de `docs/estilos.md`;
   - teste de componente de que o elemento do valor tem a classe `.fc-select-value`;
+  - (D499) `editor/dependencies/origin/origin.css:17` deixa de alcançar o valor pela posição (`> span:first-child`) e passa a usar a classe nova;
+  - (D499) o `title` com o texto inteiro da caixa **Dependência** fica só no valor escolhido, não no `PathSelect` inteiro com as mensagens de erro; teste em `OriginField.test.tsx`;
   - as capturas que mudarem são regravadas e conferidas a olho, uma a uma, no relatório.
 - Aceite: o teste novo falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
 
+**F278 · Manutenção do épico 13, 13ª parte: specs e2e do link da descrição (quebrados pela F276, D499)**
+- dep: F276
+- modelo: sonnet
+- arquivos: `e2e/epic-13/navigation.spec.ts`, `e2e/support/dependencies-module.spec.ts`
+- Fazer (D499):
+  - `e2e/epic-13/navigation.spec.ts:27` e `e2e/support/dependencies-module.spec.ts:113` passam a esperar `/workflows/<id>/versions/<n>` depois do link da descrição com versão, que é o comportamento da F276; se houver trecho sem versão no cenário, ele continua esperando `/workflows/<id>`;
+  - nada muda fora desses dois specs.
+- Aceite: `pnpm e2e` completo verde (só os pulados conhecidos) e `pnpm e2e:visual` verde, porque um dos arquivos fica em `e2e/support/`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
