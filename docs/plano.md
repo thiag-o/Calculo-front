@@ -3961,9 +3961,19 @@ Decisões só do front, aceitas junto com as do back:
   - nada muda fora desses dois specs.
 - Aceite: `pnpm e2e` completo verde (só os pulados conhecidos) e `pnpm e2e:visual` verde, porque um dos arquivos fica em `e2e/support/`.
 
+**F279 · Manutenção do épico 13, 14ª parte: versão da dependência cortada (achado da F277, D503)**
+- dep: F277
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/dependencies/DependencyItem.tsx` (só o Select da versão), `packages/react/src/editor/dependencies/DependencyItem.test.tsx`, `packages/react/src/editor/dependencies/dependencies.css`, `packages/react/src/editor/dependencies/origin/origin.css` (só a regra redundante das linhas 14 a 19), as capturas de `e2e/visual/` que mudarem, `.changeset/`
+- Fazer (D503, começa por um teste que falha):
+  - o Select da versão em `DependencyItem.tsx:197` passa `SelectOption.title` com o texto inteiro ("v1 · publicada em 01/03 · substituída…"), para que a 900 e a 1180 px o valor cortado com reticências mostre o texto inteiro ao passar o mouse e no nome acessível; teste de componente;
+  - a regra redundante de `editor/dependencies/origin/origin.css:14-19` sai, sem mudar a aparência;
+  - as capturas que mudarem são regravadas e conferidas a olho, uma a uma, no relatório.
+- Aceite: o teste novo falha antes e passa depois; `pnpm typecheck`, `pnpm lint`, `pnpm build` e `pnpm e2e:visual` verdes.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
