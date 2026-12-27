@@ -78,8 +78,11 @@ export function Workflows({
 }: WorkflowsProps) {
   const openEditor = (id: string) => onLocationChange({ view: 'editor', id });
   const openList = () => onLocationChange({ view: 'list' });
-  // The names of other workflows (Usado em, description and diff) open their Overview.
+  // The names of other workflows in "Usado em" open their Overview.
   const openOverview = (id: string) => onLocationChange({ view: 'overview', id });
+  // In the description and the diff, the version of the sentence, published or not; without one, the Overview.
+  const openLinked = (id: string, version: number | null) =>
+    onLocationChange(version === null ? { view: 'overview', id } : { view: 'version', id, number: version });
   // Without `executions.view` the workflow executions route is not open: the address lands on the Overview.
   const canViewExecutions = useSession().hasPermission(EXECUTIONS_VIEW_PERMISSION);
 
@@ -98,7 +101,7 @@ export function Workflows({
 
   if (location.view === 'description') {
     return (
-      <WorkflowDescription workflowId={location.id} onBack={() => openOverview(location.id)} onOpenWorkflow={openOverview} />
+      <WorkflowDescription workflowId={location.id} onBack={() => openOverview(location.id)} onOpenWorkflow={openLinked} />
     );
   }
 
@@ -128,7 +131,7 @@ export function Workflows({
         renderUnitRun={renderVersionUnitRun}
         renderTestTrace={renderTestTrace}
         onOpenExecution={onOpenExecution}
-        onOpenWorkflow={openOverview}
+        onOpenWorkflow={openLinked}
       />
     );
   }

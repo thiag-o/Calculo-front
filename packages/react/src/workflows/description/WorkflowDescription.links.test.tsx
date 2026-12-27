@@ -16,16 +16,20 @@ function segment(kind: Schemas['DescriptionSegment']['kind'], text: string): Sch
 
 const LINK: Schemas['DescriptionSegment'] = { kind: 'link', text: ORIGIN_NAME, workflow_id: ORIGIN_ID, version: 1 };
 
-const DESCRIPTION: Schemas['Description'] = {
-  ...DESCRIPTION_V2,
-  sections: [
-    {
-      key: 'sources',
-      title: 'Dados que complementam',
-      items: [{ node_id: 'itens', title: 'Itens da nota', lines: [[segment('text', 'Usa o resultado de '), LINK, segment('text', '.')]], children: [] }],
-    },
-  ],
-};
+function descriptionLinking(link: Schemas['DescriptionSegment']): Schemas['Description'] {
+  return {
+    ...DESCRIPTION_V2,
+    sections: [
+      {
+        key: 'sources',
+        title: 'Dados que complementam',
+        items: [{ node_id: 'itens', title: 'Itens da nota', lines: [[segment('text', 'Usa o resultado de '), link, segment('text', '.')]], children: [] }],
+      },
+    ],
+  };
+}
+
+const DESCRIPTION = descriptionLinking(LINK);
 
 /** Contract example `DescriptionDiffDependencyVersion`. */
 const DIFF_DEPENDENCY: Schemas['DescriptionDiff'] = {
@@ -45,10 +49,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function describeScreen(onOpenWorkflow?: (id: string) => void) {
+function describeScreen(onOpenWorkflow?: (id: string, version: number | null) => void, description = DESCRIPTION) {
   const api = simulateApi();
   respondPublished(api);
-  api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/2/description`, json(DESCRIPTION));
+  api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/2/description`, json(description));
   return renderScreen(<WorkflowDescription workflowId={WORKFLOW_ID} onOpenWorkflow={onOpenWorkflow} />);
 }
 
@@ -58,7 +62,7 @@ describe('Link para outro workflow na descrição e no diff', () => {
     const { user } = describeScreen(onOpenWorkflow);
 
     await user.click(await screen.findByRole('button', { name: ORIGIN_NAME }, SLOW));
-    expect(onOpenWorkflow).toHaveBeenCalledWith(ORIGIN_ID);
+    expect(onOpenWorkflow).toHaveBeenCalledWith(ORIGIN_ID, 1);
   });
 
   it('abre a Visão geral pelo teclado', async () => {
@@ -72,17 +76,32 @@ describe('Link para outro workflow na descrição e no diff', () => {
     expect(onOpenWorkflow).toHaveBeenCalledTimes(2);
   });
 
-  it('pelo <Workflows>, o nome abre a Visão geral do outro workflow', async () => {
+  it.each([
+    ['uma versão substituída (superseded): a tela dessa versão', 1, { view: 'version', id: ORIGIN_ID, number: 1 }],
+    ['nenhuma versão: a Visão geral', null, { view: 'overview', id: ORIGIN_ID }],
+  ] as const)('pelo <Workflows>, o trecho com %s', async (_case, version, location) => {
     const api = simulateApi();
     respondPublished(api);
-    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/2/description`, json(DESCRIPTION));
+    api.respond(`GET /v1/workflows/${WORKFLOW_ID}/versions/2/description`, json(descriptionLinking({ ...LINK, version })));
     const onLocationChange = vi.fn();
     const { user } = renderScreen(
       <Workflows location={{ view: 'description', id: WORKFLOW_ID }} onLocationChange={onLocationChange} renderEditor={() => null} />,
     );
 
     await user.click(await screen.findByRole('button', { name: ORIGIN_NAME }, SLOW));
-    expect(onLocationChange).toHaveBeenCalledWith({ view: 'overview', id: ORIGIN_ID });
+    expect(onLocationChange).toHaveBeenCalledWith(location);
+  });
+
+  // The published version of the origin is another one (v3): the link keeps the version the sentence points to.
+  it.each([
+    ['uma versão substituída (superseded)', 1],
+    ['nenhuma versão', null],
+  ])('passa junto com o workflow a versão do trecho: %s', async (_case, version) => {
+    const onOpenWorkflow = vi.fn();
+    const { user } = describeScreen(onOpenWorkflow, descriptionLinking({ ...LINK, version }));
+
+    await user.click(await screen.findByRole('button', { name: ORIGIN_NAME }, SLOW));
+    expect(onOpenWorkflow).toHaveBeenCalledWith(ORIGIN_ID, version);
   });
 
   it('sem a navegação, o nome é só texto', async () => {
@@ -103,6 +122,6 @@ describe('Link para outro workflow na descrição e no diff', () => {
     const section = await screen.findByRole('region', { name: 'Dados que complementam' }, SLOW);
     expect(section).toHaveTextContent(`${ORIGIN_NAME}: a dependência passou da v1 para a v2.`);
     await user.click(within(section).getByRole('button', { name: ORIGIN_NAME }));
-    expect(onOpenWorkflow).toHaveBeenCalledWith(ORIGIN_ID);
+    expect(onOpenWorkflow).toHaveBeenCalledWith(ORIGIN_ID, 1);
   });
 });

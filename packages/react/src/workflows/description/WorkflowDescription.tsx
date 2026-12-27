@@ -72,8 +72,8 @@ export interface WorkflowDescriptionProps {
   workflowId: string;
   /** Goes back to the workflow Overview. With it, the screen shows "Voltar para a visão geral". */
   onBack?: () => void;
-  /** Opens the Overview of a workflow named in the description. With it, the name is a link; without it, plain text. */
-  onOpenWorkflow?: (id: string) => void;
+  /** Opens a workflow named in the description, at the version of the sentence. With it, the name is a link; without it, plain text. */
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }
 
 /**
@@ -166,7 +166,7 @@ function DescriptionContent({
 }: {
   workflowId: string;
   publishedNumber: number | null;
-  onOpenWorkflow?: (id: string) => void;
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }) {
   // The person's choice; until there is one, the published version (the draft when there is none).
   const [chosen, setChosen] = useState<string | null>(null);

@@ -4,14 +4,14 @@ import type { DescriptionSegment } from './queries';
 /**
  * One sentence made of segments: `text` as it comes, `code` (formulas and names, as written) in mono and `value` (already
  * in the Brazilian pattern, such as `1,10`) as plain text, never recalculated. A `link` (the name of a component or of a
- * dependency, C10) opens the Overview of that workflow with `onOpenWorkflow`; without it, it is plain text.
+ * dependency, C10) calls `onOpenWorkflow` with that workflow and the version of the segment; without it, it is plain text.
  */
 export function Segments({
   segments,
   onOpenWorkflow,
 }: {
   segments: readonly DescriptionSegment[];
-  onOpenWorkflow?: (id: string) => void;
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }) {
   return (
     <>
@@ -26,7 +26,7 @@ export function Segments({
         const { workflow_id: target } = segment;
         if (segment.kind === 'link' && target !== null && onOpenWorkflow) {
           return (
-            <button key={index} type="button" className="fc-description-link" onClick={() => onOpenWorkflow(target)}>
+            <button key={index} type="button" className="fc-description-link" onClick={() => onOpenWorkflow(target, segment.version)}>
               {segment.text}
             </button>
           );

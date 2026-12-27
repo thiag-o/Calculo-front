@@ -43,7 +43,7 @@ export function DiffList({
   onOpenWorkflow,
 }: {
   changes: readonly DiffChange[];
-  onOpenWorkflow?: (id: string) => void;
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }) {
   if (changes.length === 0) {
     return (
@@ -90,7 +90,7 @@ export interface WorkflowDiffProps {
   /** Draws what comes after the sentences once the diff is loaded (the version screen shows the changed tests here). */
   children?: (diff: DescriptionDiff) => ReactNode;
   /** Opens the Overview of a workflow named in a sentence. With it, the name is a link; without it, plain text. */
-  onOpenWorkflow?: (id: string) => void;
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }
 
 /**

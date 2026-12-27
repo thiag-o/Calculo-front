@@ -57,8 +57,8 @@ export interface VersionScreenProps {
    * `simulations.run` or `workflows.edit`) and opens the panel of the new simulation.
    */
   onOpenExecution?: (id: string) => void;
-  /** Opens the Overview of a workflow named in "O que muda"; without it, the name is plain text. */
-  onOpenWorkflow?: (id: string) => void;
+  /** Opens a workflow named in "O que muda", at the version of the sentence; without it, the name is plain text. */
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }
 
 /**
@@ -158,7 +158,7 @@ function LoadedVersion({
   renderUnitRun?: RenderVersionUnitRun;
   renderTestTrace?: RenderTestTrace;
   onOpenExecution?: (id: string) => void;
-  onOpenWorkflow?: (id: string) => void;
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }) {
   const session = useSession();
   const workflowId = version.workflow_id;

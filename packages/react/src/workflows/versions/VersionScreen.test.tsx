@@ -367,7 +367,7 @@ describe('Versão: Publicar versão', () => {
 });
 
 describe('Versão: O que muda', () => {
-  it('o nome de outro workflow no diff abre a Visão geral dele pelo <Workflows>', async () => {
+  it('o nome de outro workflow no diff abre a versão do trecho pelo <Workflows>', async () => {
     const api = simulateApi(PUBLISHER);
     respondVersion(api, V2_APPROVED);
     const origin = '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31';
@@ -391,7 +391,7 @@ describe('Versão: O que muda', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Campanha de referência — origem' }, { timeout: 4000 }));
-    expect(onLocationChange).toHaveBeenCalledWith({ view: 'overview', id: origin });
+    expect(onLocationChange).toHaveBeenCalledWith({ view: 'version', id: origin, number: 2 });
   });
 });
 

@@ -4,7 +4,7 @@ import type { Description } from './queries';
 
 type Item = Description['sections'][number]['items'][number];
 
-function DescriptionItemView({ item, depth, onOpenWorkflow }: { item: Item; depth: number; onOpenWorkflow?: (id: string) => void }) {
+function DescriptionItemView({ item, depth, onOpenWorkflow }: { item: Item; depth: number; onOpenWorkflow?: (id: string, version: number | null) => void }) {
   return (
     <li className="fc-description-item">
       <Text as="span" variant="label-14" medium className="fc-description-item-title">
@@ -46,7 +46,7 @@ export function DescriptionView({
   onOpenWorkflow,
 }: {
   description: Description;
-  onOpenWorkflow?: (id: string) => void;
+  onOpenWorkflow?: (id: string, version: number | null) => void;
 }) {
   return (
     <article className="fc-description">
