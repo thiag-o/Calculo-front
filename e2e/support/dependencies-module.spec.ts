@@ -96,7 +96,7 @@ test('o Admin declara a origem, usa o resultado, executa o lote, vê a espera e 
   });
 });
 
-test('o Usado em leva a quem usa o resultado, o dataset em uso não é removido e o Calcular diz a falta do resultado', async ({ page, dependencies }) => {
+test('o Usado em leva a quem usa o resultado, o link da descrição abre a origem, o dataset em uso não é removido e o Calcular diz a falta do resultado', async ({ page, dependencies }) => {
   test.setTimeout(120_000);
   dependencies.simulation.declareDependency();
   await signIn(page, dependencies.account());
@@ -105,6 +105,13 @@ test('o Usado em leva a quem usa o resultado, o dataset em uso não é removido 
     await page.goto(`/workflows/${ORIGIN_ID}`);
     await page.getByRole('button', { name: CLOSING_NAME }).or(page.getByRole('link', { name: CLOSING_NAME })).first().click();
     await expect(page).toHaveURL(new RegExp(`/workflows/${CLOSING_ID}$`));
+  });
+
+  await test.step('o link da descrição para a origem abre a Visão geral dela', async () => {
+    await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Descrição', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: ORIGIN_NAME, exact: true }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/workflows/${ORIGIN_ID}$`));
+    await expect(panelTitle(page, ORIGIN_NAME)).toBeVisible();
   });
 
   await test.step('o dataset em uso mostra quem o usa', async () => {

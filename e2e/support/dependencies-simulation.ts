@@ -1,20 +1,34 @@
 // Epic 13 simulated API: the closing by note (B), which uses the result of the origin (A). The answers are the contract's
 // examples (contract.ts); what the flow changes is kept here: the draft of B, the run of B waiting for A, the run of A that
 // ends when the test says so, the dismissals in A and the failure retry of B. The catalog has the one dataset of B's batch
-// source. The session is the one of Epic2Simulation, which answers what this does not.
+// source. The session is the one of Epic2Simulation, which answers what this does not. Since F252 it also answers the other
+// flows of the epic: the second batch that reuses the result, the v2 of the origin, the version of B that pins it, the origin
+// that aborts, the cancellation while waiting, the simulations and the dependency cycle in the draft of A. The executions and
+// the plan are in dependencies-simulation-runs.ts; the versions in dependencies-simulation-versions.ts.
 import type { Page, Request, Route } from '@playwright/test';
 import { EXAMPLES, type Schemas } from './contract';
 import { API_ROUTES, isApiCall } from './simulated-api';
+import {
+  CLOSING_CSV,
+  CLOSING_ID,
+  CLOSING_NAME,
+  CLOSING_RUN_ID,
+  closingNotes,
+  deliveredCsv,
+  resultKey,
+  retriedNotes,
+  type Note,
+  DependencyRuns,
+  ORIGIN_ID,
+  ORIGIN_NAME,
+  ORIGIN_RUN_ID,
+  PERIOD,
+  RETRY_RUN_ID,
+  type Run,
+} from './dependencies-simulation-runs';
+import { DependencyVersions } from './dependencies-simulation-versions';
 
-export const CLOSING_ID = '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e32';
-export const CLOSING_NAME = 'Campanha de referência — fechamento por nota';
-export const ORIGIN_ID = '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31';
-export const ORIGIN_NAME = 'Campanha de referência — origem';
-
-/** The runs of B (the closing), of A (the origin, started by B) and of the failure retry of B. */
-export const CLOSING_RUN_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d01';
-export const ORIGIN_RUN_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d02';
-export const RETRY_RUN_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8d08';
+export { CLOSING_CSV, CLOSING_ID, CLOSING_NAME, CLOSING_RUN_ID, ORIGIN_ID, ORIGIN_NAME, ORIGIN_RUN_ID, PERIOD, RETRY_RUN_ID };
 
 export const DATASET_ID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e11';
 const ITEM_KEYS = {
@@ -70,20 +84,62 @@ interface Answer {
   status: number;
   body?: unknown;
   contentType?: string;
+  /** Sent as it is (the CSV), instead of JSON. */
+  text?: string;
+  headers?: Record<string, string>;
 }
 
 const json = (status: number, body: unknown): Answer => ({ status, body });
-const notFound = (): Answer => ({ status: 404, body: EXAMPLES.NotFound, contentType: 'application/problem+json' });
-const ref = (id: string, name: string) => ({ id, name });
+const problem = (status: number, body: unknown): Answer => ({ status, body, contentType: 'application/problem+json' });
+const notFound = (): Answer => problem(404, EXAMPLES.NotFound);
+
+const csvAnswer = (text: string): Answer => ({
+  status: 200,
+  text,
+  contentType: 'text/csv; charset=utf-8',
+  headers: { 'content-disposition': 'attachment; filename="resultado.csv"', 'access-control-expose-headers': 'Content-Disposition' },
+});
+
+/** The definition of A: the items of the period, with no dependency. Its draft is where the cycle is tried. */
+const ORIGIN_DEFINITION: Schemas['WorkflowDefinition'] = structuredClone(START);
+
+/** A record of the note 1 calculated with the kept result of the origin (94.28 and 3 items, `expected_dependency.csv`). */
+function calculatedRecord(recordKey: Schemas['RecordKey']): Schemas['UnitRunTrace'] {
+  const calculation = (node_id: string, name: string, value: string) => ({
+    type: 'calculation' as const,
+    node_id,
+    status: 'ok' as const,
+    values: { [name]: value },
+    matched_rule: null,
+    warnings: [],
+    error: null,
+  });
+  return {
+    status: 'ok',
+    record_key: recordKey,
+    inputs: [],
+    nodes: [calculation('calc_pontos_nota', 'pontos_nota', '94.28'), calculation('calc_itens_pontuados', 'itens_pontuados', '3')],
+    outputs: { pontos_nota: '94.28', itens_pontuados: '3' },
+    input_hash: 'sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a',
+    output_hash: 'sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8b',
+    error: null,
+    warnings: [],
+  };
+}
 
 export class DependenciesSimulation {
   readonly unexpected: string[] = [];
   /** The requests the shell sent to the routes of the simulation, as "METHOD /path". */
-  readonly calls: string[] = [];
 
-  private draft = structuredClone(START);
-  private revision = 1;
-  private originDone = false;
+  private readonly drafts = new Map([
+    [CLOSING_ID, { definition: structuredClone(START), revision: 1 }],
+    [ORIGIN_ID, { definition: structuredClone(ORIGIN_DEFINITION), revision: 2 }],
+  ]);
+  private readonly runs = new DependencyRuns();
+  private readonly versions = new DependencyVersions(
+    (id) => this.name(id),
+    { [CLOSING_ID]: { ...structuredClone(DECLARED), parameters: START.parameters }, [ORIGIN_ID]: DECLARED },
+  );
   private dismissed = new Set<string>();
 
   constructor(private readonly shellOrigin: string) {}
@@ -92,18 +148,37 @@ export class DependenciesSimulation {
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route) : route.fallback()));
   }
 
-  /** The origin run ends: with the two items that had no match, and B goes on. */
+  /** The runs of the origin end, with the two items that had no match, and B goes on. */
   finishOrigin(): void {
-    this.originDone = true;
+    this.runs.finishOrigin();
   }
 
+  /** The runs of the origin abort (too many errors), and the runs of B waiting for them abort too. */
+  abortOrigin(): void {
+    this.runs.abortOrigin();
+  }
+
+  /** "Someone published the v2 of the origin": B's pinned v1 gets the notice of the newer version. */
+  publishOriginV2(): void {
+    this.versions.publishOriginV2(DECLARED);
+  }
+
+  /** The executions of a workflow, newest first: what the lists of executions would show. */
+  runsOf(workflowId: string): Run[] {
+    const workflow = workflowId === ORIGIN_ID ? 'origin' : 'closing';
+    return [...this.runs.runs.values()].filter((run) => run.workflow === workflow).reverse();
+  }
+
+  /** The saved draft of B. */
   savedDefinition(): Schemas['WorkflowDefinition'] {
-    return this.draft;
+    return this.drafts.get(CLOSING_ID)!.definition;
   }
 
   /** The draft of B as it is after the dependency and the Fonte over its result: the one of the contract's example. */
-  declareDependency(): void {
-    this.draft = { ...structuredClone(DECLARED), parameters: START.parameters };
+  declareDependency({ withoutPeriod = false }: { withoutPeriod?: boolean } = {}): void {
+    const definition: Schemas['WorkflowDefinition'] = { ...structuredClone(DECLARED), parameters: START.parameters };
+    if (withoutPeriod) for (const dependency of definition.dependencies ?? []) dependency.parameters = [];
+    this.drafts.set(CLOSING_ID, { definition, revision: 1 });
   }
 
   private async respond(route: Route): Promise<void> {
@@ -115,16 +190,16 @@ export class DependenciesSimulation {
       await route.fallback();
       return;
     }
-    this.calls.push(`${method} ${url.pathname}`);
     const answer = this.handle(method, url, request);
     if (!answer) {
       this.unexpected.push(`${method} ${url.pathname}`);
       await route.fulfill({ status: 501, headers: this.cors(request), body: '' });
       return;
     }
-    const headers = this.cors(request);
-    if (answer.body !== undefined) headers['content-type'] = answer.contentType ?? 'application/json';
-    await route.fulfill({ status: answer.status, headers, body: answer.body === undefined ? undefined : JSON.stringify(answer.body) });
+    const headers = { ...this.cors(request), ...answer.headers };
+    if (answer.body !== undefined || answer.text !== undefined) headers['content-type'] = answer.contentType ?? 'application/json';
+    const body = answer.text ?? (answer.body === undefined ? undefined : JSON.stringify(answer.body));
+    await route.fulfill({ status: answer.status, headers, body });
   }
 
   private cors(request: Request): Record<string, string> {
@@ -176,6 +251,9 @@ export class DependenciesSimulation {
   }
 
   private summary(id: string): Schemas['WorkflowSummary'] {
+    const draft = this.drafts.get(id)!;
+    const { version } = this.versions.published(id);
+    const open = this.versions.open(id)?.version;
     return {
       id,
       name: this.name(id),
@@ -183,88 +261,120 @@ export class DependenciesSimulation {
       kind: 'batch',
       updated_at: AT,
       updated_by: ANA,
-      draft: { revision: id === CLOSING_ID ? this.revision : 2, updated_at: AT, updated_by: ANA, node_count: 0, problem_count: 0 },
-      published_version: { number: 1, message: 'Primeira versão', published_at: '2026-03-01T13:00:00Z', published_by: ANA },
-      open_version: null,
+      draft: { revision: draft.revision, updated_at: AT, updated_by: ANA, node_count: 0, problem_count: 0 },
+      published_version: { number: version.number, message: version.message, published_at: version.published_at ?? AT, published_by: ANA },
+      open_version: open ? { number: open.number, status: open.status } : null,
     };
   }
 
-  private version(id: string): Schemas['WorkflowVersion'] {
-    return {
-      workflow_id: id,
-      workflow: ref(id, this.name(id)),
-      number: 1,
-      status: 'published',
-      message: 'Primeira versão',
-      draft_revision: 4,
-      base_version: null,
-      submitted_by: ANA,
-      submitted_at: '2026-03-01T12:00:00Z',
-      decision: { kind: 'approved', by: ANA, at: '2026-03-01T12:30:00Z', reason: null },
-      published_by: ANA,
-      published_at: '2026-03-01T13:00:00Z',
-      superseded_by: null,
-      superseded_at: null,
-      test_run: { ran_at: '2026-03-01T12:00:00Z', total: 0, passed: 0, failed: 0, invalid: 0 },
-      test_changes: { total: 0, client_expected_changed: 0 },
-    };
+  /** The problems of a definition: a required parameter of the origin without a value, or a dependency cycle. */
+  private problems(workflowId: string, definition: Schemas['WorkflowDefinition']): Schemas['Analysis']['problems'] {
+    const problems: Schemas['Analysis']['problems'] = [];
+    (definition.dependencies ?? []).forEach((dependency, index) => {
+      if (workflowId === ORIGIN_ID && dependency.workflow_id === CLOSING_ID) {
+        const [cycle] = (EXAMPLES.AnalysisDependencyCycle as Schemas['Analysis']).problems;
+        problems.push({ ...cycle!, path: `dependencies[${index}].version` });
+      }
+      if (dependency.workflow_id === ORIGIN_ID && !dependency.parameters.some((parameter) => parameter.name === 'periodo')) {
+        const [missing] = (EXAMPLES.AnalysisDependencyParameterMissing as Schemas['Analysis']).problems;
+        problems.push({ ...missing!, path: `dependencies[${index}].parameters` });
+      }
+    });
+    return problems;
   }
 
-  private analysis(definition: Schemas['WorkflowDefinition']): Schemas['Analysis'] {
+  /** The symbols of the definition: the batch source, the lists and outputs of the Fonte blocks and the calculations. */
+  private symbols(definition: Schemas['WorkflowDefinition']): Schemas['Symbol'][] {
+    const symbols: Schemas['Symbol'][] = [...BASE_SYMBOLS];
+    const base = { scale: null, list: null, group_id: null, scope: null };
+    for (const node of definition.root.nodes) {
+      if (node.type === 'source' && node.mode === 'multiple') {
+        symbols.push({ ...base, name: node.list_name, type: null, cardinality: 'multiple', origin: 'source', node_id: node.id });
+        for (const output of node.outputs) {
+          const decimal = output.name.startsWith('pontos');
+          symbols.push({ ...base, name: output.name, type: decimal ? 'decimal' : 'integer', scale: decimal ? 2 : null, cardinality: 'multiple', list: node.list_name, origin: 'source', node_id: node.id });
+        }
+      }
+      if (node.type === 'calculation') {
+        symbols.push({ ...base, name: node.output.name, type: node.output.type, scale: node.output.type === 'decimal' ? 2 : null, cardinality: 'linear', origin: 'calculation', node_id: node.id });
+      }
+    }
+    return symbols;
+  }
+
+  private analysis(workflowId: string, definition: Schemas['WorkflowDefinition']): Schemas['Analysis'] {
     return {
-      problems: [],
-      symbols: BASE_SYMBOLS,
+      problems: this.problems(workflowId, definition),
+      symbols: this.symbols(definition),
       dependencies: [],
       order: definition.root.nodes.map((node) => node.id),
       groups: [],
       components: [],
-      workflow_dependencies: (definition.dependencies ?? []).map((dependency) => ({
-        alias: dependency.alias,
-        workflow_id: dependency.workflow_id,
-        workflow_name: this.name(dependency.workflow_id),
-        version: dependency.version,
-        latest_version: 1,
-        newer_available: false,
-      })),
+      workflow_dependencies: (definition.dependencies ?? []).map((dependency) => {
+        const latest = this.versions.published(dependency.workflow_id).version.number;
+        return {
+          alias: dependency.alias,
+          workflow_id: dependency.workflow_id,
+          workflow_name: this.name(dependency.workflow_id),
+          version: dependency.version,
+          latest_version: latest,
+          newer_available: dependency.version !== null && latest > dependency.version,
+        };
+      }),
     };
   }
 
-  private draftBody(): Schemas['Draft'] {
-    return {
-      ...this.analysis(this.draft),
-      workflow_id: CLOSING_ID,
-      revision: this.revision,
-      definition: this.draft,
-      updated_at: AT,
-      updated_by: ANA,
-    };
+  private draftBody(id: string): Schemas['Draft'] {
+    const draft = this.drafts.get(id)!;
+    return { ...this.analysis(id, draft.definition), workflow_id: id, revision: draft.revision, definition: draft.definition, updated_at: AT, updated_by: ANA };
+  }
+
+  /** The version of the origin the dependency of a definition pins; 1 without a dependency. */
+  private pinned(definition: Schemas['WorkflowDefinition']): number {
+    return definition.dependencies?.[0]?.version ?? 1;
+  }
+
+  private planItem(mode: 'batch' | 'simulation', version: number): Schemas['ExecutionPlan'] {
+    const action = this.runs.planFor(mode, version);
+    const example = (
+      action === 'reuse' ? EXAMPLES.ExecutionPlanReuse : action === 'run_only' ? EXAMPLES.ExecutionPlanRunOnly : EXAMPLES.ExecutionPlanRunAndDeliver
+    ) as Schemas['ExecutionPlan'];
+    return { items: example.items.map((item) => ({ ...item, version })) };
   }
 
   private workflowRoute(method: string, id: string, rest: string, request: Request): Answer | undefined {
     if (id !== CLOSING_ID && id !== ORIGIN_ID) return notFound();
+    const version = /^\/versions\/(\d+)(\/[a-z-]+)?$/.exec(rest);
+    if (version) return this.versionRoute(method, id, Number(version[1]), version[2] ?? '');
     switch (`${method} ${rest}`) {
       case 'GET ':
         return json(200, { ...this.summary(id), created_at: AT, created_by: ANA, test_case_count: 0 } satisfies Schemas['Workflow']);
       case 'GET /draft':
-        return json(200, this.draftBody());
+        return json(200, this.draftBody(id));
       case 'PUT /draft': {
         const body = request.postDataJSON() as Schemas['DraftUpdate'];
-        this.draft = body.definition;
-        this.revision += 1;
-        return json(200, this.draftBody());
+        this.drafts.set(id, { definition: body.definition, revision: this.drafts.get(id)!.revision + 1 });
+        return json(200, this.draftBody(id));
       }
       case 'POST /draft/analysis':
-        return json(200, this.analysis((request.postDataJSON() as { definition: Schemas['WorkflowDefinition'] }).definition));
+        return json(200, this.analysis(id, (request.postDataJSON() as { definition: Schemas['WorkflowDefinition'] }).definition));
       case 'POST /draft/test-runs':
         return json(200, {
-          target: { kind: 'draft', revision: this.revision, version: null },
+          target: { kind: 'draft', revision: this.drafts.get(id)!.revision, version: null },
           ran_at: AT,
           summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
           results: [],
         } satisfies Schemas['TestRun']);
-      // There is no kept result of the origin for the period of the record: **Calcular** says so, with **Simular**.
-      case 'POST /draft/unit-runs':
-        return { status: 409, body: EXAMPLES.DependencyResultMissing, contentType: 'application/problem+json' };
+      // Without a kept result of the origin for the period of the record, **Calcular** says so, with **Simular**.
+      case 'POST /draft/unit-runs': {
+        if (!this.runs.hasResult(this.pinned(this.drafts.get(id)!.definition))) return problem(409, EXAMPLES.DependencyResultMissing);
+        const body = request.postDataJSON() as { record_key?: Schemas['RecordKey'] };
+        return json(200, calculatedRecord(body.record_key ?? { nota_id: '1' }));
+      }
+      case 'GET /draft/diff':
+        return json(200, this.versions.draftDiff(id, this.versions.published(id).version.number, this.drafts.get(id)!.revision));
+      case 'GET /reference-files':
+        return json(200, { items: [] } satisfies Schemas['ReferenceFileList']);
       case 'GET /test-cases':
         return json(200, { items: [] } satisfies Schemas['TestCaseList']);
       case 'GET /states':
@@ -272,15 +382,58 @@ export class DependenciesSimulation {
       case 'GET /usages':
         return json(200, id === ORIGIN_ID ? EXAMPLES.WorkflowUsagesDependsOn : ({ latest_version: 1, items: [] } satisfies Schemas['WorkflowUsages']));
       case 'GET /versions':
-        return json(200, { items: [this.version(id)], next_cursor: null } satisfies Schemas['WorkflowVersionList']);
-      case 'GET /versions/1/definition':
-        return json(200, { draft_revision: 4, definition: id === CLOSING_ID ? { ...DECLARED, parameters: START.parameters } : DECLARED });
-      case 'GET /versions/1/result-interface':
-        return json(200, EXAMPLES.ResultInterface);
-      case 'POST /execution-plan':
-        return json(200, EXAMPLES.ExecutionPlanRunAndDeliver);
-      case 'POST /executions':
-        return json(202, this.closingRun());
+        return json(200, { items: this.versions.list(id).map((entry) => entry.version).reverse(), next_cursor: null } satisfies Schemas['WorkflowVersionList']);
+      case 'POST /versions': {
+        const body = request.postDataJSON() as Schemas['NewWorkflowVersion'];
+        return json(201, this.versions.submit(id, body.message, this.drafts.get(id)!.definition, body.revision));
+      }
+      case 'POST /execution-plan': {
+        if (id === ORIGIN_ID) return json(200, { items: [] } satisfies Schemas['ExecutionPlan']);
+        const body = request.postDataJSON() as { mode?: 'batch' | 'simulation'; version?: number };
+        const definition = body.version === undefined ? this.drafts.get(id)!.definition : this.versions.find(id, body.version)!.definition;
+        return json(200, this.planItem(body.mode ?? 'batch', this.pinned(body.mode === 'simulation' ? definition : this.versions.published(id).definition)));
+      }
+      case 'POST /executions': {
+        const body = request.postDataJSON() as { confirm_overlap?: boolean };
+        if (this.runs.alreadyDelivered() && !body.confirm_overlap) return problem(409, EXAMPLES.ScopeAlreadyDelivered);
+        return json(202, this.runs.closingExecution(this.runs.trigger('batch', this.pinned(this.versions.published(id).definition))));
+      }
+      case 'POST /simulations': {
+        const body = request.postDataJSON() as { version?: number };
+        if (id === ORIGIN_ID) return json(202, this.runs.originExecution(this.runs.simulateOrigin(body.version ?? 1), this.dismissed.size));
+        const definition = body.version === undefined ? this.drafts.get(id)!.definition : this.versions.find(id, body.version)!.definition;
+        return json(202, this.runs.closingExecution(this.runs.trigger('simulation', this.pinned(definition))));
+      }
+      default:
+        return undefined;
+    }
+  }
+
+  private versionRoute(method: string, id: string, number: number, rest: string): Answer | undefined {
+    const entry = this.versions.find(id, number);
+    if (!entry) return notFound();
+    switch (`${method} ${rest}`) {
+      case 'GET ':
+        return json(200, entry.version);
+      case 'GET /definition':
+        return json(200, { draft_revision: entry.version.draft_revision, definition: entry.definition } satisfies Schemas['WorkflowVersionDefinition']);
+      case 'GET /result-interface':
+        return json(200, { ...(EXAMPLES.ResultInterface as Schemas['ResultInterface']), version: number });
+      case 'GET /test-results':
+        return json(200, {
+          target: { kind: 'version', revision: entry.version.draft_revision, version: number },
+          ran_at: AT,
+          summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
+          results: [],
+        } satisfies Schemas['TestRun']);
+      case 'GET /diff':
+        return json(200, this.versions.diff(id, number));
+      case 'GET /description':
+        return json(200, EXAMPLES.DescriptionDependencyLink);
+      case 'POST /approval':
+        return json(200, this.versions.approve(id, number));
+      case 'POST /publication':
+        return json(200, this.versions.publish(id, number));
       default:
         return undefined;
     }
@@ -288,40 +441,8 @@ export class DependenciesSimulation {
 
   // --- Executions ---
 
-  /** B: waiting for A until it ends; then with the two notes blocked, which stay as they are (a finished run does not change). */
-  private closingRun(): Schemas['Execution'] {
-    if (this.originDone) return { ...(EXAMPLES.ExecutionDependencyCompletedWithErrors as Schemas['Execution']), derived_executions: [] };
-    const waiting = EXAMPLES.ExecutionAwaitingDependencies as Schemas['Execution'];
-    return {
-      ...waiting,
-      id: CLOSING_RUN_ID,
-      dependencies: waiting.dependencies.map((dependency) => ({ ...dependency, execution: { id: ORIGIN_RUN_ID, mode: 'batch', status: 'calculating' } })),
-    };
-  }
-
-  private originTotals(): Schemas['ExecutionTotals'] {
-    const dismissed = this.dismissed.size;
-    return { read: 60, ok: 58, ok_with_warnings: 0, error: ORIGIN_ERRORS.length - dismissed, ignored: 0, filtered: 0, dismissed, blocked: 0 };
-  }
-
-  private originRun(): Schemas['Execution'] {
-    const done = EXAMPLES.ExecutionDependencyCompletedWithErrors as Schemas['Execution'];
-    const left = ORIGIN_ERRORS.length - this.dismissed.size;
-    return {
-      ...done,
-      id: ORIGIN_RUN_ID,
-      workflow_id: ORIGIN_ID,
-      workflow_name: ORIGIN_NAME,
-      mode: 'batch',
-      status: this.originDone ? 'completed_with_errors' : 'calculating',
-      finished_at: this.originDone ? '2026-03-02T14:02:00Z' : null,
-      total_records: 60,
-      progress: { chunks_done: 1, records_done: this.originDone ? 60 : 30 },
-      totals: this.originTotals(),
-      error_groups: left > 0 ? [{ node_id: 'produto', node_name: 'Produto', code: 'no_match', count: left, paths: [] }] : [],
-      output: { available: this.originDone, expires_at: this.originDone ? '2026-03-09T14:02:00Z' : null, rows: this.originDone ? 58 : null },
-      dependencies: [],
-    };
+  private run(id: string): Run | undefined {
+    return this.runs.runs.get(id);
   }
 
   private retryRun(): Schemas['Execution'] {
@@ -335,10 +456,36 @@ export class DependenciesSimulation {
       progress: { chunks_done: 1, records_done: 2 },
       totals: { read: 2, ok: 2, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
       error_groups: [],
-      output: { available: true, expires_at: '2026-03-09T15:00:00Z', rows: 2 },
+      output: { available: true, expires_at: null, rows: 2 },
       origin_execution: { id: CLOSING_RUN_ID, mode: 'batch', created_at: done.created_at },
       dependencies: done.dependencies.map((dependency) => ({ ...dependency, how: 'reused' })),
     };
+  }
+
+  private execution(run: Run): Schemas['Execution'] {
+    return run.workflow === 'origin' ? this.runs.originExecution(run, this.dismissed.size) : this.runs.closingExecution(run);
+  }
+
+  private csv(run: Run): Answer {
+    const child = run.child ? this.run(run.child.id) : undefined;
+    const text =
+      run.workflow === 'origin'
+        ? 'result_key,revision,run_id,workflow_version,status,nota_id,item_seq,pontos,elegivel,_warnings\r\n'
+        : deliveredCsv(run.id, closingNotes(child?.version ?? 1));
+    return csvAnswer(text);
+  }
+
+  /** The records of the closing (or of its retry) in the statuses asked for, in the order of the batch. */
+  private closingRecords(notes: readonly Note[], statuses: readonly string[]): Schemas['ExecutionRecordList'] {
+    const blocked = EXAMPLES.ExecutionRecordListBlocked.items as Schemas['ExecutionRecordList']['items'];
+    const items = notes
+      .filter((each) => statuses.length === 0 || statuses.includes(each.status))
+      .map((each) =>
+        each.status === 'blocked'
+          ? blocked.find((item) => item.record_key?.nota_id === each.note)!
+          : { result_key: resultKey(each.note), record_key: { nota_id: each.note }, status: 'ok' as const, error_node_id: null, error_code: null, error_path: null, blocked_by: null },
+      );
+    return { items, next_cursor: null };
   }
 
   private originRecords(): Schemas['ExecutionRecordList'] {
@@ -373,34 +520,37 @@ export class DependenciesSimulation {
   }
 
   private executionRoute(method: string, id: string, rest: string, request: Request): Answer | undefined {
-    const origin = id === ORIGIN_RUN_ID;
-    if (id !== CLOSING_RUN_ID && !origin && id !== RETRY_RUN_ID) return notFound();
+    const retry = id === RETRY_RUN_ID;
+    const run = this.run(id);
+    if (!run && !retry) return notFound();
+    const origin = run?.workflow === 'origin';
     switch (`${method} ${rest}`) {
       case 'GET ':
-        return json(200, origin ? this.originRun() : id === RETRY_RUN_ID ? this.retryRun() : this.closingRun());
-      case 'GET /tree': {
-        const tree = structuredClone(EXAMPLES.ExecutionTree) as Schemas['ExecutionTree'];
-        if (!this.originDone) {
-          tree.nodes[0]!.status = 'awaiting_dependencies';
-          tree.nodes[1]!.status = 'calculating';
-        }
-        return json(200, tree);
-      }
+        return json(200, retry ? this.retryRun() : this.execution(run!));
+      case 'GET /tree':
+        return json(200, this.runs.tree(retry ? this.run(CLOSING_RUN_ID)! : run!));
       case 'GET /definition':
         return json(200, { draft_revision: 4, workflow_version: 1, variable_types: null, components: {}, definition: DECLARED } satisfies Schemas['ExecutionDefinition']);
       case 'GET /records':
         if (origin) return json(200, this.originRecords());
-        return json(200, id === RETRY_RUN_ID ? { items: [], next_cursor: null } : EXAMPLES.ExecutionRecordListBlocked);
+        return json(200, this.closingRecords(retry ? retriedNotes() : closingNotes(1), new URL(request.url()).searchParams.getAll('status')));
+      case 'GET /output':
+        if (!retry) return this.csv(run!);
+        return csvAnswer(deliveredCsv(RETRY_RUN_ID, retriedNotes()));
       case 'GET /dismissals':
         return json(200, { items: [], next_cursor: null } satisfies Schemas['DismissalList']);
       case 'POST /dismissals': {
         if (!origin) return notFound();
         const keys = (request.postDataJSON() as { result_keys?: string[] }).result_keys ?? ORIGIN_ERRORS.map((each) => each.key);
         for (const key of keys) this.dismissed.add(key);
-        return json(200, { dismissed: keys.length, totals: this.originTotals() } satisfies Schemas['DismissalResult']);
+        return json(200, { dismissed: keys.length, totals: this.runs.originTotals(this.dismissed.size) } satisfies Schemas['DismissalResult']);
       }
       case 'POST /failure-retries':
         return json(202, this.retryRun());
+      case 'POST /cancel': {
+        const cancelled = run ? this.runs.cancel(run.id) : undefined;
+        return cancelled ? json(202, this.execution(cancelled)) : problem(409, EXAMPLES.NotAwaitingDecision);
+      }
       default:
         break;
     }
