@@ -1,5 +1,5 @@
 // Epic 13, who uses what (test script, steps 15 and 16, and D422): the "Usado em" of the origin leads to the closing; the
-// link of the description of the closing opens the screen of the origin; the dataset both use is not removed, and the answer
+// link of the description of the closing opens the screen of the origin; a dataset both use is not removed, and the answer
 // says who uses it.
 import { escape } from '../epic-5/support/screens';
 import { expect, test } from './support/fixtures';
@@ -31,12 +31,14 @@ test('o Usado em leva ao fechamento, o link da descrição abre a origem e o dat
   });
 
   await test.step('o dataset em uso mostra quem o usa', async () => {
-    await page.goto(`/catalog/datasets/${await epic13.datasetId(page)}`);
+    const dataset = await epic13.datasetInUse(page, pair);
+    await page.goto(`/catalog/datasets/${dataset.id}`);
     await page.getByRole('button', { name: 'Remover dataset', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Remover dataset' });
     await dialog.getByRole('button', { name: 'Remover dataset', exact: true }).click();
     await expect(dialog).toContainText('é usado por');
     await expect(dialog).toContainText(pair.originName);
     await expect(dialog).toContainText(pair.closingName);
+    await dataset.release();
   });
 });

@@ -31,8 +31,17 @@ export interface Epic13 {
   simulation: DependenciesSimulation | null;
   /** The pair of workflows of the flow (real mode: makes the copies as the Admin and signs out). */
   pair(options?: PairOptions): Promise<Pair>;
-  /** The dataset "Campanha: notas", which both workflows read. */
-  datasetId(page: Page): Promise<string>;
+  /**
+   * Simulated: takes the default away from the parameters of the draft of the closing, so that they are required without a
+   * default, as in the closing of `prepare-local` (real mode: nothing to do).
+   */
+  requireParameters(): void;
+  /**
+   * A dataset in use by both workflows of the pair, and `release` to undo it. Simulated: the one of the simulation. Real: a
+   * copy of "Campanha: notas" that only the drafts of this pair read, so the 20 usages the `409 dataset_in_use` lists are
+   * not filled by the copies of other tests. The session must be of who edits the catalog and the workflows.
+   */
+  datasetInUse(page: Page, pair: Pair): Promise<{ id: string; release(): Promise<void> }>;
   /**
    * "Someone published the v2 of the origin": simulated, the hook of the simulation; real, the multiplier of rule 4 changed and
    * published by the Admin through the API (the page ends without a session).
@@ -72,6 +81,40 @@ function variable(name: string, defaultValue?: string): string {
   const value = process.env[name]?.trim() || defaultValue;
   if (!value) throw new Error(`Modo real: defina ${name} (credenciais do prepare-local do back, em ../backend/docs/ambientes.md).`);
   return value;
+}
+
+/** See `Epic13.datasetInUse` (real mode). */
+async function ownDataset(page: Page, apiOrigin: string, pair: Pair): Promise<{ id: string; release(): Promise<void> }> {
+  const call = async <T>(method: string, path: string, status: number, body?: unknown): Promise<T> => {
+    const answer = await callApi(page, apiOrigin, method, path, body);
+    expect(answer.status, `${method} ${path} (${String(answer.code)})`).toBe(status);
+    return answer.body as T;
+  };
+  const list = await call<Schemas['DatasetList']>('GET', '/v1/datasets', 200);
+  const original = list.items.find((item) => item.name === 'Campanha: notas');
+  expect(original, 'o dataset Campanha: notas').toBeDefined();
+  const { id: originalId, type, connection_id, schema_name, object_name, sql, excel_file_id, sheet } = original!;
+  const source = type === 'table' ? { connection_id, schema_name, object_name } : type === 'sql' ? { connection_id, sql } : { excel_file_id, sheet };
+  const { id } = await call<Schemas['Dataset']>('POST', '/v1/datasets', 201, { name: `Dataset em uso e2e ${Date.now()}`, type, ...source });
+
+  // Only the drafts change: the published versions keep "Campanha: notas".
+  const restores: (() => Promise<unknown>)[] = [];
+  for (const workflow of [pair.originId, pair.closingId]) {
+    const path = `/v1/workflows/${workflow}/draft`;
+    const draft = await call<Schemas['Draft']>('GET', path, 200);
+    const text = JSON.stringify(draft.definition);
+    expect(text, 'o rascunho lê o dataset Campanha: notas').toContain(originalId);
+    const definition = JSON.parse(text.split(originalId).join(id)) as Schemas['WorkflowDefinition'];
+    const saved = await call<Schemas['Draft']>('PUT', path, 200, { revision: draft.revision, definition } satisfies Schemas['DraftUpdate']);
+    restores.push(() => call('PUT', path, 200, { revision: saved.revision, definition: draft.definition } satisfies Schemas['DraftUpdate']));
+  }
+  return {
+    id,
+    async release() {
+      for (const restore of restores) await restore();
+      await call('DELETE', `/v1/datasets/${id}`, 204);
+    },
+  };
 }
 
 export const test = base.extend<{ epic13: Epic13 }>({
@@ -124,12 +167,14 @@ export const test = base.extend<{ epic13: Epic13 }>({
           await callApi(current, apiOrigin, 'DELETE', '/v1/session');
           signedIn = false;
         },
-        async datasetId(current) {
-          if (simulated) return DATASET_ID;
-          const list = await callApi(current, apiOrigin, 'GET', '/v1/datasets');
-          const found = (list.body as Schemas['DatasetList']).items.find((item) => item.name === 'Campanha: notas');
-          expect(found, 'o dataset Campanha: notas').toBeDefined();
-          return found!.id;
+        requireParameters() {
+          if (!simulation) return;
+          const definition = simulation.savedDefinition();
+          definition.parameters = (definition.parameters ?? []).map((parameter) => ({ ...parameter, default: null }));
+        },
+        async datasetInUse(current, pair) {
+          if (simulated) return { id: DATASET_ID, release: async () => {} };
+          return ownDataset(current, apiOrigin, pair);
         },
         async executionsOf(current, id) {
           if (simulation) return simulation.runsOf(id).map((run) => run.id);

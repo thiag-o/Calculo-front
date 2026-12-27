@@ -365,10 +365,17 @@ export class DependenciesSimulation {
           summary: { total: 0, passed: 0, failed: 0, invalid: 0 },
           results: [],
         } satisfies Schemas['TestRun']);
-      // Without a kept result of the origin for the period of the record, **Calcular** says so, with **Simular**.
+      // Like the back: first a required parameter without value and without default is refused; then, without a kept result
+      // of the origin for the period of the record, **Calcular** says so, with **Simular**.
       case 'POST /draft/unit-runs': {
-        if (!this.runs.hasResult(this.pinned(this.drafts.get(id)!.definition))) return problem(409, EXAMPLES.DependencyResultMissing);
-        const body = request.postDataJSON() as { record_key?: Schemas['RecordKey'] };
+        const { definition } = this.drafts.get(id)!;
+        const body = request.postDataJSON() as { record_key?: Schemas['RecordKey']; parameters?: Record<string, unknown> };
+        const missing = (definition.parameters ?? []).filter(({ name, required, default: fallback }) => required && !fallback && body.parameters?.[name] === undefined);
+        if (missing.length > 0) {
+          const fields = Object.fromEntries(missing.map(({ name }) => [name, 'Parâmetro obrigatório sem valor.']));
+          return problem(422, { ...EXAMPLES.MissingParameter, fields });
+        }
+        if (!this.runs.hasResult(this.pinned(definition))) return problem(409, EXAMPLES.DependencyResultMissing);
         return json(200, calculatedRecord(body.record_key ?? { nota_id: '1' }));
       }
       case 'GET /draft/diff':
