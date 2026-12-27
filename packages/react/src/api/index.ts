@@ -21,4 +21,5 @@ export { ApiProvider, useApiClient } from './client/ApiProvider';
 export type { ApiProviderProps } from './client/ApiProvider';
 
 // TanStack Query.
+export { searchPage, uniqueById } from './infinite-search';
 export { createQueryClient } from './queries/createQueryClient';

@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { ApiError, dataOrError, useApiClient, type Schemas } from '../api';
+import { ApiError, dataOrError, searchPage, uniqueById, useApiClient, type Schemas } from '../api';
 import { isSameSessionData, sessionDataMark } from '../session';
 
 /** A workflow in the list, with the draft summary (generated from the contract). */
@@ -93,29 +93,6 @@ export function refreshAfterVersionChange(queryClient: QueryClient, id: string, 
     queryClient.invalidateQueries({ queryKey: workflowVersionsKey(id), predicate: (query) => !isFrozenVersionQuery(query.queryKey) }),
     queryClient.invalidateQueries({ queryKey: [...workflowKey(id), 'description'] }),
   ]).then(() => undefined);
-}
-
-/**
- * A page of the search of Ctrl K when its list is read again after an invalidation: only the first page goes to the API, and
- * the ones already read are kept (D368, D477). The first page keeps the cursor that led to the second, so the chain stays.
- */
-async function searchPage<Page extends { next_cursor: string | null }>(
-  kept: InfiniteData<Page, string | null> | undefined,
-  cursor: string | null,
-  read: () => Promise<Page>,
-): Promise<Page> {
-  if (kept === undefined) return read();
-  const index = kept.pageParams.indexOf(cursor);
-  if (index > 0) return kept.pages[index]!;
-  const page = await read();
-  const second = kept.pageParams[1];
-  return index === 0 && second !== undefined ? { ...page, next_cursor: second } : page;
-}
-
-/** Each item once: the first page read again may bring one that a kept page has too (the first one is the newer). */
-function uniqueById<Item extends { id: string }>(items: readonly Item[]): Item[] {
-  const seen = new Set<string>();
-  return items.filter((item) => !seen.has(item.id) && seen.add(item.id));
 }
 
 /**

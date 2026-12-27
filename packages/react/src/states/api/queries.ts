@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { dataOrError, useApiClient, type ApiClient, type Schemas, type operations } from '../../api';
+import { dataOrError, searchPage, uniqueById, useApiClient, type ApiClient, type Schemas, type operations } from '../../api';
 
 /** `GET /v1/states/{id}`, the one read every screen of a state starts from. */
 function fetchState(client: ApiClient, id: string, signal?: AbortSignal) {
@@ -128,29 +128,6 @@ export function buildStatementQuery(filter: StatementFilter, cursor: string | nu
 /** Whether some state of the loaded pages is held by an execution. */
 function anyLocked(pages: readonly { items: readonly Pick<State, 'lock'>[] }[]): boolean {
   return pages.some((page) => page.items.some((state) => state.lock !== null));
-}
-
-/**
- * A page of the search of Ctrl K when its list is read again after an invalidation: only the first page goes to the API, and
- * the ones already read are kept (D368, D477). The first page keeps the cursor that led to the second, so the chain stays.
- */
-async function searchPage<Page extends { next_cursor: string | null }>(
-  kept: InfiniteData<Page, string | null> | undefined,
-  cursor: string | null,
-  read: () => Promise<Page>,
-): Promise<Page> {
-  if (kept === undefined) return read();
-  const index = kept.pageParams.indexOf(cursor);
-  if (index > 0) return kept.pages[index]!;
-  const page = await read();
-  const second = kept.pageParams[1];
-  return index === 0 && second !== undefined ? { ...page, next_cursor: second } : page;
-}
-
-/** Each item once: the first page read again may bring one that a kept page has too (the first one is the newer). */
-function uniqueById<Item extends { id: string }>(items: readonly Item[]): Item[] {
-  const seen = new Set<string>();
-  return items.filter((item) => !seen.has(item.id) && seen.add(item.id));
 }
 
 /**

@@ -64,3 +64,28 @@ describe('Seleção de registros: o limite de 10.000', () => {
     expect(screen.getByText('Nenhum selecionado')).toBeInTheDocument();
   });
 });
+
+describe('Seleção de registros: o motivo de ignorar com bloqueados (D384)', () => {
+  it.each([
+    { chosen: 'só com erro', blocked: 0, reason: 'Selecione no máximo 1.000 registros com erro para ignorar.' },
+    { chosen: 'só bloqueados', blocked: 1001, reason: 'Selecione no máximo 1.000 registros bloqueados para ignorar.' },
+    {
+      chosen: 'com erro e bloqueados',
+      blocked: 101,
+      reason: 'Selecione no máximo 1.000 registros para ignorar (1.001 registros: 900 com erro e 101 bloqueados).',
+    },
+  ])('1.001 escolhidos, $chosen: o botão diz o motivo', ({ blocked, reason }) => {
+    const chosen = keys(1001);
+    const selection: RecordSelectionState = {
+      ...choice(chosen),
+      errorKeys: new Set(chosen.slice(blocked)),
+      blockedKeys: new Set(chosen.slice(0, blocked)),
+    };
+    renderScreen(<RecordSelectionBar selection={selection} loadedKeys={chosen} onDismissSelected={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Ignorar com justificativa' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription(reason);
+    expect(screen.getByText(reason)).toBeVisible();
+  });
+});
