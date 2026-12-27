@@ -4150,8 +4150,10 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
 **F266 · Manutenção do épico 14 (achados médios e baixos)**
 - dep: F264, B381
 - modelo: sonnet
-- arquivos: os arquivos dos itens (a global completa ao acrescentar cada item)
+- arquivos: (D510) `packages/react/package.json` e `pnpm-lock.yaml` (só o provedor de cobertura do vitest), `packages/react/vite.config.ts` (só o bloco `coverage`), `README.md` da raiz
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
+  - (D510, do portão F254) o vitest ganha o provedor de cobertura (`@vitest/coverage-v8`), e `pnpm --filter @fluxo/react test --coverage` mede a porcentagem por linhas; os portões seguintes passam a registrar o número;
+  - (D510, do portão F254) o `README.md` da raiz deixa de dizer "só scaffold" e descreve em poucas linhas o que o front já entrega e como rodar (`pnpm dev`, `pnpm e2e`, `pnpm e2e:visual`, `pnpm e2e:real`), em pt-BR;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F267 · Portão do épico 14**
