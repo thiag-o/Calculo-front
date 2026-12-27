@@ -21,12 +21,13 @@ test('o Usado em leva ao fechamento, o link da descrição abre a origem e o dat
     await expect(page).toHaveURL(new RegExp(`/workflows/${pair.closingId}$`));
   });
 
-  await test.step('o link da descrição para a origem abre a Visão geral dela, com a versão publicada', async () => {
+  await test.step('o link da descrição para a origem abre a tela da v1 dela, a versão do trecho', async () => {
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Descrição', exact: true }).click();
     await page.getByRole('main').getByRole('button', { name: new RegExp(`^${escape(pair.originName)}$`) }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/workflows/${pair.originId}$`));
-    await expect(page.getByRole('heading', { level: 1, name: pair.originName, exact: true })).toBeVisible();
-    await expect(page.getByRole('main')).toContainText('v1');
+    await expect(page).toHaveURL(new RegExp(`/workflows/${pair.originId}/versions/1$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Versão 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('Publicada');
+    await expect(page.getByRole('main')).toContainText('primeira versão, sem outra publicada');
   });
 
   await test.step('o dataset em uso mostra quem o usa', async () => {
