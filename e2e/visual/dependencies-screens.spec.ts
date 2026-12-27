@@ -130,6 +130,14 @@ for (const theme of THEMES) {
         await page.goto(`/workflows/${CLOSING_ID}/editor`);
         await page.getByRole('tree', { name: 'Camadas' }).getByRole('treeitem', { name: /^Itens da nota/ }).click();
         await expect(properties(page).getByRole('radio', { name: 'Resultado de workflow', exact: true })).toBeVisible();
+        // The box of the dependency stays inside the panel, and its whole text is in the tooltip and in the group name (F274).
+        const group = properties(page).getByRole('group', { name: /^Dependência.*: campanha · .+ · v1$/ });
+        await expect(group).toHaveAttribute('title', /^campanha · .+ · v1$/);
+        const trigger = group.getByRole('combobox');
+        const box = (await trigger.boundingBox())!;
+        const panel = (await properties(page).boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+        expect(await trigger.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         await inspect(page, 'epic13-source-result', theme, width);
       });
 

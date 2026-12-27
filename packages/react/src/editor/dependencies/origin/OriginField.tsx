@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Text, type SelectOption } from '../../../design-system';
 import { READ_ONLY_REASON, useDraftEditor, type WorkflowProblem } from '../../draft';
-import { PathSelect, PlusIcon, SegmentedControl, useFieldsState } from '../../fields';
+import { PathSelect, PlusIcon, scopedName, SegmentedControl, useFieldsState } from '../../fields';
 import { AddDependencyDialog } from '../AddDependencyDialog';
 import { chosenName } from '../dependencyIdentity';
 import { ADD_LABEL, DEPENDENCY_LABEL, NO_DEPENDENCY_TEXT, ORIGIN_LABEL, ORIGIN_LABELS } from './messages';
@@ -68,6 +68,9 @@ export function OriginField({ source, dataset, onChange, scope, path = null, pro
     return { value: dependency.alias, label: [dependency.alias, name, version].filter((part) => part !== null).join(' · ') };
   });
   if (alias !== null && !options.some((option) => option.value === alias)) options.push({ value: alias, label: alias });
+  // The box cuts a long choice with an ellipsis: the whole text is its tooltip and is in the name of the group around it.
+  const chosenText = options.find((option) => option.value === alias)?.label;
+  const chosenGroupName = chosenText === undefined ? undefined : `${scopedName(DEPENDENCY_LABEL, scope)}: ${chosenText}`;
 
   return (
     <div ref={field} className="fc-origin">
@@ -102,7 +105,14 @@ export function OriginField({ source, dataset, onChange, scope, path = null, pro
           </Button>
         </>
       ) : (
-        <PathSelect label={DEPENDENCY_LABEL} scope={scope} value={alias ?? ''} options={options} path={path} problems={problems} onChange={choose} />
+        <div
+          className="fc-origin-dependency"
+          role={chosenGroupName === undefined ? undefined : 'group'}
+          aria-label={chosenGroupName}
+          title={chosenText}
+        >
+          <PathSelect label={DEPENDENCY_LABEL} scope={scope} value={alias ?? ''} options={options} path={path} problems={problems} onChange={choose} />
+        </div>
       )}
       {adding ? (
         <AddDependencyDialog
