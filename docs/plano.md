@@ -3990,9 +3990,19 @@ Decisões só do front, aceitas junto com as do back:
   - reproduza antes: rode os dois testes do arquivo juntos no modo real, com o Ctrl K primeiro (`--workers=1` e ordem invertida, ou `--repeat-each`), e mostre a falha da integração (`needs-you-and-search.spec.ts:73`) antes da correção.
 - Aceite: a reprodução falha antes e passa depois; `pnpm e2e:real --no-deps e2e/epic-11/needs-you-and-search.spec.ts` passa 5 vezes seguidas num banco recém-preparado com `FLUXO_CONNECTIONS_ALLOW_LOOPBACK=true`; `pnpm e2e` completo verde.
 
+**F282 · Correção da integração do CK13, rodada 2: regressão do modo real (D530)**
+- dep: F281
+- modelo: sonnet
+- arquivos: `e2e/epic-5/group-visibility-and-run-values.spec.ts`, `e2e/epic-5/preview-and-calculate.spec.ts`, `e2e/epic-5/roles.spec.ts`, `e2e/epic-6/defects-and-abort.spec.ts`, `e2e/epic-7/allowed-values.spec.ts`, `e2e/epic-4/draft-version.spec.ts` (só o que cada item abaixo pede)
+- Fazer (D530; relatório `.orquestracao/relatorios/integracao-E13-rodada2.md`):
+  - os 5 testes do épico 5 (`group-visibility-and-run-values:52`, `preview-and-calculate:48`, `:72`, `:113`, `roles:42`) fixam o período em fevereiro de 2026 na Prévia e no Calcular, pelo `DATA_MONTH`, como o épico 6 (D105-global), em vez do padrão "Mês anterior", que depende da data de hoje;
+  - `epic-6/defects-and-abort:97` e `epic-7/allowed-values:34` publicam pela API uma v2 com a mudança do rascunho antes de disparar o lote, porque desde o épico 10 o lote roda a versão publicada; o resto de cada teste (o aborto pelo limite de 0%; as UFs oferecidas no formulário do lote) continua com as asserções de hoje;
+  - `epic-4/draft-version:9` aceita o `parameters` ausente como lista vazia no PUT e no GET seguinte (o back omite o campo não enviado desde a B133, e o teste do back aceita as duas formas; a redação do contrato é corrigida na B381), sem afrouxar as outras asserções da versão 8.
+- Aceite: cada um dos 8 testes falha antes e passa depois no modo real, num banco recém-preparado com `FLUXO_CONNECTIONS_ALLOW_LOOPBACK=true`; `pnpm e2e:real --no-deps` dos arquivos mudados verde; `pnpm e2e` completo verde. Se a tarefa mexer em `e2e/support/`, também `pnpm e2e:visual`.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279, F280, F281
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279, F280, F281, F282
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
@@ -4159,13 +4169,14 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
 **F266 · Manutenção do épico 14 (achados médios e baixos)**
 - dep: F264, B381
 - modelo: sonnet
-- arquivos: (D510) `packages/react/package.json` e `pnpm-lock.yaml` (só o provedor de cobertura do vitest), `packages/react/vite.config.ts` (só o bloco `coverage`), `README.md` da raiz, (D511) `e2e/epic-13/navigation.spec.ts` (só a limpeza), (D513) `e2e/visual/dependencies-screens.spec.ts` (só a captura da gaveta do bloqueado), (D529) `e2e/epic-11/needs-you-and-search.spec.ts` (só a asserção final do primeiro teste)
+- arquivos: (D510) `packages/react/package.json` e `pnpm-lock.yaml` (só o provedor de cobertura do vitest), `packages/react/vite.config.ts` (só o bloco `coverage`), `README.md` da raiz, (D511) `e2e/epic-13/navigation.spec.ts` (só a limpeza), (D513) `e2e/visual/dependencies-screens.spec.ts` (só a captura da gaveta do bloqueado), (D529) `e2e/epic-11/needs-you-and-search.spec.ts` (só a asserção final do primeiro teste), (D530) os specs dos épicos 4, 5 e 6 que procuram os workflows do `prepare-local` na lista (só a busca do workflow)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
   - (D510, do portão F254) o vitest ganha o provedor de cobertura (`@vitest/coverage-v8`), e `pnpm --filter @fluxo/react test --coverage` mede a porcentagem por linhas; os portões seguintes passam a registrar o número;
   - (D510, do portão F254) o `README.md` da raiz deixa de dizer "só scaffold" e descreve em poucas linhas o que o front já entrega e como rodar (`pnpm dev`, `pnpm e2e`, `pnpm e2e:visual`, `pnpm e2e:real`), em pt-BR;
   - (D511, da F280) em `e2e/epic-13/navigation.spec.ts:42`, o `release()` roda num `finally` (ou `afterEach`), para que uma falha no modo real não deixe o dataset "Dataset em uso e2e …" nem os rascunhos das cópias;
   - (D513, do portão F254) a captura da gaveta do registro bloqueado em `e2e/visual/dependencies-screens.spec.ts` deixa de ser instável: espera os blocos de cima terminarem de carregar antes do clique e fixa a rolagem do fundo, sem aumentar a tolerância da comparação; prova: o arquivo roda 10 vezes seguidas no `e2e:visual` sem falha;
   - (D529, da F281) a asserção de que a cópia saiu do "Precisa de você" passa a valer mesmo com mais de 10 alertas pendentes (a lista corta em 10, `home/NeedsYou.tsx:121`): conferir também pela leitura dos alertas na API que não há alerta da cópia, sem afrouxar a asserção da tela;
+  - (D530, da integração do CK13) os specs dos épicos 4 a 6 acham os workflows do `prepare-local` mesmo quando eles saem da primeira página da lista (busca pelo nome ou carregando as páginas seguintes), para um `pnpm e2e:real` único num banco só passar; casos vistos: `epic-4/auditor-read-only`, `epic-5/accept-first-row`, `group-visibility:24`, `roles:71` e sete testes do épico 6;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F267 · Portão do épico 14**
