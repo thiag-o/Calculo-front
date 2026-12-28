@@ -4184,3 +4184,182 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
 - dep: F260, F261, F262, F263, F264, F265, F266
 - modelo: sonnet
 - Aceite: o mesmo da F254, com as telas do épico 14 provadas pelo `pnpm e2e:visual`. O ensaio da F265 é repetido no modo real contra a `main` do back, num banco e num bucket próprios e numa janela combinada com a global: todos os testes de `e2e/epic-14/` passam.
+
+### Épico 15 — Assistência e observabilidade
+
+A especificação está no plano do back (`../backend/docs/plano.md`, Contratos, "Assistência e observabilidade (épico 15)", blocos R1 a R5, O1, T1 a T4, A1, S1, E1, B1, U1 e o roteiro da campanha). Um checkpoint só para o épico 15. As decisões que chegam ao front, em forma curta:
+
+*Sugestão de relacionamentos*
+- **E15-1 (negócio):** um relacionamento liga dois datasets da mesma conexão por 1 a 4 pares de variáveis; só pré-preenche as ligações no editor.
+- **E15-2 e E15-10:** a sugestão roda a pedido, numa fila no back; a rodada vai de `pending` a `completed` ou `failed`, com o motivo e o texto da API. Dataset de Excel é `422 dataset_not_suggestible`.
+- **E15-4 a E15-6:** a origem é "Chave estrangeira declarada" (`foreign_key`, sem amostra) ou "Nomes parecidos" (`name_match`, com a amostra); a amostra é `verified`, `weak` ou `not_verified`.
+- **E15-8 e D533 (negócio):** Confirmar (trocando só a cardinalidade), Descartar e Remover, com `datasets.manage`; a leitura com `connections.view`. A sugestão `weak` ou `not_verified` pode ser confirmada, com um aviso.
+- **E15-9 (negócio):** ao escolher o dataset de um bloco de Fonte novo, o editor preenche a ligação pelo relacionamento confirmado que servir.
+- **E15-11 e E15-12:** a seção **Relacionamentos** no detalhe do dataset, com páginas de 50.
+
+*SQL livre, retenção e agendamentos*
+- **E15-13:** o SQL livre está pronto desde o épico 3; entra só o e2e do DML recusado, com o texto do back.
+- **E15-21, E15-25 a E15-27, D531 e D532 (negócio):** o trace fica 365 dias por padrão; expirado, as rotas da T2 respondem `410 trace_expired`; com trace `minimal`, os valores do diff duram o prazo do CSV.
+- **E15-33 e E15-35 (negócio):** a `ScheduleList` traz `timezone`; o `PUT` do agendamento exige `revision`, e a diferente é `409 schedule_conflict`.
+
+*Acabamentos do front*
+- **E15-48:** cada `<dl>` ganha um título visível ligado por `aria-labelledby`.
+- **E15-49:** depois de abrir um alerta do sino, o foco vai para o `h1` da tela de destino.
+- **E15-50:** os filtros das execuções do workflow não zeram ao trocar de aba.
+- **E15-51:** o sino trata o `409 notifications_busy` com o texto do back.
+- **E15-52:** as sugestões da fórmula abrem depois de um espaço.
+- **E15-53:** as saídas dos nós na gaveta usam o tipo declarado.
+- **E15-54:** o `e2ePorts` pula as portas que o Chromium bloqueia.
+- **E15-55:** o `docs/incorporacao.md` cita agendamentos, `TestCases` e `NotificationBell`.
+
+*Decisões só do front*
+- **E15-60, onde fica cada coisa:** `catalog/datasets/relationships/` (novo) tem a seção, as consultas e os textos. O `DatasetDetail.tsx` só monta a seção. O editor importa o que precisa pelo `catalog/index.ts`, como já faz com `useDatasetList`. A escolha da ligação é uma função pura, `editor/sources/source-block/relationshipLinks.ts`.
+- **E15-61, acompanhar a rodada:** com `latest_run` `pending` ou `running`, a seção pede a rodada (`GET /v1/relationship-suggestion-runs/{id}`) a cada 2 s, só com a aba visível, até `completed` ou `failed`; no fim, a lista é pedida de novo.
+- **E15-62, os avisos de confirmar (D533):** com `weak`, "Só {n}% dos valores foram encontrados do outro lado. Confirme só se tem certeza."; com `not_verified`, "Esta ligação não foi conferida nos dados. Confirme só se tem certeza." O botão Confirmar continua habilitado.
+- **E15-63, mensagens:** o motivo da falha da rodada, o texto de um erro e o do `410` vêm da API, sem cópia no front. Os textos daqui são só os da própria tela.
+
+*Fica para depois:* tela de administração do prazo do trace; relacionamento entre conexões ou com Excel; ver os spans da telemetria dentro do Fluxo.
+
+**F283 · Tipos da API do épico 15**
+- tipo: contrato
+- dep: B394, F267
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts`, `e2e/support/contract-schema.spec.ts`. Pela D47, só para o ajuste mínimo de tipo do contrato novo: `packages/react/src/executions/schedules/queries.ts` e `packages/react/src/executions/schedules/ScheduleList.tsx` (só mandar a `revision` que o agendamento já traz), `packages/react/src/executions/schedules/schedules.test-support.tsx` (só `timezone` e `revision` nos exemplos), `packages/react/src/executions/api/executions.test-support.tsx` (só os três campos novos da `Execution`), `packages/react/src/executions/diff/DeliveryDiff.test.tsx` e `packages/react/src/executions/diff/DeliveryDiff.storage.test.tsx` (só `values_expired_at` nulo), `packages/react/src/audit/configuration/eventTypes.ts` e `packages/react/src/audit/configuration/detail.ts` (só os quatro eventos novos, com rótulo provisório), `e2e/support/history-simulation.ts` (só `timezone` e `revision` dos agendamentos simulados) e `e2e/support/versions-simulation-executions.ts` (só os três campos novos da `Execution` simulada)
+- Fazer:
+  - gerar os tipos do contrato da B394 (`pnpm generate:api`);
+  - recopiar os exemplos do contrato para o contrato simulado do e2e, com os das rotas de relacionamento, o `410 trace_expired` (os dois textos), o `409 schedule_conflict` e os quatro eventos;
+  - não mascarar nada com `?? null` nem `?? false`: os campos novos são obrigatórios na resposta;
+  - o `PUT` do agendamento passa a mandar a `revision` que a lista ou o diálogo já têm. O `409 schedule_conflict` e o texto são da F287;
+  - (D47) fora das pastas de tipos, o ajuste é só de tipo, sem comportamento novo. O relatório lista os arquivos tocados e os rótulos provisórios.
+- Aceite:
+  - `pnpm typecheck` e o `contract-examples` verdes;
+  - as respostas simuladas passam no schema do contrato, com `FLUXO_BACKEND_DIR=C:/dev/fluxo-calculo/backend`;
+  - mudou `e2e/support/`: o `pnpm e2e` dos épicos 4 a 14 e o `pnpm e2e:visual` verdes no simulado.
+
+**F284 · Catálogo: seção Relacionamentos**
+- dep: F283
+- modelo: sonnet
+- arquivos: `packages/react/src/catalog/datasets/relationships/` (novo), `packages/react/src/catalog/datasets/DatasetDetail.tsx` (só montar a seção), `packages/react/src/catalog/datasets/DatasetDetail.relationships.test.tsx` (novo), `packages/react/src/catalog/datasets/index.ts` e `packages/react/src/catalog/index.ts` (só exportar `useConfirmedRelationships` e o tipo), `packages/react/src/audit/configuration/eventTypes.ts`, `packages/react/src/audit/configuration/detail.ts`, `packages/react/src/audit/configuration/detail.test.ts` e `packages/react/src/audit/configuration/ConfigurationEvents.test.tsx` (só os quatro eventos novos)
+- Fazer (E15-8, E15-10 a E15-12, D533, E15-60 a E15-63; R1 a R5, U1):
+  - a seção **Relacionamentos** no detalhe do dataset de tabela, view ou SQL. Em dataset de Excel, a seção não aparece;
+  - **Sugerir relacionamentos** (sem nenhuma rodada) ou **Sugerir de novo** (com `force: true`), só para quem tem `datasets.manage`;
+  - com a rodada em andamento: "Procurando relacionamentos…" e "{n} candidatos conferidos." (com 1, "1 candidato conferido."), com `aria-live="polite"`. O botão fica desabilitado com o motivo "Já há uma busca em andamento.";
+  - a rodada `failed` mostra o `message` da API, com **Sugerir de novo**;
+  - duas abas: **Sugeridos e confirmados** (sem `status`) e **Descartados** (`status=dismissed`), com **Carregar mais** pelo `next_cursor`;
+  - cada item: "{variáveis do lado N} → {dataset do lado 1} ({variáveis do lado 1})", a origem ("Chave estrangeira declarada" ou "Nomes parecidos"), a confiança ("Alta" ou "Média"), a cardinalidade ("Muitos para um" ou "Um para um") e a amostra:
+    - `verified` e `weak`: "98% encontrados, 2% nulos, 3,2 linhas por chave, até 12", com os números da API em pt-BR;
+    - `not_verified`: "Não verificado: a consulta passou de 5 s ou falhou.";
+    - `not_needed`: nada;
+  - um item confirmado tem o badge "Confirmado" (estilos §7.4, nunca só pela cor) e **Remover**; um sugerido, **Confirmar** e **Descartar**; quem não tem `datasets.manage` não vê nenhum botão;
+  - **Confirmar** abre um diálogo com a escolha da cardinalidade (a da sugestão vem marcada) e o aviso da E15-62 quando a amostra é `weak` ou `not_verified`. Botões **Voltar** e **Confirmar**;
+  - **Remover** pede confirmação: "Remover este relacionamento? Uma nova busca pode sugeri-lo de novo.";
+  - depois de cada decisão, a lista é pedida de novo; o item sai de uma aba e aparece na outra;
+  - `409 relationship_already_decided` e `409 relationship_not_confirmed` mostram o texto da API e pedem a lista de novo; uma falha de rede diz "Não foi possível concluir agora. Tente de novo em instantes.";
+  - `useConfirmedRelationships(datasetId)` exportado para o editor (F285): `status=confirmed`, todas as páginas;
+  - na auditoria, os rótulos finais (trocando os provisórios da F283): `relationship_confirmed` "Relacionamento confirmado", `relationship_dismissed` "Relacionamento descartado", `relationship_removed` "Relacionamento removido" e `trace_retention_changed` "Prazo do trace alterado", em cinza, no filtro de tipo. Os nomes do detalhe: `relationship_id` "Id do relacionamento", `many_dataset_id` "Dataset do lado N", `one_dataset_id` "Dataset do lado 1", `cardinality` "Cardinalidade", `origin` "Origem" e `days` "Prazo (dias)", com nulo como "Padrão do ambiente".
+- Aceite: testes:
+  - um por estado da rodada (`pending`, `running`, `completed`, `failed` com cada motivo), com o texto da API;
+  - a busca a cada 2 s até terminar, e nenhuma com a aba escondida (relógio falso);
+  - cada `sample.status`, com os números em pt-BR;
+  - Confirmar e Descartar tiram o item da lista e o põem na outra; a cardinalidade trocada vai no corpo;
+  - o aviso da E15-62 com `weak` e com `not_verified`, e nenhum com `verified` ou FK;
+  - cada código de erro com o texto da API;
+  - sem `datasets.manage`: só leitura, sem botões; dataset de Excel: sem seção;
+  - os quatro eventos na lista, no filtro e no detalhe, sem nenhum nome de campo cru;
+  - os testes de `DatasetDetail` e da auditoria de hoje verdes, sem mudança de asserção.
+
+**F285 · Editor: fonte nova com a ligação preenchida**
+- dep: F284
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/canvas/NewSourceDialog.tsx`, `packages/react/src/editor/canvas/messages.ts` (só os textos novos), `packages/react/src/editor/sources/source-block/newSource.ts`, `packages/react/src/editor/sources/source-block/NewSourceFields.tsx`, `packages/react/src/editor/sources/source-block/relationshipLinks.ts` (novo), `packages/react/src/editor/sources/source-block/relationshipLinks.test.ts` (novo), `packages/react/src/editor/canvas/NewSourceDialog.relationships.test.tsx` (novo), `packages/react/src/editor/sources/index.ts` (só exportar)
+- Fazer (E15-9, E15-60):
+  - `relationshipLinks(draft, newDatasetId, confirmed) -> RelationshipProposal[]`: função pura. Serve o relacionamento cujo outro lado é um dataset já lido no rascunho (fonte do lote ou outra fonte) e cuja variável de cada par já é uma saída exposta daquela fonte;
+  - a proposta traz os `links` (variável do workflow → `column_variable_id` do dataset novo) e o modo: dataset novo do lado 1 → Linear; do lado N → Múltiplo;
+  - com mais de uma que sirva, a primeira é a de maior confiança (FK primeiro, depois pontuação); as outras ficam numa lista "Outros relacionamentos que servem", para escolher;
+  - no diálogo "Incluir bloco Fonte", ao escolher o dataset, a busca dos confirmados (`useConfirmedRelationships`); com proposta, o modo e a ligação vêm preenchidos e a nota "Ligação preenchida pelo relacionamento confirmado `{lado N} → {lado 1}`." aparece;
+  - a pessoa pode mudar tudo; nada é salvo até ela salvar o rascunho;
+  - sem proposta, ou com a busca falhando, o diálogo é o de hoje, sem nota e sem erro.
+- Aceite: testes:
+  - os casos da E15-9 um a um: lado 1 → Linear; lado N → Múltiplo; dois que servem, com a lista dos outros; nenhum que sirva; variável não exposta; o outro lado fora do rascunho;
+  - trocar o modo ou a ligação depois do preenchimento vale, e a nota some;
+  - o rascunho salvo não muda até salvar (o fake da API não recebe gravação);
+  - a nota é lida pelo leitor de tela;
+  - os testes do `NewSourceDialog` e do `newSource` de hoje verdes, sem mudança de asserção.
+
+**F286 · Trace expirado e diff sem valores**
+- dep: F283
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/records/ExecutionRecords.tsx`, `packages/react/src/executions/records/RecordSelection.tsx` (só esconder Ignorar), `packages/react/src/executions/records/RecordTraceDrawer.tsx` (só o `410`), `packages/react/src/executions/records/messages.ts`, `packages/react/src/executions/diff/DeliveryDiff.tsx`, `packages/react/src/executions/diff/messages.ts`, `packages/react/src/executions/comparison/ReferenceComparison.tsx` (só o `410`), `packages/react/src/executions/comparison/messages.ts`, `packages/react/src/executions/dismissals/DismissDialog.tsx` (só o `410`), `packages/react/src/states/cascade/CascadeRecords.tsx`, `packages/react/src/states/cascade/messages.ts`, `packages/react/src/executions/detail/ExecutionPanel.tsx` (só esconder Reprocessar falhas e a linha do prazo), `packages/react/src/executions/detail/messages.ts`, `packages/react/src/executions/records/ExecutionRecords.expired.test.tsx`, `packages/react/src/executions/diff/DeliveryDiff.values-expired.test.tsx`, `packages/react/src/states/cascade/CascadeRecords.expired.test.tsx` e `packages/react/src/executions/detail/ExecutionPanel.trace-expiry.test.tsx` (novos)
+- Fazer (E15-25 a E15-27, D532, E15-63; T2 a T4):
+  - no painel, com a execução final e `trace_expired` falso: "Trace guardado até {data}."; com `trace_expired`: "O trace desta execução expirou em {data}.";
+  - com `trace_expired`, a aba de registros troca a lista por "O trace desta execução expirou em {data}." e esconde **Ignorar** e **Reprocessar falhas**. O CSV segue com o prazo próprio;
+  - um `410 trace_expired` recebido de qualquer rota da T2 (registros, registro, ignorar, diff, registros do diff, comparação, registros da cascata) mostra o `detail` da API no lugar do conteúdo, sem **Tentar de novo**, e esconde as ações daquele bloco;
+  - o diff com `values_expired_at`: as contagens e a lista de chaves com a classe, sem a coluna de valores, e o aviso "Os valores desta comparação não ficam guardados com o trace mínimo depois de {n} dias.", com `n` = os dias entre o fim da execução e `values_expired_at`;
+  - sem `values_expired_at`, o diff é o de hoje.
+- Aceite: testes:
+  - cada rota com `410` mostra o texto da API e esconde as ações;
+  - a execução não final sem linha do prazo; a final com "Trace guardado até"; a expirada sem Ignorar nem Reprocessar falhas;
+  - o diff com `values_expired_at` mostra as contagens, as chaves e o aviso, sem nenhum valor;
+  - os testes dos registros, do diff, da comparação, de ignorar, da cascata e do painel de hoje verdes, sem mudança de asserção.
+- Série com a F288 (`RecordTraceDrawer.tsx` e `ReferenceComparison.tsx`).
+
+**F287 · Agendamentos: fuso e versão**
+- dep: F283
+- modelo: sonnet
+- arquivos: `packages/react/src/executions/schedules/ScheduleList.tsx`, `packages/react/src/executions/schedules/ScheduleDialog.tsx`, `packages/react/src/executions/schedules/queries.ts`, `packages/react/src/executions/schedules/format.ts`, `packages/react/src/executions/schedules/messages.ts`, `packages/react/src/executions/schedules/ScheduleConflicts.test.tsx`, `packages/react/src/executions/schedules/ScheduleList.test.tsx`, `packages/react/src/executions/schedules/ScheduleDialog.test.tsx`, `packages/react/src/executions/schedules/schedules.test-support.tsx`
+- Fazer (E15-33, E15-35; A1):
+  - o fuso vem do `timezone` da `ScheduleList`, também com a lista vazia; sai o uso do primeiro item (`ScheduleList.tsx:76-77`) e o texto "Horário do fuso configurado no sistema";
+  - o diálogo de criar e o de editar mostram o fuso da lista;
+  - o switch **Ativo** manda o corpo com a `revision` que a lista mostrou;
+  - `409 schedule_conflict`, no switch e no diálogo: mostra o texto da API e pede a lista de novo, como o `draft_conflict` (F128). O switch volta ao valor do servidor; o diálogo continua aberto com o que foi preenchido;
+  - os testes de hoje que mudam: os de `ScheduleConflicts.test.tsx`, `ScheduleList.test.tsx` e `ScheduleDialog.test.tsx` que conferem o fuso do primeiro item ou o corpo do `PUT` (passam a esperar o `timezone` da lista e a `revision` no corpo).
+- Aceite: testes:
+  - lista vazia mostra o fuso do contrato;
+  - o switch com `revision` velha mostra o texto e não desfaz a edição da outra pessoa (a lista nova mostra o horário dela);
+  - o diálogo com `revision` velha mostra o texto e mantém o preenchido;
+  - o `PUT` leva a `revision` certa nos dois caminhos.
+
+**F288 · Acabamentos do front**
+- dep: F286
+- modelo: sonnet
+- arquivos: (E15-48) `packages/react/src/editor/unit-run/UnitRunResult.tsx`, `packages/react/src/executions/comparison/ReferenceComparison.tsx`, `packages/react/src/executions/debug/ComponentBlocks.tsx`, `packages/react/src/executions/records/MultipleItems.tsx`, `packages/react/src/executions/records/RecordTraceDrawer.tsx`; (E15-49) `packages/react/src/notifications/NotificationBell.tsx`, `packages/react/src/module/NotificationBellSlot.tsx`, `packages/react/src/module/screens.tsx` (só o foco de chegada), `packages/react/src/module/focusOnArrival.ts` (novo); (E15-50) `packages/react/src/workflows/overview/WorkflowExecutions.tsx`; (E15-51) `packages/react/src/notifications/queries.ts`, `packages/react/src/notifications/presentation.ts`; (E15-52) `packages/react/src/formula/language.ts`, `packages/react/src/formula/FormulaEditor.parameters.test.tsx`; (E15-53) `packages/react/src/editor/unit-run/UnitRunResult.tsx` (só o tipo das saídas), `packages/react/src/executions/records/RecordTraceDrawer.tsx` (só o fallback); (E15-54) `scripts/e2e-ports.mjs`, `e2e/support/e2e-ports.spec.ts`; (E15-55) `docs/incorporacao.md`; e os testes novos de cada item, ao lado do arquivo
+- Itens (8):
+  - (E15-48) os 6 `<dl>` (`UnitRunResult.tsx:210` e `:305`, `ReferenceComparison.tsx:100`, `ComponentBlocks.tsx:186`, `MultipleItems.tsx:62`, `RecordTraceDrawer.tsx:380`) ganham um título visível (`h3` ou `h4`, conforme a hierarquia da tela) com `id`, ligado por `aria-labelledby`; o `aria-label` sai. Onde já há um título visível acima, ele ganha o `id`. Teste: cada `<dl>` tem nome acessível vindo do título, e nenhum `aria-label`;
+  - (E15-49) a navegação que sai do sino passa `focusOnArrival`; a tela de destino foca o seu `h1` (com `tabIndex={-1}`) ao montar com esse sinal, pelo `focusOnArrival.ts`, chamado no `screens.tsx`. Teste por tela de destino (execução, versão, reprocessamento, agendamentos): o foco no `h1`; sem o sinal, o foco não muda;
+  - (E15-50) o estado dos filtros sobe para o `WorkflowExecutions` (o `choices` da `ExecutionList`); trocar para Agendamentos e voltar mantém os filtros; trocar de workflow zera. Teste dos dois casos;
+  - (E15-51) "Marcar como lido" e "Marcar todos" com `409 notifications_busy` mostram o texto da API ("Os alertas estão sendo atualizados. Tente de novo em instantes."), sem fechar o sino. Teste dos dois botões;
+  - (E15-52) os gatilhos passam a `['@', '.', ' ']`. Depois de um espaço, a lista abre só com o que cabe ali: depois de `onde`, as variáveis do item; depois de um operando, os operadores (`=`, `<>`, `>`, `>=`, `<`, `<=`, `e`, `ou`). Lista vazia não abre. O teste `FormulaEditor.parameters.test.tsx:64` passa a esperar `['@', '.', ' ']`;
+  - (E15-53) as saídas dos nós no `UnitRunResult` usam o tipo declarado da saída do nó, Tabela de Decisão incluída: "fator 0.05" sai "0,05". O fallback da gaveta (`RecordTraceDrawer.tsx:365`) recebe os tipos por propriedade; sem eles, continua cru. Teste dos dois;
+  - (E15-54) o `e2ePorts` pula 6566, 6665 a 6669 e 6697. Teste: nenhuma dessas sai para 5.000 nomes de worktree;
+  - (E15-55) uma seção em `docs/incorporacao.md` para agendamentos, `TestCases` e `NotificationBell`, com propriedades e exemplo, no formato das outras.
+- Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Muda a navegação (E15-49): só entra na `main` depois de um `pnpm e2e` completo sobre o código final (D499).
+
+**F289 · Integração e testes ponta a ponta do épico 15**
+- dep: F284, F285, F286, F287, F288
+- modelo: sonnet
+- arquivos: `e2e/epic-15/` (nova), `e2e/support/relationships-simulation.ts` (novo), `e2e/support/epic-15-simulation.ts` (novo: trace expirado, diff sem valores e revisão do agendamento), `e2e/support/simulated-api.ts` e `e2e/support/versions-simulation.ts` (só registrar), `e2e/visual/`, `docs/glossario.md`, `README.md`, `.changeset/`
+- Fazer: os fluxos do plano global e os passos da campanha que têm tela, no modo simulado. A lista abaixo é o mínimo (D30):
+  - pedir sugestões em "Campanha: itens", ver "Procurando relacionamentos…", confirmar a FK e a de nome igual, e descartar uma (fluxo do plano global);
+  - confirmar uma `not_verified` com o aviso (D533);
+  - montar uma fonte nova com "Campanha: notas" num rascunho com "Campanha: itens" no lote: modo Linear, ligação `nota_id` → `id` e a nota; calcular a nota 1 de fevereiro de 2026 (objetivo do épico);
+  - criar um dataset de SQL livre com `DELETE FROM campanha.itens` e ver a recusa no campo, "O SQL não pode alterar dados nem estrutura.", sem dataset criado; trocar por um `SELECT` válido e criar (fluxo do plano global);
+  - abrir os registros de uma execução com o trace expirado: o texto, sem Ignorar nem Reprocessar falhas; o diff com valores expirados;
+  - desligar um agendamento com a revisão velha e ver o conflito; a lista vazia com o fuso;
+  - abrir um alerta do sino e chegar com o foco no `h1` da tela;
+  - papéis: o Auditor vê os relacionamentos sem Sugerir, Confirmar nem Descartar;
+  - na simulação: a rodada que passa de `pending` a `completed` pelo relógio da simulação, o cache, o `410` dos dois textos e o `409 schedule_conflict`, com os exemplos do contrato;
+  - as telas no `pnpm e2e:visual`, nos dois temas e nas larguras do estilos §15, inclusive incorporado: a seção Relacionamentos (procurando, com itens, vazia, só leitura); o diálogo de confirmar com o aviso; o diálogo da fonte nova com a nota; os registros expirados; o diff sem valores; o conflito do agendamento;
+  - no glossário, os nomes novos, os mesmos da B394; um changeset `minor`;
+  - (D258) antes de regravar uma imagem de referência, olhar o diff de **cada** captura que mudou e anotar o motivo no relatório. Uma diferença sem motivo conhecido não é regravada: vira achado, com a captura;
+  - **no modo real:** o SQL livre com DML roda contra o back de verdade, e o texto é o dele (`catalog/domain/free_sql.py:53`); os relacionamentos usam um dataset próprio criado pelo spec; a expiração do trace fica só no simulado e nos testes do back.
+- Aceite:
+  - `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 14 verdes; as respostas simuladas passam no schema do contrato (`FLUXO_BACKEND_DIR=C:/dev/fluxo-calculo/backend`);
+  - **o ensaio no modo real é feito aqui, antes do portão:** os testes de `e2e/epic-15/` rodam com `pnpm e2e:real` (2 workers, `--trace on`) contra a `main` do back, já com a B411, num banco e num bucket próprios e numa janela combinada com a global;
+  - o relatório traz a tabela de diferenças entre a simulação e o back, rota por rota, tirada dos traces. A diferença da simulação é corrigida aqui. A falha que é do produto não é contornada no teste: vai para a global, com o trace, e ela decide a tarefa;
+  - a tarefa fecha com cada teste do ensaio verde, ou com a causa e o dono da falha registrados pela global.
+
+**F290 · Portão do épico 15**
+- tipo: portao
+- dep: F283, F284, F285, F286, F287, F288, F289
+- modelo: sonnet
+- Aceite: o mesmo da F267, com as telas do épico 15 provadas pelo `pnpm e2e:visual` e a revisão de interface pelo `estilos.md` (`../docs/estilos.md`, na raiz). O ensaio da F289 é repetido no modo real contra a `main` do back, num banco e num bucket próprios e numa janela combinada com a global: todos os testes de `e2e/epic-15/` passam.
