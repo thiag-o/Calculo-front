@@ -92,10 +92,12 @@ test('o sino e o "Precisa de você" pedem a confirmação; Confirmar entrega abr
   await confirmDelivery(page);
   await expect(awaitingBand(page)).toHaveCount(0, { timeout: epic11.mode === 'real' ? 120_000 : 20_000 });
 
-  // The Início read again (the list refreshes every 30 s): once the recent workflows show the copy, the list is loaded.
+  // The Início read again (the list refreshes every 30 s): "Precisa de você" is loaded once it shows a row or its empty state.
+  // Not the recent workflows: they are only 6, and the other test of this file creates 50 in real mode.
   await mainNavigation(page).getByRole('link', { name: 'Início', exact: true }).click();
   await page.reload();
-  await expect(page.getByRole('main').getByText(copy.name, { exact: true }).first()).toBeVisible();
+  const loaded = needsYou(page).getByRole('listitem').or(needsYou(page).getByText(/^Nada( recente)? precisa de você/));
+  await expect(loaded.first()).toBeVisible();
   await expect(needsYou(page).getByRole('listitem').filter({ hasText: copy.name })).toHaveCount(0);
 });
 
