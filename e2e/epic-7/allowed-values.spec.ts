@@ -6,12 +6,13 @@ import type { Locator, Page } from '@playwright/test';
 import { callApi, suffix } from '../epic-2/support/screens';
 import { draftSaved, editorOf } from '../epic-4/support/screens';
 import { openWorkflowEditor } from '../epic-5/support/screens';
-import { chooseOption, declaredParameter, parametersSection, triggerDialog, workflowId } from '../epic-6/support/screens';
+import { chooseOption, declaredParameter, fixPeriod, openTrigger, parametersSection, triggerDialog, workflowId } from '../epic-6/support/screens';
 import { dataMonthDays } from '../epic-6/support/campaign';
 import type { Schemas } from '../support/contract';
+import { publishSavedDraft } from '../support/published-version';
 import { CAMPAIGN_WORKFLOW, DATA_MONTH, STATE_PARAMETER, REAL_STORES_DATASET_NAME, STATE_PARAMETER_DECLARATION, STATE_QUERY, STORE_STATES } from './support/campaign';
 import { expect, test } from './support/fixtures';
-import { copyAsAdmin, openTriggerFor, submitTrigger } from './support/screens';
+import { copyAsAdmin, submitTrigger } from './support/screens';
 
 /** "Adicionar parâmetro" and the name of the new one (it comes as `parametro_N`, Texto, without default). */
 async function addParameter(page: Page, name: string): Promise<Locator> {
@@ -57,8 +58,14 @@ test('um parâmetro com os valores permitidos pela consulta às UFs das lojas: o
     await expect(parameter.getByRole('group', { name: 'Filtros' })).toBeVisible();
   });
 
+  // Epic 10: the batch runs the published version, so the parameter goes out as the v2 of the copy. The simulated API of this
+  // epic has no publication and runs the saved draft as the v1.
+  const id = await workflowId(page, apiOrigin, name);
+  const version = epic7.mode === 'real' ? await publishSavedDraft(page, apiOrigin, id, 'Parâmetro da UF da loja') : 1;
+
   await test.step('no formulário de Executar lote: a busca oferece só as UFs, e o texto digitado filtra', async () => {
-    const dialog = await openTriggerFor(page, DATA_MONTH, editorOf(page, name));
+    const dialog = await openTrigger(page, editorOf(page, name), version);
+    await fixPeriod(dialog, 'periodo', DATA_MONTH);
     const field = dialog.getByRole('combobox', { name: STATE_PARAMETER, exact: true });
     await field.click();
     expect(await offered(page, STATE_PARAMETER)).toEqual([...STORE_STATES]);
@@ -73,9 +80,8 @@ test('um parâmetro com os valores permitidos pela consulta às UFs das lojas: o
   });
 
   await test.step('um valor fora das UFs é recusado: 422 invalid_parameter, sem ecoar o valor', async () => {
-    const id = await workflowId(page, apiOrigin, name);
     const refused = await callApi(page, apiOrigin, 'POST', `/v1/workflows/${id}/executions`, {
-      version: 1,
+      version,
       parameters: { periodo: dataMonthDays(1, 5), [STATE_PARAMETER]: 'MG' },
       confirm_overlap: false,
     } satisfies Schemas['NewExecution']);

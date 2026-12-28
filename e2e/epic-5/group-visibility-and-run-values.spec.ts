@@ -2,6 +2,8 @@
 // outside it is the problem "não é visível aqui", fixed by giving it out in the group's Output; and the values of the last
 // "Calcular" leave the canvas as soon as anything is edited (both modes).
 import { suffix } from '../epic-2/support/screens';
+import { DATA_MONTH } from '../epic-6/support/campaign';
+import { fixPeriod } from '../epic-6/support/screens';
 import { formulaOf, layers, problemCounter, properties, signInForApi, writeFormula } from '../epic-4/support/screens';
 import { BLOCKS } from './support/campaign';
 import { FIRST_RECORD } from './support/expected';
@@ -57,6 +59,9 @@ test('os valores do último cálculo somem do canvas ao editar o workflow', asyn
 
   await openBottomTab(page, 'Calcular');
   const form = unitRunForm(page);
+  // The campaign data is of February 2026: the default "Mês anterior" of `periodo` depends on today. The simulated copy of
+  // the campaign has no parameter.
+  if (epic5.mode === 'real') await fixPeriod(form, 'periodo', DATA_MONTH);
   await typeRecordKey(form, FIRST_RECORD.key);
   expect((await calculate(page, form)).status(), 'calcular').toBe(200);
   await expect(runBanner(page)).toContainText('Registro ok');

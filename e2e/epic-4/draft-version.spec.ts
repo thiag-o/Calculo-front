@@ -27,9 +27,10 @@ test('um rascunho gravado em versão 2 volta em versão 8, no PUT e no GET segui
     parameters: [],
     settings: { error_policy: 'error', rounding: { scale: 2, mode: 'half_up' }, error_limit_percent: '5', trace_level: 'standard', pre_validation_alert_percent: '1' },
   };
-  expect((saved.body as Schemas['Draft']).definition, 'a resposta do PUT').toMatchObject(expected);
+  // The backend omits a `parameters` that was not sent (B133): absent reads as the empty list.
+  expect({ parameters: [], ...(saved.body as Schemas['Draft']).definition }, 'a resposta do PUT').toMatchObject(expected);
 
   const read = await callApi(page, apiOrigin, 'GET', `/v1/workflows/${workflow.id}/draft`);
   expect(read.status).toBe(200);
-  expect((read.body as Schemas['Draft']).definition, 'o GET depois do PUT').toMatchObject(expected);
+  expect({ parameters: [], ...(read.body as Schemas['Draft']).definition }, 'o GET depois do PUT').toMatchObject(expected);
 });

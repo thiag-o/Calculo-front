@@ -3,6 +3,8 @@
 // nothing is saved, so the shared workflow of `prepare-local` is used as it is).
 import type { Page } from '@playwright/test';
 import { layers, properties } from '../epic-4/support/screens';
+import { DATA_MONTH } from '../epic-6/support/campaign';
+import { fixPeriod } from '../epic-6/support/screens';
 import { signIn } from '../support/screens';
 import { BLOCKS, CAMPAIGN_WORKFLOW } from './support/campaign';
 import { FIRST_RECORD } from './support/expected';
@@ -14,6 +16,7 @@ import {
   escape,
   openBottomTab,
   openWorkflowEditor,
+  previewPanel,
   runPreview,
   sampleRecord,
   shownValue,
@@ -49,6 +52,9 @@ test('o Aprovador roda a prévia e o Calcular e não edita', async ({ page, epic
   await expect(page.getByRole('toolbar', { name: 'Incluir bloco' })).toHaveCount(0);
 
   await openBottomTab(page, 'Prévia');
+  // The campaign data is of February 2026: the default "Mês anterior" of `periodo` depends on today. The simulated copy of
+  // the campaign has no parameter.
+  if (epic5.mode === 'real') await fixPeriod(previewPanel(page), 'periodo', DATA_MONTH);
   expect((await runPreview(page)).status(), 'rodar a prévia').toBe(200);
   await openBottomTab(page, 'Calcular');
   const form = unitRunForm(page);

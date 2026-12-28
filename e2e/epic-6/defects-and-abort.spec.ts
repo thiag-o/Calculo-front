@@ -11,9 +11,10 @@
 import { suffix } from '../epic-2/support/screens';
 import { draftSaved, openOverview, signInForApi } from '../epic-4/support/screens';
 import { openEditor } from '../epic-5/support/screens';
+import { publishSavedDraft } from '../support/published-version';
 import { signIn } from '../support/screens';
 import type { Page, Response } from '@playwright/test';
-import { CAMPAIGN_WORKFLOW, DEFECTS_WORKFLOW } from './support/campaign';
+import { CAMPAIGN_WORKFLOW, DATA_MONTH, DEFECTS_WORKFLOW } from './support/campaign';
 import { DEFECTS_TOTALS } from './support/expected';
 import { expect, test } from './support/fixtures';
 import {
@@ -22,7 +23,9 @@ import {
   executionPanel,
   expectStatus,
   finishRun,
+  fixPeriod,
   keyText,
+  openTrigger,
   openTriggerForDataMonth,
   phase,
   recordsTable,
@@ -99,7 +102,7 @@ test('com o limite de erro em 0%, a execução aborta pelo limite e não entrega
   const name = `Defeitos limite zero e2e ${suffix()}`;
   const apiOrigin = await signInForApi(page, epic6.account('admin'));
   // Real mode: a copy of the defects would stop at the pre-validation (repeated key); the campaign reaches the limit.
-  await copyWorkflow(page, apiOrigin, epic6.mode === 'real' ? CAMPAIGN_WORKFLOW : DEFECTS_WORKFLOW, name);
+  const id = await copyWorkflow(page, apiOrigin, epic6.mode === 'real' ? CAMPAIGN_WORKFLOW : DEFECTS_WORKFLOW, name);
   await openOverview(page, name);
   await openEditor(page, name);
 
@@ -109,8 +112,11 @@ test('com o limite de erro em 0%, a execução aborta pelo limite e não entrega
   await limit.fill('0');
   await saved;
 
-  // "Executar lote" in the editor bar runs the saved draft.
-  await openTriggerForDataMonth(page, page.getByRole('region', { name: `Editor de ${name}`, exact: true }));
+  // Epic 10: the batch runs the published version, so the change goes out as the v2 of the copy. The simulated API of this
+  // epic has no publication and runs the saved draft as the v1.
+  const version = epic6.mode === 'real' ? await publishSavedDraft(page, apiOrigin, id, 'Limite de erro em 0%') : 1;
+  const dialog = await openTrigger(page, page.getByRole('region', { name: `Editor de ${name}`, exact: true }), version);
+  await fixPeriod(dialog, 'periodo', DATA_MONTH);
   const response = await submitConfirmingOverlap(page);
   expect(response.status(), 'disparar o lote').toBe(202);
   expect(((await response.json()) as { error_limit_percent: string }).error_limit_percent).toBe('0');

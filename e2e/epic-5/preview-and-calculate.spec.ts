@@ -3,6 +3,8 @@
 // "Calcular" ("Escolher registro") and gives the trace and the expected value, also drawn on the canvas; and the keys
 // typed by hand give the result of each edge case of the campaign (both modes; in real mode, the backend's engine over
 // the campaign data of B98).
+import { DATA_MONTH } from '../epic-6/support/campaign';
+import { fixPeriod } from '../epic-6/support/screens';
 import { signIn } from '../support/screens';
 import { CAMPAIGN_WORKFLOW, BLOCKS } from './support/campaign';
 import { COUNTED_RECORDS, EXPECTED_COUNTS, FIRST_RECORD, TYPED_RECORDS, type ExpectedRecord } from './support/expected';
@@ -50,6 +52,9 @@ test('a prévia conta cada bloco Fonte da campanha sobre os registros da fonte d
   await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
 
   await openBottomTab(page, 'Prévia');
+  // The campaign data is of February 2026: the default "Mês anterior" of `periodo` depends on today. The simulated copy of
+  // the campaign has no parameter.
+  if (epic5.mode === 'real') await fixPeriod(previewPanel(page), 'periodo', DATA_MONTH);
   const response = await runPreview(page);
   expect(response.status(), 'rodar a prévia').toBe(200);
   // Nothing was pending: the preview is of the saved draft, with the sample of 20 records.
@@ -73,6 +78,8 @@ test('da amostra da prévia, Escolher registro calcula o registro e mostra o tra
   await signIn(page, epic5.account('admin'));
   await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
   await openBottomTab(page, 'Prévia');
+  // As in the test above; "Calcular" uses the values of the preview.
+  if (epic5.mode === 'real') await fixPeriod(previewPanel(page), 'periodo', DATA_MONTH);
   expect((await runPreview(page)).status(), 'rodar a prévia').toBe(200);
 
   // "Calcular" with the batch source: "Escolher registro", the sample of the preview just run.
@@ -116,6 +123,8 @@ test('a chave digitada dá o resultado de cada caso de borda da campanha', async
   await openWorkflowEditor(page, CAMPAIGN_WORKFLOW);
   await openBottomTab(page, 'Calcular');
   const form = unitRunForm(page);
+  // As in the tests above: the records are of February 2026.
+  if (epic5.mode === 'real') await fixPeriod(form, 'periodo', DATA_MONTH);
 
   for (const expected of TYPED_RECORDS) {
     await test.step(`${keyText(expected.key)}: ${expected.status}`, async () => {
