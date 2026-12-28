@@ -3981,9 +3981,18 @@ Decisões só do front, aceitas junto com as do back:
   - `e2e/epic-13/build.spec.ts` confere o passo 2 pela tela: a ligação `nota_id` com `nota_id`, a ordenação por `item_seq` e a marca `elegivel[]` desmarcada.
 - Aceite: `pnpm e2e` completo e `pnpm e2e:visual` verdes, porque a tarefa mexe em `e2e/support/`; `pnpm e2e:real --no-deps e2e/epic-13` roda na integração do CK13.
 
+**F281 · Correção da integração do CK13: isolamento do teste do "Precisa de você" (D528)**
+- dep: F280
+- modelo: sonnet
+- arquivos: `e2e/epic-11/needs-you-and-search.spec.ts` (só o fim do primeiro teste, a espera de que o Início carregou)
+- Fazer (D528):
+  - o primeiro teste deixa de usar "a cópia aparece nos Workflows recentes" como sinal de que o Início carregou: o outro teste do mesmo arquivo cria 50 workflows no modo real e tira a cópia dos 6 recentes. Use um sinal que não dependa de outros testes (por exemplo, a resposta da leitura do "Precisa de você" depois do reload, ou a lista carregada sem o item), sem afrouxar a asserção de que o item da cópia sai da lista;
+  - reproduza antes: rode os dois testes do arquivo juntos no modo real, com o Ctrl K primeiro (`--workers=1` e ordem invertida, ou `--repeat-each`), e mostre a falha da integração (`needs-you-and-search.spec.ts:73`) antes da correção.
+- Aceite: a reprodução falha antes e passa depois; `pnpm e2e:real --no-deps e2e/epic-11/needs-you-and-search.spec.ts` passa 5 vezes seguidas num banco recém-preparado com `FLUXO_CONNECTIONS_ALLOW_LOOPBACK=true`; `pnpm e2e` completo verde.
+
 **F254 · Portão do épico 13**
 - tipo: portao
-- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279, F280
+- dep: F240, F241, F242, F243, F244, F245, F246, F247, F248, F249, F250, F251, F252, F253, F255, F256, F257, F258, F259, F268, F269, F270, F271, F272, F273, F274, F275, F276, F277, F278, F279, F280, F281
 - modelo: sonnet
 - Aceite: o mesmo da F223, com as telas do épico 13 provadas pelo `pnpm e2e:visual`.
 
