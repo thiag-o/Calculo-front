@@ -4159,12 +4159,13 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
 **F266 · Manutenção do épico 14 (achados médios e baixos)**
 - dep: F264, B381
 - modelo: sonnet
-- arquivos: (D510) `packages/react/package.json` e `pnpm-lock.yaml` (só o provedor de cobertura do vitest), `packages/react/vite.config.ts` (só o bloco `coverage`), `README.md` da raiz, (D511) `e2e/epic-13/navigation.spec.ts` (só a limpeza), (D513) `e2e/visual/dependencies-screens.spec.ts` (só a captura da gaveta do bloqueado)
+- arquivos: (D510) `packages/react/package.json` e `pnpm-lock.yaml` (só o provedor de cobertura do vitest), `packages/react/vite.config.ts` (só o bloco `coverage`), `README.md` da raiz, (D511) `e2e/epic-13/navigation.spec.ts` (só a limpeza), (D513) `e2e/visual/dependencies-screens.spec.ts` (só a captura da gaveta do bloqueado), (D529) `e2e/epic-11/needs-you-and-search.spec.ts` (só a asserção final do primeiro teste)
 - Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa.
   - (D510, do portão F254) o vitest ganha o provedor de cobertura (`@vitest/coverage-v8`), e `pnpm --filter @fluxo/react test --coverage` mede a porcentagem por linhas; os portões seguintes passam a registrar o número;
   - (D510, do portão F254) o `README.md` da raiz deixa de dizer "só scaffold" e descreve em poucas linhas o que o front já entrega e como rodar (`pnpm dev`, `pnpm e2e`, `pnpm e2e:visual`, `pnpm e2e:real`), em pt-BR;
   - (D511, da F280) em `e2e/epic-13/navigation.spec.ts:42`, o `release()` roda num `finally` (ou `afterEach`), para que uma falha no modo real não deixe o dataset "Dataset em uso e2e …" nem os rascunhos das cópias;
   - (D513, do portão F254) a captura da gaveta do registro bloqueado em `e2e/visual/dependencies-screens.spec.ts` deixa de ser instável: espera os blocos de cima terminarem de carregar antes do clique e fixa a rolagem do fundo, sem aumentar a tolerância da comparação; prova: o arquivo roda 10 vezes seguidas no `e2e:visual` sem falha;
+  - (D529, da F281) a asserção de que a cópia saiu do "Precisa de você" passa a valer mesmo com mais de 10 alertas pendentes (a lista corta em 10, `home/NeedsYou.tsx:121`): conferir também pela leitura dos alertas na API que não há alerta da cópia, sem afrouxar a asserção da tela;
 - Aceite: um teste por item de código, que falha antes e passa depois; `pnpm typecheck`, `pnpm lint` e `pnpm build` verdes. Sem item nenhum, a tarefa é fechada como "nada a fazer".
 
 **F267 · Portão do épico 14**
