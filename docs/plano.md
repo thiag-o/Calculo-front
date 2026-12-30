@@ -4162,6 +4162,11 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
   - as telas no `pnpm e2e:visual`, nos dois temas e nas larguras do estilos §15, inclusive incorporado: a seção **Dependentes** com os quatro estados; o diálogo antes e depois do pedido, com uma parte recusada; o reprocessamento propagado com a recusa da origem; a nota do corte no Calcular; a cascata recusada;
   - **no modo real:** cada spec cria as próprias cópias da "— origem", do "— fechamento por nota" e, quando usa, dos outros dois, com as versões publicadas pelo ajudante do épico 10. Motivo: o que a lista mostra depende de tudo o que já rodou no período;
   - **no modo real:** os números são comparados com o `expected_propagation.py` pelo `FLUXO_BACKEND_DIR`. Os passos 12 e 13 (o que vence) e a cascata recusada ficam só no simulado e nos testes do back.
+  - (D548, da F264) o **Reprocessar** da API simulada respeita `result_keys`: reprocessar só a nota 7 de B deixa B "Pronto" depois de confirmar (E14-4), e não "Em dia"; prova: o passo no spec do épico 14;
+  - (D549, da F264) a conferência da origem e a busca da execução mais nova na API simulada contam também `failure_retry` (E14-12); prova: um caso com a origem entregue por um `failure_retry`;
+  - (D550, da F264) a rota de cascata simulada só responde `cascade_list_unavailable` para os ids semeados por `seedPropagation()`; os outros seguem o comportamento anterior; prova: um teste com um id não semeado;
+  - (D551, da F264) o Calcular cortado e a cascata recusada também são provados pela tela (o texto e o estado do botão), não só por `fetch`;
+  - (D552, da F264) o stub de `e2e/support/propagation-stub.ts` fica de vez nas simulações dos épicos 6 e 7, em `states` e em `dependencies`, que abrem o painel e não têm propagação; o cabeçalho do arquivo passa a dizer isso, sem citar a F264;
 - Aceite:
   - `pnpm e2e` e `pnpm e2e:visual` passam, com os épicos 4 a 13 verdes;
   - **o ensaio no modo real é feito aqui, antes do portão:** os testes de `e2e/epic-14/` rodam com `pnpm e2e:real` (2 workers, `--trace on`) contra a `main` do back, já com a B380, num banco e num bucket próprios e numa janela combinada com a global;
