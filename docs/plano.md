@@ -4058,7 +4058,7 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
 **F261 · Dependentes no painel da execução**
 - dep: F260
 - modelo: sonnet
-- arquivos: `packages/react/src/executions/propagation/` (novo), `packages/react/src/executions/detail/ExecutionPanel.tsx` (só montar a seção e receber `onOpenWorkflow`), `packages/react/src/executions/detail/ExecutionPanel.propagation.test.tsx` (novo), `packages/react/src/executions/index.ts`
+- arquivos: `packages/react/src/executions/propagation/` (novo), `packages/react/src/executions/detail/ExecutionPanel.tsx` (só montar a seção e receber `onOpenWorkflow`), `packages/react/src/executions/detail/ExecutionPanel.propagation.test.tsx` (novo), `packages/react/src/executions/index.ts`, (D538) `e2e/support/simulated-api.ts` (só o stub da rota de dependentes)
 - Fazer (E14-1 a E14-11, E14-14, E14-15, E14-40 a E14-46; P2 a P5):
   - a seção **Dependentes**, depois de "Reprocessamentos" `[CONFERIR DEPOIS DO CK13]` (a ordem das seções, com a **Dependências** da F248). No topo, "O resultado fica guardado até {data e hora}.", quando `result_expires_at` não é nulo;
   - com `failed_records` acima de 0, o aviso "{n} registros de {A} falharam: os registros que dependem deles ficam com a entrega anterior."; com 1, "1 registro de {A} falhou: os registros que dependem dele ficam com a entrega anterior.";
@@ -4074,6 +4074,7 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
   - um erro do pedido inteiro fica no diálogo, com o texto da API, sem perder a escolha. `not_propagatable` fecha o diálogo e cai na E14-42. Uma falha de rede diz "Não foi possível concluir agora. Tente de novo em instantes.";
   - **Carregar mais dependentes**, pelo `next_cursor`. Na busca a cada 30 s, as páginas já carregadas são pedidas de novo, sem piscar;
   - um erro na primeira busca mostra a seção só com a nota de erro e **Tentar de novo**. Um erro numa atualização mantém a lista na tela, com a nota.
+  - (D538, da D116) um stub mínimo na API simulada: a rota de dependentes responde lista vazia (pelo E14-11, sem seção), para os e2e do painel da execução não caírem em `unexpected`; a F264 troca o stub pelo ciclo completo. O verificador roda `pnpm e2e` e `e2e:visual`;
 - Aceite: testes:
   - um por `reason` da P3, com a mensagem como veio da API, e os quatro estados; só os `ready` com caixa, e nenhuma marcada;
   - parte recusada, todas recusadas e todas criadas; um item recusado com o link do pendente;
