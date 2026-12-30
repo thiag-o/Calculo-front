@@ -1,9 +1,10 @@
-import { useId, useState, type ComponentProps } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Button, Dialog, DialogClose, Notice, Select, Skeleton, TextField } from '../../design-system';
 import { readNewValue } from '../adjustment';
 import { readErrorMessage, shortExecutionId, useStateApplications, type CascadeSimulation, type State, type StateKey } from '../api';
 import { applicationText } from './format';
 import {
+  isFinalSimulateError,
   NO_BEFORE_VALUE_MESSAGE,
   NO_EXECUTION_MESSAGE,
   NO_KEY_MESSAGE,
@@ -54,7 +55,8 @@ function startingKey(parts: State['key'], initialKey: StateKey | undefined): Rec
  * The dialog **Simular cascata** (E9-29): the **Execução de partida** (the executions that applied the state, "27/11 14:05 ·
  * fev/2026 · 1.000,00 → 0,00"), the **Valor antes desta execução** (in the Brazilian pattern, with the places of the type)
  * and, in the per-key state, the **Chave**, one field per part. **Simular cascata** says why it is disabled until everything is
- * filled in. The `409 cascade_needs_trace` lists the executions without the trace values, with the text of the API. Needs
+ * filled in. A final refusal (`isFinalSimulateError`) takes
+ * the button away until a field changes. The `409 cascade_needs_trace` lists the executions without the trace values, with the text of the API. Needs
  * `ApiProvider`, `QueryClientProvider` and `FluxoRoot`.
  */
 export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, focusOnClose }: CascadeDialogProps) {
@@ -91,6 +93,13 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
     }
   }
   const submitError = mutation.error === staleError ? null : mutation.error;
+  // A refusal that sending the same again does not change: **Simular cascata** goes away until a field changes.
+  const finalRefusal = isFinalSimulateError(submitError);
+  const errorRef = useRef<HTMLDivElement>(null);
+  // The button that had the focus is gone: the focus goes to the text of the API.
+  useEffect(() => {
+    if (finalRefusal) errorRef.current?.focus();
+  }, [finalRefusal]);
 
   const options = (applications.data ?? []).map((application) => ({
     value: application.execution_id,
@@ -118,7 +127,7 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
   }
 
   function submit() {
-    if (disabledReason || !reading.ok || key === undefined || mutation.isPending) return;
+    if (disabledReason || !reading.ok || key === undefined || mutation.isPending || finalRefusal) return;
     mutation.mutate(
       { from_execution_id: chosenId, key, before_value: reading.value },
       {
@@ -206,16 +215,18 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
           <DialogClose>
             <Button>Cancelar</Button>
           </DialogClose>
-          <Button
-            variant="primary"
-            type="submit"
-            form={formId}
-            loading={mutation.isPending}
-            disabledReason={disabledReason}
-            showReason="beside"
-          >
-            Simular cascata
-          </Button>
+          {finalRefusal ? null : (
+            <Button
+              variant="primary"
+              type="submit"
+              form={formId}
+              loading={mutation.isPending}
+              disabledReason={disabledReason}
+              showReason="beside"
+            >
+              Simular cascata
+            </Button>
+          )}
         </>
       }
     >
@@ -269,18 +280,20 @@ export function CascadeDialog({ state, open, onClose, onSimulated, initialKey, f
           />
         )}
         {errorNote ? (
-          <Notice type="error">
-            {simulateErrorMessage(submitError)}
-            {traceExecutions.length > 0 ? (
-              <ul className="fc-cascade-trace-list" aria-label="Execuções sem os valores do trace">
-                {traceExecutions.map((execution) => (
-                  <li key={execution.id}>
-                    {`Execução ${shortExecutionId(execution.id)} · trace ${TRACE_LEVEL_LABELS[execution.trace_level] ?? execution.trace_level}`}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Notice>
+          <div ref={errorRef} tabIndex={-1}>
+            <Notice type="error">
+              {simulateErrorMessage(submitError)}
+              {traceExecutions.length > 0 ? (
+                <ul className="fc-cascade-trace-list" aria-label="Execuções sem os valores do trace">
+                  {traceExecutions.map((execution) => (
+                    <li key={execution.id}>
+                      {`Execução ${shortExecutionId(execution.id)} · trace ${TRACE_LEVEL_LABELS[execution.trace_level] ?? execution.trace_level}`}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </Notice>
+          </div>
         ) : null}
       </form>
     </Dialog>

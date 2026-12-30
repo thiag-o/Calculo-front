@@ -17,7 +17,7 @@ import {
   type FrozenComponents,
 } from './componentTrace';
 import { COLLAPSE_COMPONENT, COMPONENT_INPUTS_LABEL, COMPONENT_OUTPUTS_LABEL, EXPAND_COMPONENT, INITIAL_VALUE_BADGE, STATE_NOTE } from './messages';
-import { itemsCountText, RecordItemsTable } from './RecordItemsTable';
+import { itemsCountText, itemsCutNote, RecordItemsTable } from './RecordItemsTable';
 import type { UnitRun } from './queries';
 import { keyText } from './recordKey';
 import { NO_VALUE } from '../values';
@@ -298,15 +298,44 @@ interface ValueListProps {
   typeOf: (name: string) => DataType | undefined;
   className?: string;
   label?: string;
+  /** The total of items of each list the API cut in `values`, by name (`inputs_truncated`, E14-29). */
+  cut?: Readonly<Record<string, number>>;
 }
 
-function ValueList({ values, typeOf, className, label }: ValueListProps) {
+/** How many items a cut list still has: its size, or that of the JSON text of a list field (`pontos_item[]`). */
+function shownItems(value: Value): number | undefined {
+  if (Array.isArray(value)) return value.length;
+  if (typeof value !== 'string') return undefined;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.length : undefined;
+  } catch {
+    // Not a failure of the screen: the note then gives only the total.
+    return undefined;
+  }
+}
+
+/** The note under a value the API cut: "Mostrando 100 de 1.250 itens.". */
+function cutNoteText(value: Value, total: number): string {
+  const shown = shownItems(value);
+  return shown === undefined ? `Lista cortada. O total é de ${total.toLocaleString('pt-BR')} itens.` : itemsCutNote(shown, total);
+}
+
+function ValueList({ values, typeOf, className, label, cut }: ValueListProps) {
   return (
     <dl className={['fc-unit-run-values', className].filter(Boolean).join(' ')} aria-label={label}>
       {Object.entries(values).map(([name, value]) => (
         <div key={name} className="fc-unit-run-value">
           <dt className="fc-unit-run-name">{name}</dt>
-          <dd>{formatValue(value, typeOf(name))}</dd>
+          <dd>
+            {formatValue(value, typeOf(name))}
+            {cut && Object.hasOwn(cut, name) ? (
+              // Inside the `dd`, so a screen reader reads it with the value.
+              <Text as="span" variant="label-12" emphasis="secondary" className="fc-unit-run-cut-note">
+                {cutNoteText(value, cut[name]!)}
+              </Text>
+            ) : null}
+          </dd>
         </div>
       ))}
     </dl>
@@ -431,7 +460,7 @@ function NodeItem({ node, context }: { node: TraceNode; context: NodeContext }) 
           {Object.keys(node.inputs).length > 0 ? (
             <div className="fc-unit-run-group-values">
               <span className="fc-unit-run-group-label">Input</span>
-              <ValueList values={node.inputs} typeOf={typeOf} className="fc-unit-run-node-values" label={`Input de ${name}`} />
+              <ValueList values={node.inputs} cut={node.inputs_truncated} typeOf={typeOf} className="fc-unit-run-node-values" label={`Input de ${name}`} />
             </div>
           ) : null}
           {Object.keys(node.outputs).length > 0 ? (
@@ -555,7 +584,7 @@ function ComponentSection({
           {Object.keys(node.inputs).length > 0 ? (
             <div className="fc-unit-run-group-values">
               <span className="fc-unit-run-group-label">{COMPONENT_INPUTS_LABEL}</span>
-              <ValueList values={node.inputs} typeOf={(field) => info?.types.get(field)} className="fc-unit-run-node-values" label={`${COMPONENT_INPUTS_LABEL} de ${name}`} />
+              <ValueList values={node.inputs} cut={node.inputs_truncated} typeOf={(field) => info?.types.get(field)} className="fc-unit-run-node-values" label={`${COMPONENT_INPUTS_LABEL} de ${name}`} />
             </div>
           ) : null}
           {Object.keys(node.outputs).length > 0 ? (

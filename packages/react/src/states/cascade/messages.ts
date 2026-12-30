@@ -21,7 +21,7 @@ export function readTraceExecutions(error: unknown): TraceExecution[] {
 
 /**
  * What the error of a simulation says (ADR 0008: by `code`): `cascade_needs_trace`, `execution_not_applied`,
- * `cascade_too_long` and the others with the text of the API; no permission has its own text.
+ * `cascade_list_unavailable`, `cascade_too_long` and the others with the text of the API; no permission has its own text.
  */
 export function simulateErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'no_permission') return NO_SIMULATE_PERMISSION_MESSAGE;
@@ -29,9 +29,11 @@ export function simulateErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : UNKNOWN_MESSAGE;
 }
 
+const FINAL_SIMULATE_CODES: ReadonlySet<string> = new Set(['execution_not_applied', 'cascade_needs_trace', 'cascade_list_unavailable']);
+
 /** The refusals that trying again does not change: the text of the API stays and **Simular de novo** goes away. */
 export function isFinalSimulateError(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 'execution_not_applied' || error.code === 'cascade_needs_trace');
+  return error instanceof ApiError && FINAL_SIMULATE_CODES.has(error.code);
 }
 
 type KeptRecords = NonNullable<Schemas['CascadeSimulation']['kept_records']>;

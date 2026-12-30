@@ -216,6 +216,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The note under a list the API cut (E14-29): inside the value, on its own line. */
+.fc-unit-run-cut-note {
+  display: block;
+  font-family: var(--fc-font-sans);
+  font-weight: 400;
+}
+
 .fc-unit-run-nodes {
   margin: 0;
   padding: 0;
