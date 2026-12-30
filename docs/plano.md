@@ -4363,3 +4363,120 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
 - dep: F283, F284, F285, F286, F287, F288, F289
 - modelo: sonnet
 - Aceite: o mesmo da F267, com as telas do épico 15 provadas pelo `pnpm e2e:visual` e a revisão de interface pelo `estilos.md` (`../docs/estilos.md`, na raiz). O ensaio da F289 é repetido no modo real contra a `main` do back, num banco e num bucket próprios e numa janela combinada com a global: todos os testes de `e2e/epic-15/` passam.
+
+### Épico 16 — Estado compartilhado
+
+A especificação está no plano do back: `../backend/docs/plano.md`, "## Contratos", "Estado compartilhado (épico 16)" (blocos S1 a S8 e o roteiro da campanha). As tarefas daqui não repetem o contrato; citam o bloco. **A** é o workflow dono do estado; **B** depende de A e usa o estado de A. Um checkpoint só.
+
+Decisões do épico 16 que chegam à tela ("(negócio)" marca o que muda o que a pessoa vê):
+- **E16-1 (negócio):** B usa o estado de A quando A é origem de B; senão, o problema `state_from_other_workflow` com o texto novo, que a tela mostra como vem da API.
+- **E16-3:** o editor de B não edita o estado de A.
+- **E16-4:** `GET /v1/workflows/{id}/states?scope=usable`.
+- **E16-5 (negócio):** `State.used_by`.
+- **E16-8 (negócio):** `StatementOrigin.workflow`.
+- **E16-9 a E16-12 (negócio):** a simulação de B parte do que a de A deixou; duas origens sem ordem dão `409 shared_state_without_order`, e o plano traz o item `blocked`.
+- **E16-14 (negócio):** a cascata atravessa os workflows; os passos já trazem `workflow_name`.
+- **E16-16 (negócio):** o motivo `shared_state` na lista de dependentes.
+- **E16-17:** nenhuma permissão, rota nova de tela, sino nem evento.
+
+Decisões só do front:
+- **E16-30, fronteira:** o `editor/states` não importa a vertical `states`. Tudo o que o editor precisa vem do `queries.ts` dele.
+- **E16-31, a escolha do estado (negócio):** o diálogo "Novo bloco de Estado" lista os estados com `useUsableStates(workflowId)`, chave `[...workflowStatesKey(id), 'usable', revision]`, com o `revision` do contexto do editor (`DraftEditor.tsx`). Os próprios aparecem como hoje; os de uma origem, como "{estado} · de {workflow}". "Novo estado…" continua criando no workflow aberto.
+- **E16-32, propriedades do bloco (negócio):** com um estado de outro workflow, o painel mostra "Estado de {workflow}. Nome, tipo e valor inicial se mudam lá." e esconde "Editar estado". "Abrir estado" continua.
+- **E16-33, tela do estado (negócio):** linha nova "Usado também por {B}, {C}", cada nome um link pelo `onOpenWorkflow` que a tela já recebe. Só aparece com `used_by` não vazio.
+- **E16-34, extrato (negócio):** a origem vira "Execução 3f2a1c · {workflow}" só quando `origin.workflow.id` é diferente do dono do estado. Sem mudança nas linhas do próprio dono.
+- **E16-35, cascata (negócio):** com dois ou mais `workflow_name` diferentes nos passos, o título de cada passo de execução ganha o nome do workflow, e a cascata mostra a nota "Os passos de {B} usam os valores que ele leu na época." (um `{B}` por workflow que não é o dono, em ordem de aparição). Com um nome só, nada muda.
+- **E16-36, textos da API:** o `409 shared_state_without_order`, o item `blocked` e o motivo `shared_state` aparecem com o `message` da API, pelos caminhos genéricos de hoje (`SimulationDialog`, `executions/plan/messages.ts`, a lista da propagação da F261). Nenhum texto novo no front para eles.
+
+*Fica para depois:* filtrar o extrato por workflow; mostrar no editor de B o valor atual do estado de A.
+
+**F291 · Tipos da API do épico 16**
+- tipo: contrato
+- dep: B413, F290
+- modelo: sonnet
+- arquivos: `packages/react/src/api/generated/`, `e2e/support/contract.ts`, `e2e/support/contract-schema.ts`, `e2e/support/states-fixtures.ts` e `e2e/support/states-simulation.ts` (só `used_by: []` e `workflow` nos estados e nas linhas de hoje), (D47) os arquivos que o `pnpm typecheck` apontar, só com o ajuste de tipo
+- Fazer:
+  - `pnpm generate:api` contra o `contracts/openapi.yaml` da B413;
+  - (D47) os campos obrigatórios novos (`State.used_by`, `StatementOrigin.workflow`) entram nos objetos de teste e nas respostas simuladas de hoje com `[]` e com o workflow dono (ou nulo no `adjustment`), sem mudar asserção;
+  - o tipo do problema `SharedStateWithoutOrderProblem` e o motivo `shared_state` ficam disponíveis no `api`, sem uso na tela ainda.
+- Aceite:
+  - `pnpm typecheck` verde;
+  - `pnpm test contract-examples` verde com os exemplos novos;
+  - as respostas simuladas passam no esquema, com `FLUXO_BACKEND_DIR=C:/dev/fluxo-calculo/backend`;
+  - mudou `e2e/support/`: `pnpm e2e` dos épicos 4 a 15 e `pnpm e2e:visual` verdes.
+
+**F292 · Editor: estados das origens**
+- dep: F291
+- modelo: sonnet
+- arquivos: `packages/react/src/editor/states/queries.ts`, `packages/react/src/editor/states/NewStateBlockDialog.tsx`, `packages/react/src/editor/states/StateBlockProperties.tsx`, `packages/react/src/editor/states/labels.ts`, `packages/react/src/editor/states/index.ts` (só exportar o hook), `packages/react/src/editor/states/states.test-support.tsx` (só os estados de origem), `packages/react/src/editor/states/NewStateBlockDialog.shared.test.tsx` (novo), `packages/react/src/editor/states/StateBlockProperties.shared.test.tsx` (novo)
+- Fazer (E16-30 a E16-32; S1, S2):
+  - `useUsableStates(workflowId)` com a chave da E16-31, que pede `scope=usable`; o `useWorkflowStates` de hoje não muda;
+  - o diálogo usa o hook novo; o rótulo de um estado de origem é "{estado} · de {workflow}"; a ordem é a da API;
+  - salvar o rascunho muda o `revision`, e a lista se refaz (uma dependência nova já traz os estados dela);
+  - o painel de propriedades com um estado de outro workflow: a nota da E16-32, sem "Editar estado", com "Abrir estado";
+  - os problemas do bloco aparecem como hoje, com o texto da API.
+- Aceite:
+  - o diálogo lista um próprio e um de origem, com os dois rótulos, e escolher o de origem grava o `state_id` dele no bloco;
+  - sem dependência, só os próprios (a resposta simulada da API decide);
+  - o `revision` novo faz um pedido novo; o mesmo `revision` não;
+  - o painel: com estado próprio, igual a hoje (os testes de `StateBlockProperties.test.tsx` intactos); com estado de origem, a nota inteira e sem "Editar estado";
+  - nenhum import de `states/` dentro de `editor/states/` (`pnpm lint` com as fronteiras);
+  - os testes de `editor/states/` de hoje verdes, sem mudança de asserção.
+
+**F293 · Tela do estado, extrato e cascata com dois workflows**
+- dep: F291
+- modelo: sonnet
+- arquivos: `packages/react/src/states/detail/StateDetail.tsx`, `packages/react/src/states/detail/state-detail.css`, `packages/react/src/states/statement/Statement.tsx`, `packages/react/src/states/cascade/CascadeSteps.tsx`, `packages/react/src/states/cascade/CascadeResult.tsx`, `packages/react/src/states/cascade/format.ts`, `packages/react/src/states/cascade/messages.ts`, `packages/react/src/states/api/states.test-support.tsx` (só `used_by` e `workflow` com valores), `packages/react/src/states/cascade/cascade.test-support.ts` (só passos de dois workflows), `packages/react/src/states/detail/StateDetail.usedBy.test.tsx` (novo), `packages/react/src/states/statement/Statement.workflow.test.tsx` (novo), `packages/react/src/states/cascade/CascadeSteps.twoWorkflows.test.tsx` (novo), `packages/react/src/executions/simulation/SimulationDialog.sharedState.test.tsx` (novo), `packages/react/src/executions/propagation/` (da F261; só um teste novo do item `shared_state`)
+- Fazer (E16-33 a E16-36; S2, S3, S5, S6, S7):
+  - a linha "Usado também por" na tela do estado, com os links;
+  - a origem do extrato com o workflow, pela regra da E16-34;
+  - o nome do workflow no título do passo e a nota da E16-35;
+  - nenhum código novo para o `409`, o item `blocked` e o `shared_state`: só os testes que provam que o texto da API aparece.
+- Aceite:
+  - "Usado também por" com um e com dois nomes; clicar num nome chama `onOpenWorkflow` com o `id` dele; com `used_by` vazio, a linha não existe;
+  - o extrato com linhas do dono (texto de hoje) e de B ("Execução 3f2a1c · {B}"); o `adjustment` igual a hoje;
+  - a cascata com passos de A e de B: os nomes nos títulos e a nota com {B}; com um workflow só, igual a hoje (os testes de `states/cascade/` intactos);
+  - o `SimulationDialog` com o `409 shared_state_without_order` mostra o `message` inteiro da API e não cria nada;
+  - a lista de dependentes com um item `shared_state` mostra o `message` da API e o item não pode ser escolhido;
+  - os testes de `states/` e de `executions/` de hoje verdes, sem mudança de asserção;
+  - muda a navegação (os links para o workflow): só entra na `main` depois de um `pnpm e2e` completo sobre o código final (D499).
+
+**F294 · Integração do épico 16 e testes ponta a ponta**
+- dep: F292, F293
+- modelo: sonnet
+- arquivos: `e2e/epic-16/` (nova), `e2e/support/shared-state-simulation.ts` (novo), `e2e/support/simulated-api.ts` e `e2e/support/states-simulation.ts` (só registrar o módulo novo), `e2e/visual/` (só as telas novas), `docs/glossario.md`, `README.md`, `.changeset/`
+- Fazer:
+  - o módulo simulado com os dois workflows da campanha ("— orçamento compartilhado" e "— bônus por nota"), o estado "Orçamento compartilhado", o `scope=usable`, o `used_by`, o extrato de 67 linhas, a simulação de B, o `409` e a cascata de dois passos, com os números do roteiro do back;
+  - os fluxos do `plano-global.md` (épico 16): "A e B consomem o mesmo orçamento; um ajuste no estado mostra a cascata com os dois; a simulação de B parte do valor que a simulação de A deixou";
+  - (D30) a lista mínima de `e2e/epic-16/`:
+    1. no editor de B, o diálogo do bloco de Estado mostra "Orçamento compartilhado · de {A}", e o bloco grava sem problema;
+    2. o painel do bloco mostra a nota da E16-32;
+    3. simular B mostra 422,51 no resultado do estado, e a tela do estado continua sem valor;
+    4. o extrato depois do lote mostra as linhas de B com o nome dele;
+    5. a tela do estado mostra "Usado também por {B}", e o link abre B;
+    6. a cascata manual com 2.600,00 mostra os dois passos com os nomes e a nota;
+    7. simular Z (duas origens sem ordem) mostra o texto do `409`;
+    8. a lista de dependentes do reprocessamento de A mostra B com o texto do `shared_state`;
+  - (D258) as telas novas no `e2e/visual/`: o diálogo com um estado de origem, a tela do estado com "Usado também por" e a cascata de dois workflows;
+  - glossário: estado compartilhado, usado também por;
+  - o ensaio no modo real (`pnpm e2e:real`, 2 workers, `--trace on`) dos passos 1, 3, 4, 5 e 6 contra o back local, com a tabela das diferenças entre o simulado e o real no relatório.
+- Aceite:
+  - `pnpm e2e` com `epic-16/` verde, e os épicos 4 a 15 verdes;
+  - `pnpm e2e:visual` verde com as telas novas;
+  - o ensaio real sem diferença de número ou de texto; uma diferença vira item na F295 ou volta à global;
+  - `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build` verdes.
+
+**F295 · Manutenção do épico 16 (achados médios e baixos)**
+- dep: F294
+- modelo: sonnet
+- arquivos: (nasce vazia; a global escreve no `- arquivos:` os caminhos de cada item ao acrescentá-lo, D479)
+- Fazer (a global acrescenta itens aqui, até 15): a lista nasce vazia. Um item por achado, com a tarefa de origem entre parênteses e a decisão escrita. Passando de 15, a global abre outra tarefa, por área.
+- Aceite: um teste por item de código, que falha antes e passa depois. Sem item nenhum, a tarefa é fechada como "nada a fazer".
+
+**F296 · Portão do épico 16**
+- tipo: portao
+- dep: F291, F292, F293, F294, F295, B422
+- modelo: sonnet
+- Aceite:
+  - o mesmo da F290, com as telas do épico 16 provadas pelo `pnpm e2e:visual` e a revisão de interface pelo `estilos.md` (`../docs/estilos.md`, na raiz);
+  - o ensaio da F294 é repetido no modo real contra a `main` do back, depois do portão B422.
