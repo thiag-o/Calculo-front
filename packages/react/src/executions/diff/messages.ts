@@ -1,4 +1,4 @@
-import { ApiError } from '../../api';
+import { ApiError, type Schemas } from '../../api';
 
 const UNKNOWN_MESSAGE = 'Não foi possível concluir agora. Tente de novo em instantes.';
 
@@ -62,6 +62,19 @@ export const PREVIOUS_VALUES_CODE = 'previous_values_unavailable';
 /** Whether the error is the `409 reprocessing_outdated`: another delivery changed the period after the diff. */
 export function isOutdated(error: unknown): error is ApiError {
   return error instanceof ApiError && error.code === 'reprocessing_outdated';
+}
+
+/**
+ * The execution of the origin that delivered the period again (`outdated_origin` of the `409 reprocessing_outdated`, E14-12);
+ * `null` without it (the outdated delivery of the workflow itself) and for a body that is not the one of the contract.
+ */
+export function outdatedOriginExecutionId(error: unknown): string | null {
+  if (!isOutdated(error)) return null;
+  const origin = (error.body as { outdated_origin?: unknown } | undefined)?.outdated_origin;
+  if (typeof origin !== 'object' || origin === null) return null;
+  const { workflow, execution } = origin as Partial<Schemas['OutdatedOrigin']>;
+  if (typeof workflow?.id !== 'string' || typeof workflow.name !== 'string') return null;
+  return typeof execution?.id === 'string' && execution.id !== '' ? execution.id : null;
 }
 
 /** "50 registros", "Mais de 50 registros", always of the filter chosen. */

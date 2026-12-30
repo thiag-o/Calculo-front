@@ -53,6 +53,12 @@ const KEY_LABELS: Record<string, string> = {
   function_workflow_id: 'Id da função',
   function_name: 'Função',
   test_cases_renamed: 'Testes atualizados',
+  origin_workflow_id: 'Id do workflow de origem',
+  origin_workflow_name: 'Workflow de origem',
+  origin_version: 'Versão da origem',
+  base_execution_id: 'Execução refeita',
+  workflow_name: 'Workflow',
+  version: 'Versão',
 };
 
 /** The type of a workflow (`kind`) in words; a value the front does not know shows as it came. */

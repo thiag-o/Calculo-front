@@ -41,6 +41,34 @@ export function OriginLine({ origin, mode, onOpenExecution }: OriginLineProps) {
   );
 }
 
+interface PropagatedLineProps {
+  propagatedFrom: NonNullable<Execution['propagated_from']>;
+  onOpenExecution?: (id: string) => void;
+}
+
+/** "Propagado de {A}, v{n}": the origin whose reprocessing was propagated to this one (E14-14), with the link to its execution. */
+export function PropagatedLine({ propagatedFrom, onOpenExecution }: PropagatedLineProps) {
+  const { execution, workflow, version } = propagatedFrom;
+  return (
+    <Text as="p" variant="label-13" emphasis="secondary" className="fc-execution-overlap fc-execution-wrap">
+      {'Propagado de '}
+      {onOpenExecution ? (
+        <button
+          type="button"
+          className="fc-execution-link"
+          aria-label={`Abrir a execução de ${workflow.name} que foi propagada`}
+          onClick={() => onOpenExecution(execution.id)}
+        >
+          {workflow.name}
+        </button>
+      ) : (
+        workflow.name
+      )}
+      {version === null ? null : `, v${version.toLocaleString('pt-BR')}`}
+    </Text>
+  );
+}
+
 interface DerivedExecutionsProps {
   executions: readonly NonNullable<Execution['derived_executions']>[number][];
   onOpenExecution?: (id: string) => void;

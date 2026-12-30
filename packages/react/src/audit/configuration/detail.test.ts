@@ -15,6 +15,19 @@ describe('detalhe de um evento de configuração', () => {
     expect(isKnownKey('name')).toBe(true);
   });
 
+  it('os campos do reprocessamento propagado têm nome em português', () => {
+    const fields = ['origin_execution_id', 'origin_workflow_id', 'origin_workflow_name', 'origin_version', 'base_execution_id', 'workflow_name', 'version'];
+    expect(fields.map(keyLabel)).toEqual([
+      'Execução de origem',
+      'Id do workflow de origem',
+      'Workflow de origem',
+      'Versão da origem',
+      'Execução refeita',
+      'Workflow',
+      'Versão',
+    ]);
+  });
+
   it('uma situação herdada do protótipo não vira rótulo', () => {
     expect(scalarText('status', 'constructor')).toBe('constructor');
     expect(scalarText('status', 'in_review')).toBe('Em revisão');

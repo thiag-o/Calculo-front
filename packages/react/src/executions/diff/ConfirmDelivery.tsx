@@ -13,6 +13,7 @@ import {
   PREVIOUS_VALUES_CODE,
   confirmErrorMessage,
   isOutdated,
+  outdatedOriginExecutionId,
   reprocessCancelErrorMessage,
 } from './messages';
 import { useConfirmDelivery, useExecutionDiff, type DiffCounts } from './queries';
@@ -32,22 +33,23 @@ export interface ReprocessAgain {
 /**
  * The refusals of the confirmation that leave the execution waiting and show in the band, not in the dialog:
  * - `outdated` (`409 reprocessing_outdated`) and `unavailable` (`409 previous_values_unavailable`): confirming again would
- *   fail the same way, so **Confirmar entrega** goes and the band offers what is left (**Reprocessar**, **Cancelar**);
+ *   fail the same way, so **Confirmar entrega** goes and the band offers what is left (**Reprocessar**, **Cancelar**). When
+ *   an origin delivered again (`outdated_origin`, E14-12), also **Abrir execução** with the execution of that origin;
  * - `pending` (`409 reprocessing_pending`): another reprocessing of the period is going; **Confirmar entrega** stays for later
  *   and the note offers **Abrir execução** with it (`pending_execution`).
  */
 interface Refusal {
   kind: 'outdated' | 'unavailable' | 'pending';
   message: string;
-  /** The reprocessing that waits, for `pending`. */
-  pendingId: string | null;
+  /** What **Abrir execução** opens: the reprocessing that waits (`pending`) or the execution of the origin (`outdated`). */
+  executionId: string | null;
 }
 
 function refusalOf(error: unknown): Refusal | null {
-  if (isOutdated(error)) return { kind: 'outdated', message: error.message, pendingId: null };
-  if (error instanceof ApiError && error.code === PREVIOUS_VALUES_CODE) return { kind: 'unavailable', message: error.message, pendingId: null };
+  if (isOutdated(error)) return { kind: 'outdated', message: error.message, executionId: outdatedOriginExecutionId(error) };
+  if (error instanceof ApiError && error.code === PREVIOUS_VALUES_CODE) return { kind: 'unavailable', message: error.message, executionId: null };
   const pending = pendingExecutionOf(error);
-  return pending && error instanceof ApiError ? { kind: 'pending', message: error.message, pendingId: pending.id } : null;
+  return pending && error instanceof ApiError ? { kind: 'pending', message: error.message, executionId: pending.id } : null;
 }
 
 const CONFIRM_FAILED_TITLE ='Não foi possível confirmar a entrega';
@@ -80,7 +82,10 @@ export interface AwaitingConfirmationProps {
    * A failed cancel does not call it: the error shows, even when the execution left `awaiting_confirmation` meanwhile.
    */
   onReprocessAgain?: (request: ReprocessAgain) => void;
-  /** Opens the panel of an execution: with it, the `409 reprocessing_pending` offers **Abrir execução** with the reprocessing that waits. */
+  /**
+   * Opens the panel of an execution: with it, **Abrir execução** shows after a `409 reprocessing_pending` (the reprocessing
+   * that waits) and after a `409 reprocessing_outdated` with `outdated_origin` (the execution of the origin, E14-12).
+   */
   onOpenExecution?: (id: string) => void;
   /** Who gets the focus when the dialog closes and neither the note of the error nor the button is on screen (the panel title). */
   fallbackFocus?: () => HTMLElement | null;
@@ -285,7 +290,13 @@ function Band({
   cancelling,
   cancelError,
 }: BandProps) {
-  const pendingId = refusal?.pendingId ?? null;
+  const linkedId = refusal?.executionId ?? null;
+  const openButton =
+    linkedId !== null && onOpenExecution ? (
+      <Button size={refusal?.kind === 'pending' ? 'small' : undefined} onClick={() => onOpenExecution(linkedId)}>
+        Abrir execução
+      </Button>
+    ) : null;
   return (
     <div className="fc-diff-band">
       {/* Above **Confirmar entrega**: what the confirmation does to the Estado is read before it (E11-24). */}
@@ -317,17 +328,16 @@ function Band({
             title={CONFIRM_FAILED_TITLE}
             actions={
               refusal.kind === 'pending' ? (
-                pendingId !== null && onOpenExecution ? (
-                  <Button size="small" onClick={() => onOpenExecution(pendingId)}>
-                    Abrir execução
-                  </Button>
-                ) : undefined
+                (openButton ?? undefined)
               ) : canConfirm ? (
                 <>
                   {refusal.kind === 'outdated' ? reprocessAction : null}
+                  {openButton}
                   {cancelling ? <Button disabledReason={CANCELLING_PENDING_REASON}>Cancelar</Button> : cancelAction}
                 </>
-              ) : undefined
+              ) : (
+                (openButton ?? undefined)
+              )
             }
           >
             {refusal.message}

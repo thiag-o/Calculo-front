@@ -36,7 +36,7 @@ import {
 import { CheckIcon, ChevronIcon } from './icons';
 import { ABORT_GUIDANCE, canRetryExecution, executionErrorMessage, proceedErrorMessage } from './messages';
 import { FilesRead } from './FilesRead';
-import { DerivedExecutions, OriginLine } from './Lineage';
+import { DerivedExecutions, OriginLine, PropagatedLine } from './Lineage';
 import { DecisionNote, DuplicateKeyExamples, PreValidationSummary, duplicateKeysText } from './PreValidation';
 import { SourceCounts } from './SourceCounts';
 import { StateSection, type StateTarget } from './StateSection';
@@ -260,6 +260,9 @@ export function ExecutionPanel({
           {execution.overlap_of ? <Overlap overlap={execution.overlap_of} onOpenExecution={onOpenExecution} /> : null}
           {execution.origin_execution ? (
             <OriginLine origin={execution.origin_execution} mode={execution.mode} onOpenExecution={onOpenExecution} />
+          ) : null}
+          {execution.propagated_from ? (
+            <PropagatedLine propagatedFrom={execution.propagated_from} onOpenExecution={onOpenExecution} />
           ) : null}
         </div>
         <div className="fc-execution-actions">

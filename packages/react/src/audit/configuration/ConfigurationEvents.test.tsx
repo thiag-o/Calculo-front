@@ -196,6 +196,46 @@ describe('Auditoria › Configuração: detalhe', () => {
     expect(within(dialog).getByText('Versão')).toBeInTheDocument();
   });
 
+  it('o reprocessamento propagado aparece na lista, no filtro e no detalhe, sem nome de campo cru', async () => {
+    api.respond(
+      CONFIGURATION_ROUTE,
+      pageResponse([
+        event({
+          type: 'execution_reprocessing_propagated',
+          entity: 'execution',
+          entity_label: null,
+          detail: {
+            before: null,
+            after: {
+              origin_execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8e07',
+              origin_workflow_id: '9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e31',
+              origin_workflow_name: 'Campanha — origem',
+              origin_version: 3,
+              base_execution_id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c41',
+              workflow_name: 'Campanha — orçamento',
+              version: 2,
+            },
+          },
+        }),
+      ]),
+    );
+    const { user } = renderConfigurationEvents();
+    await screen.findByText('Reprocessamento propagado');
+
+    await user.click(screen.getByRole('button', { name: /Ver detalhe/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reprocessamento propagado' });
+    for (const label of ['Execução de origem', 'Id do workflow de origem', 'Workflow de origem', 'Versão da origem', 'Execução refeita', 'Workflow', 'Versão']) {
+      expect(within(dialog).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(dialog).queryByText(/^(origin_|base_execution_id|workflow_name|version$)/)).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('combobox', { name: 'Evento' }));
+    await user.click(await screen.findByRole('option', { name: 'Reprocessamento propagado' }));
+    await waitFor(() => expect(lastFetch().getAll('type')).toEqual(['execution_reprocessing_propagated']));
+  });
+
   it('o detalhe dos eventos da Execução usa rótulos em português, sem chaves cruas', async () => {
     api.respond(
       CONFIGURATION_ROUTE,
