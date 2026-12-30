@@ -37,6 +37,31 @@ export class SimulationConfirmations extends SimulationReprocessings {
     return json(202, seen.status === 'pending' ? stored.body : { ...seen, cancel_requested_at: at });
   }
 
+  /**
+   * E14-12: an origin of the run that delivered the same period again after it was calculated (another execution of the same
+   * workflow, version and parameters, delivering or finished after it). Nothing is delivered.
+   */
+  private outdatedOrigin(body: StoredExecution['body']): RouteResponse | null {
+    for (const dependency of body.dependencies) {
+      const used = this.executions.find((each) => each.body.id === dependency.execution.id)?.body;
+      if (!used) continue;
+      const newer = this.executions
+        .map((each) => this.current(each))
+        .filter((each) => each.id !== used.id && each.workflow_id === used.workflow_id && each.workflow_version === used.workflow_version)
+        .filter((each) => (each.mode === 'batch' || each.mode === 'reprocessing') && JSON.stringify(each.parameters) === JSON.stringify(used.parameters))
+        .filter((each) => each.status === 'delivering' || ((each.status === 'completed' || each.status === 'completed_with_errors') && (each.finished_at ?? '') > body.created_at))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+      if (newer) {
+        return problem({
+          ...EXAMPLES.ReprocessingOutdatedOrigin,
+          detail: `${used.workflow_name} entregou de novo este período depois do cálculo. Cancele e reprocesse de novo.`,
+          outdated_origin: { workflow: dependency.workflow, execution: { id: newer.id } },
+        });
+      }
+    }
+    return null;
+  }
+
   /** **Confirmar entrega** (E11-5): delivers the keys that changed and the new ones, with the next revision; the rest stays. */
   protected confirm(stored: StoredExecution, caller: Caller): RouteResponse {
     this.expire(stored);
@@ -46,6 +71,8 @@ export class SimulationConfirmations extends SimulationReprocessings {
     for (const [resultKey, revision] of diff.seen) {
       if (this.deliveries.get(deliveryId(body.workflow_id, resultKey))?.revision !== revision) return problem(EXAMPLES.ReprocessingOutdated);
     }
+    const outdated = this.outdatedOrigin(body);
+    if (outdated) return outdated;
     for (const row of diff.rows) {
       if (row.class === 'new' && this.deliveries.has(deliveryId(body.workflow_id, row.result_key))) return problem(EXAMPLES.ReprocessingOutdated);
     }

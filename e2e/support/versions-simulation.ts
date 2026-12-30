@@ -24,13 +24,12 @@ import { epic7VariablesOf } from '../epic-7/support/campaign';
 import { EXAMPLES, type Schemas, type Session } from './contract';
 import { REPEATED_FACTORS } from './failures-campaign';
 import { API_ROUTES, isApiCall } from './simulated-api';
-import { stubDependents } from './propagation-stub';
 import { describe, describeMarkdown } from './versions-campaign';
 import { type Execution, type StoredVersion, type StoredWorkflow, type StoredExecution, type Caller, type RouteResponse, type ReceivedCall, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, markdown, isMultipart, readJson } from './versions-simulation-http';
 import { onTheWire } from './versions-simulation-wire';
 import { datasetBody, qualifiedInputsOf, variableTypesOf } from './versions-simulation-engine';
-import { SimulationComponents } from './versions-simulation-components';
+import { SimulationPropagation } from './versions-simulation-propagation';
 
 export type { ReceivedCall } from './versions-simulation-model';
 export type { VersionsSimulationOptions } from './versions-simulation-state';
@@ -42,7 +41,7 @@ const RESULT_KEY = /^[0-9a-f]{64}$/;
 
 const KNOWN_ROUTES = ['workflows', 'formula-language', 'datasets', 'notifications', 'schedules', 'versions', 'executions', 'audit', 'states', 'components'];
 
-export class VersionsSimulation extends SimulationComponents {
+export class VersionsSimulation extends SimulationPropagation {
   readonly unexpected: string[] = [];
   readonly calls: ReceivedCall[] = [];
 
@@ -52,7 +51,6 @@ export class VersionsSimulation extends SimulationComponents {
     const context = page.context();
     page.on('response', (response) => this.watchSession(response, context));
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route, context) : route.fallback()));
-    await stubDependents(page, this.shellOrigin);
   }
 
   private watchSession(response: Response, context: BrowserContext): void {
@@ -302,6 +300,15 @@ export class VersionsSimulation extends SimulationComponents {
           this.traceDenied(stored, can) ??
           json(200, { draft_revision: stored.body.draft_revision, workflow_version: stored.body.workflow_version, variable_types: variableTypesOf(stored.definition), components: this.frozenComponents(stored), definition: onTheWire(stored.definition) } satisfies Schemas['ExecutionDefinition']),
         );
+      // --- Epic 14: the dependents of an execution, the propagation to them and the refused cascade ---
+      case 'GET /v1/executions/{id}/dependents':
+        return denied('executions.view') ?? execution((stored) => this.dependents(stored));
+      case 'POST /v1/executions/{id}/propagations':
+        return denied('executions.reprocess') ?? execution((stored) => this.propagate(stored, request, caller));
+      case 'GET /v1/executions/{id}/tree':
+        return denied('executions.view') ?? execution((stored) => this.tree(stored));
+      case 'POST /v1/states/{id}/cascade-simulations':
+        return denied('states.adjust', 'simulations.run') ?? problem(EXAMPLES.CascadeListUnavailable);
       case 'GET /v1/executions/{id}/output':
         return denied('executions.view') ?? execution((stored) => this.output(this.settled(stored)));
       case 'GET /v1/executions/{id}/records':

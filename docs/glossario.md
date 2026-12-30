@@ -407,6 +407,24 @@ Nomes do épico 13 no front; os do contrato são os da B340 no glossário do bac
 | dataset em uso | `409 dataset_in_use` (`DatasetInUseProblem`, `DatasetUsage`); `DATASET_USAGE_LABELS` |
 | API simulada do épico 13 (e2e) | `dependencies-simulation.ts`, `dependencies-fixtures.ts` (`finishOrigin`) |
 
+## Propagação para os dependentes (épico 14, F260 a F264)
+
+Nomes do épico 14 no front; os do contrato são os da B370 no glossário do back. Pasta nova: `executions/propagation` (seção **Dependentes**, o diálogo do pedido e do resultado, as consultas e os textos).
+
+| Conceito | Nome no código |
+|---|---|
+| dependente (um workflow que usa o resultado, num escopo dele) | `ExecutionDependent` (`Dependent`); `GET /v1/executions/{id}/dependents`; `DependentsSection`, `DependentSummary`; **Dependentes** |
+| estado do dependente | `DependentStatus`: `ready` (**Pronto**), `pending` (**Pendente**), `blocked` (**Impedido**), `up_to_date` (**Em dia**); o motivo é o `reason` (`DependentReason`) |
+| propagação (criar os reprocessamentos, sem entregar) | `POST /v1/executions/{id}/propagations` (`ExecutionPropagation`); `PropagationDialog`; **Reprocessar dependentes** |
+| base do dependente | `base_execution`, e `base_execution_id` no pedido |
+| execução mais nova do período | `newest_execution`, no `409 not_propagatable` |
+| origem do reprocessamento propagado | `propagated_from` na `Execution`; `PropagatedLine` |
+| origem desatualizada | `outdated_origin`, no `409 reprocessing_outdated` (`outdatedOriginExecutionId`) |
+| lista cortada no **Calcular** | `inputs_truncated` |
+| cascata recusada | `409 cascade_list_unavailable` |
+| evento da auditoria | `execution_reprocessing_propagated` (**Reprocessamento propagado**) |
+| API simulada do épico 14 (e2e) | `versions-simulation-propagation.ts` (`SimulationPropagation`, `seedPropagation`); `propagation-stub.ts` (lista vazia nas outras simulações) |
+
 ## Chaves de cache (TanStack Query)
 
 | Português | Inglês |

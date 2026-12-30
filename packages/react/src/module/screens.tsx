@@ -550,11 +550,10 @@ export function RoutedExecutions({
   const session = useSession();
   const canViewTraces = session.hasPermission(TRACES_VIEW_PERMISSION);
   const canOpenCatalog = catalog && session.hasPermission(CATALOG_PERMISSION);
-  // **Abrir componente** of the dialog goes to the editor of the function, where the module has that route.
-  const openComponentEditor =
-    (workflows || standalone) && session.hasPermission(WORKFLOWS_VIEW_PERMISSION)
-      ? (workflowId: string) => void navigate(workflowsPath({ view: 'editor', id: workflowId }))
-      : undefined;
+  // The routes of a workflow, where this screen has them: the module and the standalone `<Workflows>`, with `workflows.view`.
+  const canOpenWorkflows = (workflows || standalone) && session.hasPermission(WORKFLOWS_VIEW_PERMISSION);
+  // **Abrir componente** of the dialog goes to the editor of the function.
+  const openComponentEditor = canOpenWorkflows ? (workflowId: string) => void navigate(workflowsPath({ view: 'editor', id: workflowId })) : undefined;
   // **Salvar como teste** in the trace drawer: reading the stored trace takes `traces.view`; `<SaveAsTest>` itself asks for `test_cases.edit`.
   const renderRecordAction: RenderRecordAction | undefined = canViewTraces
     ? ({ workflowId, executionId: recordExecutionId, resultKey, record }) => (
@@ -621,6 +620,8 @@ export function RoutedExecutions({
         renderRecordAction={renderRecordAction}
         // The link of a blocked record carries the record of the origin, which opens with the panel (E13-18, D377).
         openRecordKey={readRecordKey(search)}
+        // The name of a dependent opens its workflow, as the link of the description does (E14-44). `<Executions>` has no route to it.
+        onOpenWorkflow={canOpenWorkflows ? (workflowId) => void navigate(workflowsPath({ view: 'overview', id: workflowId })) : undefined}
         onOpenExecution={(opened, target) => void navigate({ pathname: executionPath(opened), search: recordSearch(target) }, { state })}
         onOpenState={states ? (stateId, target) => void navigate(stateAddress(stateId, target), { state: openedFrom(pathname, state) }) : undefined}
         onDebugRecord={canViewTraces ? (resultKey) => void navigate(debugPath(id, resultKey), { state: openedDebug(state) }) : undefined}
