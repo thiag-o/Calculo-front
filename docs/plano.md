@@ -4131,6 +4131,7 @@ A especificação está no plano do back (`../backend/docs/plano.md`, Contratos,
   - `e2e/support/versions-simulation-propagation.ts` (novo), `e2e/support/simulated-api.ts` e `e2e/support/versions-simulation.ts` (só registrar), `e2e/support/versions-simulation-confirmation.ts` (só a conferência da origem), `e2e/support/versions-simulation-audit.ts` (só o evento);
   - `docs/glossario.md`, `docs/incorporacao.md`, `README.md`, `.changeset/`;
   - `e2e/visual/__screenshots__/`, só para as telas que mudam pelo épico.
+  - (D547) `e2e/support/propagation-module.spec.ts` (novo), o spec ponta a ponta do módulo simulado pedido no aceite, como a F251 fez em `dependencies-module.spec.ts`.
 - Fazer:
   - ligar no módulo: **Abrir execução** de B e de A pelo endereço, e o nome do workflow de um dependente, que abre o workflow pela mesma navegação do link da descrição `[CONFERIR DEPOIS DO CK13]` (o nome do que a F251 criou);
   - na API simulada, o ciclo inteiro, sobre as dependências simuladas da F251 `[CONFERIR DEPOIS DO CK13]` (a classe que guarda as origens de cada execução): a lista com a ordem da P3, o pedido com criados e recusados, a confirmação de B e a lista depois dela, a origem que entregou de novo e o resultado vencido pelo relógio da simulação;
