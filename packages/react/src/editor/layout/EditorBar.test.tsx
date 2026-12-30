@@ -11,6 +11,7 @@ const ANA = { id: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b', name: 'Ana Souza' };
 /** The execution the API creates for the batch (`pending`). */
 const CREATED: Schemas['Execution'] = {
   parent_execution: null,
+  propagated_from: null,
   dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,

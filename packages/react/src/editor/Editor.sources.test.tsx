@@ -243,6 +243,7 @@ describe('Editor, por papel, com a fonte do lote', () => {
             node_id: 'grp_pontuacao',
             status: 'ok',
             inputs: { fator: '0.1500', valor_item: '1500.00' },
+            inputs_truncated: {},
             outputs: { pontos: '225.00' },
             nodes: [
               { type: 'calculation', node_id: 'calc_pontos', status: 'ok', values: { pontos: '225.00' }, matched_rule: null, warnings: [], error: null },

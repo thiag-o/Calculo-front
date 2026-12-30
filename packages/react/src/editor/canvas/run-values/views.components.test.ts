@@ -30,6 +30,7 @@ const TRACE: LastUnitRun['trace'] = {
       status: 'error',
       component: { workflow_id: FUNCTION_ID, workflow_name: 'Pontuação da campanha', version: 1 },
       inputs: { categoria: 'A' },
+      inputs_truncated: {},
       outputs: { pontos: '16.50' },
       nodes: [
         ...INNER,
@@ -39,6 +40,7 @@ const TRACE: LastUnitRun['trace'] = {
           status: 'ok',
           component: { workflow_id: FUNCTION_ID, workflow_name: 'Bônus', version: 2 },
           inputs: {},
+          inputs_truncated: {},
           outputs: { pontos: '2.00' },
           nodes: [{ type: 'calculation', node_id: 'calc_pontos', status: 'ok', values: { pontos: '2.00' }, matched_rule: null, warnings: [], error: null }],
         },

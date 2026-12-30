@@ -98,7 +98,7 @@ const FAILED_CALC: Inner = {
 };
 
 function component(nodeId: string, name: string, version: number, workflowId: string, nodes: Inner[], status: Schemas['NodeRunStatus']): Inner {
-  return { type: 'component', node_id: nodeId, status, component: { workflow_id: workflowId, workflow_name: name, version }, inputs: { categoria: 'A' }, outputs: {}, nodes };
+  return { type: 'component', node_id: nodeId, status, component: { workflow_id: workflowId, workflow_name: name, version }, inputs: { categoria: 'A' }, inputs_truncated: {}, outputs: {}, nodes };
 }
 
 function record(nodes: Schemas['UnitRunTrace']['nodes'], error: Schemas['TraceMessage']): Response {

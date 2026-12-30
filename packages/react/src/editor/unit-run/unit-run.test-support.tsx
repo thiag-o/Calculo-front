@@ -523,6 +523,7 @@ export const TRACE_OK: Schemas['UnitRunTrace'] = {
       node_id: 'grp_pontuacao',
       status: 'ok',
       inputs: { categoria: 'A', valor_item: '1500.00' },
+      inputs_truncated: {},
       outputs: { elegivel: true, pontos: '225.00' },
       nodes: [
         { type: 'decision_table', node_id: 'td_elegibilidade', status: 'ok', values: { elegivel: true, fator: '0.1500' }, matched_rule: 1, warnings: [], error: null },
@@ -537,7 +538,7 @@ export const TRACE_OK: Schemas['UnitRunTrace'] = {
   warnings: [],
 };
 
-const NOT_RUN_GROUP: Schemas['TraceGroupNode'] = { type: 'group', node_id: 'grp_pontuacao', status: 'not_run', inputs: {}, outputs: {}, nodes: [] };
+const NOT_RUN_GROUP: Schemas['TraceGroupNode'] = { type: 'group', node_id: 'grp_pontuacao', status: 'not_run', inputs: {}, inputs_truncated: {}, outputs: {}, nodes: [] };
 
 /** `filtered`: out of the batch source filter; nothing ran after it. */
 export const TRACE_FILTERED: Schemas['UnitRunTrace'] = {
@@ -613,6 +614,7 @@ export const TRACE_ERROR: Schemas['UnitRunTrace'] = {
       node_id: 'grp_pontuacao',
       status: 'error',
       inputs: { categoria: 'Z', valor_item: '1500.00' },
+      inputs_truncated: {},
       outputs: {},
       nodes: [
         {

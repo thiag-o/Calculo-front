@@ -62,6 +62,7 @@ function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Sch
     cancellation_reason: null,
     state_reprocessing: null,
     parent_execution: null,
+    propagated_from: null,
     dependencies: [],
     ...partial,
   };

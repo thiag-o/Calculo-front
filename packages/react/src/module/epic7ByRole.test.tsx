@@ -60,6 +60,7 @@ const DRAFT: Schemas['Draft'] = {
 function execution(id: string, partial: Partial<Schemas['Execution']> = {}): Schemas['Execution'] {
   return {
     parent_execution: null,
+    propagated_from: null,
     dependencies: [],
     id,
     workflow_id: WORKFLOW_ID,

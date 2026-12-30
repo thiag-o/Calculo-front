@@ -2357,6 +2357,8 @@ export interface paths {
          *     - Alguma execução da cadeia guardou o trace no nível `minimal`:
          *       `409 cascade_needs_trace`, com `executions`.
          *     - A cadeia passa de 100 passos: `409 cascade_too_long`.
+         *     - Um workflow da cadeia lê, depois do Estado, a lista de uma Fonte
+         *       Múltiplo (épico 14): `409 cascade_list_unavailable`, sem simulação.
          *     - `key` faltando no estado por chave, ou presente no global:
          *       `422 invalid_data`.
          *     - `before_value` faltando na execução de lote, ou presente no
@@ -3599,6 +3601,75 @@ export interface paths {
         get: operations["get_execution_tree"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/dependents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os dependentes de uma execução e o estado de cada um
+         * @description Os dependentes (épico 14, E14-2): o par de um workflow que usa o resultado
+         *     do workflow desta execução e um escopo dele, um nível por vez. Ordem: nome
+         *     do workflow, `id` do workflow, base mais nova primeiro, `id` da base; 20 por
+         *     página. Só lê.
+         *
+         *     O `status` de cada item é o da primeira linha que servir, nesta ordem:
+         *     `up_to_date` (já usa este resultado); `pending` (`reprocessing_pending` ou
+         *     `dependent_running`, com `related_execution`); `blocked`
+         *     (`no_published_version`, `pins_other_version`, `no_longer_uses`,
+         *     `result_not_available`, `dependency_needs_execution` ou
+         *     `waits_for_dependent`, este com `related_workflow`); `ready`.
+         *
+         *     De onde se propaga: a execução `batch`, `reprocessing` ou `failure_retry`,
+         *     `completed` ou `completed_with_errors`, que seja a mais nova do seu workflow
+         *     e escopo. Fora disso, `409 not_propagatable`, com `newest_execution`.
+         */
+        get: operations["list_execution_dependents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/propagations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cria os reprocessamentos dos dependentes escolhidos
+         * @description Cria um reprocessamento por base escolhida (épico 14, E14-9), com a versão
+         *     publicada, todos os registros do período e `triggered_by` = quem pediu.
+         *     Cada um espera a confirmação de sempre: nada é entregue aqui. Cada base é
+         *     uma transação: uma recusada não desfaz nem impede as outras, e `created` e
+         *     `refused` seguem a ordem do pedido. Com todas recusadas, a resposta ainda é
+         *     `202`, com `created` vazio.
+         *
+         *     Recusas do pedido inteiro, nesta ordem: `403 no_permission`,
+         *     `422 invalid_data`, `404 not_found`, `409 not_propagatable`.
+         *
+         *     `code` de uma recusa: um `reason` da lista ou `up_to_date` (a conferência,
+         *     repetida na transação, não deu `ready`), `dependent_changed` (a base deixou
+         *     de ser a mais nova), `not_found` (o id não existe no tenant ou não é de um
+         *     dependente desta execução), `storage_unavailable` (o armazenamento falhou
+         *     naquele item), `workflow_busy` ou um código do
+         *     `POST /v1/executions/{id}/reprocessings`.
+         */
+        post: operations["propagate_execution"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6147,6 +6218,14 @@ export interface components {
             inputs: {
                 [key: string]: components["schemas"]["Value"];
             };
+            /**
+             * @description De cada nome de `inputs` cortado em 100 (só na resposta do Calcular),
+             *     o total de itens; `{}` quando nada foi cortado. No trace do registro
+             *     de uma execução é sempre `{}`.
+             */
+            inputs_truncated: {
+                [key: string]: number;
+            };
             /** @description As saídas do componente, pelo nome do campo na saída dele. */
             outputs: {
                 [key: string]: components["schemas"]["Value"];
@@ -6171,6 +6250,14 @@ export interface components {
             status: components["schemas"]["NodeRunStatus"];
             inputs: {
                 [key: string]: components["schemas"]["Value"];
+            };
+            /**
+             * @description De cada nome de `inputs` cortado em 100 (só na resposta do Calcular),
+             *     o total de itens; `{}` quando nada foi cortado. No trace do registro
+             *     de uma execução é sempre `{}`.
+             */
+            inputs_truncated: {
+                [key: string]: number;
             };
             outputs: {
                 [key: string]: components["schemas"]["Value"];
@@ -6646,6 +6733,8 @@ export interface components {
          *     versão trocada de cada componente.
          */
         Execution: {
+            /** @description De onde o reprocessamento foi propagado; nulo nos outros casos. */
+            propagated_from: components["schemas"]["PropagatedFrom"] | null;
             /**
              * Format: uuid
              * @description O id da execução (o `run_id` do CSV).
@@ -8069,7 +8158,9 @@ export interface components {
         };
         /**
          * @description Por que a simulação falhou, como `trace_unavailable` (um arquivo do
-         *     trace sumiu), com a mensagem em pt-BR.
+         *     trace sumiu), com a mensagem em pt-BR. Épico 14: a cascata que a
+         *     confirmação abre nasce `failed` com `cascade_list_unavailable` quando um
+         *     workflow lê, depois do Estado, uma lista.
          */
         CascadeFailure: {
             code: string;
@@ -8939,11 +9030,17 @@ export interface components {
          *     `test_cases_renamed`). A troca da versão de uma instância é um
          *     `workflow_draft_saved`.
          *
+         *     Épico 14: `execution_reprocessing_propagated` é da entidade
+         *     `execution`, com o id da execução nova, um por reprocessamento criado
+         *     (`before` nulo; `after`: `origin_execution_id`, `origin_workflow_id`,
+         *     `origin_workflow_name`, `origin_version`, `base_execution_id`,
+         *     `workflow_name` e `version`).
+         *
          *     Um `workflow_created` sem `kind` no `after` é de antes da migration
          *     0035 e quer dizer `batch`.
          * @enum {string}
          */
-        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported" | "execution_records_dismissed" | "execution_reprocessing_confirmed" | "workflow_group_componentized";
+        ConfigurationEventType: "connection_created" | "connection_updated" | "credential_updated" | "connection_deleted" | "excel_file_uploaded" | "excel_file_deleted" | "dataset_created" | "dataset_updated" | "dataset_deleted" | "variable_created" | "variable_updated" | "variable_deleted" | "schedule_created" | "schedule_updated" | "schedule_deleted" | "reference_file_uploaded" | "reference_file_deleted" | "state_created" | "state_updated" | "state_deleted" | "state_adjusted" | "workflow_multiple_rows_accepted" | "workflow_created" | "workflow_updated" | "workflow_deleted" | "workflow_draft_saved" | "workflow_version_submitted" | "workflow_version_returned" | "workflow_version_approved" | "workflow_version_published" | "workflow_test_case_created" | "workflow_test_case_updated" | "workflow_test_case_deleted" | "workflow_test_cases_imported" | "execution_records_dismissed" | "execution_reprocessing_confirmed" | "workflow_group_componentized" | "execution_reprocessing_propagated";
         /**
          * @description O detalhe do evento, como foi gravado: o antes e o depois, cada um um
          *     objeto ou nulo (sem credencial).
@@ -9357,6 +9454,7 @@ export interface components {
             /** @description O número da versão publicada. */
             published_version?: number;
             pending_execution?: components["schemas"]["PendingExecution"];
+            outdated_origin?: components["schemas"]["OutdatedOrigin"];
         };
         /**
          * @description O `Problem` que aponta chaves de registro: `result_keys` (até 100) só
@@ -9801,6 +9899,131 @@ export interface components {
                 [key: string]: string;
             };
             usages: components["schemas"]["DatasetUsage"][];
+        };
+        /**
+         * @description Os dependentes de uma execução (épico 14, P2), 20 por página.
+         *     `result_expires_at` é nulo quando o resultado não foi guardado ou já foi
+         *     apagado. `failed_records` soma os registros `error` e `blocked` desta
+         *     execução; `removed_records` é o `not_in_result` do diff quando ela é um
+         *     reprocessamento, e 0 nos outros modos.
+         */
+        ExecutionDependentList: {
+            /** @description A execução de onde se propaga. */
+            execution: {
+                /** Format: uuid */
+                id: string;
+                workflow: components["schemas"]["WorkflowRef"];
+                version: number | null;
+            };
+            result_expires_at: string | null;
+            failed_records: number;
+            removed_records: number;
+            items: components["schemas"]["ExecutionDependent"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description Um dependente (o workflow e um escopo dele). `base_execution` é a execução
+         *     real terminada mais nova do par, de onde o reprocessamento copia os
+         *     parâmetros e o `now`. `delivered_version` é a versão da base (nula numa base
+         *     antiga, do rascunho); `version` é a publicada; `origin_version`, a versão do
+         *     workflow de origem que ela fixa. As duas são nulas sem versão publicada, e
+         *     `origin_version` é nula quando a publicada não usa a origem. `uses_state`: a
+         *     versão publicada tem bloco de Estado. `also_runs`: as outras origens que
+         *     teriam de ser calculadas, sem entregar. `stays_behind`: os dependentes que
+         *     ficam com o resultado anterior e não seguram este.
+         */
+        ExecutionDependent: {
+            workflow: components["schemas"]["WorkflowRef"];
+            base_execution: components["schemas"]["ExecutionDependencyRun"];
+            /** @description Os valores dos parâmetros da base, na forma do `parameters` da `Execution`. */
+            parameters: {
+                [key: string]: components["schemas"]["ParameterValue"];
+            };
+            delivered_version: number | null;
+            version: number | null;
+            origin_version: number | null;
+            uses_state: boolean;
+            status: components["schemas"]["DependentStatus"];
+            reason: components["schemas"]["DependentReason"] | null;
+            message: string | null;
+            related_execution: components["schemas"]["ExecutionRef"] | null;
+            related_workflow: components["schemas"]["WorkflowRef"] | null;
+            also_runs: components["schemas"]["WorkflowRef"][];
+            stays_behind: components["schemas"]["WorkflowRef"][];
+        };
+        /**
+         * @description `up_to_date`: já usa este resultado. `pending`: há um reprocessamento ou uma
+         *     execução do dependente em andamento. `blocked`: não dá para propagar agora
+         *     (o `reason` diz por quê). `ready`: pode propagar.
+         * @enum {string}
+         */
+        DependentStatus: "up_to_date" | "pending" | "blocked" | "ready";
+        /**
+         * @description Por que o dependente está `pending` ou `blocked` (nulo em `up_to_date` e
+         *     `ready`).
+         * @enum {string}
+         */
+        DependentReason: "reprocessing_pending" | "dependent_running" | "no_published_version" | "pins_other_version" | "no_longer_uses" | "result_not_available" | "dependency_needs_execution" | "waits_for_dependent";
+        /** @description As bases dos dependentes a reprocessar, de 1 a 20, sem repetir. */
+        NewExecutionPropagation: {
+            execution_ids: string[];
+        };
+        /** @description O que o pedido criou e o que recusou, na ordem do pedido. */
+        ExecutionPropagation: {
+            created: components["schemas"]["PropagatedExecution"][];
+            refused: components["schemas"]["RefusedPropagation"][];
+        };
+        /** @description Um reprocessamento criado, com a base de onde saiu. */
+        PropagatedExecution: {
+            /** Format: uuid */
+            base_execution_id: string;
+            execution: components["schemas"]["ExecutionRef"];
+        };
+        /**
+         * @description Uma base recusada. `related_execution` é o reprocessamento ou a execução em
+         *     andamento (nulo nos outros casos).
+         */
+        RefusedPropagation: {
+            /** Format: uuid */
+            base_execution_id: string;
+            /** @description Identificador estável do motivo (slug). */
+            code: string;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            message: string;
+            related_execution: components["schemas"]["ExecutionRef"] | null;
+        };
+        /** @description A execução de origem de um reprocessamento criado por uma propagação. */
+        PropagatedFrom: {
+            execution: components["schemas"]["ExecutionRef"];
+            workflow: components["schemas"]["WorkflowRef"];
+            version: number | null;
+        };
+        /**
+         * @description O workflow de origem que entregou de novo, e a execução dele (só no
+         *     `reprocessing_outdated` causado pela origem; o outro caso não traz o campo).
+         */
+        OutdatedOrigin: {
+            workflow: components["schemas"]["WorkflowRef"];
+            execution: components["schemas"]["ExecutionRef"];
+        };
+        /**
+         * @description O `Problem` do `409 not_propagatable`. `newest_execution` é a execução mais
+         *     nova que entregou o período (nulo quando nenhuma entregou).
+         */
+        NotPropagatableProblem: {
+            /** @default about:blank */
+            type: string;
+            title: string;
+            status: number;
+            /** @description Mensagem em pt-BR para o usuário final. */
+            detail: string;
+            /** @description Identificador estável do erro (slug). */
+            code: string;
+            /** @description Erro por campo do corpo, quando houver (`{"<field>": "<error>"}`). */
+            fields?: {
+                [key: string]: string;
+            };
+            newest_execution: components["schemas"]["ExecutionRef"] | null;
         };
     };
     responses: {
@@ -14234,7 +14457,9 @@ export interface operations {
              *       reprocessamento já foi refeito;
              *     - `cascade_needs_trace`: execuções da cadeia sem os valores do
              *       trace (`executions`);
-             *     - `cascade_too_long`: a cadeia passa de 100 passos.
+             *     - `cascade_too_long`: a cadeia passa de 100 passos;
+             *     - `cascade_list_unavailable`: um workflow da cadeia lê, depois do
+             *       Estado, a lista de uma Fonte Múltiplo, e a cascata não a refaz.
              */
             409: {
                 headers: {
@@ -15631,7 +15856,9 @@ export interface operations {
              * @description - `not_awaiting_confirmation`: a execução não está em
              *       `awaiting_confirmation`;
              *     - `reprocessing_outdated`: outra entrega mudou o escopo depois do
-             *       diff; cancele e reprocesse de novo;
+             *       diff, ou (épico 14, com `outdated_origin`) um workflow de origem
+             *       entregou de novo o mesmo período depois do cálculo; cancele e
+             *       reprocesse de novo;
              *     - `previous_values_unavailable`: os valores anteriores do período, ou
              *       os dados do próprio reprocessamento, saíram da retenção;
              *     - `reprocessing_pending`: num cálculo com Estado, um reprocessar
@@ -16193,6 +16420,104 @@ export interface operations {
             403: components["responses"]["ForbiddenRead"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["InvalidId"];
+        };
+    };
+    list_execution_dependents: {
+        parameters: {
+            query?: {
+                /** @description O `next_cursor` da página anterior; ausente na primeira página. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uma página de dependentes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionDependentList"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenRead"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description `not_propagatable`: a execução não é a mais nova que entregou este
+             *     período (com `newest_execution`, nulo quando nenhuma entregou).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotPropagatableProblem"];
+                };
+            };
+            422: components["responses"]["InvalidStatePage"];
+        };
+    };
+    propagate_execution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id (UUID) do recurso. Um valor que não é UUID dá `422 invalid_data` com `fields.id`. */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExecutionPropagation"];
+            };
+        };
+        responses: {
+            /** @description O que foi criado e o que foi recusado. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionPropagation"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["ForbiddenMutation"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description `not_propagatable`: a execução não é a mais nova que entregou este
+             *     período (com `newest_execution`, nulo quando nenhuma entregou).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotPropagatableProblem"];
+                };
+            };
+            413: components["responses"]["DefinitionTooLarge"];
+            415: components["responses"]["InvalidBodyContentType"];
+            /**
+             * @description `invalid_data`: o `{id}` do caminho não é um UUID, ou o corpo não segue
+             *     o esquema (em `execution_ids`: de 1 a 20 execuções, sem repetir).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidDataProblem"];
+                };
+            };
         };
     };
 }

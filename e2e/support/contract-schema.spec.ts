@@ -49,6 +49,30 @@ test.describe('respostas da API simulada conferidas contra o esquema do contrato
     expect(contract.violations('GET', `${workflow}/usages`, 200, JSON_TYPE, usages)).not.toEqual([]);
   });
 
+  test('os exemplos do épico 14 (dependentes, propagação e as recusas) passam; uma execução sem propagated_from é recusada', () => {
+    const execution = '/v1/executions/7b1e4c2a-0d3f-4a5b-8c6d-1e2f3a4b5c99';
+    for (const list of [
+      EXAMPLES.ExecutionDependents,
+      EXAMPLES.ExecutionDependentsAfterConfirmation,
+      EXAMPLES.ExecutionDependentsPending,
+      EXAMPLES.ExecutionDependentsBlocked,
+      EXAMPLES.ExecutionDependentsResultNotAvailable,
+      EXAMPLES.ExecutionDependentsStaysBehind,
+    ]) {
+      expect(contract.violations('GET', `${execution}/dependents`, 200, JSON_TYPE, list)).toEqual([]);
+    }
+    for (const result of [EXAMPLES.ExecutionPropagation, EXAMPLES.ExecutionPropagationAllRefused]) {
+      expect(contract.violations('POST', `${execution}/propagations`, 202, JSON_TYPE, result)).toEqual([]);
+    }
+    for (const problem of [EXAMPLES.NotPropagatable, EXAMPLES.NotPropagatableNoDelivery]) {
+      expect(contract.violations('GET', `${execution}/dependents`, 409, 'application/problem+json', problem)).toEqual([]);
+    }
+    expect(contract.violations('GET', execution, 200, JSON_TYPE, EXAMPLES.ExecutionPropagated)).toEqual([]);
+    const withoutOrigin = clone(EXAMPLES.ExecutionPropagated) as Record<string, unknown>;
+    delete withoutOrigin.propagated_from;
+    expect(contract.violations('GET', execution, 200, JSON_TYPE, withoutOrigin)).not.toEqual([]);
+  });
+
   test('a chave da linha vazia ({}) no lugar de null é recusada', () => {
     const trace = clone(EXAMPLES.UnitRunTrace) as { inputs: { origin: { row_key: unknown } | null }[] };
     trace.inputs[0]!.origin!.row_key = {};

@@ -78,6 +78,7 @@ export function execution(partial: Partial<Execution> = {}): Execution {
   sequence += 1;
   return {
     parent_execution: null,
+    propagated_from: null,
     dependencies: [],
     id: `6a7b8c9d-0e1f-4a2b-8c3d-${String(sequence).padStart(12, '0')}`,
     workflow_id: WORKFLOW_ID,

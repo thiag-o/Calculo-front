@@ -57,6 +57,7 @@ const DEFINITION: Schemas['WorkflowDefinition'] = {
 
 const EXECUTION: Schemas['Execution'] = {
   parent_execution: null,
+  propagated_from: null,
   dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,

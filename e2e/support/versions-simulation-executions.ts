@@ -147,6 +147,7 @@ export class SimulationExecutions extends SimulationNotifications {
         totals,
         error_groups: errorGroups(records, definition),
         parent_execution: null,
+        propagated_from: null,
         dependencies: [],
         output: { available: false, expires_at: null, rows: null },
         pre_validation: takesTime ? preValidation({ ...batch, records }, definition.settings.pre_validation_alert_percent ?? '1') : null,

@@ -169,6 +169,7 @@ const VERSIONS = [
 
 const EXECUTION: Schemas['Execution'] = {
   parent_execution: null,
+  propagated_from: null,
   dependencies: [],
   id: EXECUTION_ID,
   workflow_id: WORKFLOW_ID,
@@ -418,6 +419,7 @@ const COMPONENT_TRACE: Schemas['UnitRunTrace'] = {
       status: 'ok',
       component: { workflow_id: FUNCTION_ID, workflow_name: 'Pontuação da campanha', version: 1 },
       inputs: { categoria: 'A', valor_item: '300.00', quantidade: '2', uf: 'PE', teto_pontos_item: '150.00' },
+      inputs_truncated: {},
       outputs: { elegivel: true, pontos: '16.50' },
       nodes: [{ type: 'calculation', node_id: 'calc_pontos_base', status: 'ok', values: { pontos_base: '15.00' }, matched_rule: null, warnings: [], error: null }],
     },

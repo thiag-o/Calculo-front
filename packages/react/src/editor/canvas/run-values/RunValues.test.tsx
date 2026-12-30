@@ -63,6 +63,7 @@ function trace(bonus: TraceNode = BONUS_ERROR, points: TraceNode = POINTS_WARNIN
         node_id: 'grp_pontuacao',
         status: points.status,
         inputs: { categoria: 'A', valor_item: '1500.00' },
+        inputs_truncated: {},
         outputs: { pontos: '225.00' },
         nodes: [ELIGIBILITY_OK, points],
       },

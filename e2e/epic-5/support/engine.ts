@@ -494,7 +494,7 @@ function scopeOf(run: Run): Scope {
 function notRun(node: KnownNode): TraceNode {
   switch (node.type) {
     case 'group':
-      return { type: 'group', node_id: node.id, status: 'not_run', inputs: {}, outputs: {}, nodes: [] };
+      return { type: 'group', node_id: node.id, status: 'not_run', inputs: {}, inputs_truncated: {}, outputs: {}, nodes: [] };
     case 'source':
       return { type: 'source', node_id: node.id, status: 'not_run', values: {}, rows_found: 0, mode: node.mode, ...NO_ITEMS_TRACE, warnings: [], error: null };
     default:
@@ -683,7 +683,7 @@ function runGroup(run: Run, node: GroupNode): TraceNode {
   const failed = nodes.some((each) => each.status === 'error');
   const outputs = run.end ? {} : Object.fromEntries(node.outputs.map((name) => [name, run.api.get(name) ?? null]));
   const status = failed ? 'error' : run.warnings.length > before ? 'warning' : 'ok';
-  return { type: 'group', node_id: node.id, status, inputs, outputs, nodes };
+  return { type: 'group', node_id: node.id, status, inputs, inputs_truncated: {}, outputs, nodes };
 }
 
 function runScope(run: Run, nodes: readonly WorkflowNode[], order: readonly string[]): TraceNode[] {

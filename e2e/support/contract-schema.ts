@@ -76,6 +76,9 @@ const VALIDATED_ROUTES: ReadonlyArray<{ method: string; path: string }> = [
   { method: 'GET', path: '/v1/components' },
   { method: 'GET', path: '/v1/workflows/{id}/versions/{number}/interface' },
   { method: 'GET', path: '/v1/workflows/{id}/usages' },
+  // Epic 14 (F260): the dependents of an execution and the propagation to them.
+  { method: 'GET', path: '/v1/executions/{id}/dependents' },
+  { method: 'POST', path: '/v1/executions/{id}/propagations' },
 ];
 
 /**

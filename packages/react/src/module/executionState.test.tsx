@@ -45,6 +45,7 @@ function definition(type: Schemas['DataType'], scale: number | null): Schemas['W
 
 const EXECUTION: Schemas['Execution'] = {
   parent_execution: null,
+  propagated_from: null,
   dependencies: [],
   id: EXECUTION_ID,
   workflow_id: '4d0e2f3a-8b9c-4d5e-8f1a-2b3c4d5e6f81',

@@ -557,6 +557,7 @@ export class Epic6Simulation {
         totals: { read: 0, ok: 0, ok_with_warnings: 0, error: 0, ignored: 0, filtered: 0, dismissed: 0, blocked: 0 },
         error_groups: [],
         parent_execution: null,
+        propagated_from: null,
         dependencies: [],
         output: { available: false, expires_at: null, rows: null },
         mode: 'batch',

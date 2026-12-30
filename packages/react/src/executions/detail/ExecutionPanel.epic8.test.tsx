@@ -184,7 +184,7 @@ describe('Painel da execução (épico 8): gaveta do trace com o bloco Múltiplo
       status: 'ok',
       record_key: { nf_id: '10', item_seq: '1' },
       inputs: [],
-      nodes: [{ type: 'group', node_id: 'grupo', status: 'ok', inputs: {}, outputs: {}, nodes: [source] }],
+      nodes: [{ type: 'group', node_id: 'grupo', status: 'ok', inputs: {}, inputs_truncated: {}, outputs: {}, nodes: [source] }],
       outputs: { pontos: '1500.00' },
       input_hash: 'sha256:77b0db21bf50aa',
       output_hash: 'sha256:1c2d3e4f5a6b7c',

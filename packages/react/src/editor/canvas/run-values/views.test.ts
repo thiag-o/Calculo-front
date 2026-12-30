@@ -18,6 +18,7 @@ const TRACE: LastUnitRun['trace'] = {
       node_id: 'grp_pontuacao',
       status: 'ok',
       inputs: { categoria: 'A', valor_item: '1500.00' },
+      inputs_truncated: {},
       outputs: { pontos: '225.00' },
       nodes: [
         { type: 'decision_table', node_id: 'td_elegibilidade', status: 'ok', values: { fator: '0.1500' }, matched_rule: 2, warnings: [], error: null },

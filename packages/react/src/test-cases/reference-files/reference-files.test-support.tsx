@@ -169,6 +169,7 @@ export function savedDraft(
 export function simulation(partial: Partial<Schemas['Execution']> = {}): Schemas['Execution'] {
   return {
     parent_execution: null,
+    propagated_from: null,
     dependencies: [],
     id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c20',
     workflow_id: WORKFLOW_ID,

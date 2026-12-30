@@ -398,6 +398,7 @@ describe('a tela da versão a partir do Início, do sino e da Auditoria', () => 
 describe('Abrir catálogo no painel da execução', () => {
   const ABORTED: Schemas['Execution'] = {
     parent_execution: null,
+    propagated_from: null,
     dependencies: [],
     id: EXECUTION_ID,
     workflow_id: WORKFLOW_ID,

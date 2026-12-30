@@ -36,6 +36,7 @@ const STORED: Schemas['ExecutionRecord'] = {
         status: 'error',
         component: { workflow_id: FUNCTION_ID, workflow_name: 'Pontuação da campanha', version: 1 },
         inputs: {},
+        inputs_truncated: {},
         outputs: {},
         nodes: [{ type: 'calculation', node_id: 'calc_pontos', status: 'error', values: {}, matched_rule: null, warnings: [], error: { code: 'null_result', message: 'Resultado nulo.' } }],
       },

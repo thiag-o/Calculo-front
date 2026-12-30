@@ -38,6 +38,7 @@ const COMPONENT_NODE = (id: string, status: Schemas['NodeRunStatus']): Schemas['
   status,
   component: { workflow_id: FUNCTION_ID, workflow_name: 'Pontuação da campanha', version: 1 },
   inputs: {},
+  inputs_truncated: {},
   outputs: status === 'ok' ? { pontos: '16.50' } : {},
   nodes: [],
 });

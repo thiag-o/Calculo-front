@@ -30,6 +30,7 @@ const OK_COMPONENT: ComponentNode = {
   status: 'ok',
   component: COMPONENT,
   inputs: { categoria: 'A', valor_item: '300.00', quantidade: '2', uf: 'PE', teto_pontos_item: '150.00' },
+  inputs_truncated: {},
   outputs: { elegivel: true, pontos: '16.50' },
   nodes: [
     {
@@ -238,6 +239,7 @@ describe('Resultado do Calcular: componente (E12-30)', () => {
       status: 'error',
       component: { workflow_id: '8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d22', workflow_name: 'Bônus', version: 2 },
       inputs: { pontos: '16.50' },
+      inputs_truncated: {},
       outputs: {},
       nodes: [{ type: 'calculation', node_id: 'calc_bonus', status: 'error', values: {}, matched_rule: null, warnings: [], error: { code: 'division_by_zero', message: 'Divisão por zero.' } }],
     };
