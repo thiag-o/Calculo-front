@@ -8,6 +8,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { EXAMPLES, type Schemas } from './contract';
 import { API_ROUTES, isApiCall } from './simulated-api';
+import { stubDependents } from './propagation-stub';
 import {
   CLOSING_CSV,
   CLOSING_ID,
@@ -146,6 +147,7 @@ export class DependenciesSimulation {
 
   async install(page: Page): Promise<void> {
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route) : route.fallback()));
+    await stubDependents(page, this.shellOrigin);
   }
 
   /** The runs of the origin end, with the two items that had no match, and B goes on. */

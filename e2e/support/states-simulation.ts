@@ -17,6 +17,7 @@ import { EXAMPLES, type Schemas, type Session } from './contract';
 import { notificationPage } from './needs-action';
 import { datasetBody } from './history-campaign';
 import { API_ROUTES, isApiCall } from './simulated-api';
+import { stubDependents } from './propagation-stub';
 import {
   BASE_WORKFLOW,
   BUDGET_STATE_ID,
@@ -167,6 +168,7 @@ export class StatesSimulation {
     const context = page.context();
     page.on('response', (response) => this.watchSession(response, context));
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route, context) : route.fallback()));
+    await stubDependents(page, this.shellOrigin);
   }
 
   private analyze(definition: Definition): Analysis {

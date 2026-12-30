@@ -1,0 +1,63 @@
+/* Section Dependentes of the execution panel and its dialog (estilos.md §4, §7.4 and §7.6). Only fc- classes. */
+
+.fc-propagation-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-propagation-items {
+  gap: 0;
+}
+
+.fc-propagation-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fc-space-12);
+  padding: var(--fc-space-12) 0;
+}
+
+.fc-propagation-item + .fc-propagation-item {
+  border-top: 1px solid var(--fc-border);
+}
+
+.fc-propagation-check {
+  flex: none;
+}
+
+.fc-propagation-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-propagation-content p,
+.fc-propagation-result h3 {
+  margin: 0;
+}
+
+.fc-propagation-heading,
+.fc-propagation-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fc-space-8) var(--fc-space-12);
+}
+
+.fc-propagation-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fc-space-12);
+}
+
+/* The live region is always mounted (it has to be, to announce). Empty, it still takes the `gap` of the dialog body: the
+   negative margin gives it back. No `display: none`: that would take it out of the accessibility tree. */
+.fc-propagation-result:empty {
+  margin-block-start: calc(-1 * var(--fc-space-16));
+}

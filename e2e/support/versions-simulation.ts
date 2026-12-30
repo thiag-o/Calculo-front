@@ -24,6 +24,7 @@ import { epic7VariablesOf } from '../epic-7/support/campaign';
 import { EXAMPLES, type Schemas, type Session } from './contract';
 import { REPEATED_FACTORS } from './failures-campaign';
 import { API_ROUTES, isApiCall } from './simulated-api';
+import { stubDependents } from './propagation-stub';
 import { describe, describeMarkdown } from './versions-campaign';
 import { type Execution, type StoredVersion, type StoredWorkflow, type StoredExecution, type Caller, type RouteResponse, type ReceivedCall, versionTarget, draftTarget } from './versions-simulation-model';
 import { json, problem, markdown, isMultipart, readJson } from './versions-simulation-http';
@@ -51,6 +52,7 @@ export class VersionsSimulation extends SimulationComponents {
     const context = page.context();
     page.on('response', (response) => this.watchSession(response, context));
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route, context) : route.fallback()));
+    await stubDependents(page, this.shellOrigin);
   }
 
   private watchSession(response: Response, context: BrowserContext): void {

@@ -26,6 +26,7 @@ import { resolveParameters } from '../../epic-6/support/engine';
 import { EXAMPLES, type ErrorBody, type Schemas, type Session } from '../../support/contract';
 import { isPending } from '../../support/needs-action';
 import { API_ROUTES, isApiCall } from '../../support/simulated-api';
+import { stubDependents } from '../../support/propagation-stub';
 import { CAMPAIGN_WORKFLOW, DEFECTS_WORKFLOW, EMPTIES_DEFINITION, EMPTIES_WORKFLOW, businessTimeZone, epic7VariablesOf, zonedParts } from './campaign';
 import {
   EPIC7_CATALOG,
@@ -340,6 +341,7 @@ export class Epic7Simulation {
     const context = page.context();
     page.on('response', (response) => this.watchSession(response, context));
     await page.route(API_ROUTES, (route) => (isApiCall(route, this.shellOrigin) ? this.respond(route, context) : route.fallback()));
+    await stubDependents(page, this.shellOrigin);
   }
 
   private execution(id?: string): StoredExecution {

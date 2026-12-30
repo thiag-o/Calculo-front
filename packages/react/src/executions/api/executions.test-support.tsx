@@ -157,6 +157,8 @@ export function problem(status: number, code: string, extra: Record<string, unkn
 
 type RouteResponse = Response | Promise<Response> | ((request: Request) => Response | Promise<Response>);
 
+const NO_DEPENDENTS = { items: [], next_cursor: null };
+
 /**
  * fetch simulated per route ("METHOD /path", without the query). Each route has a queue of responses: the last one repeats.
  * A route without a configured response answers 599 (it becomes `unexpected_response` on screen). `GET /v1/session`
@@ -171,6 +173,8 @@ export function simulateApi(permissions: readonly string[] = OPERATOR_PERMISSION
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
     const queue = queues.get(route);
+    // A finished batch asks for its dependents (E14-41): without a configured answer, it has none.
+    if (!queue && route.startsWith('GET ') && route.endsWith('/dependents')) return json(NO_DEPENDENTS);
     if (!queue || queue.length === 0) return new Response(`rota não simulada: ${route}`, { status: 599 });
     const next = queue.length > 1 ? queue.shift()! : queue[0]!;
     if (typeof next === 'function') return next(request);

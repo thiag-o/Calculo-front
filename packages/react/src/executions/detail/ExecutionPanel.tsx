@@ -4,6 +4,7 @@ import { useSession } from '../../session';
 import { isRunning, statusPresentation, useExecution, useProceedExecution, type Execution, type ExecutionMode } from '../api';
 import { dateTime, executionDuration, executionVersionText, modeText, shortDateTime, triggeredByText } from '../list/format';
 import { DependencySection } from '../dependency-tree';
+import { DependentsSection } from '../propagation';
 import {
   ExecutionRecords,
   NO_RECORDS_FILTER,
@@ -94,6 +95,8 @@ export interface ExecutionPanelProps {
    * only when whoever mounts the panel passes this prop.
    */
   onOpenCatalog?: () => void;
+  /** Opens a workflow: the names of **Dependentes** are links only with it. The module passes it. */
+  onOpenWorkflow?: (id: string) => void;
   /**
    * **Depurar** (E11-22, `traces.view`): opens the "Depurar" screen of a record (the module navigates to
    * `/executions/:id/records/:resultKey/debug`): on each record, in the trace drawer and, as "Depurar o primeiro", on each
@@ -119,6 +122,7 @@ export function ExecutionPanel({
   onOpenExecution,
   onOpenState,
   onOpenCatalog,
+  onOpenWorkflow,
   onDebugRecord,
   openRecordKey,
 }: ExecutionPanelProps) {
@@ -407,6 +411,14 @@ export function ExecutionPanel({
       {execution.derived_executions && execution.derived_executions.length > 0 ? (
         <DerivedExecutions executions={execution.derived_executions} onOpenExecution={onOpenExecution} />
       ) : null}
+
+      <DependentsSection
+        key={execution.id}
+        execution={execution}
+        onOpenExecution={onOpenExecution}
+        onOpenWorkflow={onOpenWorkflow}
+        fallbackFocus={() => title.current}
+      />
 
       {/* A simulation without a file or a reprocessing: the diff against the deliveries, after the summary (E11-17). */}
       {hasDeliveryDiff(execution) ? <DeliveryDiff execution={execution} /> : null}
